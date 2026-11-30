@@ -1,0 +1,8 @@
+{
+  "viewport": { "width": 390, "height": 844 },
+  "deviceScaleFactor": 3,
+  "geolocation": { "latitude": 3.0661, "longitude": 101.602 },
+  "shots": [
+    { "id": "S00", "state": "boot", "t": 0 }
+  ]
+}

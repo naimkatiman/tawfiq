@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+# Local working state for the build loop. References are third-party screenshots and stay private.
+cook/
+.unlazy/
+.unlazy-hook-state.json
+.claude/settings.local.json
+test-results/
+playwright-report/
