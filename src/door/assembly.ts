@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN } from './dims';
+import { ARM, ARM_SWING_DEG, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -232,6 +232,18 @@ export interface PoseOptions {
   readonly pressed: { readonly check: Check; readonly travel: number } | null;
 }
 
+/**
+ * How far the floor reaches for a camera: all of it from the standard view, drawn in about
+ * the plinth as the camera rises to the dial view, so that seen from above it is a pool round
+ * the plinth whose fall toward the viewer tucks under the plinth's front edge.
+ */
+export function groundReach(view: View): number {
+  const [x, y, z] = view.position.map((value, i) => value - (view.lookAt[i] ?? 0));
+  const riseDeg = (Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI;
+  const t = Math.min(1, Math.max(0, (riseDeg - GROUND.rise.from) / (GROUND.rise.to - GROUND.rise.from)));
+  return 1 - (1 - GROUND.rise.squash) * t * t * (3 - 2 * t);
+}
+
 /** Puts every part where a pose says, and sets the materials and the Sun to match. */
 export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): void {
   rig.root.visible = pose.visible;
@@ -255,6 +267,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const light = options.cameraBehind ? 0 : 1;
   const shown: DoorPose = { ...pose, beyond: pose.beyond * light, spill: pose.spill * light };
   rig.ground.visible = pose.ground && !options.cameraBehind;
+  const reach = groundReach(pose.camera);
+  rig.ground.scale.set(reach, 1, reach);
   rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;

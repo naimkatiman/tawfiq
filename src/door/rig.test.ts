@@ -63,14 +63,15 @@ describe('environment scene', () => {
     }
   });
 
-  it('turns every softbox to face the door, and leaves the surround dark', () => {
+  it('turns every softbox to face the door, and leaves the surround nearly dark', () => {
     for (const plane of planes) {
       plane.updateMatrixWorld(true);
       const facing = new Vector3(0, 0, 1).transformDirection(plane.matrixWorld);
       const toDoor = DOOR_CENTRE.clone().sub(plane.position).normalize();
       expect(facing.dot(toDoor)).toBeGreaterThan(0.999);
     }
-    expect((scene.background as { r: number }).r).toBe(0);
+    // Round 4: a faint grey surround for the coat's Fresnel rim, far under any softbox.
+    expect((scene.background as { r: number }).r).toBeLessThanOrEqual(0.05);
   });
 
   it('keeps out of the window a face turned to the viewer mirrors, so a fired face keeps its colour', () => {

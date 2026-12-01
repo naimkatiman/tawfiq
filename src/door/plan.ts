@@ -6,8 +6,8 @@
 import { CHECKS, hueOf, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
 import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
 import { ENV_INTENSITY, SEALED_LIGHT, SUN } from './look';
-import { ARM_LANDED, BOLT_DOWN_DEG, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, REST, RUNS, SPRINGS, type Spring } from './motion';
-import { planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
+import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
+import { fallTo, planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
 
 const DEG_TO_RAD = Math.PI / 180;
 /** Adding zero turns a negative zero into a plain one, so a still door compares equal to the table. */
@@ -108,8 +108,9 @@ export const sameView = (a: View, b: View): boolean =>
   a.position.every((value, i) => value === b.position[i]) && a.lookAt.every((value, i) => value === b.lookAt[i]);
 
 const LEAF_STOPS: Limit = { min: 0, max: LEAF_MAX_DEG, bounce: 0 };
+/** On a proceed the leaves swing onto the stop behind the jambs and come off it a little. */
+const LEAF_OPEN_STOP: Limit = { min: 0, max: PROCEED_STOP_DEG, bounce: 0.35 };
 const BOLT_STOPS: Limit = { min: 0, max: BOLT_DOWN_DEG, bounce: 0 };
-const ARM_LANDING: Limit = { min: 0, max: ARM_LANDED, bounce: MOVES.armBounce };
 const ARM_SEAT: Limit = { min: 0, bounce: 0 };
 
 const FIRE_AT: Readonly<Record<FireHue, number>> = { proceed: PHASES.proceed.fire, stop: PHASES.stop.fire, ask: PHASES.ask.fire };
@@ -127,11 +128,15 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
     springTo(wait + atMs, clamp(angle, 0, LEAF_MAX_DEG), spring, REST.deg, LEAF_STOPS);
   switch (to.stance.pose) {
     case 'proceed':
-      return [leaf(PHASES.proceed.pullBack, now.leaf - MOVES.pullBackDeg, SPRINGS.anticipate), leaf(PHASES.proceed.swing, target, SPRINGS.proceed)];
+      return [
+        leaf(PHASES.proceed.pullBack, now.leaf - MOVES.pullBackDeg, SPRINGS.anticipate),
+        springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
+      ];
     case 'stop':
-      return [leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate), leaf(PHASES.stop.slam, target, SPRINGS.seat)];
+      // Brace open, then slam: the leaves fall onto the jambs and ring off them.
+      return [leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate), fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg)];
     case 'ask':
-      return [leaf(PHASES.ask.shut, target, SPRINGS.swing)];
+      return [leaf(PHASES.ask.shut, target, SPRINGS.seat)];
     default:
       return [leaf(0, target, leafSpring(from.stance, to.stance))];
   }
@@ -202,14 +207,22 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       before.boltDeg,
       after.boltDeg,
       pose === 'stop'
-        ? [springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.seat, REST.deg, BOLT_STOPS)]
+        ? [
+            // Kicked back off the slam of the leaves, then dropped onto the stop pins.
+            springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
+            fallTo(PHASES.stop.bolts, after.boltDeg, FALLS.bolt.accel, FALLS.bolt.bounce, REST.deg),
+          ]
         : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
     ),
     arm: moved(
       before.arm,
       after.arm,
       pose === 'ask'
-        ? [springTo(PHASES.ask.arm, after.arm, SPRINGS.ask, REST.arm, ARM_LANDING)]
+        ? [
+            // The token eases out of its seat, then the arm carries it over and down onto its stop.
+            springTo(PHASES.ask.lift, MOVES.armLift, SPRINGS.lift, REST.arm),
+            fallTo(PHASES.ask.arm, after.arm, FALLS.arm.accel, FALLS.arm.bounce, REST.arm),
+          ]
         : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
     ),
     fire: firePlan(before, after),

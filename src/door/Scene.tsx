@@ -16,7 +16,7 @@ import { Door } from './Door';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, environmentOf, type Tier } from './look';
-import { VERDICT_POSES } from './motion';
+import { DISSOLVE_DIP, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
@@ -117,7 +117,7 @@ export function Scene(props: SceneProps) {
     return true;
   };
 
-  /** The cross-dissolve: the outgoing picture fades out over the end pose. No part moves. */
+  /** The cross-dissolve: the outgoing picture fades out, then the end pose fades in. No part moves. */
   const dissolve = (pose: DoorPose): void => {
     const canvas = latest.current.overlay.current;
     if (pose.dissolve >= 1) {
@@ -131,7 +131,12 @@ export function Scene(props: SceneProps) {
       const from = shown.current ?? (source.kind !== 'pose' && source.state.from !== null ? settledPose(source.state.from) : null);
       holdingPicture.current = from !== null && keepPicture(from);
     }
-    if (holdingPicture.current && canvas !== null) canvas.style.opacity = String(1 - pose.dissolve);
+    if (holdingPicture.current && canvas !== null) {
+      // A dip through the stage, not a mix: the outgoing picture goes, then the end pose comes.
+      // Mixed, a white door over a fired one held a beige for most of the 150 ms (S07).
+      canvas.style.opacity = String(Math.max(0, 1 - pose.dissolve / DISSOLVE_DIP));
+      gl.domElement.style.opacity = String(Math.max(0, (pose.dissolve - DISSOLVE_DIP) / (1 - DISSOLVE_DIP)));
+    }
     // With nothing to dissolve from, the end pose fades in on its own.
     else gl.domElement.style.opacity = String(pose.dissolve);
   };

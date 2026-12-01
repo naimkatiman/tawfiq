@@ -43,7 +43,13 @@ export interface RestBand {
 export type Move =
   | { readonly kind: 'spring'; readonly target: number; readonly spring: Spring; readonly rest: RestBand; readonly limit?: Limit }
   /** A straight run from wherever the channel is to `to`, over a number of steps. Zero steps sets it at once. */
-  | { readonly kind: 'ramp'; readonly to: number; readonly steps: number };
+  | { readonly kind: 'ramp'; readonly to: number; readonly steps: number }
+  /**
+   * A part dropping onto its stop under a steady pull: it gathers speed all the way, strikes
+   * `target`, comes off it with `bounce` of its speed and drops back, until a rebound is too
+   * small to see. This is what gives a slam and a seat their weight; a spring arrives slowest.
+   */
+  | { readonly kind: 'fall'; readonly target: number; readonly accel: number; readonly bounce: number; readonly rest: RestBand };
 
 export interface Segment {
   /** The step at which this move takes over the channel. */
@@ -72,6 +78,12 @@ export const springTo = (atMs: number, target: number, spring: Spring, rest: Res
 export const rampTo = (atMs: number, to: number, runMs: number): Segment => ({
   at: stepsOfMs(atMs),
   move: { kind: 'ramp', to, steps: stepsOfMs(runMs) },
+});
+
+/** A fall: `accel` in units per second squared toward `target`, which is also the stop it lands on. */
+export const fallTo = (atMs: number, target: number, accel: number, bounce: number, rest: RestBand): Segment => ({
+  at: stepsOfMs(atMs),
+  move: { kind: 'fall', target, accel, bounce, rest },
 });
 
 /**
@@ -126,9 +138,23 @@ export function advanceTrack(track: Track, segments: readonly Segment[], step: n
     const share = move.steps <= 0 ? 1 : Math.min(1, done / move.steps);
     return { x: share >= 1 ? move.to : from + (move.to - from) * share, v: 0, from, active };
   }
+  if (move.kind === 'fall') return fallStep(track, move, from, active);
   const stepped = stepSpring({ x: track.x, v: track.v }, move.target, move.spring.response, move.spring.zeta, SPRING_STEP_S);
   const held = against(move.limit, stepped.x, stepped.v);
   const resting = Math.abs(held.x - move.target) < move.rest.x && Math.abs(held.v) < move.rest.v;
+  return resting ? { x: move.target, v: 0, from, active } : { x: held.x, v: held.v, from, active };
+}
+
+/** One fixed step of a fall. The pull is toward the stop from the side the part started on. */
+function fallStep(track: Track, move: Extract<Move, { kind: 'fall' }>, from: number, active: number): Track {
+  const side = move.target >= from ? 1 : -1;
+  const v = track.v + side * move.accel * SPRING_STEP_S;
+  const x = track.x + v * SPRING_STEP_S;
+  const struck = (x - move.target) * side > 0;
+  const held = struck ? { x: move.target - (x - move.target) * move.bounce, v: -v * move.bounce } : { x, v };
+  // A rebound the pull takes back within two steps is no rebound: the part has seated.
+  const seated = struck && Math.abs(held.v) < 2 * move.accel * SPRING_STEP_S;
+  const resting = seated || (Math.abs(held.x - move.target) < move.rest.x && Math.abs(held.v) < move.rest.v);
   return resting ? { x: move.target, v: 0, from, active } : { x: held.x, v: held.v, from, active };
 }
 

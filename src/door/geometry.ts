@@ -11,6 +11,7 @@ import { BufferGeometry, Matrix4 } from 'three';
 import {
   ARM,
   BASE_BLOCK,
+  BEAD,
   BOLT,
   DOORWAY,
   FRAME,
@@ -77,6 +78,15 @@ function frameMesh(): MeshData {
     tints: { front: grey(OCCLUSION.reveal), wall: grey(OCCLUSION.revealWall) },
     uvTile: GRAIN_TILE,
   });
+  // The bead: a rounded moulding standing on the outer order's face, rooted a little into it.
+  const bead = extrude({
+    outline: archBand(offsetArch(DOORWAY, BEAD.outer), offsetArch(DOORWAY, BEAD.inner), BEAD.segments, BEAD.segments),
+    back: FRAME_FRONT_Z - BEAD.sunk,
+    front: FRAME_FRONT_Z + BEAD.proud,
+    frontEdge: { bevel: BEAD.proud * 0.9, segments: 3 },
+    capBack: false,
+    uvTile: GRAIN_TILE,
+  });
   const blockReach = FRAME_FRONT_Z + BASE_BLOCK.proud;
   const block = (side: 1 | -1): MeshData => {
     const near = side * (DOORWAY.halfWidth + REVEAL - BASE_BLOCK.proud);
@@ -100,7 +110,7 @@ function frameMesh(): MeshData {
     }),
     STAND_UP,
   );
-  return mergeMeshes([outer, inner, block(-1), block(1), threshold]);
+  return mergeMeshes([outer, inner, bead, block(-1), block(1), threshold]);
 }
 
 /** Outer order, inner order, base blocks and threshold as one mesh, in door space. */
@@ -186,7 +196,8 @@ export function buildStars(): BufferGeometry {
       }),
     ),
   );
-  return toGeometry(translateMesh(mergeMeshes(stars), LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
+  // The hinge straps share the inlay's glaze, a step deeper, so they cost no draw call of their own.
+  return toGeometry(mergeMeshes([translateMesh(mergeMeshes(stars), LEAF_PIVOT.x, 0, -LEAF.thickness), strapsMesh()]), LEAF_FIRE);
 }
 
 /**
@@ -213,6 +224,29 @@ export function buildAstragal(): BufferGeometry {
     uvTile: GRAIN_TILE,
   });
   return toGeometry(translateMesh(strip, LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
+}
+
+/**
+ * The hinge straps of the left leaf, in the leaf's space: one on the face at each hinge pin,
+ * from the hinge edge toward the meeting edge, with a rounded end. They are glazed with the
+ * stars, a step deeper, and lie over the border rail.
+ */
+function strapsMesh(): MeshData {
+  const { length, width, thickness, tint } = LEAF.strap;
+  const radius = width / 2 - 0.002;
+  return mergeMeshes(
+    PINS.hinge.heights.map((height) =>
+      extrude({
+        outline: roundedRect(0, height - width / 2, length, height + width / 2, radius, 2),
+        back: -0.004,
+        front: LEAF.border.proud + thickness,
+        frontEdge: { bevel: thickness * 0.6, segments: 1 },
+        capBack: false,
+        tints: { front: grey(tint), wall: grey(tint) },
+        uvTile: GRAIN_TILE,
+      }),
+    ),
+  );
 }
 
 /**

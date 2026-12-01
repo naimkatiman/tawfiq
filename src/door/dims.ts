@@ -54,8 +54,12 @@ export const PLINTH_FRONT_Z = PLINTH.depth / 2;
 export const FRAME = {
   arch: { halfWidth: 1.1, spring: 1.95, radius: 1.2602, centre: 0.1602 } satisfies Arch,
   depth: 0.35,
-  bevel: 0.03,
-  bevelSegments: 3,
+  /**
+   * Round 4: a rounded edge twice the spec's 0.03, so the key and the strip lay one long soft
+   * highlight down each pilaster and round the arch instead of a hairline.
+   */
+  bevel: 0.055,
+  bevelSegments: 4,
   backBevel: 0.012,
   arcSegments: 24,
 } as const;
@@ -67,6 +71,13 @@ export const DOORWAY: Arch = { halfWidth: 0.7, spring: 1.55, radius: 0.9946, cen
 
 /** How far the opening of the outer order stands outside the doorway: the width of the inner order. */
 export const REVEAL = 0.1;
+
+/**
+ * Round 4: a bead moulded on the outer order's face, following the opening up the jambs and
+ * over the arch, a little inside its edge: the third order a ceramic maker would throw on the
+ * arch, and the level of detail between silhouette and stars. Distances from the doorway.
+ */
+export const BEAD = { inner: 0.145, outer: 0.175, proud: 0.014, sunk: 0.01, segments: 20 } as const;
 
 /** Inner order: the ring between the doorway and its offset, set back to make the stepped reveal. */
 export const INNER_ORDER = {
@@ -132,7 +143,18 @@ export const LEAF = {
    * between the shut leaves and under the right one. Without it the camera, which stands on
    * the centre line, saw straight through the gap: a bright sliver down the seam (S06).
    */
-  astragal: { reach: 0.03, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 6 },
+  /**
+   * Round 4: reach 0.16, up from 0.03. The leaves turn about their outer edges, so at the
+   * held 24 degrees their meeting edges part by about 0.12 and the camera image showed through
+   * as a bright strip down the seam (S03). The strip now stands behind that gap at every angle
+   * up to the held one, and turns away edge on with its leaf when the doors open.
+   */
+  astragal: { reach: 0.16, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 8 },
+  /**
+   * Round 4: a strap on the leaf face at each hinge, so the hinge reads as fitted hardware and
+   * not as a speck. Glazed with the stars, `tint` deeper, so it reads as a plate and not a star.
+   */
+  strap: { length: 0.2, width: 0.06, thickness: 0.008, tint: 0.62 },
 } as const;
 
 export const LEAF_FRONT_Z = FRAME_FRONT_Z - LEAF.setBack;
@@ -261,8 +283,13 @@ export const BEYOND = {
     far: -9,
     nearHalfWidth: 0.95,
     farHalfWidth: 1.75,
-    alphaNear: 0.15,
-    alphaFar: 0.78,
+    /**
+     * Round 4: 0.55, up from 0.15. The near floor fell darker than both the far light above it
+     * and the spill below it, and read as a dark band across the doorway (S13, S15). It now
+     * carries the light from the far opening down to the threshold.
+     */
+    alphaNear: 0.55,
+    alphaFar: 0.8,
     /** Rows across its depth, so the ramp of its alpha is smooth. */
     rows: 8,
   },
@@ -302,12 +329,22 @@ export const GROUND = {
   /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. */
   frontFrom: 0.62,
   frontTo: 1.3,
+  /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
+  frontCurve: { from: 1.3, bend: 0.3 },
   halfWidth: 7,
   back: -7.2,
   /** Grid steps: coarse across and behind, fine in front where the floor falls off quickly. */
   stepX: 0.5,
   stepBack: 0.6,
   stepFront: 0.1,
+  /**
+   * Round 4: seen from the dial view, high above the door, the far floor reached the top of
+   * the canvas and its edge showed as a seam, and its straight fall toward the viewer cut
+   * across the screen under the plinth (S14, S14b). As the camera rises the floor is drawn in
+   * about the plinth to this share of its size, so from the dial view it is a pool that has
+   * fallen to Ink well inside the canvas. Elevations in degrees.
+   */
+  rise: { from: 13, to: 50, squash: 0.5 },
 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
@@ -324,7 +361,12 @@ export interface View {
   readonly lookAt: Vec3;
 }
 
-export const CAMERA = { fovDeg: 30, near: 1, far: 60 } as const;
+/**
+ * Round 4: far 120, up from 60. From the dial view the camera looks down steeply, and the
+ * lower part of the Ink backdrop lay beyond 60: it was clipped, and its cut edge showed as a
+ * line across the screen under the plinth (S14, S14b).
+ */
+export const CAMERA = { fovDeg: 30, near: 1, far: 120 } as const;
 
 /**
  * The three places the camera rests (section 4.3). It moves between them on arcs and goes

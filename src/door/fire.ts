@@ -16,8 +16,14 @@ import { FIRE_ATTRIBUTE } from './mesh';
 export const FIRE_MODE = {
   /** Up from a base line: the door on a proceed, from the threshold to the apex. */
   rise: 0,
-  /** Outward from a point: the door and bolts on a stop, the token on an ask. */
+  /** Outward from a point: the token on an ask. */
   radial: 1,
+  /**
+   * Along the glaze (round 4): up each jamb by height and over the arch by the length of arc,
+   * so the front stays square to the band it travels in and meets itself at the apex. With a
+   * lateral share it first runs out along the bolts from where they meet: the stop.
+   */
+  path: 2,
 } as const;
 
 export interface FireUniforms {
@@ -27,6 +33,14 @@ export interface FireUniforms {
   readonly uFireOrigin: { value: Vector2 };
   /** The direction a rising front travels, in fire coordinates: up the door, or down a stowed bolt's coordinates. */
   readonly uFireAxis: { value: Vector2 };
+  /** Added to the fire coordinates first: the token's are measured from the arm hinge, this puts them in door space. */
+  readonly uFireShift: { value: Vector2 };
+  /** The arch a path front follows: spring line, radius of the band's middle, centre offset, and how far out the bolts reach. */
+  readonly uFireArch: { value: Vector4 };
+  /** Share of the distance out along the bolts in a path front: 1 on a stop, 0 on a proceed. */
+  readonly uFireLateral: { value: number };
+  /** How far the grain pushes the front either way, so its edge is the glaze's and not a ruled line. */
+  readonly uFireRagged: { value: number };
   /** The farthest distance on the part, so that 1 always means "all of it". */
   readonly uFireSpan: { value: number };
   readonly uFireEdge: { value: number };
@@ -58,6 +72,22 @@ export interface FireUniforms {
   readonly uGlazeRamp: { value: Vector4 };
   /** Mottling of the albedo by the grain field: strength, and the lowest value of the grain map. */
   readonly uGlazeMottle: { value: Vector2 };
+  /**
+   * Modelling of the porcelain (round 4): strength of the contact shade where a jamb meets the
+   * plinth and its height, and the strength of the shade in the corner of the stepped reveal.
+   * Zero on every part but the frame and its leaves.
+   */
+  readonly uModel: { value: Vector3 };
+  /** The stepped reveal: frame front z, inner order front z, width of the inner order. */
+  readonly uReveal: { value: Vector3 };
+  /**
+   * The cushion of the outer order's face (round 4): how far its normal rolls over toward
+   * each edge, so the flat face carries long soft highlights down the pilasters and round the
+   * arch. Zero on every part but the frame.
+   */
+  readonly uCushion: { value: number };
+  /** The outer edge of the frame: half width, spring line, radius, centre offset. */
+  readonly uOuterArch: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -66,6 +96,10 @@ export function createFireUniforms(): FireUniforms {
     uFireMode: { value: FIRE_MODE.rise },
     uFireOrigin: { value: new Vector2(0, 0) },
     uFireAxis: { value: new Vector2(0, 1) },
+    uFireShift: { value: new Vector2(0, 0) },
+    uFireArch: { value: new Vector4(1, 1, 0, 0) },
+    uFireLateral: { value: 0 },
+    uFireRagged: { value: 0 },
     uFireSpan: { value: 1 },
     uFireEdge: { value: 0.25 },
     uFireBand: { value: 0.08 },
@@ -83,19 +117,30 @@ export function createFireUniforms(): FireUniforms {
     uCut: { value: new Vector3(0.5, 0.15, 0) },
     uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
     uGlazeMottle: { value: new Vector2(0, 0) },
+    uModel: { value: new Vector3(0, 0.1, 0) },
+    uReveal: { value: new Vector3(0, 0, 0.1) },
+    uCushion: { value: 0 },
+    uOuterArch: { value: new Vector4(1, 1, 1, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-3';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-4';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
 varying vec3 vFirePos;
+varying vec4 vModel;
+varying vec3 vCushionX;
+varying vec3 vCushionY;
 `;
 
+/** Besides the fire coordinates, the part's own depth and how far its surface faces up, for the modelling. */
 const VERTEX_MAIN = /* glsl */ `
 vFirePos = ${FIRE_ATTRIBUTE};
+vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, 0.0 );
+vCushionX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
+vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -103,6 +148,10 @@ uniform float uFire;
 uniform float uFireMode;
 uniform vec2 uFireOrigin;
 uniform vec2 uFireAxis;
+uniform vec2 uFireShift;
+uniform vec4 uFireArch;
+uniform float uFireLateral;
+uniform float uFireRagged;
 uniform float uFireSpan;
 uniform float uFireEdge;
 uniform float uFireBand;
@@ -120,7 +169,14 @@ uniform float uLeafOcclusion;
 uniform vec3 uCut;
 uniform vec4 uGlazeRamp;
 uniform vec2 uGlazeMottle;
+uniform vec3 uModel;
+uniform vec3 uReveal;
+uniform float uCushion;
+uniform vec4 uOuterArch;
 varying vec3 vFirePos;
+varying vec4 vModel;
+varying vec3 vCushionX;
+varying vec3 vCushionY;
 `;
 
 /**
@@ -128,9 +184,24 @@ varying vec3 vFirePos;
  * leaf the baked shade darkens it. `fireMix` and `fireBand` are read again further down.
  */
 const FRAGMENT_COLOR = /* glsl */ `
-// Distance of this pixel from where the front starts. Never negative, so nothing is fired at uFire 0.
-float fireDistance = max( mix( dot( vFirePos.xy - uFireOrigin, uFireAxis ), distance( vFirePos.xy, uFireOrigin ), uFireMode ), 0.0 );
-float fireFront = uFire * ( uFireSpan + uFireEdge );
+#ifdef USE_ROUGHNESSMAP
+	float glazeHeight = ( texture2D( roughnessMap, vRoughnessMapUv ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
+	// The same field read at a third of the scale: broad pools for the front to wander by, not speckle.
+	float firePool = ( texture2D( roughnessMap, vRoughnessMapUv * 0.3 ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
+#else
+	float glazeHeight = 0.5;
+	float firePool = 0.5;
+#endif
+vec2 firePos = vFirePos.xy + uFireShift;
+// Along the glaze: height up a jamb, then the length of arc over the head at the band's middle.
+float fireAngle = atan( max( firePos.y - uFireArch.x, 0.0 ), abs( firePos.x ) + uFireArch.z );
+float fireAlong = firePos.y < uFireArch.x ? firePos.y : uFireArch.x + uFireArch.y * fireAngle;
+float firePath = uFireLateral * min( abs( firePos.x ), uFireArch.w ) + abs( fireAlong - uFireOrigin.y );
+float fireLine = uFireMode < 0.5 ? dot( firePos - uFireOrigin, uFireAxis ) : ( uFireMode < 1.5 ? distance( firePos, uFireOrigin ) : firePath );
+// Distance of this pixel from where the front starts, pushed either way by the grain. Never
+// negative, so nothing is fired at uFire 0; the span takes in the push, so all of it is at 1.
+float fireDistance = max( fireLine + uFireRagged * ( 2.0 * firePool - 1.0 ), 0.0 );
+float fireFront = uFire * ( uFireSpan + uFireRagged + uFireEdge );
 float fireMix = 1.0 - smoothstep( fireFront - uFireEdge, fireFront, fireDistance );
 float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( fireFront - uFireEdge * 0.5 ) ) );
 #ifdef USE_COLOR
@@ -153,10 +224,20 @@ diffuseColor.rgb *= glazeRamp * ( 1.0 - uGlazeRamp.w * clamp( vFirePos.x / 1.1, 
 #else
 	float cutMatte = 0.0;
 #endif
-#ifdef USE_ROUGHNESSMAP
-	float glazeHeight = ( texture2D( roughnessMap, vRoughnessMapUv ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
-	diffuseColor.rgb *= 1.0 + uGlazeMottle.x * ( 2.0 * glazeHeight - 1.0 );
-#endif
+diffuseColor.rgb *= 1.0 + uGlazeMottle.x * ( 2.0 * glazeHeight - 1.0 );
+
+// Porcelain modelling. Where a jamb stands on the plinth its foot sees less of the room: a
+// short contact shade on the faces that stand up, not on the tops. In the stepped reveal the
+// face of the inner order darkens into the corner the outer order's wall makes with it, and
+// that wall darkens with depth: the arch orders read as cut into the body.
+float modelUp = abs( vModel.y );
+float contactShade = uModel.x * ( 1.0 - smoothstep( 0.0, uModel.y, vFirePos.y ) ) * ( 1.0 - modelUp );
+float revealAcross = abs( vFirePos.x ) + uShadeArch.w;
+float revealArch = vFirePos.y < uShadeArch.y ? abs( vFirePos.x ) - uShadeArch.x : length( vec2( revealAcross, vFirePos.y - uShadeArch.y ) ) - uShadeArch.z;
+float revealDepth = 1.0 - smoothstep( uReveal.y - 0.004, uReveal.x - 0.012, vModel.x );
+float revealCorner = smoothstep( 0.015, uReveal.z + 0.004, revealArch ) * ( 1.0 - smoothstep( uReveal.z + 0.006, uReveal.z + 0.03, revealArch ) );
+float modelShade = max( contactShade, uModel.z * revealDepth * revealCorner );
+diffuseColor.rgb *= 1.0 - modelShade;
 
 // The doorway arch above this pixel, for the shade its head throws on a leaf.
 float shadeAcross = abs( vFirePos.x ) + uShadeArch.w;
@@ -166,6 +247,24 @@ float headShade = 1.0 - smoothstep( uShadeSize.y * uShadeSize.z, uShadeSize.y, s
 float boltDrop = uBoltShade.y - vFirePos.y;
 float boltShade = uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( uBoltShade.z, uBoltShade.w, boltDrop ) );
 diffuseColor.rgb *= 1.0 - vFirePos.z * max( uShade * max( jambShade, headShade ), boltShade );
+`;
+
+/**
+ * After the normal is set: the outer order's face is thrown with a cushion, not cut flat. Its
+ * normal rolls toward the opening near the opening and toward the outside near the outer edge,
+ * a little in the middle and more at the edges, so each pilaster and the arch carry a long
+ * soft highlight on one side and fall away on the other. The clearcoat takes the same shape.
+ */
+const FRAGMENT_NORMAL = /* glsl */ `
+float cushionFace = uCushion * smoothstep( 0.85, 0.98, vModel.z ) * step( uReveal.x - 0.004, vModel.x ) * step( uReveal.z, revealArch );
+float outerAcross = abs( vFirePos.x ) + uOuterArch.w;
+float cushionOuter = vFirePos.y < uOuterArch.y ? uOuterArch.x - abs( vFirePos.x ) : uOuterArch.z - length( vec2( outerAcross, vFirePos.y - uOuterArch.y ) );
+float cushionOpen = revealArch - uReveal.z;
+float cushionU = 2.0 * clamp( cushionOpen / max( cushionOpen + cushionOuter, 0.001 ), 0.0, 1.0 ) - 1.0;
+vec2 cushionDir = vFirePos.y < uShadeArch.y ? vec2( sign( vFirePos.x ), 0.0 ) : normalize( vec2( sign( vFirePos.x ) * revealAcross, vFirePos.y - uShadeArch.y ) );
+vec3 cushionTilt = cushionFace * cushionU * abs( cushionU ) * ( cushionDir.x * vCushionX + cushionDir.y * vCushionY );
+normal = normalize( normal + cushionTilt );
+nonPerturbedNormal = normalize( nonPerturbedNormal + cushionTilt );
 `;
 
 /** After the roughness map: the fired glaze keeps the grain, and the band at the front is wet. */
@@ -195,7 +294,7 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
-float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - vFirePos.z * boltShade );
+float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - vFirePos.z * boltShade ) * ( 1.0 - modelShade );
 reflectedLight.indirectDiffuse *= leafOcclusion;
 reflectedLight.indirectSpecular *= leafOcclusion;
 #ifdef USE_CLEARCOAT
@@ -208,6 +307,7 @@ export const FRAGMENT_ANCHORS = [
   '#include <common>',
   '#include <color_fragment>',
   '#include <roughnessmap_fragment>',
+  '#include <normal_fragment_maps>',
   '#include <lights_physical_fragment>',
   '#include <aomap_fragment>',
 ] as const;
@@ -227,6 +327,6 @@ export function patchVertex(source: string): string {
 }
 
 export function patchFragment(source: string): string {
-  const additions = [FRAGMENT_PARS, FRAGMENT_COLOR, FRAGMENT_ROUGHNESS, FRAGMENT_CLEARCOAT, FRAGMENT_OCCLUSION];
+  const additions = [FRAGMENT_PARS, FRAGMENT_COLOR, FRAGMENT_ROUGHNESS, FRAGMENT_NORMAL, FRAGMENT_CLEARCOAT, FRAGMENT_OCCLUSION];
   return FRAGMENT_ANCHORS.reduce((patched, anchor, i) => insertAfter(patched, anchor, additions[i] ?? ''), source);
 }

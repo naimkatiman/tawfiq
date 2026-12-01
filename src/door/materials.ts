@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { ARM, BASE_BLOCK, BLOB, BOLT, DOORWAY, FRAME, ROUNDEL, TOKEN, archApex } from './dims';
+import { ARM, BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN, archApex, offsetArch } from './dims';
 import { FIRE_MODE, FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import {
   FINISH,
@@ -21,6 +21,7 @@ import {
   FIRE_TONE,
   GLAZE,
   GROUND_FINISH,
+  MODEL,
   HUE_HEX,
   MIN_CLEARCOAT,
   PALETTE,
@@ -63,27 +64,55 @@ export interface DoorMaterials {
   readonly blobTexture: DataTexture;
 }
 
-/** Farthest point of the door from the bolt seat: its apex, or a foot of a base block. */
-const STOP_SPAN = Math.max(
-  archApex(FRAME.arch) - BOLT.hinge.y,
-  Math.hypot(FRAME.arch.halfWidth + BASE_BLOCK.proud, BOLT.hinge.y),
-);
+/**
+ * The arch a path front follows (fire.ts): the outer order's spring line and centre, and the
+ * radius of the middle of the band between its outer edge and its opening. A stop's front
+ * runs out across the bolts and the jambs to `reach`, the frame's outer edge, as it climbs.
+ */
+export const FIRE_ARCH = {
+  spring: FRAME.arch.spring,
+  radius: (FRAME.arch.radius + offsetArch(DOORWAY, REVEAL).radius) / 2,
+  centre: FRAME.arch.centre,
+  reach: FRAME.arch.halfWidth,
+} as const;
+
+/** Distance along the glaze from the foot, as the shader measures it: height, then arc over the head. */
+export function alongGlaze(x: number, y: number): number {
+  if (y < FIRE_ARCH.spring) return y;
+  return FIRE_ARCH.spring + FIRE_ARCH.radius * Math.atan2(y - FIRE_ARCH.spring, Math.abs(x) + FIRE_ARCH.centre);
+}
+
+const APEX_ALONG = alongGlaze(0, archApex(FRAME.arch));
+/** Farthest the stop front runs: out along a bolt to the jamb, then up the frame to the apex. */
+const STOP_SPAN = FIRE_ARCH.reach + APEX_ALONG - BOLT.hinge.y;
 
 interface FirePattern {
   readonly mode: number;
   readonly origin: readonly [number, number];
   /** The way a rising front travels through the fire coordinates. */
   readonly axis: readonly [number, number];
+  /** Added to the part's fire coordinates to put them in door space. */
+  readonly shift: readonly [number, number];
+  /** Share of the run out along the bolts, in a path front. */
+  readonly lateral: number;
   readonly span: number;
   readonly edge: number;
   readonly band: number;
+  readonly ragged: number;
 }
 
-/** Where each hue's front starts and how far it has to run (sections 3.4 and 4.2), in door space. */
+const PLAIN = { axis: [0, 1], shift: [0, 0], lateral: 0 } as const;
+
+/**
+ * Where each hue's front starts and how far it has to run (sections 3.4 and 4.2), in door
+ * space. Round 4: a proceed runs up the jambs from the threshold and over the arch to the
+ * apex; a stop runs out along both bolts from where they meet, then up and down the frame.
+ * Neither is a straight line or a disc: the front follows the band it travels in.
+ */
 export const FIRE_PATTERN: Readonly<Record<FireHue, FirePattern>> = {
-  proceed: { mode: FIRE_MODE.rise, origin: [0, 0], axis: [0, 1], span: archApex(FRAME.arch), ...FIRE.door },
-  stop: { mode: FIRE_MODE.radial, origin: [0, BOLT.hinge.y], axis: [0, 1], span: STOP_SPAN, ...FIRE.door },
-  ask: { mode: FIRE_MODE.radial, origin: [0, 0], axis: [0, 1], span: ARM.length + TOKEN.radius, ...FIRE.token },
+  proceed: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, 0], span: APEX_ALONG, ...FIRE.door },
+  stop: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, BOLT.hinge.y], lateral: 1, span: STOP_SPAN, ...FIRE.door },
+  ask: { ...PLAIN, mode: FIRE_MODE.radial, origin: [0, 0], span: ARM.length + TOKEN.radius, ...FIRE.token },
 };
 
 type FiredPart = 'door' | 'leaves' | 'stars' | 'bolts' | 'token';
@@ -109,8 +138,9 @@ export const FIRED_PARTS: Readonly<Record<FireHue, Readonly<Partial<Record<Fired
  */
 function patternFor(hue: FireHue, part: FiredPart): FirePattern {
   const pattern = FIRE_PATTERN[hue];
-  if (part === 'token' && hue !== 'ask') return { ...pattern, origin: [pattern.origin[0], pattern.origin[1] - ARM.hingeY] };
-  if (part === 'bolts' && hue === 'proceed') return { ...pattern, origin: [0, 2 * BOLT.hinge.y], axis: [0, -1] };
+  if (part === 'token' && hue !== 'ask') return { ...pattern, shift: [0, ARM.hingeY] };
+  // Stowed, a bolt stands up the jamb, so the rising front climbs it as a straight rise.
+  if (part === 'bolts' && hue === 'proceed') return { ...pattern, mode: FIRE_MODE.rise, origin: [0, 2 * BOLT.hinge.y], axis: [0, -1] };
   return pattern;
 }
 
@@ -142,14 +172,21 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
   uniforms.uShadeSide.value = Math.sign(SUN.position[0]) || 1;
   uniforms.uBoltShade.value.set(0, BOLT.hinge.y - BOLT.width / 2, SHADE.bolt.full, SHADE.bolt.fade);
   uniforms.uGlazeMottle.value.set(GLAZE.mottle, GRAIN_LOWEST);
+  uniforms.uFireArch.value.set(FIRE_ARCH.spring, FIRE_ARCH.radius, FIRE_ARCH.centre, FIRE_ARCH.reach);
+  uniforms.uReveal.value.set(FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL);
   uniforms.uCut.value.set(GLAZE.cut.from, GLAZE.cut.full, GLAZE.cut.roomLight);
   return { material, uniforms };
 }
 
 /** A part of the door itself, frame, leaf or star: it carries the ramp from foot to crown. */
-function doorPart(grain: Grain, color: number): FiredMaterial {
+function doorPart(grain: Grain, color: number, modelled: boolean): FiredMaterial {
   const part = firedMaterial(grain, color);
   part.uniforms.uGlazeRamp.value.set(GLAZE.ramp.foot, GLAZE.ramp.crown, GLAZE.ramp.height, GLAZE.ramp.across);
+  if (modelled) {
+    part.uniforms.uModel.value.set(MODEL.contact, MODEL.contactHeight, MODEL.reveal);
+    part.uniforms.uCushion.value = MODEL.cushion;
+    part.uniforms.uOuterArch.value.set(FRAME.arch.halfWidth, FRAME.arch.spring, FRAME.arch.radius, FRAME.arch.centre);
+  }
   return part;
 }
 
@@ -161,9 +198,9 @@ export function createMaterials(): DoorMaterials {
     new MeshBasicMaterial({ color: PALETTE.porcelain, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
   return {
-    door: doorPart(grain, PALETTE.glaze),
-    leaves: doorPart(grain, PALETTE.leaf),
-    stars: doorPart(grain, PALETTE.star),
+    door: doorPart(grain, PALETTE.glaze, true),
+    leaves: doorPart(grain, PALETTE.leaf, false),
+    stars: doorPart(grain, PALETTE.star, false),
     token: firedMaterial(grain, PALETTE.glaze),
     bolts: firedMaterial(grain, PALETTE.glaze),
     roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
@@ -213,6 +250,9 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
   uniforms.uFireMode.value = pattern.mode;
   uniforms.uFireOrigin.value.set(pattern.origin[0], pattern.origin[1]);
   uniforms.uFireAxis.value.set(pattern.axis[0], pattern.axis[1]);
+  uniforms.uFireShift.value.set(pattern.shift[0], pattern.shift[1]);
+  uniforms.uFireLateral.value = pattern.lateral;
+  uniforms.uFireRagged.value = pattern.ragged;
   uniforms.uFireSpan.value = pattern.span;
   uniforms.uFireEdge.value = pattern.edge;
   uniforms.uFireBand.value = pattern.band;

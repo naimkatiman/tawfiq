@@ -18,7 +18,7 @@ export const PALETTE = {
    * key never clips a face to white. The leaves are a deep slate glaze, so the doorway at rest
    * is mostly dark leaf (G17) and the frame keeps its presence on the Ink stage.
    */
-  glaze: 0xdde2e2,
+  glaze: 0xcfd5d6,
   leaf: 0x283239,
   /** The eight-point stars, inlaid in the slate leaves: light on dark, like the frame. */
   star: 0xb4bbbe,
@@ -88,9 +88,30 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * door, so its edge and band are scaled to it.
  */
 export const FIRE = {
-  door: { edge: 0.25, band: 0.08 },
-  token: { edge: 0.1, band: 0.04 },
+  /**
+   * Round 4: `ragged`, the grain's push on the front either way, so its edge is the glaze's
+   * own; and an edge of 0.14, down from the table's 0.25. Where the front first reaches a
+   * narrow part, the end of a jamb beside a bolt, a 0.25 edge read as a soft glowing blob; a
+   * tighter edge reads as glaze changing, and holds the mixed tones of the edge on fewer pixels.
+   */
+  door: { edge: 0.14, band: 0.06, ragged: 0.12 },
+  token: { edge: 0.1, band: 0.04, ragged: 0.025 },
   bandRoughness: 0.15,
+} as const;
+
+/**
+ * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
+ * stands on the plinth (strength, height in world units, faces that stand up only), and the
+ * shade in the corner of the stepped reveal, where the inner order meets the outer order's
+ * wall, both of which cut the room light the glaze sees as well as its albedo; and the
+ * cushion of the outer order's face.
+ */
+export const MODEL = {
+  contact: 0.32,
+  contactHeight: 0.16,
+  reveal: 0.38,
+  /** How far the cushion of the outer order rolls its normal at the edges, as the length of the tilt added to a unit normal. */
+  cushion: 0.55,
 } as const;
 
 /**
@@ -242,8 +263,12 @@ export const ENV = {
   softboxCells: 12,
   near: 0.1,
   far: 40,
-  /** Radiance of the surround. Zero is the spec's "leave dark". */
-  surround: 0,
+  /**
+   * Radiance of the surround. Zero is the spec's "leave dark". Round 4: a faint grey, so the
+   * clearcoat's Fresnel rise at grazing angles has something to mirror and every turning edge
+   * of the porcelain carries a soft rim, as a glaze does in any room.
+   */
+  surround: 0.035,
   /** Where the planes aim: the middle of the door. */
   target: [0, 1.75, 0] as Vec3,
 } as const;

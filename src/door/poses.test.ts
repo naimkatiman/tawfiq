@@ -10,6 +10,7 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
+import { MOVES } from './motion';
 import { poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
@@ -155,7 +156,8 @@ describe('travel: start, end and time', () => {
         for (const pose of poses) {
           expect(pose.leafDeg).toBeLessThan(90);
           expect(pose.leafDeg).toBeGreaterThanOrEqual(0);
-          expect(pose.boltDeg).toBeGreaterThanOrEqual(0);
+          // Round 4: on a stop the bolts kick back off the slam of the leaves before they drop.
+          expect(pose.boltDeg).toBeGreaterThanOrEqual(MOVES.boltBraceDeg - 0.5);
           expect(pose.boltDeg).toBeLessThanOrEqual(90);
           expect(pose.fire).toBeGreaterThanOrEqual(0);
           expect(pose.fire).toBeLessThanOrEqual(1);

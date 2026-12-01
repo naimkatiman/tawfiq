@@ -232,10 +232,15 @@ const smoothFall = (from: number, to: number, value: number): number => {
   return 1 - t * t * (3 - 2 * t);
 };
 
-/** How opaque the floor is at a point: its fall toward the horizon times its fall toward the viewer. */
+/**
+ * How opaque the floor is at a point: its fall toward the horizon times its fall toward the
+ * viewer. Round 4: past the plinth's sides the fall toward the viewer comes sooner, so its
+ * edge curves round the plinth instead of running across the screen as a straight seam.
+ */
 export function groundAlphaAt(x: number, z: number): number {
   const distance = Math.hypot(x, z - GROUND.centreZ);
-  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(GROUND.frontFrom, GROUND.frontTo, z);
+  const beside = Math.max(0, Math.abs(x) - GROUND.frontCurve.from);
+  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(GROUND.frontFrom, GROUND.frontTo, z + GROUND.frontCurve.bend * beside * beside);
 }
 
 /** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */

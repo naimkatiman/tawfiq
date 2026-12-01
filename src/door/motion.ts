@@ -29,6 +29,8 @@ export const LEAF_DEG = {
 
 /** The leaves stop here and can never pass 90, whatever a spring asks for. */
 export const LEAF_MAX_DEG = 89.5;
+/** The stop a proceed swings the leaves onto: the one overshoot of the table, "at most 88". */
+export const PROCEED_STOP_DEG = 88;
 export const BOLT_DOWN_DEG = 90;
 export const ARM_LANDED = 1;
 
@@ -38,10 +40,12 @@ export const SPRINGS = {
   swing: { response: 0.38, zeta: 1 },
   /** First read, lock, the slam of a stop and its bolts. A hard seat. */
   seat: { response: 0.22, zeta: 1 },
-  /** Proceed: the one move of the leaves that may overshoot. */
-  proceed: { response: 0.45, zeta: 0.8 },
-  /** Ask: the arm swinging the token out. */
-  ask: { response: 0.6, zeta: 0.7 },
+  /**
+   * Proceed: the one move of the leaves that may overshoot. Round 4: damping 0.55, down from
+   * the table's 0.8, which overshot 85 by under a degree and read as no overshoot at all. The
+   * leaves now run past 85 onto their stop at 88, come off it and ring down onto 85.
+   */
+  proceed: { response: 0.45, zeta: 0.55 },
   /** The qibla estimate, leaves and camera together. */
   estimate: { response: 0.45, zeta: 1 },
   /** The camera travelling to the source view and back. */
@@ -52,18 +56,32 @@ export const SPRINGS = {
   release: { response: 0.2, zeta: 1 },
   /** The small move against the direction of travel before a verdict. */
   anticipate: { response: 0.12, zeta: 1 },
+  /** The token easing out of its seat before the arm drops it out. */
+  lift: { response: 0.16, zeta: 1 },
   /** The plinth tipping through the figure of eight. */
   tip: { response: 0.3, zeta: 1 },
 } as const satisfies Readonly<Record<string, Spring>>;
 
 /**
  * Phase start offsets in milliseconds: the only times in the motion table. Everything else
- * is a spring, described by response and damping, or a front with a stated run.
+ * is a spring or a fall, or a front with a stated run.
+ *
+ * Round 4, hinge and seat made physical. Each verdict is anticipation, travel, impact,
+ * settle, and its fire starts on the physical event: the leaves well open on a proceed, the
+ * bolts seated on a stop, the token landed on an ask. The offsets after an impact are the
+ * step on which the fall lands, computed from `FALLS` and pinned by `motion.test.ts`.
  */
 export const PHASES = {
-  proceed: { pullBack: 0, swing: 80, fire: 80, light: 80 },
-  stop: { open: 0, slam: 60, bolts: 220, fire: 220, recoil: 380 },
-  ask: { shut: 0, arm: 160, fire: 160 },
+  /** Brace back, swing from 90; the glaze takes the hue once the leaves are half open. */
+  proceed: { pullBack: 0, swing: 90, fire: 190, light: 190 },
+  /**
+   * Open, slam from 70 (the leaves land at about 150 and ring off the jambs), the bolts kick
+   * back off that impact at 120 and drop from 150, strike their pins at 258: the fire runs
+   * outward from that seat and the door recoils from it.
+   */
+  stop: { open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 },
+  /** The leaves shut; the token lifts off its seat from 170, drops out from 280, lands on its stop at 467 and fires. */
+  ask: { shut: 0, lift: 170, arm: 280, fire: 467 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -74,11 +92,15 @@ export const PHASES = {
 
 /** How long each front or ramp runs, in milliseconds. */
 export const RUNS = {
-  fire: { proceed: 240, stop: 160, ask: 300 },
+  /**
+   * Round 4: each front runs a path along the glaze (fire.ts), longer than the straight line
+   * of the table, so each run grows to keep its speed: proceed 300, stop 220, ask 300.
+   */
+  fire: { proceed: 300, stop: 220, ask: 300 },
   /** A hue leaving the door when it returns to rest: the front runs back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */
-  light: 240,
+  light: 300,
   recoilOut: 30,
   recoilBack: 60,
   /** A pressed roundel reaches its socket in this time and stops dead. */
@@ -89,17 +111,43 @@ export const RUNS = {
 
 /** Sizes of the small moves. */
 export const MOVES = {
-  /** Proceed pulls the leaves back this far before they swing. */
-  pullBackDeg: 2,
-  /** Stop opens them this far before the slam. */
-  openDeg: 4,
+  /**
+   * Proceed pulls the leaves back this far before they swing. Round 4: 7, up from the
+   * table's 2, which is under 2 px on the leaf edge and read as no anticipation.
+   */
+  pullBackDeg: 7,
+  /** Stop opens them this far before the slam. Round 4: 8, up from 4, for the same reason. */
+  openDeg: 8,
+  /** The bolts kick back this far off the slam of the leaves, then drop. */
+  boltBraceDeg: -7,
+  /** The token tips this far out of its seat, a share of the arm's swing, before it drops out. */
+  armLift: 0.055,
   /** Rigid recoil of the door group along z when the bolts have met. */
   recoil: -0.025,
-  /** How much of its speed the arm keeps when it lands on its stop. The leaves and bolts keep none. */
-  armBounce: 0.3,
   /** The acted hint turns the door a quarter. */
   hintTurnRad: Math.PI / 2,
 } as const;
+
+/**
+ * Parts that land on a stop fall onto it: a steady pull, so they arrive at full speed and
+ * the impact reads, then rebound with `bounce` of that speed, once visibly and once small.
+ * `accel` is in the channel's units per second squared.
+ */
+export const FALLS = {
+  /** The leaves slamming shut on a stop: about 75 ms for the last 32 degrees, a 3 degree rebound. */
+  slam: { accel: 11_500, bounce: 0.3 },
+  /** The bolts dropping 97 degrees in about 100 ms, a 7 degree seat bounce. */
+  bolt: { accel: 19_500, bounce: 0.28 },
+  /** The arm carrying the token over and down onto its stop in about 175 ms, a rebound of 0.1 of its swing. */
+  arm: { accel: 62, bounce: 0.33 },
+} as const;
+
+/**
+ * Round 4: the share of the 150 ms dissolve in which the outgoing picture leaves; the end
+ * pose comes in over the rest. The two never show at once, so no mid-frame mixes a pale door
+ * with a fired one into beige.
+ */
+export const DISSOLVE_DIP = 0.4;
 
 /** Hints repeat at most this often, then stop for good. */
 export const HINTS = {
