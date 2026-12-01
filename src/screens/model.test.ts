@@ -44,11 +44,15 @@ describe('the 26 screen states of section 5, in English', () => {
     expect(comparable(describeScreen(STATES[id], 'en', RULESET))).toEqual(comparable(MODELS[id]));
   });
 
-  it('S08 stands the stopped door at half size over the still, with the rows of the entry', () => {
+  it('S08 stands the stopped door at half size on the flat Ink stage, with the rows of the entry', () => {
     const model = as(describeScreen(STATES.S08, 'en', RULESET), 'source');
     const sample = as(MODELS.S08, 'source');
-    expect(model.door).toEqual(sample.door);
-    expect(model.backdrop).toEqual(sample.backdrop);
+    // Round 2 lead decision (defect 6): the view never shows the camera still, which framed the
+    // half-size door. The contract sample still writes the still and a camera backing; only
+    // those two fields differ from it until the contract owner updates the sample.
+    expect(model.door).toEqual({ ...sample.door, backing: 'ink' });
+    expect(model.backdrop).toEqual({ kind: 'ink', glow: 'flat' });
+    expect(sample.backdrop.kind).toBe('camera');
     expect(model.top).toEqual(sample.top);
     expect(model.topic).toBe('entry');
     expect(model.focus).toBe('top');

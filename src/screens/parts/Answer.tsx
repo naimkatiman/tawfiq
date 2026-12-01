@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { answerBox } from '../targets';
+import { ASKED, answerBox } from '../targets';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -14,6 +14,7 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 
 const RING: Style = { '--mark': QUESTION.ring.diameter, '--stroke': QUESTION.ring.stroke };
 const DISC: Style = { '--mark': QUESTION.disc.diameter };
+const LEADING: Style = { '--leading': ASKED.leading };
 
 interface SocketProps {
   readonly answer: Answer;
@@ -55,17 +56,23 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
     setGiven({ questionId: model.questionId, answer });
     send({ type: 'answer', questionId: model.questionId, answer });
   };
+  const rows = model.subject === null ? ASKED.alone : ASKED.withSubject;
   return (
     <>
       {model.subject === null ? null : (
-        <p className="tq-at tq-body is-mist tq-centre tq-one" style={at(QUESTION.subject)}>
+        <p className="tq-at tq-body is-mist tq-centre tq-one" style={at(ASKED.subject)}>
           {model.subject}
         </p>
       )}
-      <h1 ref={heading} className={cx('tq-at tq-question tq-centre', model.question.item === null && 'tq-balance')} style={at(QUESTION.question)}>
+      {/* With no subject above it, a one-line question stands on its second row, so the draft line keeps its distance. */}
+      <h1
+        ref={heading}
+        className={cx('tq-at tq-question tq-centre', model.question.item === null && 'tq-balance', model.subject === null && 'is-foot')}
+        style={{ ...at(rows.question), ...LEADING }}
+      >
         <FilledLine value={model.question} />
       </h1>
-      <DraftLine text={model.draft} style={at(QUESTION.draft)} />
+      <DraftLine text={model.draft} style={at(rows.draft)} snug />
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       {model.speak === null ? null : (
         // Speaks the question and both labels through a voice on the phone, inside this tap (L24).

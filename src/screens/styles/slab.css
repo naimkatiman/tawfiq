@@ -57,9 +57,14 @@
   border-top: 1px solid var(--line);
 }
 
-/* The sound toggle hangs on the gutter by its glyph, not by its 44 px target. */
+/* The sound toggle is a control, not a loose glyph: a 44 px round seat with the 1 px Line edge, on the gutter. */
 .tq-slab-foot > .tq-icon:first-child {
-  margin-left: calc(-10 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.tq-slab-foot > .tq-icon[aria-pressed='true'] {
+  background: var(--ink);
 }
 
 .tq-foot-pill {

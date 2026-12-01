@@ -64,7 +64,7 @@ function describePhase(phase: Phase, frame: Frame): ScreenModel {
     case 'handover':
       return handoverModel(phase, frame);
     case 'source':
-      // The view sits over the screen it was opened from, whose door and backdrop it keeps.
+      // The view sits over the screen it was opened from, whose door it keeps (on the Ink stage).
       return sourceModel(phase, frame, describePhase(phase.under, frame));
     default:
       return assertNever(phase);

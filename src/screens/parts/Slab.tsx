@@ -99,9 +99,10 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     <section className="tq-slab" style={SLAB}>
       <div className="tq-slab-pane" ref={scroller}>
         {model.status.length === 0 ? null : (
+          // Set like the draft line of every other screen: Small, never dimmed. The text the answer rests on is the headline here.
           <div className="tq-block tq-status">
             {model.status.map((sentence, i) => (
-              <p key={sentence} className={i === 0 ? 'tq-body is-strong' : 'tq-small is-mist'}>
+              <p key={sentence} className={i === 0 ? 'tq-small' : 'tq-small is-mist'}>
                 {sentence}
               </p>
             ))}

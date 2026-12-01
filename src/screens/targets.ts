@@ -14,6 +14,7 @@ import {
   FRAME,
   HOME,
   LIMITS,
+  LINE_WIDTH,
   PRAYER_START,
   PRAYER_WATCH,
   QUESTION,
@@ -22,6 +23,7 @@ import {
   VERDICT,
   ZONES,
   boxOfDisc,
+  height,
   type Box,
   type Span,
 } from '../contract/stage';
@@ -62,12 +64,53 @@ export const SENSE = {
   note: { top: DOCK_LINE.top + 1, bottom: DOCK_LINE.top + 1 + TYPE.small.line },
 } as const;
 
+const DOCK_LINE_MID = (DOCK_LINE.top + DOCK_LINE.bottom) / 2;
+
 /** The dock row's two slots. */
 export const DOCK = {
   right: VERDICT.done,
   left: { left: FRAME.gutter, top: VERDICT.done.top, bottom: VERDICT.done.bottom },
   /** The furthest right a chip may reach before the pill of the given box. */
   chipRoom: (pill: Box): number => pill.left - GAP - FRAME.gutter,
+  /**
+   * A citation too long for the room beside the pill keeps its Small size and takes the whole
+   * row. The pill rises, at the same x and size, onto the dock line's row, centred on it, and
+   * the dock line stops short of it: `lineRoom` is the width the line keeps.
+   */
+  wideRoom: LINE_WIDTH,
+  raised: (pill: Box): Box => ({ ...pill, top: DOCK_LINE_MID - height(pill) / 2, bottom: DOCK_LINE_MID + height(pill) / 2 }),
+  lineRoom: (pill: Box): number => pill.left - GAP - FRAME.gutter,
+} as const;
+
+/**
+ * Frame Q's line zone as drawn. The contract rows (subject 96 to 116, question 118 to 174,
+ * draft 174 to 192) fill the 96 px zone edge to edge, so the draft line sat on the question
+ * with less air than the question has between its own lines and read as a third line of it.
+ * Inside the same zone three things buy the air: the draft line gets a box only as tall as its
+ * 13 px words and sits on the zone's foot; the question moves up by the 2 px it had under the
+ * subject; and its two lines are set 26 apart instead of 28, the leading a 22 px two-line
+ * heading wants anyway. The space between the question and the draft line is then about one
+ * and a half times the space between the question's own lines. Without a subject the question
+ * starts where a key phrase starts, the draft line follows at the same distance, and the arch
+ * gets the room the subject would have taken.
+ */
+const DRAFT_SNUG = TYPE.small.size;
+const QUESTION_LEADING = TYPE.question.size + 4;
+const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
+/** Box to box: the question's foot to the draft line's top, the same with and without a subject. */
+const DRAFT_AIR = ZONES.line.bottom - DRAFT_SNUG - (QUESTION.subject.bottom + QUESTION_ROWS);
+
+export const ASKED = {
+  leading: QUESTION_LEADING,
+  subject: QUESTION.subject,
+  withSubject: {
+    question: { top: QUESTION.subject.bottom, bottom: QUESTION.subject.bottom + QUESTION_ROWS },
+    draft: { top: ZONES.line.bottom - DRAFT_SNUG, bottom: ZONES.line.bottom },
+  },
+  alone: {
+    question: { top: ZONES.line.top, bottom: ZONES.line.top + QUESTION_ROWS },
+    draft: { top: ZONES.line.top + QUESTION_ROWS + DRAFT_AIR, bottom: ZONES.line.top + QUESTION_ROWS + DRAFT_AIR + DRAFT_SNUG },
+  },
 } as const;
 
 /** A socket and the label under it are one control: its box runs from the socket's top to the label's foot. */

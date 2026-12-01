@@ -72,6 +72,18 @@ describe('rows that are never dropped', () => {
   });
 });
 
+describe('the stage behind the half-size door', () => {
+  it('is never the camera: a scanned verdict opens its view on the Ink stage, and the door knows it', () => {
+    const stop: Phase = { at: 'verdict', doubt: STOP_DOUBT, decision: STOP_VERDICT, form: 'first', firstMaxim: false, dimmed: false };
+    const host = describeScreen(stateAt(stop, true), 'en', RULESET);
+    expect(host.backdrop.kind).toBe('camera');
+    const model = view('food.listed-prohibited', 'en', RULESET, stop);
+    expect(model.backdrop).toEqual({ kind: 'ink', glow: 'flat' });
+    expect(model.door.backing).toBe('ink');
+    expect(model.door.stance).toEqual(host.door.stance);
+  });
+});
+
 describe('the governing text', () => {
   it('is the passage the first source is cited for, in its own script', () => {
     expect(view('prayer.doubt-after-salam', 'ms').governing?.script).toBe('ar');

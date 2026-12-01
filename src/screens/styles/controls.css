@@ -293,7 +293,8 @@
   position: absolute;
   left: calc(var(--gutter) * var(--u));
   bottom: calc((var(--fh) - var(--b)) * var(--u));
-  width: calc(var(--column) * var(--u));
+  /* Short of the way out when that has risen beside it (`DOCK.raised`). */
+  width: calc(var(--dock-w, var(--column)) * var(--u));
   max-height: calc(2 * var(--body-line) * var(--u));
   overflow: hidden;
   text-wrap: balance;

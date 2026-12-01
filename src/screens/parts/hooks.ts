@@ -83,21 +83,24 @@ export function useFitFilled<T extends HTMLElement>(text: string): RefObject<T |
 }
 
 /**
- * A chip may shrink this far before its source name gives way to an ellipsis. "Mukhtasar Tuhfat
- * al-Muhtaj · draft" needs about 0.89 of the Small size to sit between the gutter and the Done
- * pill at 390 px, and L12 asks for the citation whole.
+ * A chip may shrink this far before its source name gives way to an ellipsis. It is the last
+ * resort: a dock first gives a long chip the whole row (see `cramped`), where every citation of
+ * the ruleset fits at the Small size, and L12 asks for the citation whole.
  */
 const SMALLEST_CHIP_FIT = 0.86;
 /** One pixel under the exact ratio, so the rounding of `scrollWidth` cannot leave a cut. */
 const CHIP_FIT_MARGIN_PX = 1;
 
 /**
- * Keeps the citation chip whole: its words are set smaller before the source name is cut. Only
- * the words scale; the padding and the chevron keep their size, so the ratio is taken over the
- * name and the status alone.
+ * Keeps the citation chip whole. Measured at the Small size: when the name would be cut and
+ * `cramped` is given, the chip says so and its dock makes room. Otherwise its words are set
+ * smaller before the source name is cut. Only the words scale; the padding and the chevron keep
+ * their size, so the ratio is taken over the name and the status alone.
  */
-export function useFitChip<T extends HTMLElement>(text: string): RefObject<T | null> {
+export function useFitChip<T extends HTMLElement>(text: string, room: number, cramped?: () => void): RefObject<T | null> {
   const ref = useRef<T | null>(null);
+  const tell = useRef(cramped);
+  tell.current = cramped;
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return undefined;
@@ -109,17 +112,20 @@ export function useFitChip<T extends HTMLElement>(text: string): RefObject<T | n
       const status = element.querySelector<HTMLElement>('.tq-chip-status');
       if (name === null) return;
       const cut = name.scrollWidth - name.clientWidth;
-      const words = name.scrollWidth + (status?.scrollWidth ?? 0);
-      if (words > 0 && cut > FIT_SLACK_PX) {
-        element.style.setProperty(FIT_PROPERTY, String(Math.max(SMALLEST_CHIP_FIT, (words - cut - CHIP_FIT_MARGIN_PX) / words)));
+      if (cut <= FIT_SLACK_PX) return;
+      if (tell.current !== undefined) {
+        tell.current();
+        return;
       }
+      const words = name.scrollWidth + (status?.scrollWidth ?? 0);
+      if (words > 0) element.style.setProperty(FIT_PROPERTY, String(Math.max(SMALLEST_CHIP_FIT, (words - cut - CHIP_FIT_MARGIN_PX) / words)));
     };
     fit();
     void document.fonts?.ready.then(fit).catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [text]);
+  }, [text, room]);
   return ref;
 }
 

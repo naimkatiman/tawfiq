@@ -2,6 +2,7 @@
  * The pressable pieces more than one layout uses: the pill, the citation chip, and the dock
  * of a verdict, a sealed repeat and a handover, which is the same three things each time.
  */
+import { useState } from 'react';
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
 import { DOCK_LINE, VERDICT, type Box } from '../../contract/stage';
 import { at, reach, type Style } from '../place';
@@ -45,14 +46,16 @@ interface ChipProps {
   readonly room: number;
   /** Laid out by its container (the foot of a slab) and not at the dock's own coordinates. */
   readonly flow?: boolean;
+  /** Called when the words at the Small size do not fit `room`, so the dock can give the chip the row. */
+  readonly cramped?: () => void;
 }
 
-export function Chip({ chip, send, room, flow = false }: ChipProps) {
+export function Chip({ chip, send, room, flow = false, cramped }: ChipProps) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
   const style: Style = { ...at(VERDICT.chip), ...reach(VERDICT.chip.hitHeight, VERDICT.chip), '--l': VERDICT.chip.left, '--max': room };
-  const ref = useFitChip<HTMLButtonElement>(chip.text);
+  const ref = useFitChip<HTMLButtonElement>(chip.text, room, cramped);
   return (
     <button ref={ref} type="button" className={cx('tq-chip tq-small', !flow && 'tq-at')} style={style} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
       <span className="tq-chip-name">{name}</span>
@@ -72,25 +75,36 @@ interface DockProps {
   readonly send: Send;
 }
 
-/** One line, then one row: the chip in the left slot and the way out in the right. */
+/**
+ * One line, then one row: the chip in the left slot and the way out in the right. A chip too
+ * long for its slot at the Small size takes the whole row, and the way out rises beside the
+ * dock line (`DOCK.raised`), so the citation is never set smaller to fit.
+ */
 export function Dock({ line, chip, pill, send }: DockProps) {
+  // Which chip needed the row. A new chip is measured afresh.
+  const [wideFor, setWideFor] = useState<string | null>(null);
+  const wide = chip !== null && wideFor === chip.text;
+  const lineStyle: Style = wide ? { ...DOCK_LINE_FOOT, '--dock-w': DOCK.lineRoom(pill.box) } : DOCK_LINE_FOOT;
   return (
     <>
       {line === null ? null : (
-        <p className="tq-dockline tq-body is-mist tq-dimmable" style={DOCK_LINE_FOOT}>
+        <p className="tq-dockline tq-body is-mist tq-dimmable" style={lineStyle}>
           {line.text}
         </p>
       )}
-      {chip === null ? null : <Chip chip={chip} send={send} room={DOCK.chipRoom(pill.box)} />}
-      <Pill label={pill.label} style={at(pill.box)} onPress={() => send({ type: 'leave' })} />
+      {chip === null ? null : (
+        <Chip chip={chip} send={send} room={wide ? DOCK.wideRoom : DOCK.chipRoom(pill.box)} cramped={wide ? undefined : () => setWideFor(chip.text)} />
+      )}
+      <Pill label={pill.label} style={at(wide ? DOCK.raised(pill.box) : pill.box)} onPress={() => send({ type: 'leave' })} />
     </>
   );
 }
 
-export function DraftLine({ text, style }: { readonly text: string | null; readonly style: Style }) {
+/** `snug`: a box only as tall as the words, its line set to that height (frame Q). */
+export function DraftLine({ text, style, snug = false }: { readonly text: string | null; readonly style: Style; readonly snug?: boolean }) {
   if (text === null) return null;
   return (
-    <p className="tq-at tq-small is-mist tq-centre" style={style}>
+    <p className={cx('tq-at tq-small is-mist tq-centre', snug && 'is-snug')} style={style}>
       {text}
     </p>
   );

@@ -18,7 +18,8 @@
 
 .tq-question {
   font-size: calc(var(--question-size) * var(--u) * var(--fit, 1));
-  line-height: calc(var(--question-line) * var(--u));
+  /* Frame Q sets its own, tighter leading (`ASKED.leading`). */
+  line-height: calc(var(--leading, var(--question-line)) * var(--u));
   font-weight: var(--question-weight);
 }
 
@@ -44,6 +45,18 @@
   font-size: calc(var(--small-size) * var(--u));
   line-height: calc(var(--small-line) * var(--u));
   font-weight: var(--small-weight);
+}
+
+/* A Small line in a box only as tall as its words: the line is the box (frame Q's draft line). */
+.tq-small.is-snug {
+  line-height: calc(var(--h) * var(--u));
+}
+
+/* A question with no subject above it stands on its last row. */
+.tq-question.is-foot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 /* Naskh only for quoted Arabic, and only in the source view. */

@@ -17,6 +17,7 @@
  */
 import {
   ITEM_SLOT,
+  type Backdrop,
   type DoorSetting,
   type Doubt,
   type Entry,
@@ -34,7 +35,7 @@ import { withinBudget } from '../i18n/budget';
 import { appText, howLabel } from '../i18n/strings';
 import { isBlocked, maximLine } from '../ruleset/decide';
 import { arrive, setting, stanceOf } from './doors';
-import { shared, tokenOf, type Frame } from './frame';
+import { INK, shared, tokenOf, type Frame } from './frame';
 import { draftedByAgent, findAny, isDraftEntry, isUnreviewed, textIn } from './lines';
 import { OTHER_SCHOOL, word } from './words';
 
@@ -152,10 +153,23 @@ const settingOf = (model: ScreenModel): DoorSetting => {
   return rest;
 };
 
+/**
+ * The view never shows the camera. Seen from back and up, the still would frame the half-size
+ * door like a picture behind it, so the door stands on the Ink stage: flat for a stop, as its
+ * verdict had it, the falloff for anything else. An Ink host keeps its own stage.
+ */
+function stageOf(host: ScreenModel): Backdrop {
+  if (host.backdrop.kind !== 'camera') return host.backdrop;
+  return host.door.stance.pose === 'stop' ? { kind: 'ink', glow: 'flat' } : INK;
+}
+
+/** The host's door as the view shows it: seen from the source view, on the Ink stage. */
+const viewOf = (host: ScreenModel): DoorSetting => ({ ...settingOf(host), view: 'source', backing: 'ink' });
+
 function blank(frame: Frame, topic: Source['topic'], focus: Source['focus'], door: Source['door'], host: ScreenModel, scope: readonly Entry[]): Source {
   const { state, lang } = frame;
   return {
-    ...shared(lang, door, { backdrop: host.backdrop }),
+    ...shared(lang, door, { backdrop: stageOf(host) }),
     layout: 'source',
     screen: 'S08',
     topic,
@@ -179,7 +193,7 @@ function entryView(phase: PhaseOf<'source'>, entry: Entry, focus: Source['focus'
   const shown = hostOf(phase.under, host);
   const own = shown !== null && shown.id === entry.id;
   const doubt = own ? shown.doubt : null;
-  const before = { ...settingOf(host), view: 'source' } as const;
+  const before = viewOf(host);
   const token = tokenOf(isDraftEntry(entry, lang));
   // Over its own verdict only the camera travels. From the ruleset list it is a still preview: the pose, no color.
   const door = own
@@ -213,7 +227,7 @@ function rulesetRows({ state, lang, ruleset }: Frame): readonly RulesetRow[] {
     .map((entry) => ({ id: entry.id, label: textIn(entry.key, lang, `${entry.id}.key`) }));
 }
 
-/** `host` is the model of the screen the view was opened from: its door and its backdrop stay. */
+/** `host` is the model of the screen the view was opened from: its door stays, and its stage unless that was the camera. */
 export function sourceModel(phase: PhaseOf<'source'>, frame: Frame, host: ScreenModel): Source {
   const { state, lang, ruleset } = frame;
   const { topic } = phase;
@@ -225,7 +239,7 @@ export function sourceModel(phase: PhaseOf<'source'>, frame: Frame, host: Screen
   }
   const everything = [...ruleset.entries, ...ruleset.notices];
   const token = tokenOf(everything.some((entry) => isDraftEntry(entry, lang)));
-  const door = arrive({ ...settingOf(host), view: 'source', token }, settingOf(host));
+  const door = arrive({ ...viewOf(host), token }, settingOf(host));
   const label = appText('source.ruleset', lang);
   if (topic.kind === 'ruleset') {
     return { ...blank(frame, 'ruleset', 'top', door, host, everything), ruleset: { label, entries: rulesetRows(frame) } };

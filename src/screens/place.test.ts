@@ -3,7 +3,9 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
+import { DOCK_LINE, FRAME, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
+import { ASKED, DOCK } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -130,5 +132,37 @@ describe('the doorway window of the scrim', () => {
     expect(path.startsWith('polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ')).toBe(true);
     expect(path).toContain('calc(var(--ox) + 116 * var(--u)) calc(var(--oy) + 572 * var(--u))');
     expect(path).toContain('calc(var(--ox) + 274 * var(--u)) calc(var(--oy) + 572 * var(--u))');
+  });
+});
+
+const air = (rows: { readonly question: { readonly bottom: number }; readonly draft: { readonly top: number } }): number => rows.draft.top - rows.question.bottom;
+
+describe('frame Q as drawn', () => {
+  it('keeps the subject, the question and the draft line inside the 96 to 192 line zone', () => {
+    for (const rows of [ASKED.withSubject, ASKED.alone]) {
+      expect(rows.question.top).toBeGreaterThanOrEqual(ZONES.line.top);
+      expect(rows.draft.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
+    }
+    expect(ASKED.subject.bottom).toBeLessThanOrEqual(ASKED.withSubject.question.top);
+  });
+
+  it('sets the draft line apart from the question by more than the question leads its own lines', () => {
+    // Box to box, plus the half-leading the question's 22 px words leave under their last line.
+    const gap = air(ASKED.withSubject) + (ASKED.leading - TYPE.question.size) / 2;
+    const between = ASKED.leading - TYPE.question.size;
+    expect(gap).toBeGreaterThan(between * 2);
+    expect(air(ASKED.alone)).toBe(air(ASKED.withSubject));
+    expect(ASKED.withSubject.draft.bottom - ASKED.withSubject.draft.top).toBeGreaterThanOrEqual(TYPE.small.size);
+  });
+});
+
+describe('the dock when a citation needs the row', () => {
+  it('raises the way out beside the dock line at its own size, clear of the chip below it', () => {
+    const raised = DOCK.raised(VERDICT.done);
+    expect([raised.left, raised.right, raised.bottom - raised.top]).toEqual([VERDICT.done.left, VERDICT.done.right, VERDICT.done.bottom - VERDICT.done.top]);
+    expect((raised.top + raised.bottom) / 2).toBe((DOCK_LINE.top + DOCK_LINE.bottom) / 2);
+    expect(raised.bottom).toBeLessThan(VERDICT.chip.top);
+    expect(DOCK.wideRoom).toBe(342);
+    expect(FRAME.gutter + DOCK.lineRoom(VERDICT.done)).toBeLessThan(raised.left);
   });
 });
