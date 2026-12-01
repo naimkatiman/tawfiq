@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -26,6 +26,8 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
+import { setGroundRise } from './geometry.stage';
+import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { SUN, TIERS, type Tier } from './look';
 import { MOVES } from './motion';
@@ -273,13 +275,20 @@ function riseShare(view: View): number {
 }
 
 /**
+ * Round 6: how far a view holds the thrown shadow to a trace: from the dial view above the
+ * door, and from the source view far back (S08), where the shadow the door throws across the
+ * floor lies beside a small plinth as a grey shape and reads as smoke.
+ */
+const groundingShare = (view: View): number => Math.max(riseShare(view), sourceShare(view));
+
+/**
  * Round 5: the strength of the Sun's mapped shadow for a view. From the dial view, high above
  * the door, the shadow the door throws back across the floor lay beside the plinth as a grey
  * shape with no object above it, and read as smoke (S14, S14b). There the contact shadow
  * grounds the plinth and the thrown shadow is held to a trace. A uniform: it compiles nothing.
  */
 export function shadowIntensityOf(view: View): number {
-  return SUN.shadow.intensity * (1 - (1 - GROUND.rise.shadow) * riseShare(view));
+  return SUN.shadow.intensity * (1 - (1 - GROUND.rise.shadow) * groundingShare(view));
 }
 
 /**
@@ -313,6 +322,13 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.ground.visible = pose.ground && !options.cameraBehind;
   const reach = groundReach(pose.camera);
   rig.ground.scale.set(reach, 1, reach);
+  const rise = riseShare(pose.camera);
+  // Only a camera on its way to or from the dial view rewrites the floor's falloff.
+  if (rig.ground.userData.rise !== rise) {
+    setGroundRise(rig.ground.geometry, rise);
+    rig.ground.userData.rise = rise;
+  }
+  rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
   rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;

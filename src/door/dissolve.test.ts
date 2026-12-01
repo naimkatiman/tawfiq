@@ -57,6 +57,21 @@ describe('the sealed repeat dissolve', () => {
     }
   });
 
+  it('starts the end door at the lightness the outgoing door reached, so no frame jumps (round 6)', () => {
+    // L* of a luminance, and the two doors at the swap: Bisque under the rest light, the stop glaze under the sealed rig.
+    const lightness = (y: number): number => 116 * Math.cbrt(y) - 16;
+    const sealedShare = (environmentOf(ENV_INTENSITY.sealed) / environmentOf(ENV_INTENSITY.rest) + SUN.sealedIntensity / SUN.intensity) / 2;
+    const outgoing = lightness(0.716 * doorDipAt(DISSOLVE.swap - 1e-9, true));
+    const incoming = lightness(0.222 * sealedShare * doorDipAt(DISSOLVE.swap, true));
+    expect(Math.abs(outgoing - incoming)).toBeLessThan(4);
+    // They meet low, where the change of shape and hue is quiet (r05 met at about L* 29 and read as a cut), and well above Ink.
+    expect(outgoing).toBeLessThan(25);
+    expect(outgoing).toBeGreaterThan(15);
+    // Each half runs evenly in lightness: the middle of each half is the middle of its lightness.
+    const half = (lightness(0.716) + lightness(0.716 * DISSOLVE.outFloor)) / 2;
+    expect(Math.abs(lightness(0.716 * doorDipAt(DISSOLVE.swap / 2, true)) - half)).toBeLessThan(2);
+  });
+
   it('draws the end pose as it is once the dissolve has run', () => {
     const end = at(400);
     expect(dissolveFrame(end, looking).pose).toBe(end);

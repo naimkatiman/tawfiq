@@ -7,7 +7,7 @@
 import { type BufferGeometry, type Mesh, PerspectiveCamera, Vector3 } from 'three';
 import type { Vec3 } from '../contract';
 import { CANVAS, height, width, type Box, type Point } from '../contract/stage';
-import { CAMERA, type View } from './dims';
+import { CAMERA, VIEWS, type View } from './dims';
 
 export interface Viewport {
   readonly width: number;
@@ -30,6 +30,20 @@ export function fitFov(viewport: Viewport): number {
   const reference = REFERENCE_VIEWPORT.width / REFERENCE_VIEWPORT.height;
   if (!Number.isFinite(aspect) || aspect <= 0 || aspect >= reference) return CAMERA.fovDeg;
   return 2 * Math.atan((HALF_FOV_TAN * reference) / aspect) * RAD_TO_DEG;
+}
+
+const radiusOf = (view: View): number =>
+  Math.hypot(view.position[0] - view.lookAt[0], view.position[1] - view.lookAt[1], view.position[2] - view.lookAt[2]);
+
+/**
+ * How far a view has travelled back from the standard view toward the source view, 0 to 1,
+ * eased: by its distance from what it looks at, the one thing that tells the source view apart
+ * (the dial view stands at nearly the standard distance).
+ */
+export function sourceShare(view: View): number {
+  const standard = radiusOf(VIEWS.standard);
+  const t = Math.min(1, Math.max(0, (radiusOf(view) - standard) / (radiusOf(VIEWS.source) - standard)));
+  return t * t * (3 - 2 * t);
 }
 
 /** Moves a camera to a view and makes its matrices current. */

@@ -147,10 +147,12 @@ export const DOOR = {
   ],
   ground: { top: 640, bottom: 700 },
   /**
-   * Derived: the spec prints top 211, the apex at yaw 0. Turned 85 degrees the far haunch of the
-   * arch stands higher, at 203.4 by the same projection, and the box has to hold every yaw.
+   * Round 6, with the dial camera of `src/door/dims.ts` (elevation 36 degrees, from the spec's
+   * 50): the door and plinth fill the stage from the apex at 201 to the plinth corner, at 622
+   * at yaw 0 and 682 turned 85 degrees. The spec printed x 55 to 329, y 211 to 629 for the
+   * old camera. The box holds every yaw.
    */
-  dial: { left: 55, right: 329, top: 203, bottom: 629 },
+  dial: { left: 51, right: 343, top: 200, bottom: 682 },
 } as const;
 
 /** Stage backdrop when no camera image is behind the door (section 3.3). */

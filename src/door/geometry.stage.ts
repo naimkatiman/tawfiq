@@ -236,10 +236,25 @@ const smoothFall = (from: number, to: number, value: number): number => {
  * viewer. Round 4: past the plinth's sides the fall toward the viewer comes sooner, so its
  * edge curves round the plinth instead of running across the screen as a straight seam.
  */
-export function groundAlphaAt(x: number, z: number): number {
+export function groundAlphaAt(x: number, z: number, rise = 0): number {
   const distance = Math.hypot(x, z - GROUND.centreZ);
-  const beside = Math.max(0, Math.abs(x) - GROUND.frontCurve.from);
-  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(GROUND.frontFrom, GROUND.frontTo, z + GROUND.frontCurve.bend * beside * beside);
+  const r = Math.min(1, Math.max(0, rise));
+  const mix = (standard: number, dial: number): number => standard + (dial - standard) * r;
+  const curveFrom = mix(GROUND.frontCurve.from, GROUND.dial.curveFrom);
+  const beside = Math.max(0, Math.abs(x) - curveFrom);
+  const bend = mix(GROUND.frontCurve.bend, GROUND.dial.bend);
+  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(mix(GROUND.frontFrom, GROUND.dial.frontFrom), mix(GROUND.frontTo, GROUND.dial.frontTo), z + bend * beside * beside);
+}
+
+/**
+ * Round 6: lays the floor's falloff for a camera that has risen `rise` of the way to the dial
+ * view (assembly.ts). Only the alpha of each vertex changes: no buffer is replaced.
+ */
+export function setGroundRise(geometry: BufferGeometry, rise: number): void {
+  const position = geometry.getAttribute('position');
+  const color = geometry.getAttribute('color');
+  for (let i = 0; i < position.count; i += 1) color.setW(i, groundAlphaAt(position.getX(i), position.getZ(i), rise));
+  color.needsUpdate = true;
 }
 
 /** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */

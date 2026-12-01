@@ -356,14 +356,34 @@ export const GROUND = {
    * past the plinth on every side before it falls away, and still fades out inside the canvas.
    * `shadow` is the share of the Sun's mapped shadow left in the dial view (assembly.ts).
    */
-  rise: { from: 13, to: 50, squash: 0.85, shadow: 0.3 },
+  rise: { from: 13, to: 36, squash: 0.85, shadow: 0.3 },
+  /**
+   * Round 6: the fall toward the viewer as seen from the dial view, in the floor's own units
+   * (before the squash). From above, the straight fall of the standard view showed as a soft
+   * horizontal light edge a little below the plinth (S14, S14b). Here it bends from the centre
+   * line, so its edge is an arc round the plinth, and it is gone where the contact shadow ends:
+   * the pool closes under the shadow instead of across the screen.
+   */
+  dial: { frontFrom: 0.3, frontTo: 1.05, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;
 
 /** The contact shadow under the plinth. */
-export const BLOB = { width: 3.7, depth: 2.3, y: 0.004, z: 0.06, opacity: 0.55, textureSize: 64 } as const;
+export const BLOB = {
+  width: 3.7,
+  depth: 2.3,
+  y: 0.004,
+  z: 0.06,
+  opacity: 0.55,
+  /**
+   * Round 6: from the dial view the thrown shadow is held to a trace (GROUND.rise.shadow), so
+   * the contact shadow alone grounds the plinth and is drawn stronger there (S14b).
+   */
+  dialOpacity: 0.85,
+  textureSize: 64,
+} as const;
 
 /** Grain tiles once per this many world units. */
 export const GRAIN_TILE = 0.8;
@@ -387,7 +407,15 @@ export const CAMERA = { fovDeg: 30, near: 1, far: 120 } as const;
  */
 export const VIEWS = {
   standard: { position: [0, 3.55, 8.2], lookAt: [0, 1.75, 0] },
-  dial: { position: [0, 8.4, 6.04], lookAt: [0, 1.2, 0] },
+  /**
+   * Round 6: elevation 36 degrees at distance 8.6, looking at local 1.6, from the spec's 50
+   * degrees at 9.4. From 50 degrees the door was seen nearly from above: the leaves at 30
+   * degrees read as an open V, the roundels as a squashed strip, and the object as a different
+   * one from the rest of the set (S14b). From 36 the door keeps the face it has everywhere
+   * else and the plinth top still reads as the dial (59% of a yaw in the screen plane, from
+   * 77%). Nearer, the object fills the canvas: at yaw 0 it reaches y 622, from 567.
+   */
+  dial: { position: [0, 6.66, 6.96], lookAt: [0, 1.6, 0] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

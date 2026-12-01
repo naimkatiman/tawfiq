@@ -120,8 +120,12 @@ export const MOVES = {
    * table's 2, which is under 2 px on the leaf edge and read as no anticipation.
    */
   pullBackDeg: 7,
-  /** Stop opens them this far before the slam. Round 4: 8, up from 4, for the same reason. */
-  openDeg: 8,
+  /**
+   * Stop opens them this far before the slam. Round 4: 8, up from 4, for the same reason.
+   * Round 6: 12. From the held 24 degrees, 8 more read as no anticipation in the strip (S05):
+   * the frame at the top of the opening and the one after the slam looked alike.
+   */
+  openDeg: 12,
   /** The bolts kick back this far off the slam of the leaves, then drop. */
   boltBraceDeg: -7,
   /**
@@ -143,8 +147,11 @@ export const MOVES = {
 export const FALLS = {
   /** The leaves slamming shut on a stop: about 75 ms for the last 32 degrees, a 3 degree rebound. */
   slam: { accel: 11_500, bounce: 0.3 },
-  /** The bolts dropping 97 degrees in about 100 ms, a 7 degree seat bounce. */
-  bolt: { accel: 19_500, bounce: 0.28 },
+  /**
+   * The bolts dropping 97 degrees in about 100 ms. Round 6: a 12 degree seat bounce, from 7,
+   * which read as bars that stop dead (S05). A rebound off the pins, not an overshoot past them.
+   */
+  bolt: { accel: 19_500, bounce: 0.35 },
   /** The arm carrying the token over and down onto its stop in about 175 ms, a rebound of 0.1 of its swing. */
   arm: { accel: 62, bounce: 0.33 },
 } as const;
@@ -156,8 +163,15 @@ export const FALLS = {
  * comes up from `inFloor` of its own value. The two doors never show at once, so no frame
  * mixes a pale door with a fired one, and neither door goes near black. The outgoing door is
  * the paler one, so it falls further: at the swap the two stand at about the same value.
+ *
+ * Round 6: the end door came up from 0.75, and the pale door went down to 0.08: the two met
+ * at about L* 30, a value at which the change of shape and the arrival of the hue still read as
+ * a hard cut (S07). Both now meet lower, at about L* 23 (Bisque at 0.055 of the rest light, the
+ * sealed glaze at 0.4 of its own dimmed rig; L* from the luminances of section 3.1), well clear
+ * of the Ink stage, so the end door rises out of the same dark value the outgoing door reached.
+ * Each half runs evenly in lightness, not in light, so no frame lingers near the floor.
  */
-export const DISSOLVE = { swap: 0.5, outFloor: 0.08, inFloor: 0.75 } as const;
+export const DISSOLVE = { swap: 0.5, outFloor: 0.055, inFloor: 0.4 } as const;
 
 /** Hints repeat at most this often, then stop for good. */
 export const HINTS = {

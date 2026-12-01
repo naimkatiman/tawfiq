@@ -12,7 +12,8 @@ import type { DoorPose } from './door';
 
 /** Section 4.3: the standard view and the dial view of S14. */
 const STANDARD_VIEW = { position: [0, 3.55, 8.2], lookAt: [0, 1.75, 0] } as const;
-const DIAL_VIEW = { position: [0, 8.4, 6.04], lookAt: [0, 1.2, 0] } as const;
+/** Round 6: the dial camera of `src/door/dims.ts`, at 36 degrees of elevation (the spec's was 50). */
+const DIAL_VIEW = { position: [0, 6.66, 6.96], lookAt: [0, 1.6, 0] } as const;
 
 const toRad = (deg: number): number => (deg * Math.PI) / 180;
 

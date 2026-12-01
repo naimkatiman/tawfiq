@@ -275,6 +275,22 @@ describe('G16: the dial view', () => {
     }
   });
 
+  it('closes the floor in an arc round the plinth, gone by the foot of the canvas (round 6)', () => {
+    const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
+    const position = rig.ground.geometry.getAttribute('position');
+    const color = rig.ground.geometry.getAttribute('color');
+    rig.ground.updateWorldMatrix(true, false);
+    const point = new Vector3();
+    for (let i = 0; i < position.count; i += 1) {
+      point.set(position.getX(i), position.getY(i), position.getZ(i)).applyMatrix4(rig.ground.matrixWorld);
+      // Every vertex that lands at or below the foot of the canvas is clear.
+      if (projectPoint(camera, [point.x, point.y, point.z], VIEWPORT).y >= VIEWPORT.height - 1) expect(color.getW(i)).toBe(0);
+    }
+    // The fall toward the viewer bends: beside the plinth it is further on than on the centre line, so its edge is no straight line.
+    expect(groundAlphaAt(2, 0.6, 1)).toBeLessThan(groundAlphaAt(0, 0.6, 1));
+    expect(groundAlphaAt(0, 0.6, 1)).toBeLessThan(1);
+  });
+
   it('stays inside the canvas at every yaw', () => {
     for (let deltaDeg = -180; deltaDeg <= 180; deltaDeg += 5) {
       const box = dialBox(deltaDeg);

@@ -99,9 +99,14 @@ export const FIRE = {
    * own; and an edge of 0.14, down from the table's 0.25. Where the front first reaches a
    * narrow part, the end of a jamb beside a bolt, a 0.25 edge read as a soft glowing blob; a
    * tighter edge reads as glaze changing, and holds the mixed tones of the edge on fewer pixels.
+   *
+   * Round 6: ragged 0.04, from 0.12, on the door; 0.02 on the token, whose edge is 0.14, from
+   * 0.1. At 0.12 the grain broke the front into islands of white left behind it, read as a
+   * blotchy mask wipe on stop and proceed (S05, S13); on the token the 0.1 edge read as a hard
+   * colour line (S06). The front is now one clean line with a soft edge.
    */
-  door: { edge: 0.14, band: 0.06, ragged: 0.12 },
-  token: { edge: 0.1, band: 0.04, ragged: 0.025 },
+  door: { edge: 0.14, band: 0.06, ragged: 0.04 },
+  token: { edge: 0.14, band: 0.04, ragged: 0.02 },
   bandRoughness: 0.15,
 } as const;
 

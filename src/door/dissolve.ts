@@ -15,6 +15,7 @@
  * levels now light the door alone, and the stage keeps the rest light it had a moment before.
  */
 import type { DoorPose } from '../contract';
+import { sourceShare } from './layout';
 import { ENV_INTENSITY, SUN, environmentOf } from './look';
 import { DISSOLVE } from './motion';
 
@@ -37,15 +38,31 @@ export interface DissolveFrame {
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+/**
+ * Round 6: from one share of the door's value to another, evenly in lightness. Lightness goes
+ * about as the cube root of luminance, so the dip runs at an even pace to the eye.
+ */
+const lightnessLerp = (from: number, to: number, t: number): number => lerp(Math.cbrt(from), Math.cbrt(to), t) ** 3;
 const clamp01 = (value: number): number => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1);
+
+/**
+ * Round 6: the room level of a pose as its camera sees it. In the source view (S08) the door is
+ * evidence one level down, at half size over the slab, and the dark stage of a stop left it a
+ * dim thumbnail on an unlit plinth. There the room comes up to at least its rest level, so the
+ * small door keeps the light the full-size door has. The verdict views are as they were.
+ */
+function liftedEnv(pose: DoorPose): number {
+  if (pose.env >= ENV_INTENSITY.rest) return pose.env;
+  return lerp(pose.env, ENV_INTENSITY.rest, sourceShare(pose.camera));
+}
 
 /** The stage at the pose's own level, or at rest light under a sealed door. */
 export function stageLightOf(pose: DoorPose): Light {
-  return pose.sealed ? { env: environmentOf(ENV_INTENSITY.rest), sun: SUN.intensity } : { env: environmentOf(pose.env), sun: pose.sun };
+  return pose.sealed ? { env: environmentOf(ENV_INTENSITY.rest), sun: SUN.intensity } : { env: environmentOf(liftedEnv(pose)), sun: pose.sun };
 }
 
 /** The door at the pose's own level: on a sealed door, the dimmed rig of the state table. */
-export const doorLightOf = (pose: DoorPose): Light => ({ env: environmentOf(pose.env), sun: pose.sun });
+export const doorLightOf = (pose: DoorPose): Light => ({ env: environmentOf(pose.sealed ? pose.env : liftedEnv(pose)), sun: pose.sun });
 
 export const lightingOf = (pose: DoorPose): Lighting => ({ stage: stageLightOf(pose), door: doorLightOf(pose) });
 
@@ -55,9 +72,9 @@ export const lightingOf = (pose: DoorPose): Lighting => ({ stage: stageLightOf(p
  */
 export function doorDipAt(dissolve: number, hasFrom: boolean): number {
   const d = clamp01(dissolve);
-  if (!hasFrom) return lerp(DISSOLVE.inFloor, 1, d);
-  if (d < DISSOLVE.swap) return lerp(1, DISSOLVE.outFloor, d / DISSOLVE.swap);
-  return lerp(DISSOLVE.inFloor, 1, (d - DISSOLVE.swap) / (1 - DISSOLVE.swap));
+  if (!hasFrom) return lightnessLerp(DISSOLVE.inFloor, 1, d);
+  if (d < DISSOLVE.swap) return lightnessLerp(1, DISSOLVE.outFloor, d / DISSOLVE.swap);
+  return lightnessLerp(DISSOLVE.inFloor, 1, (d - DISSOLVE.swap) / (1 - DISSOLVE.swap));
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });
