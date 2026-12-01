@@ -73,7 +73,7 @@ export function isShotSlug(value: unknown): value is ShotSlug {
 
 /** Only the guard store would make a key. Any well-formed one will do for a still. */
 const FOOD_KEY = 'food:5f2a9c1e04b7d3a8';
-const GTIN14 = '00012345678905';
+const GTIN14 = '09557318042167';
 /** The time the sealed screen shows (spec S07: "4:41 pm"). */
 const SEALED_AT = { hour: 16, minute: 41 } as const;
 

@@ -1,40 +1,43 @@
 /**
- * The bars and the printed digits on the stand-in's pack: a UPC-A of the fixtures' product, so a
- * real decoder pointed at the stand-in reads the same digits the shot states carry.
+ * The bars and the printed digits on the stand-in's pack: an EAN-13 of the fixtures' product, so
+ * a real decoder pointed at the stand-in reads the same digits the shot states carry.
  */
 
-/** The 12 digits of the fixtures' GTIN-14 `00012345678905`, the last one its check digit. */
-export const STANDIN_DIGITS = '012345678905';
+/**
+ * The 13 digits of the fixtures' GTIN-14 `09557318042167`, the last one its check digit. 955 is
+ * the GS1 Malaysia prefix, so the pack reads as one bought in a Malaysian shop.
+ */
+export const STANDIN_DIGITS = '9557318042167';
 
-/** UPC-A module sets of the GS1 General Specifications: A (left) and C (right). */
+/** EAN-13 module sets of the GS1 General Specifications: L and G (left half) and R (right half). */
 const SET_L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+const SET_G = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
 const SET_R = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
+/** Which set each left-half digit takes, by the first digit, which is coded only in this choice. */
+const PARITY = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
 const GUARD = '101';
 const CENTRE = '01010';
 
-/** Modules in a UPC-A, guards included. */
-export const UPC_MODULES = 95;
-/** Light modules a reader wants clear on each side. */
-export const UPC_QUIET = 9;
+/** Modules in an EAN-13, guards included. */
+export const EAN_MODULES = 95;
 
 /** Marks every bar of a run of modules as one that runs down past the digits. */
 const long = (bits: string): string => bits.replace(/1/g, '2');
 
 /**
  * One entry per module: 0 light, 1 a bar that stops above the digits, 2 a bar that runs down
- * past them (the guards and the bars of the first and last digit, as printed on a pack).
+ * past them (the three guards, as printed on an EAN-13).
  */
-function upcModules(code: string): Uint8Array {
+function eanModules(code: string): Uint8Array {
   const digit = (index: number): number => Number(code.charAt(index));
-  const left = [...code.slice(0, 6)].map((_, index) => SET_L[digit(index)] ?? '');
-  const right = [...code.slice(6)].map((_, index) => SET_R[digit(index + 6)] ?? '');
-  const first = long(left[0] ?? '');
-  const last = long(right[5] ?? '');
-  const row = long(GUARD) + first + left.slice(1).join('') + long(CENTRE) + right.slice(0, 5).join('') + last + long(GUARD);
+  const parity = PARITY[digit(0)] ?? '';
+  const left = [...code.slice(1, 7)].map((_, index) => (parity.charAt(index) === 'G' ? SET_G : SET_L)[digit(index + 1)] ?? '');
+  const right = [...code.slice(7)].map((_, index) => SET_R[digit(index + 7)] ?? '');
+  const row = long(GUARD) + left.join('') + long(CENTRE) + right.join('') + long(GUARD);
   return Uint8Array.from(row, (bit) => Number(bit));
 }
 
-export const STANDIN_MODULES: Uint8Array = upcModules(STANDIN_DIGITS);
+export const STANDIN_MODULES: Uint8Array = eanModules(STANDIN_DIGITS);
 
 /** 5 x 7 digit glyphs, a row of five cells per string, as on the digits under a barcode. */
 const GLYPHS: readonly (readonly string[])[] = [

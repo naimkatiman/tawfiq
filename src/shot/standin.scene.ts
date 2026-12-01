@@ -15,7 +15,7 @@
  * cool pale grey board with a slate band and grey print, so it carries no certification mark of
  * any kind, none of the three ruling hues, and no warm cast for a scrim to turn olive or beige.
  */
-import { STANDIN_DIGITS, STANDIN_MODULES, UPC_MODULES, glyphInk } from './standin.barcode';
+import { EAN_MODULES, STANDIN_DIGITS, STANDIN_MODULES, glyphInk } from './standin.barcode';
 
 export type Linear = readonly [r: number, g: number, b: number];
 type Point = readonly [x: number, y: number];
@@ -135,7 +135,7 @@ const PRINT = 0.5;
 const BARS = { left: 108, right: 256, top: 316, bottom: 405, longBottom: 419 } as const;
 const LABEL: Box = { left: 93, right: 271, top: 301, bottom: 436 };
 const DIGITS = { top: 409, bottom: 419, width: 7.4 } as const;
-const MODULE = (BARS.right - BARS.left) / UPC_MODULES;
+const MODULE = (BARS.right - BARS.left) / EAN_MODULES;
 
 function insideRounded(x: number, y: number, box: Box, radius: number): boolean {
   if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
@@ -144,20 +144,19 @@ function insideRounded(x: number, y: number, box: Box, radius: number): boolean 
   return dx * dx + dy * dy <= radius * radius;
 }
 
-/** Whether a digit under the bars is inked at panel (x, y): 0 left of the bars, 12345, 67890, then 5. */
+/** Whether a digit under the bars is inked at panel (x, y): the first digit left of the bars, then six under each half. */
 function digitInk(x: number, y: number): boolean {
   if (y < DIGITS.top || y > DIGITS.bottom) return false;
   const gy = (y - DIGITS.top) / (DIGITS.bottom - DIGITS.top);
   const glyph = (index: number, centre: number): boolean => glyphInk(Number(STANDIN_DIGITS.charAt(index)), (x - centre) / DIGITS.width + 0.5, gy);
   if (x < BARS.left) return glyph(0, BARS.left - 4.5 * MODULE);
-  if (x > BARS.right) return glyph(11, BARS.right + 4.5 * MODULE);
-  // Five digits under each half, centred on the five data digits they name.
+  // Six digits under each half, centred on the six data digits they name.
   const k = (x - BARS.left) / MODULE;
   const half = k < 47.5 ? 0 : 1;
-  const start = half === 0 ? 3 + 7 : 50;
+  const start = half === 0 ? 3 : 50;
   const slot = Math.floor((k - start) / 7);
-  if (slot < 0 || slot > 4) return false;
-  return glyph(1 + half * 5 + slot, BARS.left + (start + slot * 7 + 3.5) * MODULE);
+  if (slot < 0 || slot > 5) return false;
+  return glyph(1 + half * 6 + slot, BARS.left + (start + slot * 7 + 3.5) * MODULE);
 }
 
 interface Row {

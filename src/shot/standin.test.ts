@@ -285,6 +285,11 @@ describe('the barcode on the pack', () => {
     expect(fixtureGtin14()).toMatch(/^[0-9]{14}$/);
   });
 
+  it('is an EAN-13 under the GS1 Malaysia prefix, not a run of counting digits', () => {
+    expect(STANDIN_DIGITS).toMatch(/^955[0-9]{10}$/);
+    expect(STANDIN_DIGITS).not.toMatch(/12345|67890/);
+  });
+
   it('reads through a real decoder as the fixtures product, over the whole frame', async () => {
     const read = await detector.detect(asSource(image));
     expect(reduceGate(GATE_START, read, 0).event).toEqual({ type: 'barcodeRead', gtin14: fixtureGtin14() });
