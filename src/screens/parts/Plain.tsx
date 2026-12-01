@@ -28,9 +28,9 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           </button>
         ))}
       </nav>
-      {/* A quiet way to the sources: words and the chevron every source line carries, with no capsule that reads as a badge. */}
+      {/* A quiet way to the sources: words and the chevron every source line carries, with no capsule that reads as a badge. Set in Body, Porcelain, so the one way to the sources is read and not missed. */}
       <div className="tq-at tq-row-centre" style={at(HOME_PILL)}>
-        <button type="button" className="tq-quiet tq-small is-mist tq-tall-hit" style={reach(HOME.pillHitHeight, HOME_PILL)} onClick={() => send({ type: 'openSource', focus: 'top' })}>
+        <button type="button" className="tq-quiet tq-body tq-tall-hit" style={reach(HOME.pillHitHeight, HOME_PILL)} onClick={() => send({ type: 'openSource', focus: 'top' })}>
           {model.sources}
           <ChevronGlyph />
         </button>

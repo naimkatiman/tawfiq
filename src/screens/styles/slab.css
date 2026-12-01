@@ -45,7 +45,35 @@
   display: none;
 }
 
-/* The foot sits on the footer rows of the frame, y 744 to 800, whatever the pane holds. */
+/*
+ * The pane says it scrolls. While rows wait below the fold its last 40 px fade into the Slate,
+ * so the row it cuts reads as going on and never as a line sliced at a border. Once rows have
+ * gone up past its top, the top edge fades the same way. The mask is Slate showing through,
+ * so no other colour appears.
+ */
+.tq-slab-pane[data-more] {
+  --fade-end: linear-gradient(to bottom, #000 calc(100% - 40 * var(--u)), rgb(0 0 0 / 0.35) calc(100% - 14 * var(--u)), transparent);
+  -webkit-mask-image: var(--fade-end);
+  mask-image: var(--fade-end);
+}
+
+.tq-slab-pane[data-under] {
+  --fade-top: linear-gradient(to bottom, transparent, #000 calc(24 * var(--u)));
+  -webkit-mask-image: var(--fade-top);
+  mask-image: var(--fade-top);
+}
+
+.tq-slab-pane[data-under][data-more] {
+  --fade-both: linear-gradient(to bottom, transparent, #000 calc(24 * var(--u)), #000 calc(100% - 40 * var(--u)), rgb(0 0 0 / 0.35) calc(100% - 14 * var(--u)), transparent);
+  -webkit-mask-image: var(--fade-both);
+  mask-image: var(--fade-both);
+}
+
+/*
+ * The foot sits on the footer rows of the frame, y 744 to 800, whatever the pane holds. No
+ * rule above it: the fade of the pane is its edge, so the foot is the bottom bar of the slab
+ * and not a control left under a divider.
+ */
 .tq-slab-foot {
   display: flex;
   flex: none;
@@ -54,7 +82,6 @@
   height: calc(var(--foot-h) * var(--u));
   margin-bottom: calc((var(--fh) - var(--foot-t) - var(--foot-h)) * var(--u));
   padding: 0 calc(var(--gutter) * var(--u));
-  border-top: 1px solid var(--line);
 }
 
 /* The sound toggle is a control, not a loose glyph: a 44 px round seat with the 1 px Line edge, on the gutter. */
@@ -98,9 +125,6 @@
   margin-top: calc(8 * var(--u));
 }
 
-.tq-seen + .tq-seen {
-  margin-top: calc(8 * var(--u));
-}
 
 /* ---- Rows ---- */
 
@@ -135,6 +159,11 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+}
+
+/* The reference of a citation line, in the strong weight of its Body line. */
+.tq-row-main > .tq-body > .is-strong {
+  font-weight: var(--body-strong);
 }
 
 .tq-row-how {

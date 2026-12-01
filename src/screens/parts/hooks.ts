@@ -129,6 +129,41 @@ export function useFitChip<T extends HTMLElement>(text: string, room: number, cr
   return ref;
 }
 
+/** Less than this left to scroll is the end: `scrollTop` is fractional on a phone. */
+const SCROLL_SLACK_PX = 2;
+
+/**
+ * Marks a scrolling pane with what lies past its edges: `data-more` while rows wait below the
+ * fold, `data-under` once rows have gone up past its top. The stylesheet fades that edge, so a
+ * row the pane cuts is seen to go on and is never a line sliced off at a border. It measures
+ * after layout, when the fonts arrive, when a row changes height and on every scroll.
+ */
+export function useScrollEdges<T extends HTMLElement>(content: string): RefObject<T | null> {
+  const ref = useRef<T | null>(null);
+  useLayoutEffect(() => {
+    const pane = ref.current;
+    if (pane === null) return undefined;
+    let live = true;
+    const mark = (): void => {
+      if (!live) return;
+      pane.toggleAttribute('data-more', pane.scrollHeight - pane.clientHeight - pane.scrollTop > SCROLL_SLACK_PX);
+      pane.toggleAttribute('data-under', pane.scrollTop > SCROLL_SLACK_PX);
+    };
+    mark();
+    void document.fonts?.ready.then(mark).catch(() => undefined);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark);
+    observer?.observe(pane);
+    for (const row of pane.children) observer?.observe(row);
+    pane.addEventListener('scroll', mark, { passive: true });
+    return () => {
+      live = false;
+      observer?.disconnect();
+      pane.removeEventListener('scroll', mark);
+    };
+  }, [content]);
+  return ref;
+}
+
 /**
  * A word that comes and goes inside one screen: the privacy note, a hint. When it is taken
  * away it is kept for the 80 ms of the motion table, marked as leaving.

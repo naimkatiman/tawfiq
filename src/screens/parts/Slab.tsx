@@ -9,6 +9,7 @@ import { vars } from '../place';
 import { DOCK } from '../targets';
 import { Chip, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
+import { useScrollEdges } from './hooks';
 import { FilledLine, cx } from './text';
 
 const SLAB = vars({
@@ -29,13 +30,27 @@ function Outside({ href, className, children }: { readonly href: string; readonl
   );
 }
 
+/**
+ * A source row is one citation line. A long label that only repeats the short one with more
+ * after it ("Quran 2:173 (The Clear Quran as displayed)") is set as that line, the reference
+ * in the strong weight and the rest after it in Mist, so the reference is not read twice.
+ */
 function Evidence({ row }: { readonly row: EvidenceRow }) {
-  const facts = [row.label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null);
+  const { label, short } = row;
+  const folds = label !== null && label !== short && label.startsWith(short);
+  // The reference keeps the punctuation that closes it ("IOCDF,"), so no word is split across the two weights.
+  const cut = folds ? label.indexOf(' ', short.length) : -1;
+  const reference = folds && cut !== -1 ? label.slice(0, cut) : folds ? label : short;
+  const rest = folds && cut !== -1 ? label.slice(cut) : null;
+  const facts = [folds ? null : label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null);
   return (
     <li>
       <Outside href={row.url} className="tq-row tq-row-link">
         <span className="tq-row-main">
-          <span className="tq-body is-strong">{row.short}</span>
+          <span className="tq-body">
+            <span className="is-strong">{reference}</span>
+            {rest === null ? null : <span className="is-mist">{rest}</span>}
+          </span>
           {facts.length === 0 ? null : (
             <span className="tq-row-facts tq-small is-mist">
               {facts.map((fact) => (
@@ -72,21 +87,34 @@ function Routes({ routes, anchor }: { readonly routes: readonly RouteRow[]; read
   );
 }
 
-/** What the app saw: plain rows under the source rows, in the same ruled list, so the slab is one text and one list. */
+/**
+ * What the app saw: one plain row under the source rows, in the same ruled list, so the slab
+ * is one text and one list. The record's credit and what it lists are read as one note.
+ */
 function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
-  return sentences.map((sentence) => (
-    <li key={sentence.text}>
-      <p className="tq-row tq-row-plain tq-body is-mist tq-seen">
+  if (sentences.length === 0) return null;
+  return (
+    <li>
+      <p className="tq-row tq-row-plain tq-body tq-seen">
         <span>
-          <FilledLine value={sentence} />
+          {sentences.map((sentence, i) => (
+            <span key={sentence.text}>
+              {i === 0 ? null : ' '}
+              <FilledLine value={sentence} />
+            </span>
+          ))}
         </span>
       </p>
     </li>
-  ));
+  );
 }
 
+/** What the pane holds, as one key: a change of rows measures its edges again. */
+const contentOf = (model: ModelOf<'source'>): string =>
+  JSON.stringify([model.topic, model.about, model.governing, model.status, model.evidence, model.seen, model.limits, model.school, model.routes, model.ruleset]);
+
 export function Source({ model, send }: { readonly model: ModelOf<'source'>; readonly send: Send }) {
-  const scroller = useRef<HTMLDivElement | null>(null);
+  const scroller = useScrollEdges<HTMLDivElement>(contentOf(model));
   const routes = useRef<HTMLUListElement | null>(null);
   const { governing } = model;
   // Opened from an ask verdict, the view starts at the rows that lead to a person (S06).
@@ -173,9 +201,10 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
 const FOOT_ROOM = DOCK.chipRoom(VERDICT.done);
 
 export function Handover({ model, send }: { readonly model: ModelOf<'handover'>; readonly send: Send }) {
+  const pane = useScrollEdges<HTMLDivElement>(JSON.stringify([model.title, model.body, model.draft, model.routes]));
   return (
     <section className="tq-slab" style={SLAB} data-notice="">
-      <div className="tq-slab-pane">
+      <div className="tq-slab-pane" ref={pane}>
         <h1 className="tq-question tq-balance">{model.title}</h1>
         <p className="tq-block tq-body is-mist">{model.body}</p>
         {model.draft === null ? null : <p className="tq-block tq-small is-mist">{model.draft}</p>}
