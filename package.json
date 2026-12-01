@@ -7,27 +7,40 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "pnpm typecheck && vitest run src/ruleset/approval.test.ts && node scripts/headers.mjs && node scripts/copy-assets.mjs && vite build && echo build ok",
+    "build:draft": "pnpm typecheck && vitest run --mode draft src/ruleset/approval.test.ts && node scripts/headers.mjs && node scripts/copy-assets.mjs && vite build --mode draft && echo build ok",
+    "build:review": "pnpm typecheck && vitest run --mode review src/ruleset/approval.test.ts && node scripts/headers.mjs && node scripts/copy-assets.mjs && vite build --mode review && echo build ok",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "typecheck": "tsc --noEmit && node -e \"const f=require('node:fs');if(f.existsSync('worker/tsconfig.json'))require('node:child_process').execSync('tsc --noEmit -p worker/tsconfig.json',{stdio:'inherit'})\" && echo typecheck ok",
+    "test": "vitest run --mode review",
+    "coverage": "vitest run --mode review --coverage",
+    "lint": "oxlint src worker scripts && echo lint ok",
+    "size": "node scripts/size.mjs",
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "10.7.9",
+    "@fontsource-variable/noto-naskh-arabic": "5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@mediapipe/tasks-vision": "1.2.3",
     "@react-three/fiber": "9.8.2",
+    "barcode-detector": "3.2.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxlint": "1.96.0",
     "playwright-core": "1.65.1",
     "typescript": "7.0.2",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
   }
 }
