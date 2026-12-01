@@ -1,0 +1,275 @@
+/**
+ * Every pixel target of spec sections 4.3 and 5, in CSS px on the 390 x 844 reference frame.
+ *
+ * One module holds them so the scrim window, the labels and the 3D door cannot drift apart
+ * when the camera is tuned (G16): `src/door/layout.test.ts` projects the geometry onto these
+ * numbers and the DOM styles read the same numbers.
+ *
+ * The 3D targets are the spec's own pinhole projections and stay ESTIMATES until stills
+ * confirm them. Three kinds of value are not in the spec and are marked "derived": a y that
+ * follows from a stated size and a stated row, the sealed title box, and the doorway spring
+ * line. Change a number here only together with the spec.
+ */
+
+export interface Span {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export interface Box extends Span {
+  readonly left: number;
+  readonly right: number;
+}
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Disc extends Point {
+  readonly diameter: number;
+}
+
+export const width = (box: Box): number => box.right - box.left;
+export const height = (span: Span): number => span.bottom - span.top;
+
+function centred(x: number, y: number, w: number, h: number): Box {
+  return { left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 };
+}
+
+export const boxOfDisc = (disc: Disc): Box => centred(disc.x, disc.y, disc.diameter, disc.diameter);
+
+/** Shared frame (section 5). The insets are the assumed ones: code uses `env(safe-area-inset-*)`. */
+export const FRAME = { width: 390, height: 844, gutter: 24, safeTop: 47, safeBottom: 34 } as const;
+
+export const CENTRE_X = FRAME.width / 2;
+export const LINE_WIDTH = FRAME.width - 2 * FRAME.gutter;
+
+export const ZONES = {
+  topBar: { top: 47, bottom: 91 },
+  line: { top: 96, bottom: 192 },
+  stage: { top: 180, bottom: 704 },
+  dock: { top: 712, bottom: 810 },
+} as const satisfies Readonly<Record<string, Span>>;
+
+/** The one WebGL canvas: the stage zone at full width, 390 x 524 (section 4.3). */
+export const CANVAS: Box = { left: 0, right: FRAME.width, top: ZONES.stage.top, bottom: ZONES.stage.bottom };
+
+/** Screen coordinates to canvas coordinates. Every 3D target below is given on the screen. */
+export const toCanvas = (box: Box): Box => ({
+  left: box.left - CANVAS.left,
+  right: box.right - CANVAS.left,
+  top: box.top - CANVAS.top,
+  bottom: box.bottom - CANVAS.top,
+});
+
+/** Smallest sizes the gates accept (section 5 hit areas, G16). */
+export const LIMITS = {
+  minTouch: 44,
+  minPlinthBand: 16,
+  /** Shade on the right leaf beside the jamb in S03, on every tier. */
+  minJambShade: 10,
+  /** How far a projected edge may sit from its target before G16 fails. */
+  tolerance: 6,
+} as const;
+
+/** Section 3.2. `weight` is the lighter and `strong` the heavier end where the spec gives a range. */
+export const TYPE = {
+  key: { size: 34, line: 38, weight: 800, strong: 800 },
+  sealed: { size: 30, line: 36, weight: 800, strong: 800 },
+  question: { size: 22, line: 28, weight: 700, strong: 700 },
+  line: { size: 20, line: 26, weight: 600, strong: 600 },
+  lead: { size: 17, line: 22, weight: 500, strong: 600 },
+  body: { size: 15, line: 20, weight: 500, strong: 600 },
+  small: { size: 13, line: 18, weight: 600, strong: 600 },
+  arabic: { size: 26, line: 44, weight: 600, strong: 600 },
+} as const;
+export type TypeStyle = keyof typeof TYPE;
+
+/** A run of text: its vertical extent, its style and how many lines it may take. */
+export interface TextBox extends Span {
+  readonly style: TypeStyle;
+  readonly lines: number;
+}
+
+const text = (top: number, bottom: number, style: TypeStyle, lines = 1): TextBox => ({ top, bottom, style, lines });
+
+/** Ink panel behind the top bar and the line zone. The stops keep it from reading as a letterbox bar. */
+export const TOP_PANEL = {
+  opacity: 0.8,
+  solidTo: 192,
+  stops: [
+    { y: 208, opacity: 0.62 },
+    { y: 228, opacity: 0.35 },
+    { y: 252, opacity: 0.12 },
+    { y: 272, opacity: 0 },
+  ],
+} as const;
+
+export const DOCK_PANEL = { opacity: 0.92, fadeFrom: 660, solidFrom: 704 } as const;
+
+export const TOP_BAR = {
+  wordmarkX: FRAME.gutter,
+  wordmarkSize: 20,
+  wordmarkWeight: 700,
+  close: { left: 12, right: 56, top: ZONES.topBar.top, bottom: ZONES.topBar.bottom },
+  /** Solid dot while a camera or sensor is live, hollow ring when off. */
+  privacy: { x: CENTRE_X, y: 69, diameter: 8 },
+  langHitHeight: 44,
+} as const;
+
+/**
+ * The door through the standard view (section 5, stage row). `doorway` is at the leaf plane.
+ * `dial` is the box the door and plinth stay inside through the dial view at any yaw.
+ */
+export const DOOR = {
+  frame: { left: 68, right: 322, top: 200, bottom: 580 },
+  doorway: { left: 116, right: 274, top: 288, bottom: 572 },
+  /** Derived: the y where the doorway's jambs end and its arch begins, by the same projection. */
+  doorwaySpring: 400,
+  /** Clear opening with the leaves at 88 degrees, of the 158 px doorway. */
+  lookingOpening: 144,
+  /** Gap at the centre with the leaves at 24 degrees. */
+  heldGap: 14,
+  /** Width each fired leaf keeps inside the doorway at 85 degrees. */
+  proceedBlade: 13,
+  tokenSeat: { x: CENTRE_X, y: 241, diameter: 62 },
+  /** Held out on its arm. The spec gives this one as "about". */
+  tokenOffered: { x: CENTRE_X, y: 311, diameter: 62 },
+  boltsDown: { left: 98, right: 292, top: 441, bottom: 464 },
+  plinthTop: { top: 580, bottom: 598 },
+  plinthFront: { left: 37, right: 353, top: 598, bottom: 662 },
+  /** Food, prayer, qibla, left to right. */
+  roundels: [
+    { x: 92, y: 630, diameter: 54 },
+    { x: 195, y: 630, diameter: 54 },
+    { x: 298, y: 630, diameter: 54 },
+  ],
+  ground: { top: 640, bottom: 700 },
+  /**
+   * Derived: the spec prints top 211, the apex at yaw 0. Turned 85 degrees the far haunch of the
+   * arch stands higher, at 203.4 by the same projection, and the box has to hold every yaw.
+   */
+  dial: { left: 55, right: 329, top: 203, bottom: 629 },
+} as const;
+
+/** Stage backdrop when no camera image is behind the door (section 3.3). */
+export const BACKDROP = {
+  centre: { x: CENTRE_X, y: 420 },
+  radius: 300,
+  /** The radius on a fired proceed. On stop the falloff is removed. */
+  proceedRadius: 420,
+  grainTile: 64,
+  grainOpacity: 0.04,
+} as const;
+
+/**
+ * Ink over the camera image (section 4.3): `outside` the doorway and `inside` its window, as
+ * opacity, and the blur of the still outside the doorway. The ask pose leaves the scrim as
+ * it was, so it has no row of its own.
+ */
+export const SCRIM = {
+  looking: { outside: 0.45, inside: 0, blurPx: 0 },
+  held: { outside: 0.62, inside: 0, blurPx: 0 },
+  proceed: { outside: 0.5, inside: 0, blurPx: 14 },
+  stop: { outside: 0.8, inside: 0.8, blurPx: 0 },
+  /** S10: the front camera sits under one even scrim, with no window. */
+  framing: { outside: 0.6, inside: 0.6, blurPx: 0 },
+} as const;
+export type ScrimName = keyof typeof SCRIM;
+
+export const DOCK_LINE = text(ZONES.dock.top, 732, 'body');
+export const DOCK_ROW: Span = { top: DOCK_LINE.bottom, bottom: ZONES.dock.bottom };
+
+const DOCK_ROW_MID = (DOCK_ROW.top + DOCK_ROW.bottom) / 2;
+const PILL_HEIGHT = 44;
+const CHIP_HEIGHT = 36;
+
+/** Derived y: a pill of the stated size, ending on the right gutter, centred in the dock row. */
+function dockPill(pillWidth: number): Box {
+  return centred(FRAME.width - FRAME.gutter - pillWidth / 2, DOCK_ROW_MID, pillWidth, PILL_HEIGHT);
+}
+
+/** Frame V. */
+export const VERDICT = {
+  key: text(96, 134, 'key'),
+  rest: text(138, 164, 'line'),
+  draft: text(170, 188, 'small'),
+  /** Derived y: centred in the dock row. Its width follows its text. */
+  chip: { left: FRAME.gutter, top: DOCK_ROW_MID - CHIP_HEIGHT / 2, bottom: DOCK_ROW_MID + CHIP_HEIGHT / 2, hitHeight: 44 },
+  done: dockPill(96),
+} as const;
+
+/** Frame Q. The ring and the disc share one footprint so neither answer draws the eye. */
+export const QUESTION = {
+  subject: text(96, 116, 'body'),
+  question: text(118, 174, 'question', 2),
+  draft: text(174, 192, 'small'),
+  hollowSocket: centred(107, 746, 88, 88),
+  solidSocket: centred(283, 746, 88, 88),
+  ring: { diameter: 72, stroke: 10 },
+  disc: { diameter: 64 },
+  speak: centred(CENTRE_X, 746, 44, 44),
+  labels: text(790, 810, 'body'),
+} as const;
+
+export const HOME = {
+  /** One label under each roundel, centred on that roundel's x. */
+  labels: text(672, 690, 'small'),
+  /** The "Draft · sources" pill, centred on the frame. */
+  pill: { top: 766, bottom: 798 },
+  pillHitHeight: 44,
+} as const;
+
+export const FOOD_LOOK = {
+  link: text(774, 794, 'body'),
+  linkHitHeight: 44,
+  /** The privacy words sit on the dock line, left aligned, for the first seconds. */
+  noteX: FRAME.gutter,
+} as const;
+
+export const SEALED = {
+  /** Derived: one line of the Sealed style, starting where a key phrase starts. */
+  title: text(96, 132, 'sealed'),
+  time: text(142, 164, 'lead'),
+  leave: dockPill(140),
+} as const;
+
+export const DENIED = {
+  title: text(100, 128, 'question'),
+  detail: text(134, 154, 'body'),
+} as const;
+
+export const CONSENT = {
+  button: { left: FRAME.gutter, right: FRAME.gutter + LINE_WIDTH, top: 748, bottom: 800 },
+} as const;
+
+const STACK_SIZE = 56;
+const STACK_MID_Y = 744;
+const stack = (left: number): Box => centred(left + STACK_SIZE / 2, STACK_MID_Y, STACK_SIZE, STACK_SIZE);
+
+/**
+ * S09 (filmed build). The stair stacks are drawn like the prayer roundel's glyph. The spec
+ * gives the stacks an x each and the ring a centre: the x is read as a left edge, the only
+ * reading that keeps the first hit area inside the gutter, and the stacks share the ring's row.
+ */
+export const PRAYER_START = {
+  /** Hit areas for 2, 3 and 4 rak'ahs, left to right. */
+  stacks: [stack(44), stack(112), stack(180)],
+  barHeight: 12,
+  /** From the bottom bar up. A stack of n uses the first n. */
+  barWidths: [48, 36, 24, 12],
+  ring: { x: 316, y: STACK_MID_Y, diameter: 56 },
+} as const;
+
+/** S11, the solid black screen. */
+export const PRAYER_WATCH = { noteY: 760, privacyY: 800, privacyOpacity: 0.3 } as const;
+
+/** S08, and S16 which uses the same layout. */
+export const SOURCE = {
+  door: { top: 184, bottom: 402 },
+  slabTop: 412,
+  slabRadius: 24,
+  rowHeight: 56,
+  footer: { top: 744, bottom: 800 },
+} as const;
