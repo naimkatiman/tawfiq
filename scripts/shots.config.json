@@ -1,8 +1,59 @@
 {
+  "$comment": "Shot list of spec section 5, read by scripts/shots.mjs and scripts/value-check.mjs. t is the door time in ms (poseAt). A settled t is past the longest settle of its pose: ask settles at 850 ms; prayer-framing and qibla-find act their hint up to three times and settle near 5.2 s. Mid-fire frames sit inside the fire front of spec 3.4.",
   "viewport": { "width": 390, "height": 844 },
   "deviceScaleFactor": 3,
   "geolocation": { "latitude": 3.0661, "longitude": 101.602 },
+  "standin": {
+    "$comment": "The procedural camera stand-in of src/shot/standin.ts (STANDIN_MEAN_LUMINANCE), mean relative luminance in linear light.",
+    "meanLuminance": 0.18
+  },
   "shots": [
-    { "id": "S00", "state": "boot", "t": 0 }
-  ]
+    { "id": "S01", "slug": "home", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S02", "slug": "food-look", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S03", "slug": "food-question", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S04", "slug": "food-proceed", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S05", "slug": "food-stop", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S06", "slug": "food-ask", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S07", "slug": "sealed", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S08", "slug": "source", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S09", "slug": "prayer-start", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S10", "slug": "prayer-framing", "t": 6000, "kind": "screen", "compare": false },
+    { "id": "S11", "slug": "prayer-watch", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S12", "slug": "prayer-doubt", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S13", "slug": "prayer-result", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S14", "slug": "qibla-find", "t": 6000, "kind": "screen", "compare": true },
+    { "id": "S15", "slug": "qibla-estimate", "t": 1200, "kind": "screen", "compare": true },
+    { "id": "S16", "slug": "handover", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S17", "slug": "denied", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S18", "slug": "consent", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S19", "slug": "qibla-question", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S20", "slug": "prayer-ask", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S21", "slug": "qibla-best", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S22", "slug": "qibla-ask", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S23", "slug": "prayer-loading", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S24", "slug": "food-lookup", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S25", "slug": "waiting", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S26", "slug": "food-type", "t": 1200, "kind": "screen", "compare": false },
+    { "id": "S06b", "slug": "food-ask-pending", "t": 1200, "kind": "variant", "compare": false },
+    { "id": "S12b", "slug": "prayer-sure", "t": 1200, "kind": "variant", "compare": false },
+    { "id": "S14b", "slug": "qibla-aligned", "t": 1200, "kind": "variant", "compare": true },
+    { "id": "F01", "slug": "food-stop", "t": 300, "kind": "midfire", "compare": false },
+    { "id": "F02", "slug": "prayer-result", "t": 200, "kind": "midfire", "compare": false },
+    { "id": "F03", "slug": "food-ask", "t": 310, "kind": "midfire", "compare": false },
+    { "id": "S05-ms", "slug": "food-stop-ms", "t": 1200, "kind": "malay", "lang": "ms", "compare": false },
+    { "id": "S03-ms", "slug": "food-question-ms", "t": 1200, "kind": "malay", "lang": "ms", "compare": false }
+  ],
+  "layoutPass": {
+    "$comment": "Every screen state (the shots of kind screen) in both languages with the longest record phrase of the fixtures.",
+    "langs": ["en", "ms"],
+    "item": "longest"
+  },
+  "strips": [
+    { "name": "proceed", "slug": "prayer-result", "t": [0, 40, 80, 160, 240, 320, 420, 600] },
+    { "name": "stop", "slug": "food-stop", "t": [0, 40, 60, 140, 220, 320, 420, 510] },
+    { "name": "ask", "slug": "food-ask", "t": [0, 80, 160, 240, 310, 460, 650, 850] },
+    { "name": "look-to-lock", "slug": "food-lookup", "t": [0, 30, 60, 90, 130, 170, 210, 250] },
+    { "name": "sealed", "slug": "sealed", "t": [0, 20, 40, 60, 80, 100, 120, 150] }
+  ],
+  "clip": { "fromMs": 0, "toMs": 1000, "fps": 60 }
 }
