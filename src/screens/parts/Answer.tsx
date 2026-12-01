@@ -79,7 +79,7 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       {model.speak === null ? null : (
         // Speaks the question and both labels through a voice on the phone, inside this tap (L24).
-        <button type="button" className="tq-at tq-icon is-mist" style={at(QUESTION.speak)} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
+        <button type="button" className="tq-at tq-icon tq-seated" style={at(QUESTION.speak)} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
           <EarGlyph />
         </button>
       )}

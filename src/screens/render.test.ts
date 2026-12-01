@@ -12,6 +12,7 @@ import { RULESET } from '../ruleset/ruleset';
 import { SHOT_SLUGS, longestFoodFixture, stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
 import { DIGITS_INPUT_ID, Screen } from './Screen';
+import { Hyphened } from './parts/text';
 import { BOTH, everyState, finished } from './support';
 
 const EM_DASH = String.fromCharCode(0x2014);
@@ -22,7 +23,10 @@ const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', 
 const decode = (html: string): string => html.replace(/&(?:amp|lt|gt|quot|#x27|#39);/g, (entity) => ENTITIES[entity] ?? entity);
 
 /** The text a person can read: the markup without its tags. */
-const readable = (markup: string): string => decode(markup.replace(/<[^>]*>/g, '\uE000'));
+/** A hyphen drawn narrower (`Hyphened`) is still its word's hyphen: its two spans are not word breaks. */
+const joinHyphens = (markup: string): string =>
+  markup.replace(/<span class="tq-hyphen">-<\/span>/g, '-').replace(/<span class="tq-word">([^<]*)<\/span>/g, '$1');
+const readable = (markup: string): string => decode(joinHyphens(markup).replace(/<[^>]*>/g, '\uE000'));
 /** Every `aria-label` and `placeholder`: what is said or shown without being a text node. */
 const named = (markup: string): readonly string[] => [...markup.matchAll(/(?:aria-label|placeholder)="([^"]*)"/g)].map((match) => decode(match[1] ?? ''));
 
@@ -183,5 +187,26 @@ describe('the document', () => {
       const arabic = model.layout === 'source' && model.governing?.script === 'ar';
       expect(markup.includes('class="tq-arabic" lang="ar" dir="rtl"'), label).toBe(arabic);
     }
+  });
+});
+
+describe('a hyphen', () => {
+  const hyphened = (text: string): string => renderToStaticMarkup(createElement(Hyphened, { text }));
+
+  it('is drawn narrower inside a word kept whole, and the text is unchanged', () => {
+    expect(hyphened('Minhaj al-Talibin · draft')).toBe('Minhaj <span class="tq-word">al<span class="tq-hyphen">-</span>Talibin</span> · draft');
+    expect(hyphened('E-number or brand')).toBe('<span class="tq-word">E<span class="tq-hyphen">-</span>number</span> or brand');
+    expect(readable(hyphened('Al-Kafi 2048 · draft'))).toBe('Al-Kafi 2048 · draft');
+  });
+
+  it('leaves text with no hyphen as it was', () => {
+    expect(hyphened('Quran 2:173 · draft')).toBe('Quran 2:173 · draft');
+  });
+
+  it('reaches the chip of every screen that cites a hyphened source', () => {
+    const chips = SHOTS.flatMap(({ markup }) => [...markup.matchAll(/<span class="tq-chip-name">(.*?)<\/span><span class="tq-chip-status">/gs)].map((match) => match[1] ?? ''));
+    const hyphenedChips = chips.filter((inner) => readable(inner).includes('-'));
+    expect(hyphenedChips.length).toBeGreaterThan(0);
+    for (const inner of hyphenedChips) expect(inner).toContain('<span class="tq-hyphen">-</span>');
   });
 });

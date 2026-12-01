@@ -34,6 +34,33 @@ export function FitHeading({ text, className, style }: LineProps) {
   );
 }
 
+/** A word with a hyphen in it: "al-Talibin", "Al-Kafi", "E-number". */
+const HYPHENED_WORD = /(\S*-\S*)/;
+
+/**
+ * Text whose hyphens read as hyphens. The face's hyphen is 0.44 em wide, wider than its space,
+ * so "al-Talibin" read as a dash between two words. Each hyphen is drawn narrower, and a word
+ * that holds one is kept whole on its line, so it never breaks after a bar that looks like a dash.
+ * The characters are unchanged: a screen reader and a copy read the same hyphen.
+ */
+export function Hyphened({ text }: { readonly text: string }) {
+  if (!text.includes('-')) return <>{text}</>;
+  return (
+    <>
+      {text.split(HYPHENED_WORD).map((part, i) =>
+        i % 2 === 0 ? (
+          part
+        ) : (
+          // The parts alternate: text, then a hyphened word. Index keys are stable for one string.
+          <span key={i} className="tq-word">
+            {part.split('-').flatMap((piece, j) => (j === 0 ? [piece] : [<span key={`-${j}`} className="tq-hyphen">-</span>, piece]))}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
 /** A word that is only there for a while. It rises in, and leaves in 80 ms when it is taken away. */
 export function Passing({ text, className, style }: { readonly text: string | null; readonly className: string; readonly style: Style }) {
   const shown = usePassing(text);

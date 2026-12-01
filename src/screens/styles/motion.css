@@ -66,11 +66,11 @@
 }
 
 /* A press: there in one frame, back on the spring. */
-:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet) {
+:is(.tq-pill, .tq-chip, .tq-button, .tq-icon) {
   transition: transform var(--press-ms) var(--press-ease);
 }
 
-:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet):active,
+:is(.tq-pill, .tq-chip, .tq-button, .tq-icon):active,
 .tq-socket:active :is(.tq-ring, .tq-disc),
 .tq-seat:active > * {
   transform: scale(var(--press-scale));
@@ -98,7 +98,7 @@
     animation: tq-fade-out var(--dissolve-ms) linear both;
   }
 
-  :is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet):active,
+  :is(.tq-pill, .tq-chip, .tq-button, .tq-icon):active,
   .tq-socket:active :is(.tq-ring, .tq-disc),
   .tq-seat:active > * {
     transform: none;

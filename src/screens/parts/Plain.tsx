@@ -4,12 +4,14 @@
  * filmed build (S09, S11).
  */
 import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
-import { CONSENT, DENIED, DOOR, HOME, PRAYER_START, QUESTION } from '../../contract/stage';
+import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, PRAYER_START, QUESTION } from '../../contract/stage';
 import { at, centredAt, reach, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
 import { ChevronGlyph } from './glyphs';
 import { FitHeading, FitLine, Passing } from './text';
+
+const SOURCES_ROOM = vars({ '--max': LINE_WIDTH });
 
 export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonly send: Send }) {
   return (
@@ -20,7 +22,7 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           <button
             key={check}
             type="button"
-            className="tq-at tq-label tq-small is-mist"
+            className="tq-at tq-label tq-body is-strong"
             style={centredAt(DOOR.roundels[i]?.x ?? 0, HOME_LABEL.width, HOME_LABEL.hit)}
             onClick={() => send({ type: 'openCheck', check })}
           >
@@ -28,10 +30,10 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           </button>
         ))}
       </nav>
-      {/* A quiet way to the sources: words and the chevron every source line carries, with no capsule that reads as a badge. Set in Body, Porcelain, so the one way to the sources is read and not missed. */}
+      {/* The way to the sources, drawn as the citation chip of every verdict: the same capsule, words and chevron. */}
       <div className="tq-at tq-row-centre" style={at(HOME_PILL)}>
-        <button type="button" className="tq-quiet tq-body tq-tall-hit" style={reach(HOME.pillHitHeight, HOME_PILL)} onClick={() => send({ type: 'openSource', focus: 'top' })}>
-          {model.sources}
+        <button type="button" className="tq-chip tq-small" style={{ ...reach(HOME.pillHitHeight, HOME_PILL), ...SOURCES_ROOM }} onClick={() => send({ type: 'openSource', focus: 'top' })}>
+          <span className="tq-chip-name">{model.sources}</span>
           <ChevronGlyph />
         </button>
       </div>
@@ -44,7 +46,8 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
     <>
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
       <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
-      <Passing text={model.note} className="tq-small is-mist tq-one" style={at(SENSE.note)} />
+      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
+      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(SENSE.note)} />
       {model.link === null ? null : (
         // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px.
         <div className="tq-at tq-row-centre" style={at(SENSE.link)}>

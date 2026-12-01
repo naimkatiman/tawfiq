@@ -9,7 +9,7 @@ import { at, reach, type Style } from '../place';
 import { DOCK } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
-import { cx } from './text';
+import { Hyphened, cx } from './text';
 
 export type Send = (event: AppEvent) => void;
 
@@ -58,7 +58,9 @@ export function Chip({ chip, send, room, flow = false, cramped }: ChipProps) {
   const ref = useFitChip<HTMLButtonElement>(chip.text, room, cramped);
   return (
     <button ref={ref} type="button" className={cx('tq-chip tq-small', !flow && 'tq-at')} style={style} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
-      <span className="tq-chip-name">{name}</span>
+      <span className="tq-chip-name">
+        <Hyphened text={name} />
+      </span>
       <span className="tq-chip-status">{status}</span>
       <ChevronGlyph />
     </button>

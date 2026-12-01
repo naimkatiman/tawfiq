@@ -1,6 +1,6 @@
 /**
- * The three small behaviours the parts share: a line that shrinks to stay on one line, a
- * word that leaves over 80 ms, and the screen that was showing a moment ago.
+ * The small behaviours the parts share: a line that shrinks to stay on one line, a slab that
+ * never cuts a row, a word that leaves over 80 ms, and the screen that was showing a moment ago.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
@@ -132,26 +132,54 @@ export function useFitChip<T extends HTMLElement>(text: string, room: number, cr
 /** Less than this left to scroll is the end: `scrollTop` is fractional on a phone. */
 const SCROLL_SLACK_PX = 2;
 
+/** The rows of a slab. Each block, and each item of a list, is shown whole or not at all. The sound toggle is not a row. */
+const SLAB_ROWS = ':scope > :not(ul, .tq-slab-sound), :scope > ul > li';
+
 /**
- * Marks a scrolling pane with what lies past its edges: `data-more` while rows wait below the
- * fold, `data-under` once rows have gone up past its top. The stylesheet fades that edge, so a
- * row the pane cuts is seen to go on and is never a line sliced off at a border. It measures
- * after layout, when the fonts arrive, when a row changes height and on every scroll.
+ * Keeps a slab pane from cutting a row. When its rows are taller than the pane, the pane is
+ * clipped under the last row that fits whole, with the room of the "more" control left below
+ * that row, and marked `data-over`. The slab is marked `data-more` while rows still wait
+ * below, so the control shows. The cut lands on a row's foot, the rule between two rows when
+ * there is one: never a fade over words and never a line sliced in half.
+ *
+ * The cut is measured from where the pane stands when it lays out (the top, or the rows an ask
+ * verdict opens on). It is not moved while the reader scrolls, so the edge holds still.
  */
-export function useScrollEdges<T extends HTMLElement>(content: string): RefObject<T | null> {
+export function useSlabCut<T extends HTMLElement>(content: string): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   useLayoutEffect(() => {
     const pane = ref.current;
-    if (pane === null) return undefined;
+    const slab = pane?.parentElement ?? null;
+    const more = slab?.querySelector<HTMLElement>(':scope > .tq-slab-more') ?? null;
+    if (pane === null || slab === null || more === null) return undefined;
     let live = true;
     const mark = (): void => {
-      if (!live) return;
-      pane.toggleAttribute('data-more', pane.scrollHeight - pane.clientHeight - pane.scrollTop > SCROLL_SLACK_PX);
-      pane.toggleAttribute('data-under', pane.scrollTop > SCROLL_SLACK_PX);
+      slab.toggleAttribute('data-more', pane.hasAttribute('data-over') && pane.scrollHeight - pane.clientHeight - pane.scrollTop > SCROLL_SLACK_PX);
     };
-    mark();
-    void document.fonts?.ready.then(mark).catch(() => undefined);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark);
+    const cut = (): void => {
+      if (!live) return;
+      const view = pane.clientHeight;
+      const origin = pane.getBoundingClientRect().top;
+      // Row feet, measured from the pane's top edge as it stands.
+      const feet = [...pane.querySelectorAll<HTMLElement>(SLAB_ROWS)].map((row) => row.getBoundingClientRect().bottom - origin);
+      const breath = parseFloat(getComputedStyle(pane).paddingTop) / 2;
+      const over = Math.max(0, ...feet) + pane.scrollTop + breath > view;
+      pane.toggleAttribute('data-over', over);
+      if (over) {
+        const room = view - more.offsetHeight;
+        const whole = feet.filter((foot) => foot <= room);
+        // One pixel more shows the rule the next row starts with, so the cut is a finished line.
+        const foot = whole.length === 0 ? room : Math.min(room, Math.max(...whole) + 1);
+        pane.style.setProperty('--clip', `${view - foot}px`);
+        more.style.top = `${pane.offsetTop + foot}px`;
+      } else {
+        pane.style.removeProperty('--clip');
+      }
+      mark();
+    };
+    cut();
+    void document.fonts?.ready.then(cut).catch(() => undefined);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(cut);
     observer?.observe(pane);
     for (const row of pane.children) observer?.observe(row);
     pane.addEventListener('scroll', mark, { passive: true });
@@ -162,6 +190,17 @@ export function useScrollEdges<T extends HTMLElement>(content: string): RefObjec
     };
   }, [content]);
   return ref;
+}
+
+/** How much of the visible rows one press of "more" moves past, so the last row seen stays in view. */
+const SCROLL_PAGE = 0.75;
+
+/** The "more" control: the rows the cut left out come up. */
+export function scrollOn(pane: HTMLElement | null): void {
+  if (pane === null) return;
+  const clip = parseFloat(pane.style.getPropertyValue('--clip')) || 0;
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  pane.scrollBy({ top: (pane.clientHeight - clip) * SCROLL_PAGE, behavior: still ? 'auto' : 'smooth' });
 }
 
 /**

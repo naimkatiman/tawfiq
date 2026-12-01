@@ -29,6 +29,14 @@
   font-weight: var(--line-weight);
 }
 
+/*
+ * The rest of a verdict, under the 800 key phrase: the same 20 px row in Mist, one weight
+ * lighter than 3.2's 600, so it reads as the second line and not as a second headline.
+ */
+.tq-line.is-mist {
+  font-weight: var(--body-weight);
+}
+
 .tq-lead {
   font-size: calc(var(--lead-size) * var(--u) * var(--fit, 1));
   line-height: calc(var(--lead-line) * var(--u));
@@ -143,6 +151,21 @@
   display: inline;
   overflow: visible;
   white-space: normal;
+}
+
+/*
+ * A hyphen drawn as a hyphen (see `Hyphened`): the face's 0.44 em bar is drawn at 62% of its
+ * width about its centre, and its box gives back 0.07 em on each side, so it takes 0.3 em and
+ * is shorter than the space. It never reads as a dash. Its word stays on one line.
+ */
+.tq-word {
+  white-space: nowrap;
+}
+
+.tq-hyphen {
+  display: inline-block;
+  margin: 0 -0.07em;
+  transform: scaleX(0.62);
 }
 
 .tq-wordmark {

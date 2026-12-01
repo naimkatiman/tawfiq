@@ -2,15 +2,15 @@
  * The Slate slab of the source view (S08) and of the handover notice (S16), which shares its
  * layout: the door stands at half size above, and the slab holds rows, no paragraphs.
  */
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
 import { SEALED, SOURCE, VERDICT } from '../../contract/stage';
 import { vars } from '../place';
 import { DOCK } from '../targets';
 import { Chip, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
-import { useScrollEdges } from './hooks';
-import { FilledLine, cx } from './text';
+import { scrollOn, useSlabCut } from './hooks';
+import { FilledLine, Hyphened, cx } from './text';
 
 const SLAB = vars({
   '--slab-t': SOURCE.slabTop,
@@ -48,13 +48,21 @@ function Evidence({ row }: { readonly row: EvidenceRow }) {
       <Outside href={row.url} className="tq-row tq-row-link">
         <span className="tq-row-main">
           <span className="tq-body">
-            <span className="is-strong">{reference}</span>
-            {rest === null ? null : <span className="is-mist">{rest}</span>}
+            <span className="is-strong">
+              <Hyphened text={reference} />
+            </span>
+            {rest === null ? null : (
+              <span className="is-mist">
+                <Hyphened text={rest} />
+              </span>
+            )}
           </span>
           {facts.length === 0 ? null : (
             <span className="tq-row-facts tq-small is-mist">
               {facts.map((fact) => (
-                <span key={fact}>{fact}</span>
+                <span key={fact}>
+                  <Hyphened text={fact} />
+                </span>
               ))}
             </span>
           )}
@@ -74,10 +82,14 @@ function Routes({ routes, anchor }: { readonly routes: readonly RouteRow[]; read
       {routes.map((route) => (
         <li key={route.label}>
           {route.url === null ? (
-            <p className="tq-row tq-row-plain tq-body">{route.label}</p>
+            <p className="tq-row tq-row-plain tq-body">
+              <Hyphened text={route.label} />
+            </p>
           ) : (
             <Outside href={route.url} className="tq-row tq-row-link tq-body is-strong">
-              <span className="tq-row-main">{route.label}</span>
+              <span className="tq-row-main">
+                <Hyphened text={route.label} />
+              </span>
               <ChevronGlyph />
             </Outside>
           )}
@@ -89,13 +101,14 @@ function Routes({ routes, anchor }: { readonly routes: readonly RouteRow[]; read
 
 /**
  * What the app saw: one plain row under the source rows, in the same ruled list, so the slab
- * is one text and one list. The record's credit and what it lists are read as one note.
+ * is one text and one list. The record's credit and what it lists are read as one note, set
+ * like the status line (Small, Mist): it is provenance, under the source it qualifies.
  */
 function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
   if (sentences.length === 0) return null;
   return (
     <li>
-      <p className="tq-row tq-row-plain tq-body tq-seen">
+      <p className="tq-row tq-row-plain tq-small is-mist tq-seen">
         <span>
           {sentences.map((sentence, i) => (
             <span key={sentence.text}>
@@ -113,8 +126,22 @@ function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
 const contentOf = (model: ModelOf<'source'>): string =>
   JSON.stringify([model.topic, model.about, model.governing, model.status, model.evidence, model.seen, model.limits, model.school, model.routes, model.ruleset]);
 
+/**
+ * Shown under the last whole row when the slab holds more than its pane: the chevron of every
+ * source line, turned to point down, in a 44 px target. A tap moves the pane on. It is a mark
+ * for the eye and the thumb, not a control of its own: the pane itself scrolls by touch, by
+ * keyboard and for a screen reader, so nothing new is announced and no new words are needed.
+ */
+function More({ pane }: { readonly pane: RefObject<HTMLDivElement | null> }) {
+  return (
+    <span className="tq-icon tq-slab-more" aria-hidden="true" onClick={() => scrollOn(pane.current)}>
+      <ChevronGlyph />
+    </span>
+  );
+}
+
 export function Source({ model, send }: { readonly model: ModelOf<'source'>; readonly send: Send }) {
-  const scroller = useScrollEdges<HTMLDivElement>(contentOf(model));
+  const scroller = useSlabCut<HTMLDivElement>(contentOf(model));
   const routes = useRef<HTMLUListElement | null>(null);
   const { governing } = model;
   // Opened from an ask verdict, the view starts at the rows that lead to a person (S06).
@@ -124,8 +151,12 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     pane.scrollTop = model.focus === 'routes' && routes.current !== null ? routes.current.offsetTop : 0;
   }, [model.focus, model.topic, model.routes.length]);
   return (
-    <section className="tq-slab" style={SLAB}>
+    <section className="tq-slab" style={SLAB} data-source="">
       <div className="tq-slab-pane" ref={scroller}>
+        {/* Three synthesized cues, off by default. Docked in the slab's head, so the rows run to the foot of the frame. */}
+        <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
+          <SpeakerGlyph on={model.sound.on} />
+        </button>
         {/* The text the answer rests on is the headline here, then one quiet status line, then rows. */}
         {model.about === null ? null : <p className="tq-block tq-lead is-strong">{model.about}</p>}
         {governing === null ? null : (
@@ -149,10 +180,12 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
           </ul>
         )}
         {model.limits.length === 0 ? null : (
-          // Each limit is a case the answer does not cover. The hollow mark is the app's sign for "not".
-          <ul className="tq-block tq-limits tq-body is-mist">
+          // Each limit is a case the answer does not cover, set Small like the other notes under the sources. The hollow mark is the app's sign for "not".
+          <ul className="tq-block tq-limits tq-small is-mist">
             {model.limits.map((limit) => (
-              <li key={limit}>{limit}</li>
+              <li key={limit}>
+                <Hyphened text={limit} />
+              </li>
             ))}
           </ul>
         )}
@@ -188,12 +221,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
           </ul>
         )}
       </div>
-      <footer className="tq-slab-foot">
-        {/* Three synthesized cues, off by default. */}
-        <button type="button" className={cx('tq-icon', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
-          <SpeakerGlyph on={model.sound.on} />
-        </button>
-      </footer>
+      <More pane={scroller} />
     </section>
   );
 }
@@ -201,7 +229,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
 const FOOT_ROOM = DOCK.chipRoom(VERDICT.done);
 
 export function Handover({ model, send }: { readonly model: ModelOf<'handover'>; readonly send: Send }) {
-  const pane = useScrollEdges<HTMLDivElement>(JSON.stringify([model.title, model.body, model.draft, model.routes]));
+  const pane = useSlabCut<HTMLDivElement>(JSON.stringify([model.title, model.body, model.draft, model.routes]));
   return (
     <section className="tq-slab" style={SLAB} data-notice="">
       <div className="tq-slab-pane" ref={pane}>
@@ -210,6 +238,7 @@ export function Handover({ model, send }: { readonly model: ModelOf<'handover'>;
         {model.draft === null ? null : <p className="tq-block tq-small is-mist">{model.draft}</p>}
         <Routes routes={model.routes} />
       </div>
+      <More pane={pane} />
       <footer className="tq-slab-foot">
         <Chip chip={model.chip} send={send} room={FOOT_ROOM} flow />
         <button type="button" className="tq-pill tq-small tq-foot-pill" style={FOOT_PILL} onClick={() => send({ type: 'leave' })}>

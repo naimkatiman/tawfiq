@@ -3,9 +3,9 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOCK_LINE, FRAME, TYPE, VERDICT, ZONES } from '../contract/stage';
+import { DOCK_LINE, FRAME, HOME, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
-import { ASKED, DOCK } from './targets';
+import { ASKED, DOCK, HOME_LABEL, HOME_PILL } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -176,5 +176,21 @@ describe('the dock when a citation needs the row', () => {
     expect(raised.bottom).toBeLessThan(VERDICT.chip.top);
     expect(DOCK.wideRoom).toBe(342);
     expect(FRAME.gutter + DOCK.lineRoom(VERDICT.done)).toBeLessThan(raised.left);
+  });
+});
+
+describe('home as drawn', () => {
+  it('names the three doors in one Body row from the top section 5 gives the labels', () => {
+    const mid = (HOME_LABEL.hit.top + HOME_LABEL.hit.bottom) / 2;
+    expect(mid).toBe(HOME.labels.top + TYPE.body.line / 2);
+    expect(HOME_LABEL.hit.bottom - HOME_LABEL.hit.top).toBe(44);
+  });
+
+  it('sets the way to the sources one step under the labels, at the chip height, with targets that do not overlap', () => {
+    expect(HOME_PILL.bottom - HOME_PILL.top).toBe(VERDICT.chip.bottom - VERDICT.chip.top);
+    const pillHit = { top: (HOME_PILL.top + HOME_PILL.bottom) / 2 - 22, bottom: (HOME_PILL.top + HOME_PILL.bottom) / 2 + 22 };
+    expect(pillHit.top).toBe(HOME_LABEL.hit.bottom);
+    expect(HOME_PILL.top - (HOME.labels.top + TYPE.body.line)).toBeLessThanOrEqual(20);
+    expect(pillHit.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
   });
 });

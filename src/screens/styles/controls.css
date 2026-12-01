@@ -52,6 +52,16 @@
   height: calc(44 * var(--u));
 }
 
+/*
+ * A glyph that is a control and not a loose mark (the ear of frame Q, the sound toggle of the
+ * source view): a 44 px round seat, Slate with the 1 px Line edge, the glyph in Porcelain.
+ */
+.tq-seated {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--slate);
+}
+
 /* ---- Top bar ---- */
 
 .tq-privacy {
@@ -129,29 +139,16 @@
 }
 
 /* A control drawn shorter than 44 px still takes a press over 44: `reach()` says how far past its edge. */
-.tq-chip::after,
-.tq-tall-hit::after {
+.tq-chip::after {
   content: '';
   position: absolute;
   inset: calc(var(--reach, 0) * -1 * var(--u)) 0;
-}
-
-.tq-tall-hit {
-  position: relative;
 }
 
 .tq-row-centre {
   display: flex;
   align-items: stretch;
   justify-content: center;
-}
-
-/* A quiet way on (S01): words and a chevron, no capsule. The chevron is the one every source line carries. */
-.tq-quiet {
-  display: flex;
-  align-items: center;
-  gap: calc(2 * var(--u));
-  padding: 0 calc(4 * var(--u)) 0 calc(8 * var(--u));
 }
 
 .tq-label {

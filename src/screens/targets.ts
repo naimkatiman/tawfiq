@@ -49,13 +49,30 @@ export const TOP = {
   toggle: { ...ZONES.topBar, left: RIGHT_EDGE - 120, right: RIGHT_EDGE },
 } as const;
 
-/** The labels under the roundels: the text row of `HOME.labels`, in a 44 px hit area that stops short of the roundel. */
+/**
+ * The labels under the roundels, in a 44 px hit area that stops short of the roundel. Section
+ * 5 sets them Small in Mist at y 672 to 690. Under the lit plinth that read as faint captions,
+ * so they take one Body row from the same top, in Porcelain: the names of the three doors.
+ */
+const HOME_LABEL_ROW = rows(HOME.labels.top, 'body');
+
 export const HOME_LABEL = {
-  hit: hitRow(HOME.labels),
+  hit: hitRow(HOME_LABEL_ROW),
   width: DOOR.roundels[1].x - DOOR.roundels[0].x - GAP,
 } as const;
 
-export const HOME_PILL: Span = HOME.pill;
+/** The citation chip's height: the way to the sources is drawn as the chip every verdict carries. */
+const CHIP_HEIGHT = height(VERDICT.chip);
+
+/**
+ * The way to the sources, drawn like the citation chip and set at the top of the dock, one
+ * step under the labels, so the labels and the way to what they rest on read as one group
+ * and not as a link left alone at the foot. Its 44 px hit row starts where the labels' ends.
+ */
+export const HOME_PILL: Span = {
+  top: hitRow(HOME_LABEL_ROW).bottom + (LIMITS.minTouch - CHIP_HEIGHT) / 2,
+  bottom: hitRow(HOME_LABEL_ROW).bottom + (LIMITS.minTouch + CHIP_HEIGHT) / 2,
+};
 
 /** One instruction and at most one hint: the pair is centred on the middle of the line zone. */
 export const SENSE = {
