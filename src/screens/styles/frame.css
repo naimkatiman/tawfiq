@@ -1,0 +1,233 @@
+/* The root, the frame it scales, and the full-bleed layers behind the door. */
+
+.tq-root {
+  /* Palette (3.1). Color means a ruling and lives on the door: the interface is five neutrals. */
+  --ink: #0b0f12;
+  /* The same Ink as channels, for the layers that are Ink at an opacity. */
+  --ink-rgb: 11 15 18;
+  --slate: #283239;
+  --line: #46535b;
+  --porcelain: #f3f5f4;
+  --mist: #a7b0b5;
+  /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
+  --stage-centre: #1a2228;
+  --stage-proceed: #065743;
+
+  --latin: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --naskh: 'Noto Naskh Arabic Variable', 'Geeza Pro', 'Noto Naskh Arabic', serif;
+
+  /*
+   * The frame assumes insets of --ft and --fb. What is left between them is the content, and
+   * that is what has to fit the phone: --u is the largest unit at which it does. Spare height
+   * is shared out in the proportion of the two insets, so at 390 x 844 the frame lands on
+   * the reference pixel for pixel, with or without real insets.
+   */
+  --vh: 100vh;
+  --inset-t: env(safe-area-inset-top, 0px);
+  --inset-b: env(safe-area-inset-bottom, 0px);
+  --room: calc(var(--vh) - var(--inset-t) - var(--inset-b));
+  --content: calc(var(--fh) - var(--ft) - var(--fb));
+  --u: min(calc(100vw / var(--fw)), calc(var(--room) / var(--content)));
+  --spare: calc(var(--room) - var(--content) * var(--u));
+  --ox: calc((100vw - var(--fw) * var(--u)) / 2);
+  --oy: calc(var(--inset-t) + var(--spare) * var(--ft) / (var(--ft) + var(--fb)) - var(--ft) * var(--u));
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--porcelain);
+  font-family: var(--latin);
+  font-synthesis: none;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+@supports (height: 100dvh) {
+  .tq-root {
+    --vh: 100dvh;
+  }
+}
+
+/* Resets sit inside :where(), so they weigh nothing and any class of this layer overrides them. */
+:where(.tq-root) :where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+
+:where(.tq-root) :where(h1, p, ul, figure, blockquote, figcaption) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  list-style: none;
+}
+
+/* ---- Behind the door ---- */
+
+.tq-back,
+.tq-back > *,
+.tq-light > *,
+.tq-scrim > *,
+.tq-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tq-feed,
+.tq-light,
+.tq-scrim,
+.tq-black,
+.tq-panel,
+.tq-falloff,
+.tq-glow {
+  opacity: 0;
+  transition: opacity var(--stage-ms) linear;
+}
+
+:is(.tq-feed, .tq-light, .tq-scrim, .tq-black, .tq-panel, .tq-falloff, .tq-glow)[data-on='true'] {
+  opacity: 1;
+}
+
+/* The camera image or its still, whatever element the app hands in. */
+.tq-feed > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The Ink stage: a falloff from the door's middle to Ink, under grain that breaks its few code values into noise. */
+.tq-falloff {
+  background: radial-gradient(
+    circle calc(var(--glow-r) * var(--u)) at calc(var(--ox) + var(--glow-x) * var(--u)) calc(var(--oy) + var(--glow-y) * var(--u)),
+    var(--stage-centre),
+    var(--ink)
+  );
+}
+
+/* A fired proceed: the centre goes green and the falloff widens. A stop takes both away and leaves flat Ink. */
+.tq-glow {
+  background: radial-gradient(
+    circle calc(var(--glow-r-proceed) * var(--u)) at calc(var(--ox) + var(--glow-x) * var(--u)) calc(var(--oy) + var(--glow-y) * var(--u)),
+    var(--stage-proceed),
+    var(--ink)
+  );
+}
+
+.tq-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2 0 0 0 -0.8'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: calc(var(--grain-tile) * var(--u)) calc(var(--grain-tile) * var(--u));
+  opacity: var(--grain-opacity);
+}
+
+/*
+ * Ink over the camera image (4.3). Outside the doorway and inside it are two layers, so the
+ * window can open and close as one value changes. The Ink is in the background color and not
+ * in `opacity`, which would also thin the blur of the proceed still.
+ */
+.tq-scrim-out,
+.tq-scrim-in {
+  transition: background-color var(--stage-ms) linear;
+}
+
+.tq-scrim-out {
+  clip-path: var(--doorway-window);
+  background-color: rgb(var(--ink-rgb) / var(--scrim-out, 0));
+  -webkit-backdrop-filter: blur(var(--scrim-blur, 0px));
+  backdrop-filter: blur(var(--scrim-blur, 0px));
+}
+
+.tq-scrim-in {
+  clip-path: var(--doorway-shape);
+  background-color: rgb(var(--ink-rgb) / var(--scrim-in, 0));
+}
+
+/* S11 is solid black, not Ink: nothing of the room should light the screen during a prayer. */
+.tq-black {
+  background: #000;
+}
+
+/* Text never sits on raw camera: Ink 80% behind the lines, Ink 92% behind the dock. */
+.tq-panel-top {
+  background: var(--panel-top);
+}
+
+.tq-panel-dock {
+  background: var(--panel-dock);
+}
+
+/* ---- The stage and the frame ---- */
+
+.tq-stage {
+  position: absolute;
+  left: var(--ox);
+  top: calc(var(--oy) + var(--stage-t) * var(--u));
+  width: calc(var(--stage-w) * var(--u));
+  height: calc(var(--stage-h) * var(--u));
+}
+
+.tq-stage[data-visible='false'] {
+  visibility: hidden;
+}
+
+/* The frame lets a press through to the canvas under it. Only a control takes one. */
+.tq-frame {
+  position: absolute;
+  left: var(--ox);
+  top: var(--oy);
+  width: calc(var(--fw) * var(--u));
+  height: calc(var(--fh) * var(--u));
+  pointer-events: none;
+}
+
+.tq-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.tq-top,
+.tq-labels,
+.tq-group,
+.tq-digits {
+  display: contents;
+}
+
+/*
+ * A placed element: its box in frame pixels, from `at()`. Without a left and a width it is
+ * the text column between the gutters. Placed elements are never nested, because a custom
+ * property set on the outer one would be inherited by the inner.
+ */
+.tq-at {
+  position: absolute;
+  left: calc(var(--l, var(--gutter)) * var(--u));
+  top: calc(var(--t) * var(--u));
+  width: calc(var(--w, var(--column)) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+
+/* S11: the whole screen is the one control. */
+.tq-touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+.tq-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

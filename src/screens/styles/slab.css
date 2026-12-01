@@ -1,0 +1,161 @@
+/*
+ * The slab of the source view (S08) and of the handover notice (S16). Slate, 24 px top
+ * corners, risen to y 412 under a door that stands at half size. Rows, no paragraphs. It
+ * scrolls, and its foot stays where it is.
+ */
+
+.tq-slab {
+  position: absolute;
+  left: 0;
+  top: calc(var(--slab-t) * var(--u));
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  border-radius: calc(var(--slab-r) * var(--u)) calc(var(--slab-r) * var(--u)) 0 0;
+  background: var(--slate);
+  pointer-events: auto;
+}
+
+/* The slab runs on past the frame, so a taller phone shows no Ink under it, nor does the overshoot of its rise. */
+.tq-slab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 100vh;
+  background: var(--slate);
+}
+
+.tq-slab-pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: calc(20 * var(--u)) calc(var(--gutter) * var(--u)) calc(12 * var(--u));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  user-select: text;
+}
+
+.tq-slab-pane::-webkit-scrollbar {
+  display: none;
+}
+
+/* The foot sits on the footer rows of the frame, y 744 to 800, whatever the pane holds. */
+.tq-slab-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--foot-h) * var(--u));
+  margin-bottom: calc((var(--fh) - var(--foot-t) - var(--foot-h)) * var(--u));
+  padding: 0 calc(var(--gutter) * var(--u));
+  border-top: 1px solid var(--line);
+}
+
+/* The sound toggle hangs on the gutter by its glyph, not by its 44 px target. */
+.tq-slab-foot > .tq-icon:first-child {
+  margin-left: calc(-10 * var(--u));
+}
+
+.tq-foot-pill {
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+
+.tq-block + .tq-block,
+.tq-block + .tq-rows,
+.tq-rows + .tq-block,
+.tq-rows + .tq-rows,
+.tq-slab-pane > h1 + .tq-block {
+  margin-top: calc(16 * var(--u));
+}
+
+/* The handover is read in one look: its rows sit closer, so nothing waits below the fold. */
+.tq-slab[data-notice] :is(.tq-block, .tq-rows) {
+  margin-top: calc(12 * var(--u));
+}
+
+.tq-status > p + p {
+  margin-top: calc(4 * var(--u));
+}
+
+.tq-governing > figcaption {
+  margin-top: calc(8 * var(--u));
+}
+
+.tq-seen + .tq-seen {
+  margin-top: calc(8 * var(--u));
+}
+
+/* ---- Rows ---- */
+
+.tq-rows > li {
+  border-top: 1px solid var(--line);
+}
+
+.tq-rows > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.tq-rows + .tq-rows > li:first-child {
+  border-top: 0;
+}
+
+.tq-row {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  width: 100%;
+  min-height: calc(var(--row) * var(--u));
+  padding: calc(9 * var(--u)) 0;
+}
+
+/* A sentence, not a link: it needs no 56 px target. */
+.tq-row-plain {
+  min-height: calc(44 * var(--u));
+}
+
+.tq-row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tq-row-how {
+  flex: none;
+}
+
+/* What the row says about its source: its full name, its grade, what it is about, whose school. */
+.tq-row-facts > span + span::before {
+  content: ' \00b7  ';
+  white-space: pre;
+}
+
+/* ---- The limits: each a case the answer does not cover ---- */
+
+.tq-limits > li {
+  position: relative;
+  padding-left: calc(20 * var(--u));
+}
+
+.tq-limits > li + li {
+  margin-top: calc(8 * var(--u));
+}
+
+/* The hollow ring is the app's sign for "not there": here, for "not covered". */
+.tq-limits > li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(6 * var(--u));
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+  border: calc(1.5 * var(--u)) solid var(--mist);
+  border-radius: 50%;
+}

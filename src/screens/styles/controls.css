@@ -1,0 +1,308 @@
+/*
+ * Controls. Slate surfaces with a 1 px Line edge, Porcelain words. The only strokes in the
+ * interface are those edges and the 10 px ring. Nothing here glows, pulses or casts a shadow:
+ * the fired door has to stay the brightest saturated thing on the screen.
+ */
+
+:where(.tq-root) :where(button, a, input) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  appearance: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.tq-root) :where(button, a) {
+  cursor: pointer;
+}
+
+:where(.tq-root) :where(button, a, input):focus-visible {
+  outline: 2px solid var(--porcelain);
+  outline-offset: 2px;
+}
+
+:where(.tq-root) :where(button:disabled) {
+  cursor: default;
+}
+
+.tq-glyph {
+  flex: none;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+}
+
+.tq-chevron {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  color: var(--mist);
+}
+
+/* A glyph in a 44 px target: close, speak, sound. */
+.tq-icon {
+  display: grid;
+  place-items: center;
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+}
+
+/* ---- Top bar ---- */
+
+.tq-privacy {
+  border-radius: 50%;
+}
+
+.tq-privacy[data-privacy='live'] {
+  background: var(--porcelain);
+}
+
+.tq-privacy[data-privacy='off'] {
+  border: calc(1.5 * var(--u)) solid var(--mist);
+}
+
+.tq-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--mist);
+}
+
+/* ---- Pills, the chip, the one button ---- */
+
+.tq-pill,
+.tq-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: calc(22 * var(--u));
+  background: var(--slate);
+  color: var(--porcelain);
+  white-space: nowrap;
+}
+
+.tq-pill {
+  min-width: calc(96 * var(--u));
+  padding: 0 calc(20 * var(--u));
+}
+
+/* A pill whose width follows its words. */
+.tq-pill.tq-hug {
+  width: max-content;
+}
+
+.tq-chip {
+  position: relative;
+  width: max-content;
+  max-width: calc(var(--max) * var(--u));
+  height: calc(var(--h) * var(--u));
+  padding: 0 calc(10 * var(--u)) 0 calc(14 * var(--u));
+}
+
+.tq-at.tq-chip {
+  position: absolute;
+}
+
+/* A long citation is set smaller before its name is cut (see `useFitChip`). */
+.tq-chip.tq-small {
+  font-size: calc(var(--small-size) * var(--u) * var(--fit, 1));
+}
+
+.tq-chip-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The status carries the word draft. It is never cut and never dimmed. */
+.tq-chip-status {
+  flex: none;
+  margin-right: calc(4 * var(--u));
+  white-space: pre;
+}
+
+/* A control drawn shorter than 44 px still takes a press over 44: `reach()` says how far past its edge. */
+.tq-chip::after,
+.tq-tall-hit::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--reach, 0) * -1 * var(--u)) 0;
+}
+
+.tq-tall-hit {
+  position: relative;
+}
+
+.tq-row-centre {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.tq-link {
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: calc(4 * var(--u));
+}
+
+.tq-label {
+  display: grid;
+  place-items: center;
+}
+
+.tq-button {
+  display: grid;
+  place-items: center;
+  border-radius: calc(26 * var(--u));
+  background: var(--porcelain);
+  color: var(--ink);
+}
+
+/* ---- The two answers ---- */
+
+.tq-socket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity var(--out-ms) linear;
+}
+
+/* The socket: the answer's seat. Ring and disc sit in the same footprint. */
+.tq-well {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: calc(24 * var(--u));
+  background: var(--slate);
+}
+
+.tq-ring,
+.tq-disc {
+  display: block;
+  width: calc(var(--mark) * var(--u));
+  height: calc(var(--mark) * var(--u));
+  border-radius: 50%;
+  /* Released: back to size on the door's own press spring. */
+  transition: transform var(--press-ms) var(--press-ease);
+}
+
+.tq-ring {
+  border: calc(var(--stroke) * var(--u)) solid var(--porcelain);
+}
+
+.tq-disc {
+  background: var(--porcelain);
+}
+
+.tq-socket-label {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  white-space: nowrap;
+}
+
+/* Once one is released, the other steps back. The answer cannot be changed. */
+.tq-socket[data-picked='other'] {
+  opacity: 0.3;
+}
+
+/* ---- The number field ---- */
+
+.tq-digits[data-open='false'] > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tq-digits > * {
+  transition: opacity var(--in-ms) linear;
+}
+
+.tq-field {
+  padding: 0 calc(16 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: calc(22 * var(--u));
+  background: var(--slate);
+  color: var(--porcelain);
+  caret-color: var(--porcelain);
+  user-select: text;
+}
+
+.tq-field::placeholder {
+  color: var(--mist);
+  font-size: calc(var(--body-size) * var(--u));
+  font-weight: var(--body-weight);
+  opacity: 1;
+}
+
+/* ---- Filmed build: the stair stacks and the ring of S09 ---- */
+
+.tq-stack-hit,
+.tq-ring-hit {
+  display: grid;
+  place-items: center;
+}
+
+/* The stacks stand on the line the ring rests on. */
+.tq-stack-hit {
+  align-items: end;
+}
+
+.tq-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+}
+
+.tq-bar {
+  flex: none;
+  width: calc(var(--bar-w) * var(--u));
+  height: calc(var(--bar) * var(--u));
+  background: var(--mist);
+}
+
+.tq-stack-hit[aria-pressed='true'] .tq-bar {
+  background: var(--porcelain);
+}
+
+.tq-ring-row {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  width: max-content;
+}
+
+/* ---- The dock line and what steps back after 8 s ---- */
+
+.tq-dockline {
+  position: absolute;
+  left: calc(var(--gutter) * var(--u));
+  bottom: calc((var(--fh) - var(--b)) * var(--u));
+  width: calc(var(--column) * var(--u));
+  max-height: calc(2 * var(--body-line) * var(--u));
+  overflow: hidden;
+  text-wrap: balance;
+}
+
+.tq-dimmable {
+  transition: opacity var(--stage-ms) linear;
+}
+
+.tq-group[data-dimmed='true'] .tq-dimmable {
+  opacity: 0.8;
+}

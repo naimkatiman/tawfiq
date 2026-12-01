@@ -1,0 +1,183 @@
+/**
+ * Where the DOM puts things: the pixel targets of `src/contract/stage.ts`, handed to the
+ * stylesheet as custom properties. No number of the 390 x 844 frame is written twice, so the
+ * scrim window, the labels and the 3D door cannot drift apart when the camera is tuned (G16).
+ *
+ * The stylesheet works in frame units. `--u` is the length of one frame pixel on this phone
+ * and `--ox`, `--oy` are where the frame's corner lands, so a target at (x, y) is drawn at
+ * `calc(var(--ox) + x * var(--u))`, `calc(var(--oy) + y * var(--u))`.
+ */
+import type { CSSProperties } from 'react';
+import {
+  BACKDROP,
+  CANVAS,
+  CENTRE_X,
+  DOCK_PANEL,
+  DOOR,
+  FRAME,
+  LINE_WIDTH,
+  SCRIM,
+  TOP_BAR,
+  TOP_PANEL,
+  TYPE,
+  height,
+  width,
+  type Point,
+  type ScrimName,
+  type Span,
+} from '../contract/stage';
+import { MOTION, springEasing } from './motion';
+
+export type Style = CSSProperties & Readonly<Record<`--${string}`, string | number>>;
+
+/** Custom properties for one element, typed so a style attribute takes them. */
+export const vars = (values: Readonly<Record<`--${string}`, string | number>>): Style => values;
+
+/** A span with, optionally, its own left and right edge. Without them the box is the text column. */
+type Placed = Span & { readonly left?: number; readonly right?: number };
+
+/** The box of an element, for the `.tq-at` rule: top and height always, left and width when it has its own. */
+export function at(box: Placed): Style {
+  const vertical = { '--t': box.top, '--h': height(box) } as const;
+  return box.left === undefined || box.right === undefined ? vertical : { ...vertical, '--l': box.left, '--w': box.right - box.left };
+}
+
+/**
+ * How far past its drawn edge, above and below, a control takes a press: a chip drawn 36 px
+ * tall or a link one line tall still has the 44 px target of section 5.
+ */
+export function reach(hitHeight: number, drawn: Span): Style {
+  return { '--reach': Math.max(0, (hitHeight - height(drawn)) / 2) };
+}
+
+/** A box of a given width centred on an x. */
+export function centredAt(x: number, boxWidth: number, span: Span): Style {
+  return at({ ...span, left: x - boxWidth / 2, right: x + boxWidth / 2 });
+}
+
+/** Ink at an opacity. The channels come from the stylesheet's palette, in the form every phone browser of the last years reads. */
+const ink = (opacity: number): string => `rgb(var(--ink-rgb) / ${opacity})`;
+const atY = (y: number): string => `calc(var(--oy) + ${y} * var(--u))`;
+const atX = (x: number): string => `calc(var(--ox) + ${x} * var(--u))`;
+
+/** Ink 80% to y 192, then the eased stops that keep the panel from reading as a letterbox bar. */
+function topPanel(): string {
+  const stops = [`${ink(TOP_PANEL.opacity)} 0`, `${ink(TOP_PANEL.opacity)} ${atY(TOP_PANEL.solidTo)}`, ...TOP_PANEL.stops.map((stop) => `${ink(stop.opacity)} ${atY(stop.y)}`)];
+  return `linear-gradient(to bottom, ${stops.join(', ')})`;
+}
+
+/** Nothing above y 660, Ink 92% from y 704 down. */
+function dockPanel(): string {
+  return `linear-gradient(to bottom, ${ink(0)} ${atY(DOCK_PANEL.fadeFrom)}, ${ink(DOCK_PANEL.opacity)} ${atY(DOCK_PANEL.solidFrom)})`;
+}
+
+/** Section 4.1: the doorway is 0.7 wide to each side, and each arc is centred 0.2946 across the axis. */
+const DOORWAY_HALF_WIDTH = 0.7;
+const DOORWAY_ARC_OFFSET = 0.2946;
+const ARC_SEGMENTS = 10;
+
+/**
+ * The outline of the doorway on the screen: two jambs up to the spring line and a pointed
+ * arch above it, drawn with the proportions of the 3D doorway inside the box it projects to.
+ * Clockwise from the left foot.
+ */
+export function doorwayPoints(): readonly Point[] {
+  const { left, right, top, bottom } = DOOR.doorway;
+  const spring = DOOR.doorwaySpring;
+  const half = (right - left) / 2;
+  const offset = (DOORWAY_ARC_OFFSET / DOORWAY_HALF_WIDTH) * half;
+  const radiusX = half + offset;
+  // The apex lies where the arc crosses the axis. The projection squeezes heights, so the arc is an ellipse.
+  const sweep = Math.acos(offset / radiusX);
+  const radiusY = (spring - top) / Math.sin(sweep);
+  const haunch = Array.from({ length: ARC_SEGMENTS - 1 }, (_, i): Point => {
+    const angle = (sweep * (i + 1)) / ARC_SEGMENTS;
+    return { x: CENTRE_X + offset - radiusX * Math.cos(angle), y: spring - radiusY * Math.sin(angle) };
+  });
+  // The right haunch is the left one mirrored, walked back down from the apex.
+  const mirrored = haunch.map((_, i): Point => {
+    const point = haunch[haunch.length - 1 - i] ?? { x: CENTRE_X, y: top };
+    return { x: 2 * CENTRE_X - point.x, y: point.y };
+  });
+  return [
+    { x: left, y: bottom },
+    { x: left, y: spring },
+    ...haunch,
+    { x: CENTRE_X, y: top },
+    ...mirrored,
+    { x: right, y: spring },
+    { x: right, y: bottom },
+  ];
+}
+
+const tidy = (value: number): number => Math.round(value * 100) / 100;
+const corner = (point: Point): string => `${atX(tidy(point.x))} ${atY(tidy(point.y))}`;
+
+/** The whole screen with the doorway cut out of it: the scrim outside the door. */
+export function doorwayWindow(): string {
+  const points = doorwayPoints();
+  const [first] = points;
+  if (first === undefined) throw new Error('The doorway has no outline');
+  return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${[...points, first].map(corner).join(', ')})`;
+}
+
+/** The doorway alone: the scrim inside the door, which only a stop and the framing check use. */
+export function doorwayShape(): string {
+  return `polygon(${doorwayPoints().map(corner).join(', ')})`;
+}
+
+const typeVars = (): Readonly<Record<`--${string}`, number>> =>
+  Object.fromEntries(
+    Object.entries(TYPE).flatMap(([name, style]) => [
+      [`--${name}-size`, style.size],
+      [`--${name}-line`, style.line],
+      [`--${name}-weight`, style.weight],
+      [`--${name}-strong`, style.strong],
+    ]),
+  );
+
+/** Every frame-wide value the stylesheet reads, set once on the root element. */
+export function rootVars(): Style {
+  const press = springEasing(MOTION.press.response, MOTION.press.zeta);
+  const source = springEasing(MOTION.source.response, MOTION.source.zeta);
+  return {
+    '--fw': FRAME.width,
+    '--fh': FRAME.height,
+    '--ft': FRAME.safeTop,
+    '--fb': FRAME.safeBottom,
+    '--gutter': FRAME.gutter,
+    '--column': LINE_WIDTH,
+    ...typeVars(),
+    '--wordmark-size': TOP_BAR.wordmarkSize,
+    '--wordmark-weight': TOP_BAR.wordmarkWeight,
+    '--stage-t': CANVAS.top,
+    '--stage-h': height(CANVAS),
+    '--stage-w': width(CANVAS),
+    '--panel-top': topPanel(),
+    '--panel-dock': dockPanel(),
+    '--glow-x': BACKDROP.centre.x,
+    '--glow-y': BACKDROP.centre.y,
+    '--glow-r': BACKDROP.radius,
+    '--glow-r-proceed': BACKDROP.proceedRadius,
+    '--grain-tile': BACKDROP.grainTile,
+    '--grain-opacity': BACKDROP.grainOpacity,
+    '--doorway-window': doorwayWindow(),
+    '--doorway-shape': doorwayShape(),
+    '--in-ms': `${MOTION.textInMs}ms`,
+    '--out-ms': `${MOTION.textOutMs}ms`,
+    '--rise': MOTION.textRisePx,
+    '--dissolve-ms': `${MOTION.dissolveMs}ms`,
+    '--stage-ms': `${MOTION.stageMs}ms`,
+    '--press-scale': MOTION.pressScale,
+    '--press-ease': press.easing,
+    '--press-ms': `${Math.round(press.ms)}ms`,
+    '--source-ease': source.easing,
+    '--source-ms': `${Math.round(source.ms)}ms`,
+  };
+}
+
+/** The Ink over the camera image for one row of the scrim table (section 4.3). */
+export function scrimVars(name: ScrimName): Style {
+  const row = SCRIM[name];
+  return { '--scrim-out': row.outside, '--scrim-in': row.inside, '--scrim-blur': `${row.blurPx}px` };
+}

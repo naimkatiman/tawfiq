@@ -1,0 +1,14 @@
+/*
+ * The DOM layer of tawfiq (spec sections 3.1, 3.2, 3.4 and 5).
+ *
+ * Every measure is in frame units. The frame is the 390 x 844 reference of section 5, and
+ * `--u` is the length of one of its pixels on this phone. The numbers themselves come from
+ * `src/contract/stage.ts` through custom properties set in `place.ts`, so nothing here
+ * repeats a pixel target. What this file does state is the palette of 3.1, the two font
+ * stacks of 3.2 and the look of each control.
+ */
+@import './styles/frame.css';
+@import './styles/type.css';
+@import './styles/controls.css';
+@import './styles/slab.css';
+@import './styles/motion.css';

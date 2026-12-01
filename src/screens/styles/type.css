@@ -1,0 +1,141 @@
+/*
+ * The type scale of 3.2. Sizes, line heights and weights arrive as custom properties from
+ * `TYPE` in the contract. Sentence case everywhere: no uppercase, no letter-spacing, no
+ * monospace, and never a small label above a headline.
+ */
+
+.tq-key {
+  font-size: calc(var(--key-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--key-line) * var(--u));
+  font-weight: var(--key-weight);
+}
+
+.tq-sealed {
+  font-size: calc(var(--sealed-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--sealed-line) * var(--u));
+  font-weight: var(--sealed-weight);
+}
+
+.tq-question {
+  font-size: calc(var(--question-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--question-line) * var(--u));
+  font-weight: var(--question-weight);
+}
+
+.tq-line {
+  font-size: calc(var(--line-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--line-line) * var(--u));
+  font-weight: var(--line-weight);
+}
+
+.tq-lead {
+  font-size: calc(var(--lead-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--lead-line) * var(--u));
+  font-weight: var(--lead-weight);
+}
+
+.tq-body {
+  font-size: calc(var(--body-size) * var(--u) * var(--fit, 1));
+  line-height: calc(var(--body-line) * var(--u));
+  font-weight: var(--body-weight);
+}
+
+.tq-small {
+  font-size: calc(var(--small-size) * var(--u));
+  line-height: calc(var(--small-line) * var(--u));
+  font-weight: var(--small-weight);
+}
+
+/* Naskh only for quoted Arabic, and only in the source view. */
+.tq-arabic {
+  font-family: var(--naskh);
+  font-size: calc(var(--arabic-size) * var(--u));
+  line-height: calc(var(--arabic-line) * var(--u));
+  font-weight: var(--arabic-weight);
+}
+
+.tq-lead.is-strong {
+  font-weight: var(--lead-strong);
+}
+
+.tq-body.is-strong {
+  font-weight: var(--body-strong);
+}
+
+/* Secondary text. Text is never set in a verdict color. */
+.is-mist {
+  color: var(--mist);
+}
+
+.tq-centre {
+  text-align: center;
+}
+
+/* One line, and an ellipsis before anything is cut mid-word. */
+.tq-one {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One line that shrinks to its box (see `useFit`). It may still not wrap. */
+.tq-fit {
+  white-space: nowrap;
+}
+
+/* Two lines at most, broken where the lines come out even. */
+.tq-balance {
+  text-wrap: balance;
+}
+
+/* The sealed time, and typed digits: figures of one width, so a time does not shift as it changes. */
+.tq-figures {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A sentence with record data in its slot. The first row is the fixed words and the record
+ * phrase, which gives way with an ellipsis. The rest of the sentence takes the row below.
+ */
+.tq-filled {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  white-space: pre;
+}
+
+.tq-filled-fixed {
+  flex: none;
+}
+
+.tq-filled-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tq-filled-rest {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Punctuation after an ellipsis is noise: the cut phrase ends the row. */
+.tq-filled[data-cut] > .tq-filled-item ~ .tq-filled-fixed {
+  display: none;
+}
+
+/* In the source view the same sentence is a row of running text: there is room, so the record phrase is shown whole. */
+.tq-seen :is(.tq-filled, .tq-filled-fixed, .tq-filled-item, .tq-filled-rest) {
+  display: inline;
+  overflow: visible;
+  white-space: normal;
+}
+
+.tq-wordmark {
+  display: flex;
+  align-items: center;
+  font-size: calc(var(--wordmark-size) * var(--u));
+  line-height: 1;
+  font-weight: var(--wordmark-weight);
+}

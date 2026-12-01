@@ -1,0 +1,80 @@
+/**
+ * The door each screen asks for, in the vocabulary of `src/contract/door.ts`: a stance from
+ * the state table of spec 4.3, the setting it stands in, the setting it usually comes from
+ * and whether it travels there or dissolves into it.
+ *
+ * Whether a door takes a ruling's color is decided here and nowhere else (L21).
+ */
+import { assertNever, type Check, type DoorArrival, type DoorSetting, type DoorStance, type DoorState, type Entry } from '../contract';
+import { isBlocked } from '../ruleset/decide';
+
+/** Section 4.3, row "Rest": ajar on the Ink stage, the token a hollow washer. */
+export const AT_REST: DoorSetting = {
+  stance: { pose: 'rest' },
+  form: 'live',
+  token: 'hollow',
+  view: 'standard',
+  backing: 'ink',
+  steps: null,
+  roundel: null,
+  visible: true,
+};
+
+export const HELD: DoorStance = { pose: 'held' };
+/** The dial as the estimate leaves it: on the qibla, no hint. */
+export const ON_DIAL: DoorStance = { pose: 'dial', deltaDeg: 0, hint: false };
+
+export type Token = DoorSetting['token'];
+
+/** A setting: the rest row with a stance and whatever differs from it. */
+export function setting(stance: DoorStance, token: Token, patch: Partial<Omit<DoorSetting, 'stance' | 'token'>> = {}): DoorSetting {
+  return { ...AT_REST, ...patch, stance, token };
+}
+
+/** The door of a screen: where it stands, where it came from and how it got there. */
+export function arrive(to: DoorSetting, from: DoorSetting | null, arrival: DoorArrival = 'travel'): DoorState {
+  return { ...to, from, arrival };
+}
+
+/**
+ * L21: green and vermilion mean a ruling was applied. An entry carries one when it is a
+ * published ruling that rests on nothing of the project's own, or once a reviewer has signed
+ * it. An `app` entry is the app describing its instrument and never fires.
+ */
+export function mayFire(entry: Entry): boolean {
+  return entry.basis !== 'app' && !isBlocked(entry);
+}
+
+export interface StanceOptions {
+  /** A still preview from the ruleset list shows the pose with no color at all. */
+  readonly still: boolean;
+  /** The Beyond plane and the spill: only on the Ink stage. */
+  readonly onInk: boolean;
+}
+
+/**
+ * The stance of an entry's verdict (section 4.3). A proceed entry of basis `app` is the
+ * estimate: open and pale, with no fired form. The qibla ruling opens with no light through
+ * the doorway, so an open door does not pass for a direction the app does not have.
+ */
+export function stanceOf(entry: Entry, { still, onInk }: StanceOptions): DoorStance {
+  const fired = !still && mayFire(entry);
+  switch (entry.kind) {
+    case 'stop':
+      return { pose: 'stop', fired };
+    case 'ask':
+      // Blue says the app declined. It is not a ruling's color, so every ask verdict shows it.
+      return { pose: 'ask', fired: !still };
+    case 'proceed':
+      // The estimate has no fired form to hold back, so a still preview shows it as it is.
+      if (entry.basis === 'app') return { pose: 'estimate' };
+      return { pose: 'proceed', fired, light: !still && onInk && entry.check !== 'qibla' };
+    case 'redo':
+      throw new TypeError(`${entry.id} is a redo entry, and no v1 screen can show one (L7)`);
+    default:
+      return assertNever(entry.kind);
+  }
+}
+
+/** The check whose roundel sits flush: the one that was tapped. */
+export const tapped = (check: Check): Partial<DoorSetting> => ({ roundel: check });
