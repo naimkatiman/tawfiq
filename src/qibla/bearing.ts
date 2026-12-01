@@ -38,5 +38,5 @@ export function qiblaBearing(from: Coordinates): number {
  */
 export function angularDifference(from: number, to: number): number {
   const wrapped = (((from - to) % 360) + 540) % 360 - 180;
-  return wrapped === -0 ? 0 : wrapped;
+  return Object.is(wrapped, -0) ? 0 : wrapped;
 }

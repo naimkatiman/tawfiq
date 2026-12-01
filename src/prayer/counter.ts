@@ -1,10 +1,17 @@
 /**
- * Turns a stream of body postures into a rakaat count.
+ * Counts prostrations in a stream of body postures.
  *
- * A rakaat is complete on its second prostration, so the count never depends on detecting the
- * bow or the standing. When the camera loses the person mid prayer the count is marked
- * uncertain: a prostration may have been missed, so what remains is the lower, certain number.
- * That mirrors the ruling for a worshipper in doubt, who builds on the lesser count.
+ * What is counted: there is one counter, `prostrations`. It goes up by one each time
+ * `prostrating` becomes the current posture, and a posture becomes current once it has been
+ * seen without a break for `minHoldMs`. `rakaatCompleted` is that counter halved and rounded
+ * down, so a rakaat completes on its second prostration. Standing, bowing and sitting change
+ * the current posture and add nothing to the count.
+ *
+ * When `certain` turns false: once a first posture has been held, the person going unseen for
+ * `lostAfterMs` does it, whether as samples under `minConfidence` for that long or as no
+ * sample at all for longer than that. A prostration may have gone by unseen in that time, so
+ * the counter may be short. `certain` stays false for the rest of the prayer. Going unseen
+ * before the first posture leaves it true.
  */
 
 export type Posture = 'standing' | 'bowing' | 'prostrating' | 'sitting' | 'unknown';

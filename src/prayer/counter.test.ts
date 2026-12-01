@@ -96,7 +96,7 @@ describe('reducePrayer', () => {
     expect(cursor.state.posture).toBe('standing');
   });
 
-  it('marks the count uncertain after losing the person mid prayer, and keeps the lower count', () => {
+  it('marks the count uncertain after losing the person mid prayer', () => {
     const state = play([...RAKAAT, ['standing', 1000], ['unknown', DEFAULT_COUNTER_CONFIG.lostAfterMs + 500], ['standing', 1000]]);
     expect(state.certain).toBe(false);
     expect(state.rakaatCompleted).toBe(1);
