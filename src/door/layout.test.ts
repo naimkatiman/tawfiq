@@ -1,0 +1,346 @@
+/**
+ * Gate G16: the built door, posed and seen through the cameras of spec section 4.3, lands on
+ * the pixel targets of `src/contract/stage.ts` within its tolerance.
+ *
+ * Nothing here is projected from a dimension constant. The door graph is built, posed with
+ * `poseAt` and measured vertex by vertex with three's camera math, so a change to a hinge, a
+ * bevel or a camera shows up as pixels. Every expected number is a target of `stage.ts`.
+ */
+import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Vector3, type Mesh } from 'three';
+import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../contract';
+import { STANCES } from '../contract/samples';
+import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
+import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
+import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
+import { poseAt } from './poses';
+
+const VIEWPORT = { width: width(CANVAS), height: height(CANVAS) };
+const TOLERANCE = LIMITS.tolerance;
+
+const setting = (stance: DoorStance, patch: Partial<DoorSetting> = {}): DoorState => ({
+  stance,
+  form: 'live',
+  token: 'hollow',
+  view: 'standard',
+  backing: 'ink',
+  steps: null,
+  roundel: null,
+  visible: true,
+  from: null,
+  arrival: 'travel',
+  ...patch,
+});
+
+interface Posed {
+  readonly rig: DoorRig;
+  readonly pose: DoorPose;
+  readonly camera: PerspectiveCamera;
+}
+
+/** A door of its own, standing in a setting, with the camera where that setting puts it. */
+function posed(state: DoorState, tier: 'high' | 'mid' | 'low' = 'mid'): Posed {
+  const rig = buildDoorRig(tier);
+  const pose = poseAt(state, 0);
+  applyPose(rig, pose, { tier, cameraBehind: state.backing === 'camera', pressed: null });
+  return { rig, pose, camera: makeCamera(pose.camera, VIEWPORT) };
+}
+
+const meshOf = (group: { readonly children: readonly unknown[] }): Mesh => group.children[0] as Mesh;
+/** Bounds on the canvas of a set of meshes, every vertex at its own depth. */
+const boundsOf = (camera: PerspectiveCamera, meshes: readonly Mesh[], keep?: (x: number, y: number, z: number) => boolean): Box =>
+  projectBounds(camera, meshes.flatMap((mesh) => worldVertices(mesh, keep)), VIEWPORT);
+
+const near = (actual: number, target: number, tolerance = TOLERANCE): void => {
+  expect(Math.abs(actual - target), `got ${actual.toFixed(1)}, target ${target}`).toBeLessThanOrEqual(tolerance);
+};
+const nearBox = (actual: Box, target: Box): void => {
+  near(actual.left, target.left);
+  near(actual.right, target.right);
+  near(actual.top, target.top);
+  near(actual.bottom, target.bottom);
+};
+/** Only what stands above the plinth top can be seen: the foot of the threshold is buried in it. */
+const abovePlinth = (_x: number, y: number): boolean => y >= 0;
+const isFace = (_x: number, _y: number, z: number): boolean => z >= -1e-6;
+
+describe('G16: the standard view', () => {
+  const rest = posed(setting(STANCES.rest));
+  const shut = posed(setting(STANCES.shut));
+  const frame = rest.rig.root.getObjectByName('frame') as Mesh;
+  const plinth = rest.rig.root.getObjectByName('plinth') as Mesh;
+
+  it('lands the frame on its box', () => {
+    nearBox(boundsOf(rest.camera, [frame], abovePlinth), toCanvas(DOOR.frame));
+  });
+
+  it('lands the doorway on its box at the leaf plane, spring line included', () => {
+    const leaves = [meshOf(shut.rig.leaves.left), meshOf(shut.rig.leaves.right)];
+    const doorway = boundsOf(shut.camera, leaves, isFace);
+    nearBox(doorway, toCanvas(DOOR.doorway));
+    // The hinge edge of a leaf is straight up to the spring line, where the arch begins.
+    const hingeEdge = worldVertices(meshOf(shut.rig.leaves.left), (x, _y, z) => x < 1e-6 && z >= -1e-6);
+    const spring = Math.min(...hingeEdge.map((point) => projectPoint(shut.camera, point, VIEWPORT).y));
+    near(spring + CANVAS.top, DOOR.doorwaySpring);
+  });
+
+  it('seats the token on its disc, 62 px across', () => {
+    const token = boundsOf(rest.camera, [rest.rig.tokens.hollow]);
+    const seat = toCanvas(boxOfDisc(DOOR.tokenSeat));
+    near((token.left + token.right) / 2, (seat.left + seat.right) / 2);
+    near((token.top + token.bottom) / 2, (seat.top + seat.bottom) / 2);
+    near(token.right - token.left, DOOR.tokenSeat.diameter);
+  });
+
+  it('holds the token out, on an ask, at about its offered place and at the same size', () => {
+    const ask = posed(setting(STANCES.ask));
+    const token = boundsOf(ask.camera, [ask.rig.tokens.hollow]);
+    const offered = toCanvas(boxOfDisc(DOOR.tokenOffered));
+    near((token.left + token.right) / 2, (offered.left + offered.right) / 2);
+    near((token.top + token.bottom) / 2, (offered.top + offered.bottom) / 2);
+    near(token.right - token.left, DOOR.tokenOffered.diameter);
+    // It hangs in front of the shut leaves and leaves its seat empty above it.
+    const seat = toCanvas(boxOfDisc(DOOR.tokenSeat));
+    expect(token.top).toBeGreaterThan(seat.bottom - 2 * TOLERANCE);
+  });
+
+  it('lays the dropped bolts on their box, measured where they lie on the frame face', () => {
+    const stop = posed(setting(STANCES.stop));
+    const bolts = [meshOf(stop.rig.bolts.left), meshOf(stop.rig.bolts.right)];
+    // The target was drawn at the plane the bolts hinge on. Their backs lie in that plane.
+    const points = bolts.flatMap((bolt) => worldVertices(bolt));
+    const backZ = Math.min(...points.map((point) => point[2]));
+    const onFrame = projectBounds(stop.camera, points.filter((point) => point[2] <= backZ + 0.02), VIEWPORT);
+    nearBox(onFrame, toCanvas(DOOR.boltsDown));
+    // The bolts stand 0.16 proud, so what the viewer sees reaches a few px lower than that box.
+    const seen = boundsOf(stop.camera, bolts);
+    expect(seen.bottom - onFrame.bottom).toBeGreaterThan(0);
+    expect(seen.bottom - onFrame.bottom).toBeLessThan(2 * TOLERANCE);
+    near(seen.left, toCanvas(DOOR.boltsDown).left);
+    near(seen.right, toCanvas(DOOR.boltsDown).right);
+  });
+
+  it('lands the plinth front on its box and keeps at least 16 px of plinth top in front of the threshold', () => {
+    const front = boundsOf(rest.camera, [plinth], (_x, y) => y <= 0.56 - 0.03 + 1e-6);
+    const target = toCanvas(DOOR.plinthFront);
+    near(front.left, target.left);
+    near(front.right, target.right);
+    near(front.bottom, target.bottom);
+    const top = boundsOf(rest.camera, [plinth], (_x, y) => y >= 0.56 - 1e-6);
+    near(top.bottom, target.top);
+    near(top.bottom, toCanvas({ ...DOOR.plinthFront, ...DOOR.plinthTop }).bottom);
+    // The band runs from the front edge of the threshold to the front edge of the plinth top.
+    const threshold = boundsOf(rest.camera, [frame], (x, y, z) => Math.abs(x) < 0.72 && y >= 0 && y < 0.02 && z > 0.1);
+    near(threshold.bottom, toCanvas({ ...DOOR.plinthFront, ...DOOR.plinthTop }).top);
+    expect(top.bottom - threshold.bottom).toBeGreaterThanOrEqual(LIMITS.minPlinthBand);
+  });
+
+  it('spaces the roundels on their sockets, each at least 44 px across', () => {
+    (['food', 'prayer', 'qibla'] as const).forEach((check, i) => {
+      const target = DOOR.roundels[i];
+      expect(target).toBeDefined();
+      if (target === undefined) return;
+      // The face of the roundel: the disc itself, without the stem that runs back into the plinth.
+      const roundel = boundsOf(rest.camera, [rest.rig.roundels[check]], (_x, _y, z) => z >= 0);
+      const disc = toCanvas(boxOfDisc(target));
+      near((roundel.left + roundel.right) / 2, (disc.left + disc.right) / 2);
+      near((roundel.top + roundel.bottom) / 2, (disc.top + disc.bottom) / 2);
+      near(roundel.right - roundel.left, target.diameter);
+      expect(roundel.right - roundel.left).toBeGreaterThanOrEqual(LIMITS.minTouch);
+      expect(roundel.bottom - roundel.top).toBeGreaterThanOrEqual(LIMITS.minTouch);
+    });
+  });
+
+  it('keeps the S01 labels clear of the plinth front', () => {
+    const plinthBox = boundsOf(rest.camera, [plinth]);
+    expect(plinthBox.bottom + CANVAS.top).toBeLessThanOrEqual(HOME.labels.top);
+  });
+
+  it('lays the ground disc under and in front of the plinth, down to the foot of the canvas', () => {
+    const ground = toCanvas({ left: 0, right: 0, ...DOOR.ground });
+    // The solid core of the disc: where its vertices are fully opaque.
+    const color = rest.rig.ground.geometry.getAttribute('color');
+    const position = rest.rig.ground.geometry.getAttribute('position');
+    const solid: Vec3[] = [];
+    for (let i = 0; i < position.count; i += 1) {
+      if (color.getW(i) === 1) solid.push([position.getX(i), position.getY(i), position.getZ(i)]);
+    }
+    const core = projectBounds(rest.camera, solid, VIEWPORT);
+    expect(core.bottom).toBeGreaterThanOrEqual(ground.bottom - TOLERANCE);
+    const beside = projectPoint(rest.camera, [1.2, 0, 0], VIEWPORT);
+    expect(beside.y).toBeLessThanOrEqual(ground.top + TOLERANCE);
+  });
+});
+
+describe('G16: the leaves through the standard view', () => {
+  const leavesOf = (state: DoorState): { readonly left: Box; readonly right: Box } => {
+    const { rig, camera } = posed(state);
+    return { left: boundsOf(camera, [meshOf(rig.leaves.left)], isFace), right: boundsOf(camera, [meshOf(rig.leaves.right)], isFace) };
+  };
+
+  it('leaves about 144 px of the doorway clear while looking, half way up it', () => {
+    const { rig, camera } = posed(setting({ pose: 'looking', read: 'none' }, { backing: 'camera' }));
+    const midY = (toCanvas(DOOR.doorway).top + toCanvas(DOOR.doorway).bottom) / 2;
+    /**
+     * How far a leaf reaches toward the centre line at the height of the middle of the
+     * doorway. A leaf has corners only at its foot and its head, so each upright edge near
+     * its free side is followed up from its foot to that height.
+     */
+    const reach = (leaf: Mesh): number => {
+      const position = leaf.geometry.getAttribute('position');
+      const corners = Array.from({ length: position.count }, (_, i) => [position.getX(i), position.getY(i), position.getZ(i)] as const);
+      const widest = Math.max(...corners.map(([x]) => x));
+      const lowest = Math.min(...corners.map(([, y]) => y));
+      const feet = corners.filter(([x, y, z]) => x >= widest - 0.02 && y <= lowest + 0.02 && z >= -1e-6);
+      leaf.updateWorldMatrix(true, false);
+      const xs = feet.map(([x, , z]) => {
+        let best = { x: 0, off: Number.POSITIVE_INFINITY };
+        for (let y = lowest; y <= 2; y += 0.01) {
+          const point = new Vector3(x, y, z).applyMatrix4(leaf.matrixWorld);
+          const pixel = projectPoint(camera, [point.x, point.y, point.z], VIEWPORT);
+          if (Math.abs(pixel.y - midY) < best.off) best = { x: pixel.x, off: Math.abs(pixel.y - midY) };
+        }
+        return best.x;
+      });
+      return xs.reduce((nearest, x) => (Math.abs(x - CENTRE_X) < Math.abs(nearest - CENTRE_X) ? x : nearest));
+    };
+    const clear = reach(meshOf(rig.leaves.right)) - reach(meshOf(rig.leaves.left));
+    near(clear, DOOR.lookingOpening);
+    // At its narrowest, at the foot, the opening still clears nine tenths of that.
+    const { left, right } = leavesOf(setting({ pose: 'looking', read: 'none' }, { backing: 'camera' }));
+    expect(right.left - left.right).toBeGreaterThan(DOOR.lookingOpening * 0.9);
+  });
+
+  it('leaves a gap of about 14 px at the centre while held', () => {
+    const { left, right } = leavesOf(setting(STANCES.held, { backing: 'camera' }));
+    near(right.left - left.right, DOOR.heldGap);
+    near((left.right + right.left) / 2, CENTRE_X);
+  });
+
+  it('keeps each fired leaf a blade of about 13 px inside the doorway on a proceed', () => {
+    const { left, right } = leavesOf(setting(STANCES.proceed));
+    near(left.right - left.left, DOOR.proceedBlade);
+    near(right.right - right.left, DOOR.proceedBlade);
+  });
+
+  it('never swings a leaf in front of the frame face', () => {
+    for (const stance of [STANCES.rest, STANCES.held, STANCES.proceed, { pose: 'looking', read: 'none' } as const]) {
+      const { rig } = posed(setting(stance));
+      for (const leaf of [rig.leaves.left, rig.leaves.right]) {
+        const reach = Math.max(...worldVertices(meshOf(leaf)).map((point) => point[2]));
+        expect(reach).toBeLessThan(0.175);
+      }
+    }
+  });
+});
+
+describe('G16: the dial view', () => {
+  /** The box round the door and plinth, seen through the dial view at one reading. */
+  const dialBox = (deltaDeg: number): Box => {
+    const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+    return boundsOf(camera, visibleMeshes(rig).filter((mesh) => mesh !== rig.ground && mesh !== rig.blob));
+  };
+  const target = toCanvas(DOOR.dial);
+
+  it.each([0, 40, -40])('keeps the door and plinth inside their box at a reading of %i degrees', (deltaDeg) => {
+    const box = dialBox(deltaDeg);
+    expect(box.left).toBeGreaterThanOrEqual(target.left - TOLERANCE);
+    expect(box.right).toBeLessThanOrEqual(target.right + TOLERANCE);
+    expect(box.top).toBeGreaterThanOrEqual(target.top - TOLERANCE);
+    expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE);
+  });
+
+  it.each([85, -85])('keeps them inside the sides and the foot of their box at a reading of %i degrees', (deltaDeg) => {
+    const box = dialBox(deltaDeg);
+    expect(box.left).toBeGreaterThanOrEqual(target.left - TOLERANCE);
+    expect(box.right).toBeLessThanOrEqual(target.right + TOLERANCE);
+    expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE);
+  });
+
+  /** Turned 85 degrees, the far haunch of the frame arch is the highest point, so it sets the box top. */
+  it.each([85, -85])('keeps them under the top of their box at a reading of %i degrees', (deltaDeg) => {
+    expect(dialBox(deltaDeg).top).toBeGreaterThanOrEqual(target.top - TOLERANCE);
+  });
+
+  it('rises no more than 10 px above the top of that box at the clamp, with the canvas edge well clear', () => {
+    for (const deltaDeg of [85, -85]) {
+      const top = dialBox(deltaDeg).top;
+      expect(target.top - top).toBeLessThanOrEqual(10);
+      expect(top).toBeGreaterThan(16);
+    }
+  });
+
+  it('stays inside the canvas at every yaw', () => {
+    for (let deltaDeg = -180; deltaDeg <= 180; deltaDeg += 5) {
+      const box = dialBox(deltaDeg);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(VIEWPORT.width);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(VIEWPORT.height);
+    }
+  });
+});
+
+describe('G16: the source view', () => {
+  it('stands the door at about half size in the top of the canvas, above the slab', () => {
+    const { rig, camera } = posed(setting(STANCES.stop, { view: 'source', form: 'sealed' }));
+    const plinth = rig.root.getObjectByName('plinth') as Mesh;
+    const frame = rig.root.getObjectByName('frame') as Mesh;
+    const box = boundsOf(camera, [frame, plinth], (_x, y) => y >= 0);
+    near(box.top + CANVAS.top, SOURCE.door.top);
+    near(box.bottom + CANVAS.top, SOURCE.door.bottom);
+    expect(box.bottom + CANVAS.top).toBeLessThan(SOURCE.slabTop);
+    // Half the size it has in the standard view, give or take a tenth.
+    const standard = posed(setting(STANCES.stop));
+    const full = boundsOf(standard.camera, [standard.rig.root.getObjectByName('frame') as Mesh, standard.rig.root.getObjectByName('plinth') as Mesh], (_x, y) => y >= 0);
+    const ratio = (box.bottom - box.top) / (full.bottom - full.top);
+    expect(ratio).toBeGreaterThan(0.4);
+    expect(ratio).toBeLessThan(0.6);
+    near((box.left + box.right) / 2, CENTRE_X);
+  });
+});
+
+describe('G16: shade beside the jamb in S03, on every tier', () => {
+  /** A point on the face of the right leaf, `along` its width from the hinge edge, at mid height. */
+  const onRightLeaf = (rig: DoorRig, along: number): Vec3 => {
+    const leaf = meshOf(rig.leaves.right);
+    leaf.updateWorldMatrix(true, false);
+    const point = new Vector3(along, 1, 0).applyMatrix4(leaf.matrixWorld);
+    return [point.x, point.y, point.z];
+  };
+  const held = setting(STANCES.held, { backing: 'camera' });
+
+  it.each(['mid', 'low'] as const)('paints at least 10 px of shade on the right leaf on the %s tier', (tier) => {
+    const { rig, camera } = posed(held, tier);
+    const { uShade, uShadeSize, uShadeSide } = rig.materials.door.uniforms;
+    expect(uShade.value).toBeGreaterThan(0.25);
+    expect(uShadeSide.value).toBe(1);
+    // The shade is at half strength midway between its full core and its outer edge.
+    const halfStrength = (uShadeSize.value.x * (uShadeSize.value.z + 1)) / 2;
+    const widthPx = Math.abs(projectPoint(camera, onRightLeaf(rig, 0), VIEWPORT).x - projectPoint(camera, onRightLeaf(rig, halfStrength), VIEWPORT).x);
+    expect(widthPx).toBeGreaterThanOrEqual(LIMITS.minJambShade);
+  });
+
+  it('leaves the shade to the shadow map on the high tier, where the jamb throws at least 10 px of it', () => {
+    const { rig, camera } = posed(held, 'high');
+    expect(rig.materials.door.uniforms.uShade.value).toBe(0);
+    expect(rig.sun.castShadow).toBe(true);
+    const frame = rig.root.getObjectByName('frame') as Mesh;
+    expect(frame.castShadow && meshOf(rig.leaves.right).receiveShadow).toBe(true);
+
+    // The edge that shades the leaf is the doorway edge of the inner order, the nearest thing between it and the Sun.
+    const doorwayEdge = worldVertices(frame, (x, y, z) => x > 0 && y > 0.9 && y < 1.6 && z < 0.1);
+    const edgeX = Math.min(...doorwayEdge.map((point) => point[0]));
+    const edgeZ = Math.max(...doorwayEdge.filter((point) => point[0] < edgeX + 0.02).map((point) => point[2]));
+    const toSun = rig.sun.position.clone().sub(rig.sun.target.position).normalize();
+    /** True when the jamb stands between this point of the leaf and the Sun. */
+    const shaded = (along: number): boolean => {
+      const [x, , z] = onRightLeaf(rig, along);
+      return x + ((edgeZ - z) * toSun.x) / toSun.z > edgeX;
+    };
+    let reach = 0;
+    while (shaded(reach + 0.001) && reach < 0.5) reach += 0.001;
+    const widthPx = Math.abs(projectPoint(camera, onRightLeaf(rig, 0), VIEWPORT).x - projectPoint(camera, onRightLeaf(rig, reach), VIEWPORT).x);
+    expect(widthPx).toBeGreaterThanOrEqual(LIMITS.minJambShade);
+  });
+});

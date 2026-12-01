@@ -1,0 +1,147 @@
+/**
+ * The two textures of the door, both computed at startup: the glaze grain and the contact
+ * shadow. No image file is loaded anywhere (spec sections 3.3 and 4.1).
+ */
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  NoColorSpace,
+  RGBAFormat,
+  RepeatWrapping,
+  SRGBColorSpace,
+  UnsignedByteType,
+} from 'three';
+import { BLOB } from './dims';
+import { FINISH } from './look';
+
+export const GRAIN = {
+  size: 256,
+  /** A fixed seed: the grain is the same on every load, so two stills of one state match. */
+  seed: 0x7a3f,
+  /** Lattice cells across the tile for each octave, coarse mottling first, fine speckle last. */
+  octaves: [4, 16, 64],
+  weights: [0.5, 0.3, 0.2],
+  /** How steep the clearcoat normal map reads the height field. */
+  normalStrength: 2.2,
+} as const;
+
+const BYTE = 255;
+
+/** A small seeded generator (mulberry32). `Math.random` would give a different door every load. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/**
+ * Value noise that wraps: a height from 0 to 1 for every texel of a square tile. Each octave
+ * is a lattice of random values, read with wrap-around so the tile has no seam.
+ */
+export function grainHeights(size: number = GRAIN.size): Float32Array {
+  const random = seeded(GRAIN.seed);
+  const heights = new Float32Array(size * size);
+  GRAIN.octaves.forEach((cells, octave) => {
+    const weight = GRAIN.weights[octave] ?? 0;
+    const lattice = Float32Array.from({ length: cells * cells }, () => random());
+    const at = (cx: number, cy: number): number => lattice[(cy % cells) * cells + (cx % cells)] ?? 0;
+    for (let y = 0; y < size; y += 1) {
+      const fy = (y / size) * cells;
+      const y0 = Math.floor(fy);
+      const ty = smooth(fy - y0);
+      for (let x = 0; x < size; x += 1) {
+        const fx = (x / size) * cells;
+        const x0 = Math.floor(fx);
+        const tx = smooth(fx - x0);
+        const low = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx;
+        const high = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx;
+        const index = y * size + x;
+        heights[index] = (heights[index] ?? 0) + weight * (low * (1 - ty) + high * ty);
+      }
+    }
+  });
+  return heights;
+}
+
+function tile(data: Uint8Array, size: number): DataTexture {
+  const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.colorSpace = NoColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export interface Grain {
+  /** Read through its green channel: it scales the roughness between its lowest value and 1. */
+  readonly roughness: DataTexture;
+  /** Tangent-space normals for the clearcoat, from the same height field. */
+  readonly normal: DataTexture;
+}
+
+/**
+ * The glaze grain. One height field makes both maps. They are two textures because three
+ * reads roughness from the green channel and a normal from all three, so one texture cannot
+ * carry both.
+ */
+export function buildGrain(): Grain {
+  const size = GRAIN.size;
+  const heights = grainHeights(size);
+  const roughness = new Uint8Array(size * size * 4);
+  const normal = new Uint8Array(size * size * 4);
+  // The material's own roughness is the top of the range, so the map only ever scales down.
+  const lowest = (FINISH.rest.roughness - FINISH.grainRoughness) / (FINISH.rest.roughness + FINISH.grainRoughness);
+  const heightAt = (x: number, y: number): number => heights[((y + size) % size) * size + ((x + size) % size)] ?? 0;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const i = (y * size + x) * 4;
+      const scale = Math.round((lowest + (1 - lowest) * heightAt(x, y)) * BYTE);
+      roughness[i] = scale;
+      roughness[i + 1] = scale;
+      roughness[i + 2] = scale;
+      roughness[i + 3] = BYTE;
+      const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * GRAIN.normalStrength;
+      const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * GRAIN.normalStrength;
+      const length = Math.hypot(dx, dy, 1);
+      normal[i] = Math.round(((-dx / length) * 0.5 + 0.5) * BYTE);
+      normal[i + 1] = Math.round(((-dy / length) * 0.5 + 0.5) * BYTE);
+      normal[i + 2] = Math.round(((1 / length) * 0.5 + 0.5) * BYTE);
+      normal[i + 3] = BYTE;
+    }
+  }
+  return { roughness: tile(roughness, size), normal: tile(normal, size) };
+}
+
+/**
+ * The contact shadow: black, with an alpha that is full under the plinth and gone at the
+ * edge of the quad. It is color data, so it carries the sRGB tag.
+ */
+export function buildBlob(): DataTexture {
+  const size = BLOB.textureSize;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = ((x + 0.5) / size) * 2 - 1;
+      const v = ((y + 0.5) / size) * 2 - 1;
+      const fade = 1 - smooth(Math.min(1, Math.hypot(u, v)));
+      data[(y * size + x) * 4 + 3] = Math.round(fade * fade * BYTE);
+    }
+  }
+  const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}

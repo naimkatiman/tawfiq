@@ -1,0 +1,255 @@
+/**
+ * The door as a graph of three objects, built once and then only posed: every mesh is mounted
+ * from the first frame and switched with `visible`, so nothing is compiled or uploaded when a
+ * verdict arrives (spec section 4.2). No React in this file: the same graph is posed by the
+ * canvas and measured by the pixel gate.
+ */
+import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
+import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
+import { ARM, ARM_SWING_DEG, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN } from './dims';
+import {
+  buildArm,
+  buildBeyond,
+  buildBlobQuad,
+  buildBolt,
+  buildFrame,
+  buildGround,
+  buildLeaf,
+  buildPlinth,
+  buildRoundel,
+  buildSpill,
+  buildSteel,
+  buildSteps,
+  buildToken,
+  mirrorLeaf,
+} from './geometry';
+import { TIERS, type Tier } from './look';
+import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials } from './materials';
+import { buildSun, configureSun } from './rig';
+
+const DEG_TO_RAD = Math.PI / 180;
+
+/** Draw order of the see-through surfaces, back to front: they do not write depth. */
+const ORDER = { ground: -3, blob: -2, beyond: 1, spill: 2 } as const;
+
+export interface DoorRig {
+  readonly root: Group;
+  /** Plinth and door: what turns with the qibla reading and tips for the hint. */
+  readonly turn: Group;
+  /** The contact shadow turns with the plinth but stays flat on the ground. */
+  readonly shadowTurn: Group;
+  /** Everything that stands on the plinth top. It is what recoils on a stop. */
+  readonly door: Group;
+  readonly leaves: { readonly left: Group; readonly right: Group };
+  readonly bolts: { readonly left: Group; readonly right: Group };
+  readonly armPivot: Group;
+  readonly tokens: { readonly hollow: Mesh; readonly solid: Mesh };
+  readonly roundels: Readonly<Record<Check, Mesh>>;
+  readonly steps: Readonly<Record<RakaatCount, Mesh>>;
+  readonly ground: Mesh;
+  readonly blob: Mesh;
+  readonly beyond: Mesh;
+  readonly spill: Mesh;
+  readonly sun: DirectionalLight;
+  readonly materials: DoorMaterials;
+  /** Every mesh, for shadow flags, counting and disposal. */
+  readonly meshes: readonly Mesh[];
+  /** How long the geometry took to build, logged at startup (G14). */
+  readonly geometryMs: number;
+}
+
+/** The part of a mesh a pointer can hit. Only these take part in raycasting. */
+export type HitPart = { readonly kind: 'roundel'; readonly check: Check } | { readonly kind: 'token' };
+
+export function hitPartOf(object: Object3D): HitPart | null {
+  const tagged: unknown = object.userData.hitPart;
+  return isHitPart(tagged) ? tagged : null;
+}
+
+function isHitPart(value: unknown): value is HitPart {
+  if (typeof value !== 'object' || value === null || !('kind' in value)) return false;
+  return value.kind === 'token' || (value.kind === 'roundel' && 'check' in value && CHECKS.some((check) => check === value.check));
+}
+
+const ignoreRays = (): void => undefined;
+
+function part(geometry: BufferGeometry, material: Material, name: string, hit: HitPart | null = null): Mesh {
+  const mesh = new Mesh(geometry, material);
+  mesh.name = name;
+  if (hit === null) mesh.raycast = ignoreRays;
+  else mesh.userData.hitPart = hit;
+  return mesh;
+}
+
+function group(name: string, x: number, y: number, z: number, ...children: readonly Object3D[]): Group {
+  const made = new Group();
+  made.name = name;
+  made.position.set(x, y, z);
+  if (children.length > 0) made.add(...children);
+  return made;
+}
+
+/** Builds the whole graph for a tier. Pure three objects: no renderer and no canvas is needed. */
+export function buildDoorRig(tier: Tier): DoorRig {
+  const materials = createMaterials();
+  const door = materials.door.material;
+  // Timed from here: the figure is for the geometry alone, which is what the 50 ms budget of the spec is about.
+  const started = performance.now();
+
+  const frame = part(buildFrame(), door, 'frame');
+  const steel = part(buildSteel(), materials.steel, 'steel');
+  const beyond = part(buildBeyond(), materials.beyond, 'beyond');
+
+  const leafGeometry = buildLeaf();
+  const left = group('leaf-left', -LEAF_PIVOT.x, 0, LEAF_PIVOT.z, part(leafGeometry, door, 'leaf-left-mesh'));
+  const right = group('leaf-right', LEAF_PIVOT.x, 0, LEAF_PIVOT.z, part(mirrorLeaf(leafGeometry), door, 'leaf-right-mesh'));
+  // The second leaf is the first seen in a mirror. three turns the winding over for a mirrored mesh.
+  right.scale.x = -1;
+
+  const boltGeometry = buildBolt();
+  const boltLeft = group('bolt-left', -BOLT.hinge.x, BOLT.hinge.y, FRAME_FRONT_Z, part(boltGeometry, materials.bolts.material, 'bolt-left-mesh'));
+  // The right bolt is turned about its long axis, so its tongue is the back half and laps under the left one.
+  const flipped = part(boltGeometry, materials.bolts.material, 'bolt-right-mesh');
+  flipped.rotation.y = Math.PI;
+  flipped.position.z = BOLT.depth;
+  const boltRight = group('bolt-right', BOLT.hinge.x, BOLT.hinge.y, FRAME_FRONT_Z, flipped);
+
+  const hollow = part(buildToken(true), materials.token.material, 'token-hollow', { kind: 'token' });
+  const solid = part(buildToken(false), materials.token.material, 'token-solid', { kind: 'token' });
+  hollow.position.y = ARM.length;
+  solid.position.y = ARM.length;
+  const armPivot = group('arm', 0, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud, part(buildArm(), materials.steel, 'arm-mesh'), hollow, solid);
+
+  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, left, right, boltLeft, boltRight, armPivot);
+
+  const plinth = part(buildPlinth(), materials.plinth, 'plinth');
+  const spill = part(buildSpill(), materials.spill, 'spill');
+  const roundels = Object.fromEntries(
+    CHECKS.map((check) => {
+      const roundel = part(buildRoundel(check), materials.roundels[check].material, `roundel-${check}`, { kind: 'roundel', check });
+      roundel.position.set(ROUNDEL.x[check], ROUNDEL.y, PLINTH_FRONT_Z + ROUNDEL.proud);
+      return [check, roundel];
+    }),
+  ) as Record<Check, Mesh>;
+  const steps = Object.fromEntries(
+    RAKAAT_COUNTS.map((count) => {
+      const stair = part(buildSteps(count), materials.steps.material, `steps-${count}`);
+      stair.visible = false;
+      return [count, stair];
+    }),
+  ) as Record<RakaatCount, Mesh>;
+  const turn = group('turn', 0, 0, 0, plinth, spill, ...Object.values(roundels), ...Object.values(steps), doorGroup);
+  // Turn first, then tip: the tip axes stay with the screen while the door turns under them.
+  turn.rotation.order = 'YXZ';
+
+  const ground = part(buildGround(), materials.ground, 'ground');
+  const blob = part(buildBlobQuad(), materials.blob, 'blob');
+  const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
+  ground.renderOrder = ORDER.ground;
+  blob.renderOrder = ORDER.blob;
+  beyond.renderOrder = ORDER.beyond;
+  spill.renderOrder = ORDER.spill;
+
+  const sun = buildSun(tier);
+  const root = group('door-root', 0, 0, 0, ground, shadowTurn, turn, sun, sun.target);
+
+  const meshes: Mesh[] = [];
+  root.traverse((object) => {
+    if (object instanceof Mesh) meshes.push(object);
+  });
+  const rig: DoorRig = {
+    root,
+    turn,
+    shadowTurn,
+    door: doorGroup,
+    leaves: { left, right },
+    bolts: { left: boltLeft, right: boltRight },
+    armPivot,
+    tokens: { hollow, solid },
+    roundels,
+    steps,
+    ground,
+    blob,
+    beyond,
+    spill,
+    sun,
+    materials,
+    meshes,
+    geometryMs: performance.now() - started,
+  };
+  setTier(rig, tier);
+  return rig;
+}
+
+/** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.ground, rig.blob, rig.beyond, rig.spill].includes(mesh);
+
+/**
+ * Sets the shadow state for a tier. It is called once, before the first visible frame, and
+ * never again: a change later would compile new programs in the middle of a session.
+ */
+export function setTier(rig: DoorRig, tier: Tier): void {
+  const mapped = TIERS[tier].shadowMap;
+  configureSun(rig.sun, tier);
+  for (const mesh of rig.meshes) {
+    const solid = isSolid(rig, mesh);
+    mesh.castShadow = mapped && solid;
+    mesh.receiveShadow = mapped && (solid || mesh === rig.ground);
+  }
+}
+
+export interface PoseOptions {
+  readonly tier: Tier;
+  /** A camera image is behind the doorway: no ground disc and no light through the door. */
+  readonly cameraBehind: boolean;
+  /** A roundel held down by a pointer right now, and how far it has travelled. */
+  readonly pressed: { readonly check: Check; readonly travel: number } | null;
+}
+
+/** Puts every part where a pose says, and sets the materials and the Sun to match. */
+export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): void {
+  rig.root.visible = pose.visible;
+  rig.leaves.left.rotation.y = pose.leafDeg * DEG_TO_RAD;
+  rig.leaves.right.rotation.y = -pose.leafDeg * DEG_TO_RAD;
+  rig.bolts.left.rotation.z = -pose.boltDeg * DEG_TO_RAD;
+  rig.bolts.right.rotation.z = pose.boltDeg * DEG_TO_RAD;
+  rig.armPivot.rotation.x = pose.arm * ARM_SWING_DEG * DEG_TO_RAD;
+  rig.door.position.z = pose.recoil;
+  rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
+  rig.shadowTurn.rotation.y = pose.yawRad;
+
+  for (const check of CHECKS) {
+    const held = options.pressed?.check === check ? options.pressed.travel : 0;
+    rig.roundels[check].position.z = PLINTH_FRONT_Z + ROUNDEL.proud + Math.min(pose.roundels[check], held);
+  }
+  rig.tokens.hollow.visible = pose.token === 'hollow';
+  rig.tokens.solid.visible = pose.token === 'solid';
+  for (const count of RAKAAT_COUNTS) rig.steps[count].visible = pose.steps?.count === count;
+
+  const light = options.cameraBehind ? 0 : 1;
+  const shown: DoorPose = { ...pose, beyond: pose.beyond * light, spill: pose.spill * light };
+  rig.ground.visible = pose.ground && !options.cameraBehind;
+  rig.beyond.visible = shown.beyond > 0;
+  rig.spill.visible = shown.spill > 0;
+  rig.sun.intensity = pose.sun;
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null });
+  rig.root.updateMatrixWorld(true);
+}
+
+/** Triangles drawn for the meshes that are visible now. */
+export function trianglesDrawn(rig: DoorRig): number {
+  return visibleMeshes(rig).reduce((sum, mesh) => sum + (mesh.geometry.getIndex()?.count ?? 0) / 3, 0);
+}
+
+/** The meshes a frame would draw: one draw call each. */
+export function visibleMeshes(rig: DoorRig): readonly Mesh[] {
+  const hidden = (object: Object3D | null): boolean => object !== null && (!object.visible || hidden(object.parent));
+  return rig.meshes.filter((mesh) => !hidden(mesh));
+}
+
+export function disposeRig(rig: DoorRig): void {
+  const geometries = new Set(rig.meshes.map((mesh) => mesh.geometry));
+  for (const geometry of geometries) geometry.dispose();
+  disposeMaterials(rig.materials);
+  rig.sun.dispose();
+}

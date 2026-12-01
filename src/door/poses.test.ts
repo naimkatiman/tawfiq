@@ -1,0 +1,201 @@
+/**
+ * `poseAt` against the state table (spec 4.3): where the door stands in each setting, how a
+ * travel starts and ends, and the one cross-dissolve. The moves themselves are in
+ * `motion.test.ts` and the live door in `live.test.ts`.
+ *
+ * Settled poses are compared with the contract's own sample rows, which carry the spec's numbers.
+ */
+import { describe, expect, it } from 'vitest';
+import type { DoorPose, DoorState } from '../contract';
+import { STANCES } from '../contract/samples';
+import { POSES } from '../contract/samples.poses';
+import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
+import { poseAt, settleMsOf } from './poses';
+
+const overCamera = OVER_CAMERA;
+const at = (state: DoorState, tMs: number): DoorPose => poseAt(state, tMs);
+
+describe('settled poses: the state table', () => {
+  it.each([
+    ['rest', REST],
+    ['looking', LOOKING],
+    ['held', HELD],
+    ['proceed', PROCEED],
+    ['stop', STOP],
+    ['ask', ASK],
+    ['estimate', ESTIMATE],
+    ['dial', DIAL],
+    ['sealed', SEALED_STOP],
+  ] as const)('stands in the %s row from the first frame when nothing was shown before', (name, to) => {
+    expect(poseAt(standing(to), 0)).toEqual(POSES[name]);
+    expect(poseAt(standing(to), 5000)).toEqual(POSES[name]);
+  });
+
+  it('holds the leaves at 40 degrees after a first read and shuts them for a camera that cannot start', () => {
+    expect(poseAt(standing(FIRST_READ), 0).leafDeg).toBe(40);
+    expect(poseAt(standing(setting(STANCES.shut)), 0).leafDeg).toBe(0);
+    expect(poseAt(standing(setting(STANCES.shut)), 0).boltDeg).toBe(0);
+  });
+
+  it('closes the leaves from 88 degrees by the share of the progress', () => {
+    const closing = (progress: number): number => poseAt(standing(setting({ pose: 'closing', progress, hint: false })), 0).leafDeg;
+    expect(closing(0)).toBe(88);
+    expect(closing(0.25)).toBeCloseTo(66, 9);
+    expect(closing(0.5)).toBeCloseTo(44, 9);
+    expect(closing(1)).toBe(0);
+    expect(closing(7)).toBe(0);
+    expect(closing(-3)).toBe(88);
+    expect(closing(Number.NaN)).toBe(88);
+  });
+
+  it('turns the dial by the negative of the reading, clamped to 85 degrees either way', () => {
+    const yawDeg = (deltaDeg: number | null): number =>
+      (poseAt(standing(setting({ pose: 'dial', deltaDeg, hint: false })), 0).yawRad * 180) / Math.PI;
+    expect(yawDeg(40)).toBeCloseTo(-40, 9);
+    expect(yawDeg(-12)).toBeCloseTo(12, 9);
+    expect(yawDeg(170)).toBeCloseTo(-85, 9);
+    expect(yawDeg(-170)).toBeCloseTo(85, 9);
+    expect(yawDeg(null)).toBe(0);
+    expect(yawDeg(Number.NaN)).toBe(0);
+  });
+
+  it('keeps an unfired verdict pale: the pose without the hue (L21)', () => {
+    const pale = poseAt(standing(setting({ pose: 'proceed', fired: false, light: false })), 0);
+    expect([pale.leafDeg, pale.hue, pale.fire, pale.beyond, pale.spill]).toEqual([85, null, 0, 0, 0]);
+    expect(poseAt(standing(setting({ pose: 'stop', fired: false })), 0).hue).toBeNull();
+    expect(poseAt(standing(setting({ pose: 'ask', fired: false })), 0).fire).toBe(0);
+  });
+
+  it('carries the roundel that was tapped flush on its socket, 0.03 down, and the others proud', () => {
+    expect(poseAt(standing(setting(STANCES.rest, { roundel: 'prayer' })), 0).roundels).toEqual({ food: 0, prayer: -0.03, qibla: 0 });
+  });
+
+  it('passes the token, the steps, the ground and the visibility straight through', () => {
+    const pose = poseAt(standing(setting(STANCES.rest, { token: 'solid', steps: { count: 3, hollow: true }, visible: false, backing: 'camera' })), 0);
+    expect([pose.token, pose.steps, pose.visible, pose.ground]).toEqual(['solid', { count: 3, hollow: true }, false, false]);
+  });
+
+  it('shows the light of a sealed proceed at 40 percent, under the dimmed rig', () => {
+    const sealed = poseAt(standing(setting(STANCES.proceed, { form: 'sealed' })), 0);
+    expect([sealed.beyond, sealed.spill, sealed.env, sealed.sun, sealed.fire, sealed.sealed]).toEqual([0.4, 0.4, 0.4, 0.5, 1, true]);
+  });
+
+  it('stands the camera back for the source view', () => {
+    const source = poseAt(standing(setting(STANCES.stop, { view: 'source' })), 0).camera;
+    expect(source.position[2]).toBeGreaterThan(POSES.rest.camera.position[2] * 1.5);
+  });
+});
+
+describe('travel: start, end and time', () => {
+  it('starts every move from the end pose of the setting before it', () => {
+    const before = poseAt(standing(HELD), 0);
+    const first = poseAt(travel(HELD, STOP), 0);
+    expect(first.settled).toBe(false);
+    expect([first.leafDeg, first.boltDeg, first.arm, first.fire, first.env, first.recoil]).toEqual([
+      before.leafDeg,
+      before.boltDeg,
+      before.arm,
+      before.fire,
+      before.env,
+      before.recoil,
+    ]);
+    expect(first.dissolve).toBe(1);
+  });
+
+  it.each([
+    ['rest to looking', REST, LOOKING],
+    ['looking to first read', LOOKING, FIRST_READ],
+    ['first read to held', FIRST_READ, HELD],
+    ['read lost', FIRST_READ, LOOKING],
+    ['held to proceed', HELD_ON_INK, PROCEED],
+    ['held to stop', HELD, STOP],
+    ['held to ask', HELD_ON_INK, ASK],
+    ['dial to estimate', DIAL, ESTIMATE],
+    ['stop back to rest', STOP, REST],
+    ['ask back to rest', ASK, REST],
+    ['proceed back to rest', PROCEED, REST],
+    ['stop to its source view', STOP, setting(STANCES.stop, { ...overCamera, view: 'source' })],
+  ] as const)('ends %s exactly on the settled pose of where it was going', (_name, from, to) => {
+    const poses = trace(travel(from, to));
+    expect(poses.at(-1)).toEqual(poseAt(standing(to), 0));
+    expect(poses.length).toBeGreaterThan(2);
+  });
+
+  it('returns, for any time, the pose the stepped simulation has after that many steps', () => {
+    for (const state of [travel(HELD, STOP), travel(HELD_ON_INK, PROCEED), travel(HELD_ON_INK, ASK), travel(DIAL, ESTIMATE), dissolve(HELD, SEALED_STOP)]) {
+      const poses = trace(state);
+      poses.forEach((pose, step) => {
+        if (step % 7 === 0 || step === poses.length - 1) expect(poseAt(state, (step * 1000) / 120)).toEqual(pose);
+      });
+      // Between two steps the door holds the earlier one: time is counted in whole steps.
+      expect(poseAt(state, 104)).toEqual(poses[12]);
+    }
+  });
+
+  it('reads a negative or missing time as the first instant, and a late one as the end', () => {
+    const state = travel(HELD, STOP);
+    expect(poseAt(state, -40)).toEqual(poseAt(state, 0));
+    expect(poseAt(state, Number.NaN)).toEqual(poseAt(state, 0));
+    expect(poseAt(state, 60_000)).toEqual(poseAt(standing(STOP), 0));
+    expect(poseAt(state, Number.POSITIVE_INFINITY)).toEqual(poseAt(state, 0));
+  });
+
+  it('is pure: the same state and time give the same pose, and the state is left as it was', () => {
+    const state = Object.freeze(travel(Object.freeze(HELD), STOP));
+    const snapshot = JSON.stringify(state);
+    expect(poseAt(state, 300)).toEqual(poseAt(state, 300));
+    expect(JSON.stringify(state)).toBe(snapshot);
+  });
+
+  it('never opens a leaf past 90 degrees or shuts it past zero, between any two stances', () => {
+    const settings = [...Object.values(STANCES).map((stance) => setting(stance)), FIRST_READ, LOOKING, SEALED_STOP];
+    for (const from of settings) {
+      for (const to of settings) {
+        const poses = trace(travel(from, to));
+        for (const pose of poses) {
+          expect(pose.leafDeg).toBeLessThan(90);
+          expect(pose.leafDeg).toBeGreaterThanOrEqual(0);
+          expect(pose.boltDeg).toBeGreaterThanOrEqual(0);
+          expect(pose.boltDeg).toBeLessThanOrEqual(90);
+          expect(pose.fire).toBeGreaterThanOrEqual(0);
+          expect(pose.fire).toBeLessThanOrEqual(1);
+        }
+        expect(poses.at(-1)?.settled).toBe(true);
+      }
+    }
+  });
+});
+
+describe('dissolve: the sealed repeat and reduced motion', () => {
+  const state = dissolve(HELD, SEALED_STOP);
+
+  it('puts every part in its end pose from the first frame and only runs the dissolve', () => {
+    const { dissolve: _d, settled: _s, ...end } = poseAt(standing(SEALED_STOP), 0);
+    for (const pose of trace(state)) {
+      const { dissolve: _dissolve, settled: _settled, ...parts } = pose;
+      expect(parts).toEqual(end);
+    }
+  });
+
+  it('runs linearly for 150 ms and no longer (L13)', () => {
+    expect(at(state, 0).dissolve).toBe(0);
+    expect(at(state, 75).dissolve).toBeCloseTo(0.5, 1);
+    expect(at(state, 150).dissolve).toBe(1);
+    expect(at(state, 150).settled).toBe(true);
+    expect(settleMsOf(state)).toBe(150);
+  });
+
+  it('never lets a part travel into a sealed door, even when asked to travel', () => {
+    for (const pose of trace(travel(HELD, SEALED_STOP))) {
+      expect([pose.leafDeg, pose.boltDeg, pose.fire, pose.recoil]).toEqual([0, 90, 1, 0]);
+    }
+    expect(settleMsOf(travel(HELD, SEALED_STOP))).toBe(150);
+  });
+
+  it('lets the camera travel on a sealed door, to the source view and back, with no part moving', () => {
+    const away = trace(travel(SEALED_STOP, setting(STANCES.stop, { form: 'sealed', view: 'source' })));
+    expect(away.length).toBeGreaterThan(10);
+    for (const pose of away) expect([pose.leafDeg, pose.boltDeg, pose.fire, pose.dissolve]).toEqual([0, 90, 1, 1]);
+    expect(away.at(-1)?.camera.position[2]).toBeGreaterThan(POSES.rest.camera.position[2] * 1.5);
+  });
+});

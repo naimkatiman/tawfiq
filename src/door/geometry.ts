@@ -1,0 +1,269 @@
+/**
+ * The door, built once from numbers (spec section 4.1): frame, leaf, bolt, token, arm and the
+ * steel pins. The plinth and everything that lies around it are in `geometry.stage.ts` and
+ * the textures in `textures.ts`. All of them are exported from here.
+ *
+ * Each builder is pure. It returns a new geometry every call, in the coordinates of the
+ * group the part hangs from: door space for the frame and the steel, the hinge for a leaf, a
+ * bolt and the arm.
+ */
+import { BufferGeometry, Matrix4 } from 'three';
+import {
+  ARM,
+  BASE_BLOCK,
+  BOLT,
+  DOORWAY,
+  FRAME,
+  FRAME_BACK_Z,
+  FRAME_FRONT_Z,
+  GRAIN_TILE,
+  INNER_FRONT_Z,
+  INNER_ORDER,
+  LEAF,
+  LEAF_PIVOT,
+  PINS,
+  REVEAL,
+  THRESHOLD,
+  TOKEN,
+  TOKEN_SEAT,
+  offsetArch,
+} from './dims';
+import { extrude } from './extrude';
+import { OCCLUSION } from './look';
+import { FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb } from './mesh';
+import { discProfile, pinProfile, revolve } from './revolve';
+import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline } from './shapes';
+
+export { buildGrain, buildBlob, type Grain } from './textures';
+export { buildBeyond, buildBlobQuad, buildGround, buildPlinth, buildRoundel, buildSpill, buildSteps } from './geometry.stage';
+
+const grey = (level: number): Rgb => [level, level, level];
+
+/** Turns a part built lying down, extruded along z, to stand up: its z becomes world y. */
+const STAND_UP = new Matrix4().makeRotationX(-Math.PI / 2);
+/** Turns the axis of a revolved part from z to x. */
+const AXIS_TO_X = new Matrix4().makeRotationY(Math.PI / 2);
+
+const PIN_BEVEL = 0.005;
+
+function frameMesh(): MeshData {
+  const opening = offsetArch(DOORWAY, REVEAL);
+  const outer = extrude({
+    outline: archBand(FRAME.arch, opening, FRAME.arcSegments, FRAME.arcSegments),
+    holes: [circleOutline(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.radius, TOKEN_SEAT.segments)],
+    back: FRAME_BACK_Z,
+    front: FRAME_FRONT_Z,
+    frontEdge: { bevel: FRAME.bevel, segments: FRAME.bevelSegments },
+    backEdge: { bevel: FRAME.backBevel, segments: 1 },
+    holeFrontEdge: { bevel: TOKEN_SEAT.bevel, segments: TOKEN_SEAT.bevelSegments },
+    holeBackEdge: { bevel: TOKEN_SEAT.bevel, segments: 1 },
+    tints: { wall: grey(OCCLUSION.revealWall) },
+    uvTile: GRAIN_TILE,
+  });
+  const inner = extrude({
+    outline: archBand(opening, DOORWAY, INNER_ORDER.arcSegments, INNER_ORDER.arcSegments),
+    back: INNER_FRONT_Z - INNER_ORDER.depth,
+    front: INNER_FRONT_Z,
+    frontEdge: { bevel: INNER_ORDER.bevel, segments: INNER_ORDER.bevelSegments },
+    backEdge: { bevel: INNER_ORDER.bevel / 2, segments: 1 },
+    tints: { front: grey(OCCLUSION.reveal), wall: grey(OCCLUSION.revealWall) },
+    uvTile: GRAIN_TILE,
+  });
+  const blockReach = FRAME_FRONT_Z + BASE_BLOCK.proud;
+  const block = (side: 1 | -1): MeshData => {
+    const near = side * (DOORWAY.halfWidth + REVEAL - BASE_BLOCK.proud);
+    const far = side * (FRAME.arch.halfWidth + BASE_BLOCK.proud);
+    const lying = extrude({
+      outline: roundedRect(Math.min(near, far), -blockReach, Math.max(near, far), blockReach, BASE_BLOCK.cornerRadius, BASE_BLOCK.cornerSegments),
+      back: 0,
+      front: BASE_BLOCK.height,
+      frontEdge: { bevel: BASE_BLOCK.bevel, segments: 2 },
+      uvTile: GRAIN_TILE,
+    });
+    return transformMesh(lying, STAND_UP);
+  };
+  const threshold = transformMesh(
+    extrude({
+      outline: rectOutline(-THRESHOLD.width / 2, -THRESHOLD.depth / 2, THRESHOLD.width / 2, THRESHOLD.depth / 2),
+      back: THRESHOLD.proud - THRESHOLD.height,
+      front: THRESHOLD.proud,
+      frontEdge: { bevel: THRESHOLD.bevel, segments: 1 },
+      uvTile: GRAIN_TILE,
+    }),
+    STAND_UP,
+  );
+  return mergeMeshes([outer, inner, block(-1), block(1), threshold]);
+}
+
+/** Outer order, inner order, base blocks and threshold as one mesh, in door space. */
+export function buildFrame(): BufferGeometry {
+  return toGeometry(frameMesh(), (x, y) => [x, y, 0]);
+}
+
+function leafMesh(): MeshData {
+  const edge = LEAF.inset;
+  const rim = LEAF.inset + LEAF.border.width;
+  const outline = halfArch(offsetArch(DOORWAY, -edge), -edge, edge, LEAF.arcSegments);
+  const panelArch = offsetArch(DOORWAY, -rim);
+  const withinBorder = halfArch(panelArch, -rim, rim, LEAF.arcSegments);
+  const lowerPanel = rectOutline(-panelArch.halfWidth, rim, -rim, LEAF.lockRail.from + LEAF.lockRail.stepInset);
+  const upperPanel = halfArch(panelArch, -rim, LEAF.lockRail.to - LEAF.lockRail.stepInset, LEAF.arcSegments);
+  const stars = LEAF.star.columns.flatMap((column) =>
+    LEAF.star.rows.map((row) => starOutline(-column, row, LEAF.star.outer, LEAF.star.inner, LEAF.star.points)),
+  );
+
+  const face = LEAF.thickness;
+  const field = face - LEAF.fieldSunk;
+  const top = face + LEAF.border.proud;
+  // The pierced slab: everything below the sunk field, with the stars cut through it.
+  const slab = extrude({
+    outline,
+    holes: stars,
+    back: 0,
+    front: field,
+    backEdge: { bevel: LEAF.bevel, segments: 1 },
+    holeFrontEdge: { bevel: LEAF.star.bevel, segments: LEAF.star.bevelSegments },
+    tints: { front: grey(OCCLUSION.field), holeWall: grey(OCCLUSION.starWall) },
+    uvTile: GRAIN_TILE,
+  });
+  // The rails: the leaf face, open over the two star panels.
+  const rails = extrude({
+    outline,
+    holes: [lowerPanel, upperPanel],
+    back: field,
+    front: face,
+    holeFrontEdge: { bevel: LEAF.fieldBevel, segments: 1 },
+    uvTile: GRAIN_TILE,
+  });
+  // The border rail, proud of the face all round. It lies on the rails, so it needs no back.
+  const border = extrude({
+    outline,
+    holes: [withinBorder],
+    back: face,
+    front: top,
+    frontEdge: { bevel: Math.min(LEAF.bevel, LEAF.border.proud) * 0.85, segments: LEAF.border.bevelSegments },
+    holeFrontEdge: { bevel: LEAF.border.bevel, segments: LEAF.border.bevelSegments },
+    capBack: false,
+    uvTile: GRAIN_TILE,
+  });
+  // Built as the left leaf in door space with its back at z 0, then moved so the hinge
+  // edge of its face is the origin.
+  return translateMesh(mergeMeshes([slab, rails, border]), LEAF_PIVOT.x, 0, -LEAF.thickness);
+}
+
+/**
+ * The left leaf, about its hinge: x runs from the hinge edge toward the centre line, its
+ * face is z 0 and its body lies behind that. The fire coordinate puts it back in door space, shut.
+ */
+export function buildLeaf(): BufferGeometry {
+  return toGeometry(leafMesh(), (x, y) => [x - LEAF_PIVOT.x, y, 1]);
+}
+
+/**
+ * The right leaf: the same triangles, drawn mirrored by its group. Only the fire coordinate
+ * is its own, because the baked shade falls on one side of the door and not the other.
+ */
+export function mirrorLeaf(left: BufferGeometry): BufferGeometry {
+  const right = new BufferGeometry();
+  for (const name of ['position', 'normal', 'uv', 'color']) right.setAttribute(name, left.getAttribute(name));
+  right.setIndex(left.getIndex());
+  const fire = left.getAttribute(FIRE_ATTRIBUTE).clone();
+  for (let i = 0; i < fire.count; i += 1) fire.setX(i, -fire.getX(i));
+  right.setAttribute(FIRE_ATTRIBUTE, fire);
+  right.boundingBox = left.boundingBox?.clone() ?? null;
+  right.boundingSphere = left.boundingSphere?.clone() ?? null;
+  return right;
+}
+
+function boltMesh(): MeshData {
+  const half = BOLT.width / 2;
+  const middle = BOLT.depth / 2;
+  // Two halves, one on the other. The front half runs on past the centre line as the tongue
+  // and the back half stops short of it, which leaves the room the other bolt's tongue takes.
+  const frontHalf = extrude({
+    outline: roundedRect(-half, 0, half, BOLT.length + BOLT.lap / 2, BOLT.cornerRadius, BOLT.cornerSegments),
+    back: middle,
+    front: BOLT.depth,
+    frontEdge: { bevel: BOLT.bevel, segments: BOLT.bevelSegments },
+    uvTile: GRAIN_TILE,
+  });
+  const backHalf = extrude({
+    outline: roundedRect(-half, 0, half, BOLT.length - BOLT.lap / 2, BOLT.cornerRadius, BOLT.cornerSegments),
+    back: 0,
+    front: middle,
+    backEdge: { bevel: BOLT.bevel / 2, segments: 1 },
+    capFront: false,
+    uvTile: GRAIN_TILE,
+  });
+  return mergeMeshes([frontHalf, backHalf]);
+}
+
+/**
+ * One bolt about its hinge, stowed: it stands up the y axis and its back lies on the frame
+ * face. The fire coordinate is where each point lands in door space once the bolt is down,
+ * so the front runs along both bolts outward from where they meet.
+ */
+export function buildBolt(): BufferGeometry {
+  return toGeometry(boltMesh(), (x, y) => [y - BOLT.hinge.x, BOLT.hinge.y - x, 0]);
+}
+
+/**
+ * The token about its own centre, face toward the viewer. A draft is a washer and a signed
+ * token is solid. The fire coordinate is measured from the arm hinge, where its front starts.
+ */
+export function buildToken(hollow: boolean): BufferGeometry {
+  const profile = discProfile({
+    radius: TOKEN.radius,
+    thickness: TOKEN.thickness,
+    fillet: TOKEN.fillet,
+    filletSegments: TOKEN.filletSegments,
+    dome: TOKEN.dome,
+    domeSegments: TOKEN.domeSegments,
+    ...(hollow ? { hole: { radius: TOKEN.holeRadius, fillet: TOKEN.holeFillet } } : {}),
+  });
+  const mesh = revolve(profile, { segments: TOKEN.segments, uvTile: GRAIN_TILE, closed: hollow });
+  return toGeometry(mesh, (x, y) => [x, y + ARM.length, 0]);
+}
+
+/** The steel arm about its hinge: a knuckle on the hinge line and a bar that runs into the rim of the token. */
+export function buildArm(): BufferGeometry {
+  const knuckle = transformMesh(
+    translateMesh(
+      revolve(pinProfile(ARM.knuckle.radius, ARM.knuckle.length, PIN_BEVEL), { segments: ARM.knuckle.segments, uvTile: GRAIN_TILE }),
+      0,
+      0,
+      -ARM.knuckle.length / 2,
+    ),
+    AXIS_TO_X,
+  );
+  const reach = ARM.length - TOKEN.radius + ARM.bar.embed;
+  const bar = extrude({
+    outline: rectOutline(-ARM.bar.width / 2, 0, ARM.bar.width / 2, reach),
+    back: -ARM.bar.thickness / 2,
+    front: ARM.bar.thickness / 2,
+    frontEdge: { bevel: ARM.bar.thickness / 4, segments: 1 },
+    backEdge: { bevel: ARM.bar.thickness / 4, segments: 1 },
+    uvTile: GRAIN_TILE,
+  });
+  return toGeometry(mergeMeshes([knuckle, bar]));
+}
+
+/** Everything of steel that does not move, in door space: four hinge pins, two bolt stops and the ears of the arm hinge. */
+export function buildSteel(): BufferGeometry {
+  const pin = (radius: number, length: number, segments: number): MeshData =>
+    revolve(pinProfile(radius, length, PIN_BEVEL), { segments, uvTile: GRAIN_TILE });
+
+  const hingePin = transformMesh(pin(PINS.hinge.radius, PINS.hinge.height, PINS.hinge.segments), STAND_UP);
+  const hinges = [-1, 1].flatMap((side) =>
+    PINS.hinge.heights.map((height) => translateMesh(hingePin, side * LEAF_PIVOT.x, height - PINS.hinge.height / 2, LEAF_PIVOT.z)),
+  );
+
+  const stopPin = pin(PINS.stop.radius, PINS.stop.length, PINS.stop.segments);
+  const stopY = BOLT.hinge.y - BOLT.width / 2 - PINS.stop.radius;
+  const stops = [-1, 1].map((side) => translateMesh(stopPin, side * PINS.stop.x, stopY, INNER_FRONT_Z));
+
+  const ear = transformMesh(translateMesh(pin(PINS.ear.radius, PINS.ear.length, PINS.ear.segments), 0, 0, -PINS.ear.length / 2), AXIS_TO_X);
+  const ears = [-1, 1].map((side) => translateMesh(ear, side * PINS.ear.x, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud));
+
+  return toGeometry(mergeMeshes([...hinges, ...stops, ...ears]));
+}

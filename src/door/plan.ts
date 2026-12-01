@@ -1,0 +1,236 @@
+/**
+ * From two settings to a plan: which channel moves when, on which spring, to which stop.
+ * This is the motion table of spec section 3.4 written as rules. `settledPose` is the other
+ * half: where every channel rests in a setting, the state table of section 4.3.
+ */
+import { CHECKS, hueOf, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
+import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
+import { ENV_INTENSITY, SEALED_LIGHT, SUN } from './look';
+import { ARM_LANDED, BOLT_DOWN_DEG, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, REST, RUNS, SPRINGS, type Spring } from './motion';
+import { planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
+
+const DEG_TO_RAD = Math.PI / 180;
+/** Adding zero turns a negative zero into a plain one, so a still door compares equal to the table. */
+const plain = (value: number): number => value + 0;
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+const share = (value: number): number => (Number.isFinite(value) ? clamp(value, 0, 1) : 0);
+
+function leafOf(stance: DoorStance): number {
+  switch (stance.pose) {
+    case 'looking':
+      return stance.read === 'first' ? LEAF_DEG.firstRead : LEAF_DEG.looking;
+    case 'closing':
+      // Each condition met, or each share of the bytes, closes the leaves by that much.
+      return plain(LEAF_DEG.looking * (1 - share(stance.progress)));
+    default:
+      return LEAF_DEG[stance.pose];
+  }
+}
+
+function yawOf(stance: DoorStance): number {
+  if (stance.pose !== 'dial' || stance.deltaDeg === null || !Number.isFinite(stance.deltaDeg)) return 0;
+  return plain(-clamp(stance.deltaDeg, -DIAL_CLAMP_DEG, DIAL_CLAMP_DEG) * DEG_TO_RAD);
+}
+
+function envOf(stance: DoorStance): number {
+  if (stance.pose === 'proceed') return ENV_INTENSITY.proceed;
+  if (stance.pose === 'stop') return ENV_INTENSITY.stop;
+  return ENV_INTENSITY.rest;
+}
+
+/** Light through the doorway: on a proceed that asks for it, and always on the estimate. */
+function lightOf(stance: DoorStance): number {
+  if (stance.pose === 'estimate') return 1;
+  return stance.pose === 'proceed' && stance.light ? 1 : 0;
+}
+
+export function viewOf(setting: DoorSetting): View {
+  if (setting.view === 'source') return VIEWS.source;
+  return setting.stance.pose === 'dial' ? VIEWS.dial : VIEWS.standard;
+}
+
+/** The pose a setting comes to rest in: one row of the state table. */
+export function settledPose(setting: DoorSetting): DoorPose {
+  const { stance } = setting;
+  const sealed = setting.form === 'sealed';
+  const hue = hueOf(stance);
+  const light = lightOf(stance) * (sealed ? SEALED_LIGHT : 1);
+  const travel = (flush: boolean): number => (flush ? -ROUNDEL.travel : 0);
+  return {
+    leafDeg: leafOf(stance),
+    boltDeg: stance.pose === 'stop' ? BOLT_DOWN_DEG : 0,
+    arm: stance.pose === 'ask' ? ARM_LANDED : 0,
+    hue,
+    fire: hue === null ? 0 : 1,
+    sealed,
+    beyond: light,
+    spill: light,
+    env: sealed ? ENV_INTENSITY.sealed : envOf(stance),
+    sun: sealed ? SUN.sealedIntensity : SUN.intensity,
+    recoil: 0,
+    yawRad: yawOf(stance),
+    tipRad: [0, 0],
+    camera: viewOf(setting),
+    roundels: { food: travel(setting.roundel === 'food'), prayer: travel(setting.roundel === 'prayer'), qibla: travel(setting.roundel === 'qibla') },
+    steps: setting.steps,
+    token: setting.token,
+    ground: setting.backing === 'ink',
+    visible: setting.visible,
+    dissolve: 1,
+    settled: true,
+  };
+}
+
+/** The value of every channel in a pose. `view` is 1: the camera has arrived. */
+export function valuesOfPose(pose: DoorPose): Values {
+  return {
+    leaf: pose.leafDeg,
+    bolt: pose.boltDeg,
+    arm: pose.arm,
+    fire: pose.fire,
+    beyond: pose.beyond,
+    spill: pose.spill,
+    env: pose.env,
+    sun: pose.sun,
+    recoil: pose.recoil,
+    yaw: pose.yawRad,
+    tipX: pose.tipRad[0],
+    tipZ: pose.tipRad[1],
+    view: 1,
+    food: pose.roundels.food,
+    prayer: pose.roundels.prayer,
+    qibla: pose.roundels.qibla,
+    dissolve: pose.dissolve,
+  };
+}
+
+export const sameView = (a: View, b: View): boolean =>
+  a.position.every((value, i) => value === b.position[i]) && a.lookAt.every((value, i) => value === b.lookAt[i]);
+
+const LEAF_STOPS: Limit = { min: 0, max: LEAF_MAX_DEG, bounce: 0 };
+const BOLT_STOPS: Limit = { min: 0, max: BOLT_DOWN_DEG, bounce: 0 };
+const ARM_LANDING: Limit = { min: 0, max: ARM_LANDED, bounce: MOVES.armBounce };
+const ARM_SEAT: Limit = { min: 0, bounce: 0 };
+
+const FIRE_AT: Readonly<Record<FireHue, number>> = { proceed: PHASES.proceed.fire, stop: PHASES.stop.fire, ask: PHASES.ask.fire };
+
+/** The spring that carries a plain change of leaf angle. */
+function leafSpring(from: DoorStance, to: DoorStance): Spring {
+  if (to.pose === 'looking' && to.read === 'first') return SPRINGS.seat;
+  if (to.pose === 'held' && from.pose === 'looking' && from.read === 'first') return SPRINGS.seat;
+  if (to.pose === 'estimate') return SPRINGS.estimate;
+  return SPRINGS.swing;
+}
+
+function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: number, wait: number): readonly Segment[] {
+  const leaf = (atMs: number, angle: number, spring: Spring): Segment =>
+    springTo(wait + atMs, clamp(angle, 0, LEAF_MAX_DEG), spring, REST.deg, LEAF_STOPS);
+  switch (to.stance.pose) {
+    case 'proceed':
+      return [leaf(PHASES.proceed.pullBack, now.leaf - MOVES.pullBackDeg, SPRINGS.anticipate), leaf(PHASES.proceed.swing, target, SPRINGS.proceed)];
+    case 'stop':
+      return [leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate), leaf(PHASES.stop.slam, target, SPRINGS.seat)];
+    case 'ask':
+      return [leaf(PHASES.ask.shut, target, SPRINGS.swing)];
+    default:
+      return [leaf(0, target, leafSpring(from.stance, to.stance))];
+  }
+}
+
+const hinted = (stance: DoorStance, pose: 'closing' | 'dial'): boolean => stance.pose === pose && stance.hint;
+
+/** The acted "turn sideways": the door turns a quarter and comes back, a few times, then stays. */
+function actedHint(): readonly Segment[] {
+  return Array.from({ length: HINTS.repeats }, (_, i) => i * HINTS.actedPeriodMs).flatMap((start) => [
+    springTo(start + PHASES.hint.out, MOVES.hintTurnRad, SPRINGS.swing, REST.rad),
+    springTo(start + PHASES.hint.back, 0, SPRINGS.swing, REST.rad),
+  ]);
+}
+
+/** The figure of eight: one channel rocks once per loop while the other rocks twice. */
+function tipHint(beatsPerLoop: number): readonly Segment[] {
+  const beat = HINTS.tipPeriodMs / beatsPerLoop;
+  const rocks = Array.from({ length: HINTS.repeats * beatsPerLoop }, (_, i) =>
+    springTo(i * beat, i % 2 === 0 ? HINTS.tipRad : -HINTS.tipRad, SPRINGS.tip, REST.rad),
+  );
+  return [...rocks, springTo(HINTS.repeats * HINTS.tipPeriodMs, 0, SPRINGS.tip, REST.rad)];
+}
+
+function yawPlan(from: DoorSetting, to: DoorSetting, before: DoorPose, after: DoorPose): readonly Segment[] {
+  if (hinted(to.stance, 'closing')) return hinted(from.stance, 'closing') ? [] : actedHint();
+  if (hinted(from.stance, 'closing') || before.yawRad !== after.yawRad) {
+    const following = from.stance.pose === 'dial' && to.stance.pose === 'dial';
+    const spring = following ? SPRINGS.follow : to.stance.pose === 'estimate' ? SPRINGS.estimate : SPRINGS.swing;
+    return [springTo(0, after.yawRad, spring, REST.rad)];
+  }
+  return [];
+}
+
+function tipPlan(from: DoorSetting, to: DoorSetting, beatsPerLoop: number): readonly Segment[] {
+  if (hinted(to.stance, 'dial')) return hinted(from.stance, 'dial') ? [] : tipHint(beatsPerLoop);
+  return hinted(from.stance, 'dial') ? [springTo(0, 0, SPRINGS.tip, REST.rad)] : [];
+}
+
+function firePlan(before: DoorPose, after: DoorPose): readonly Segment[] {
+  if (after.hue !== null) {
+    if (before.hue === after.hue && before.fire === after.fire) return [];
+    const run = rampTo(FIRE_AT[after.hue], 1, RUNS.fire[after.hue]);
+    // A different hue was on the door: it goes at once, and the new front starts from nothing.
+    return before.hue !== after.hue && before.fire > 0 ? [rampTo(0, 0, 0), run] : [run];
+  }
+  return before.fire > 0 ? [rampTo(0, 0, RUNS.fireRetreat)] : [];
+}
+
+/**
+ * The plan that takes the door from one setting to another by travel. `now` is where the
+ * channels are at this moment, which is `before` unless a move was interrupted.
+ */
+export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Plan {
+  const before = settledPose(from);
+  const after = settledPose(to);
+  const pose = to.stance.pose;
+  // Bolts that are down lift first, and the leaves wait for them.
+  const unbolting = before.boltDeg > 0 && after.boltDeg === 0;
+  const lightAt = pose === 'proceed' ? PHASES.proceed.light : pose === 'estimate' && !sameView(before.camera, after.camera) ? PHASES.estimate.light : 0;
+  const rigAt = after.hue === null ? 0 : FIRE_AT[after.hue];
+  const moved = (was: number, will: number, segments: readonly Segment[]): readonly Segment[] => (was === will ? [] : segments);
+  const knock = rampTo(PHASES.stop.recoil, MOVES.recoil, RUNS.recoilOut);
+
+  const segments: Partial<Record<Channel, readonly Segment[]>> = {
+    leaf: moved(before.leafDeg, after.leafDeg, leafPlan(now, from, to, after.leafDeg, unbolting ? PHASES.unbolt.leaves : 0)),
+    bolt: moved(
+      before.boltDeg,
+      after.boltDeg,
+      pose === 'stop'
+        ? [springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.seat, REST.deg, BOLT_STOPS)]
+        : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
+    ),
+    arm: moved(
+      before.arm,
+      after.arm,
+      pose === 'ask'
+        ? [springTo(PHASES.ask.arm, after.arm, SPRINGS.ask, REST.arm, ARM_LANDING)]
+        : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
+    ),
+    fire: firePlan(before, after),
+    beyond: moved(before.beyond, after.beyond, [rampTo(lightAt, after.beyond, RUNS.light)]),
+    spill: moved(before.spill, after.spill, [rampTo(lightAt, after.spill, RUNS.light)]),
+    env: moved(before.env, after.env, [rampTo(rigAt, after.env, RUNS.light)]),
+    sun: moved(before.sun, after.sun, [rampTo(rigAt, after.sun, RUNS.light)]),
+    // The whole door is knocked back when the bolts have met, and returns.
+    recoil: pose === 'stop' && before.boltDeg !== after.boltDeg ? [knock, rampAfter(knock, 0, RUNS.recoilBack)] : [],
+    yaw: yawPlan(from, to, before, after),
+    tipX: tipPlan(from, to, 2),
+    tipZ: tipPlan(from, to, 4),
+    view: sameView(before.camera, after.camera)
+      ? []
+      : [springTo(0, 1, from.view === 'source' || to.view === 'source' ? SPRINGS.source : SPRINGS.estimate, REST.unit)],
+  };
+  for (const check of CHECKS) {
+    const was = before.roundels[check];
+    const will = after.roundels[check];
+    // Down: a straight run that stops dead on the socket. Up: a spring.
+    segments[check] = moved(was, will, will < was ? [rampTo(0, will, RUNS.press)] : [springTo(0, will, SPRINGS.release, REST.travel)]);
+  }
+  return planOf(segments);
+}
