@@ -4,16 +4,18 @@
  * same frame and the scrim, the blur and the doorway window have something to act on.
  *
  * It is what a phone camera sees when held up to scan a pack on a kitchen counter
- * (`standin.scene.ts`): the pack's back panel in focus with the fixtures' barcode on it
- * (`standin.barcode.ts`), the counter and wall falling out of focus behind, window light from
- * the upper left. Here the lens and the sensor are added: the pack is supersampled, the corners
- * fall off as a phone lens does, and the sensor adds noise that is strongest in the shadows.
+ * (`standin.scene.ts`): the fixtures' barcode in focus on the pack's back panel
+ * (`standin.barcode.ts`), the rest of the pack, the counter and the wall falling out of focus,
+ * window light from the upper left. Here the lens and the sensor are added: the pack is
+ * supersampled, the lens defocuses every point by `defocusAt` so only the label stays crisp,
+ * the corners fall off as a phone lens does, and the sensor adds noise that is strongest in the
+ * shadows, after the lens, so the grain itself is never blurred.
  * Everything comes from integer hashes (no random numbers, no files), and the result is scaled
  * in linear light until the mean relative luminance of the quantized picture is
  * `STANDIN_MEAN_LUMINANCE`. That number is what the value gates of G17 and G18 assume, and it is
  * the spec's own 0.18 (mid grey).
  */
-import { LABEL_BOUNDS, PACK_BOUNDS, hash, packAt, roomAt, type Linear } from './standin.scene';
+import { LABEL_BOUNDS, PACK_BOUNDS, defocusAt, hash, packAt, roomAt, type Linear } from './standin.scene';
 
 export { STANDIN_DIGITS } from './standin.barcode';
 
@@ -36,8 +38,12 @@ const VIGNETTE = 0.24;
 const NOISE_FLOOR = 0.003;
 const NOISE_SHOT = 0.016;
 const NOISE_CHROMA = 0.45;
-/** A phone's auto white balance indoors leaves daylight a touch warm. */
-const WHITE_BALANCE = [1, 0.985, 0.955] as const;
+/** White balance set for the window's daylight, which leaves the room a touch cool and never warm. */
+const WHITE_BALANCE = [0.985, 0.995, 1] as const;
+/** Box passes the defocus runs on each axis; two make a tent, close enough to a lens's soft spread. */
+const DEFOCUS_PASSES = 2;
+/** Half-width of a box whose `DEFOCUS_PASSES` passes spread as a Gaussian of unit sigma: sqrt(3 / passes). */
+const BOX_PER_SIGMA = Math.sqrt(3 / DEFOCUS_PASSES);
 
 export interface StandinImage {
   readonly width: number;
@@ -130,22 +136,88 @@ function packPixel(x: number, y: number, sx: number, sy: number, room: Linear): 
   return [sum[0] / 4, sum[1] / 4, sum[2] / 4];
 }
 
-/** The scene through the lens at one pixel, in linear light, before exposure. */
-function pixelAt(x: number, y: number, width: number, height: number): readonly [number, number, number] {
+/** The scene at one pixel, in linear light, before the lens and the sensor. */
+function sceneAt(x: number, y: number, width: number, height: number): Linear {
   const sx = STANDIN_SIZE.width / width;
   const sy = STANDIN_SIZE.height / height;
   const cx = (x + 0.5) * sx;
   const cy = (y + 0.5) * sy;
   const room = roomAt(cx, cy);
-  let [r, g, b] = room;
   const nearPack = cx >= PACK_BOUNDS.left - sx && cx <= PACK_BOUNDS.right + sx && cy >= PACK_BOUNDS.top - sy && cy <= PACK_BOUNDS.bottom + sy;
-  if (nearPack) [r, g, b] = packPixel(x, y, sx, sy, room);
+  return nearPack ? packPixel(x, y, sx, sy, room) : room;
+}
+
+/**
+ * One box pass along a line of `n` pixels, first pixel `first`, `step` pixels apart, each pixel
+ * with its own half-width in `half` (in pixels, fractional: the two pixels just outside a whole
+ * half-width count by the fraction). Pixels past the image edge are left out, not repeated.
+ */
+function boxLine(src: Float64Array, dst: Float64Array, half: Float64Array, first: number, step: number, n: number, prefix: Float64Array): void {
+  for (let c = 0; c < 3; c += 1) {
+    const at = (i: number): number => src[(first + i * step) * 3 + c] ?? 0;
+    for (let i = 0; i < n; i += 1) prefix[i + 1] = (prefix[i] ?? 0) + at(i);
+    for (let i = 0; i < n; i += 1) {
+      const out = (first + i * step) * 3 + c;
+      const k = half[first + i * step] ?? 0;
+      if (k <= 0) {
+        dst[out] = at(i);
+        continue;
+      }
+      const whole = Math.floor(k);
+      const part = k - whole;
+      const low = Math.max(0, i - whole);
+      const high = Math.min(n - 1, i + whole);
+      let sum = (prefix[high + 1] ?? 0) - (prefix[low] ?? 0);
+      let weight = high - low + 1;
+      if (part > 0 && i - whole - 1 >= 0) {
+        sum += part * at(i - whole - 1);
+        weight += part;
+      }
+      if (part > 0 && i + whole + 1 < n) {
+        sum += part * at(i + whole + 1);
+        weight += part;
+      }
+      dst[out] = sum / weight;
+    }
+  }
+}
+
+/**
+ * The lens's defocus over the whole frame: separable box passes whose half-width follows
+ * `defocusAt` pixel by pixel, so the label stays sharp and the spread grows smoothly away from it.
+ */
+function defocus(scene: Float64Array, width: number, height: number): Float64Array {
+  const sx = STANDIN_SIZE.width / width;
+  const sy = STANDIN_SIZE.height / height;
+  const across = new Float64Array(width * height);
+  const down = new Float64Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const sigma = defocusAt((x + 0.5) * sx, (y + 0.5) * sy) * BOX_PER_SIGMA;
+      across[y * width + x] = sigma / sx;
+      down[y * width + x] = sigma / sy;
+    }
+  }
+  const prefix = new Float64Array(Math.max(width, height) + 1);
+  const image = Float64Array.from(scene);
+  const spare = new Float64Array(scene.length);
+  for (let pass = 0; pass < DEFOCUS_PASSES; pass += 1) {
+    for (let y = 0; y < height; y += 1) boxLine(image, spare, across, y * width, 1, width, prefix);
+    for (let x = 0; x < width; x += 1) boxLine(spare, image, down, x, width, height, prefix);
+  }
+  return image;
+}
+
+/** A defocused scene pixel through the rest of the lens and the sensor, in linear light, before exposure. */
+function sensorAt(x: number, y: number, width: number, height: number, [r0, g0, b0]: Linear): Linear {
+  const cx = ((x + 0.5) * STANDIN_SIZE.width) / width;
+  const cy = ((y + 0.5) * STANDIN_SIZE.height) / height;
   const dx = cx - STANDIN_SIZE.width / 2;
   const dy = cy - STANDIN_SIZE.height / 2;
   const fall = 1 - VIGNETTE * ((dx * dx + dy * dy) / ((STANDIN_SIZE.width / 2) ** 2 + (STANDIN_SIZE.height / 2) ** 2));
-  r *= fall * WHITE_BALANCE[0];
-  g *= fall * WHITE_BALANCE[1];
-  b *= fall * WHITE_BALANCE[2];
+  const r = r0 * fall * WHITE_BALANCE[0];
+  const g = g0 * fall * WHITE_BALANCE[1];
+  const b = b0 * fall * WHITE_BALANCE[2];
   const signal = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const spread = NOISE_FLOOR + NOISE_SHOT * Math.sqrt(Math.max(signal, 0));
   const grain = spread * gauss(x, y, 0);
@@ -208,14 +280,16 @@ export function buildStandin(width: number = STANDIN_SIZE.width, height: number 
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw new RangeError(`Stand-in size must be whole pixels of at least 1, received ${width} x ${height}`);
   }
+  const scene = new Float64Array(width * height * 3);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) scene.set(sceneAt(x, y, width, height), (y * width + x) * 3);
+  }
+  const lens = defocus(scene, width, height);
   const base = new Float64Array(width * height * 3);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const [r, g, b] = pixelAt(x, y, width, height);
       const at = (y * width + x) * 3;
-      base[at] = r;
-      base[at + 1] = g;
-      base[at + 2] = b;
+      base.set(sensorAt(x, y, width, height, [lens[at] ?? 0, lens[at + 1] ?? 0, lens[at + 2] ?? 0]), at);
     }
   }
   return { width, height, data: render(width, height, base, exposureOf(base)) };

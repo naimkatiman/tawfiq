@@ -3,15 +3,17 @@
  * close enough to scan, with the tiled wall behind it. Every surface is a function of a point in
  * the 390 x 844 reference frame, in linear light, before exposure, vignetting and sensor noise.
  *
- * The lens is focused on the carton's back panel. The counter and the wall are out of focus by
- * an amount that grows with distance from that plane, drawn analytically: every edge behind the
- * carton is a smooth step as wide as the blur there, and every texture loses contrast as the
- * blur grows past its grain. The carton itself is sharp and is supersampled by the caller.
+ * The counter and the wall are out of focus by an amount that grows with distance from the
+ * carton, drawn analytically: every edge behind the carton is a smooth step as wide as the blur
+ * there, and every texture loses contrast as the blur grows past its grain. The carton is drawn
+ * sharp and supersampled by the caller, which then defocuses the whole frame by `defocusAt`:
+ * the phone focuses close on the barcode, the carton leans back from it, and so only the label
+ * stays crisp.
  *
  * The light is a window to the upper left: it falls off across the frame to the right and
- * toward the camera, lights the carton's top and leaves its right side in shade. The pack
- * carries no certification mark of any kind and none of the three ruling hues: its yellow sits
- * well clear of vermilion.
+ * toward the camera, lights the carton's top and leaves its right side in shade. The pack is a
+ * cool pale grey board with a slate band and grey print, so it carries no certification mark of
+ * any kind, none of the three ruling hues, and no warm cast for a scrim to turn olive or beige.
  */
 import { STANDIN_DIGITS, STANDIN_MODULES, UPC_MODULES, glyphInk } from './standin.barcode';
 
@@ -116,10 +118,14 @@ export const LABEL_BOUNDS = { left: 100, right: 292, top: 398, bottom: 550 } as 
 /** The back panel's size in its own px, about the reference px it covers around the barcode. */
 const PANEL = { width: 354, height: 668 } as const;
 
-const YELLOW: Linear = [0.78, 0.5, 0.045];
-const CHARCOAL: Linear = [0.035, 0.034, 0.036];
-const PAPER: Linear = [0.8, 0.8, 0.77];
-const INK: Linear = [0.028, 0.028, 0.032];
+/** A cool pale grey board: HSV saturation under 0.1, well clear of any ruling hue. */
+const BOARD: Linear = [0.47, 0.51, 0.56];
+/** The deep slate band across the top and along the foot of the panel. */
+const SLATE: Linear = [0.085, 0.1, 0.12];
+const PAPER: Linear = [0.82, 0.83, 0.835];
+const INK: Linear = [0.028, 0.029, 0.032];
+/** How far print darkens the board toward ink: grey type, not black, so it stays quiet under a scrim. */
+const PRINT = 0.5;
 
 /**
  * The barcode in panel px, placed so it sits in the doorway window (reference x 116 to 274,
@@ -154,107 +160,68 @@ function digitInk(x: number, y: number): boolean {
   return glyph(1 + half * 5 + slot, BARS.left + (start + slot * 7 + 3.5) * MODULE);
 }
 
-/**
- * Whether a made-up lowercase letter is inked at (lx, ly) in its cell: lx across, ly from the
- * ascender line (0) to the baseline (1), descenders below. No letter of any alphabet is drawn;
- * at this size the strokes only have to read as print.
- */
-function letterInk(shape: number, lx: number, ly: number, weight: number): boolean {
-  if (lx > 0.86) return false;
-  const xHeight = 0.42;
-  const stem = lx < weight;
-  const right = lx > 0.86 - weight;
-  const bowl = ly >= xHeight && ly <= 1;
-  const top = ly >= xHeight && ly < xHeight + weight * 0.55;
-  const bottom = ly > 1 - weight * 0.55 && ly <= 1;
-  switch (shape) {
-    case 0:
-      return bowl && (stem || right || top || bottom);
-    case 1:
-      return bowl && (stem || right || top);
-    case 2:
-      return ly >= 0 && ly <= 1 && stem;
-    case 3:
-      return bowl && (stem || top || bottom || (ly < 0.72 && right) || (ly > 0.66 && ly < 0.66 + weight * 0.45));
-    case 4:
-      return (ly >= 0 && ly <= 1 && right) || (bowl && (stem || top || bottom));
-    default:
-      return (ly >= xHeight && ly <= 1.28 && stem) || (bowl && ly <= 0.86 && (right || top || bottom));
-  }
-}
-
-interface Line {
+interface Row {
   readonly top: number;
   readonly height: number;
   readonly start: number;
   readonly end: number;
-  readonly cell: number;
-  readonly weight: number;
+  /** Mean word length and word gap, in panel px. */
+  readonly word: number;
   readonly seed: number;
 }
 
-/** One line of print: words of hashed lengths, letters `cell` wide, ascenders at `top`, baseline at `top + height`. */
-function lineInk(x: number, y: number, line: Line): boolean {
-  const ly = (y - line.top) / line.height;
-  if (ly < 0 || ly > 1.3 || x < line.start || x > line.end) return false;
-  let at = line.start;
-  for (let word = 0; at < line.end; word += 1) {
-    const letters = 2 + Math.floor(8 * hash(line.seed, word, 11));
-    const wordEnd = Math.min(at + letters * line.cell, line.end);
+/**
+ * How much ink one row of print lays down at (x, y), 0 to 1. No letters are drawn: each word is
+ * a rounded bar an x-height tall, of hashed length and density, so the lens's defocus leaves a
+ * line of print that cannot be read as words of any language, fake or real.
+ */
+function rowInk(x: number, y: number, row: Row): number {
+  if (y < row.top || y > row.top + row.height || x < row.start || x > row.end) return 0;
+  const half = row.height / 2;
+  let at = row.start;
+  for (let word = 0; at < row.end; word += 1) {
+    const wordEnd = Math.min(at + row.word * (0.45 + 1.3 * hash(row.seed, word, 11)), row.end);
     if (x < wordEnd) {
-      if (x < at) return false;
-      const index = Math.floor((x - at) / line.cell);
-      return letterInk(Math.floor(6 * hash(line.seed, word * 31 + index, 12)), (x - at) / line.cell - index, ly, line.weight);
+      if (x < at) return 0;
+      const dx = Math.max(at + half - x, x - (wordEnd - half), 0);
+      const dy = y - row.top - half;
+      return dx * dx + dy * dy <= half * half ? 0.7 + 0.3 * hash(row.seed, word, 13) : 0;
     }
-    at = wordEnd + line.cell * 0.7;
+    at = wordEnd + row.word * 0.32;
   }
-  return false;
+  return 0;
 }
 
 interface Paragraph extends Box {
   readonly pitch: number;
-  readonly cell: number;
+  readonly word: number;
   readonly seed: number;
 }
 
-/** A paragraph of print, ragged at the right, its last row short and its first word set heavier. */
-function paragraphInk(x: number, y: number, block: Paragraph): boolean {
+/** A paragraph of print, ragged at the right and its last row short. */
+function paragraphInk(x: number, y: number, block: Paragraph): number {
   const rows = Math.floor((block.bottom - block.top) / block.pitch);
   const row = Math.floor((y - block.top) / block.pitch);
-  if (row < 0 || row >= rows || x < block.left) return false;
+  if (row < 0 || row >= rows || x < block.left) return 0;
   const width = block.right - block.left;
-  const end = block.left + width * (row === rows - 1 ? 0.45 : 0.9 + 0.1 * hash(row, 3, block.seed));
-  const heading = row === 0 && x < block.left + width * 0.22;
-  return lineInk(x, y, { top: block.top + row * block.pitch, height: block.pitch * 0.62, start: block.left, end, cell: block.cell, weight: heading ? 0.4 : 0.3, seed: block.seed + row });
+  const end = block.left + width * (row === rows - 1 ? 0.45 : 0.86 + 0.14 * hash(row, 3, block.seed));
+  return rowInk(x, y, { top: block.top + row * block.pitch, height: block.pitch * 0.42, start: block.left, end, word: block.word, seed: block.seed + row });
 }
 
-const INGREDIENTS: Paragraph = { left: 28, right: 330, top: 186, bottom: 288, pitch: 12.6, cell: 3.5, seed: 40 };
-const STORAGE: Paragraph = { left: 172, right: 332, top: 470, bottom: 540, pitch: 11.5, cell: 3.2, seed: 60 };
+const INGREDIENTS: Paragraph = { left: 28, right: 330, top: 146, bottom: 258, pitch: 14, word: 24, seed: 40 };
+const STORAGE: Paragraph = { left: 172, right: 332, top: 472, bottom: 542, pitch: 14, word: 20, seed: 60 };
 
-/** A small facts table: a ruled box, a heading, and rows of label and value print. */
-function tableInk(x: number, y: number): boolean {
-  const box = { left: 24, right: 150, top: 468, bottom: 600 };
-  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
-  const rule = 1.3;
-  if (x < box.left + rule || x > box.right - rule || y < box.top + rule || y > box.bottom - rule) return true;
-  const pitch = (box.bottom - box.top) / 6;
-  const row = Math.floor((y - box.top) / pitch);
-  if (row > 0 && y - box.top - row * pitch < 0.9) return true;
-  const top = box.top + row * pitch + pitch * 0.26;
-  const height = pitch * 0.48;
-  const label = { top, height, start: box.left + 7, end: box.left + 26 + 40 * hash(row, 5), cell: 3.1, weight: row === 0 ? 0.42 : 0.3, seed: row + 70 };
-  const value = { top, height, start: box.right - 18 - 12 * hash(row, 6), end: box.right - 7, cell: 3.1, weight: 0.3, seed: row + 90 };
-  return lineInk(x, y, label) || (row > 0 && lineInk(x, y, value));
-}
-
-/**
- * The top band's print: a broad yellow ribbon swept across it. The band sits behind the screen
- * titles, so it carries no print of its own to show through under their words.
- */
-function ribbonInk(x: number, y: number): boolean {
-  const u = x / PANEL.width;
-  const centre = 84 + 14 * Math.sin((u - 0.1) * Math.PI * 1.6);
-  return Math.abs(y - centre) < 10 + 7 * u;
+/** The facts block: a faintly tinted panel, no rules, with a short label and a value on each row. */
+const FACTS: Box = { left: 24, right: 150, top: 468, bottom: 600 };
+const FACTS_TINT = 0.08;
+function factsInk(x: number, y: number): number {
+  const pitch = (FACTS.bottom - FACTS.top) / 6;
+  const row = Math.floor((y - FACTS.top) / pitch);
+  const top = FACTS.top + row * pitch + pitch * 0.32;
+  const height = pitch * 0.36;
+  const label = rowInk(x, y, { top, height, start: FACTS.left + 8, end: FACTS.left + 34 + 34 * hash(row, 5), word: 18, seed: row + 70 });
+  const value = row > 0 ? rowInk(x, y, { top, height, start: FACTS.right - 20 - 10 * hash(row, 6), end: FACTS.right - 8, word: 30, seed: row + 90 }) : 0;
+  return Math.max(label, value);
 }
 
 /** The back panel at panel (u, v), each 0 to 1. */
@@ -264,18 +231,21 @@ function panel(u: number, v: number): Linear {
   // The key comes from the upper left, and the laminate catches a broad soft reflection of the window.
   const sheen = 0.05 * Math.exp(-(((u + 0.55 * v - 0.42) / 0.2) ** 2));
   const light = 0.84 - 0.16 * u - 0.12 * v + sheen;
-  let albedo: Linear = YELLOW;
-  if (y >= 8 && y <= 140) {
-    albedo = ribbonInk(x, y) ? YELLOW : CHARCOAL;
+  let albedo: Linear = BOARD;
+  if (y >= 8 && y <= 118) {
+    albedo = SLATE;
   } else if (y >= PANEL.height - 40) {
-    albedo = CHARCOAL;
+    albedo = SLATE;
   } else if (insideRounded(x, y, LABEL, 6.5)) {
     albedo = PAPER;
     const bar = x >= BARS.left && x < BARS.right ? (STANDIN_MODULES[Math.floor((x - BARS.left) / MODULE)] ?? 0) : 0;
     const bottom = bar === 2 ? BARS.longBottom : BARS.bottom;
     if ((bar > 0 && y >= BARS.top && y <= bottom) || digitInk(x, y)) albedo = INK;
-  } else if (paragraphInk(x, y, INGREDIENTS) || paragraphInk(x, y, STORAGE) || tableInk(x, y)) {
-    albedo = mix(YELLOW, INK, 0.92);
+  } else if (insideRounded(x, y, FACTS, 4)) {
+    albedo = mix(mix(BOARD, SLATE, FACTS_TINT), INK, PRINT * factsInk(x, y));
+  } else {
+    const ink = Math.max(paragraphInk(x, y, INGREDIENTS), paragraphInk(x, y, STORAGE));
+    if (ink > 0) albedo = mix(BOARD, INK, PRINT * ink);
   }
   // The folded board along the top and the left edge catches the window; the right edge turns away.
   const crease = (1 + 0.16 * (1 - smooth(0, 3, y)) + 0.12 * (1 - smooth(0, 3, x))) * (1 - 0.12 * smooth(PANEL.width - 5, PANEL.width, x));
@@ -287,11 +257,28 @@ export function packAt(x: number, y: number): Linear | null {
   const front = faceAt(FRONT, x, y);
   if (front !== null) return panel(front[0], front[1]);
   const top = faceAt(TOP, x, y);
-  if (top !== null) return times(YELLOW, 1.02 - 0.12 * top[0] - 0.06 * (1 - top[1]));
+  if (top !== null) return times(BOARD, 1.02 - 0.12 * top[0] - 0.06 * (1 - top[1]));
   // The right side faces away from the window.
   const side = faceAt(SIDE, x, y);
-  if (side !== null) return times(YELLOW, 0.46 - 0.16 * side[1] - 0.08 * side[0]);
+  if (side !== null) return times(BOARD, 0.46 - 0.16 * side[1] - 0.08 * side[0]);
   return null;
+}
+
+/** Defocus spread per reference px of distance from the label, down the panel and across it. */
+const DEFOCUS_DOWN = 0.04;
+const DEFOCUS_ACROSS = 0.024;
+const DEFOCUS_MAX = 11;
+
+/**
+ * How far out of focus the lens has an image point, as a Gaussian spread in reference px. The
+ * phone focuses close on the barcode label, which is sharp; the carton leans back from it, so
+ * the print above, the facts below and the carton's edges soften with distance from the label,
+ * faster up and down than across. The room is already drawn soft and only softens further.
+ */
+export function defocusAt(x: number, y: number): number {
+  const dx = Math.max(LABEL_BOUNDS.left - x, x - LABEL_BOUNDS.right, 0);
+  const dy = Math.max(LABEL_BOUNDS.top - y, y - LABEL_BOUNDS.bottom, 0);
+  return Math.min(DEFOCUS_MAX, Math.hypot(DEFOCUS_ACROSS * dx, DEFOCUS_DOWN * dy));
 }
 
 // ---------------------------------------------------------------- the room behind it
@@ -383,13 +370,13 @@ function counter(x: number, y: number): Linear {
   const sheen = 0.2 * Math.exp(-(((x - 62) / 70) ** 2)) * (1 - smooth(0.05, 0.7, depth)) * smooth(-0.02, 0.06, depth);
   color = times(color, light + sheen);
   const shade = shadowAt(x, y);
-  // Occlusion where the carton meets the stone, and yellow light bounced off its panel.
+  // Occlusion where the carton meets the stone, and light bounced off its pale panel.
   const front = toSegment(x, y, FRONT_BL, FRONT_BR);
   const base = Math.min(front, toSegment(x, y, BACK_BR, FRONT_BR));
   const contact = 0.62 * Math.exp(-base / 2.6) + 0.26 * Math.exp(-base / 20);
   color = times(color, (1 - 0.62 * shade) * (1 - contact));
   const bounce = 0.05 * Math.exp(-front / 24) * (1 - shade);
-  return [color[0] + YELLOW[0] * bounce, color[1] + YELLOW[1] * bounce, color[2] + YELLOW[2] * bounce];
+  return [color[0] + BOARD[0] * bounce, color[1] + BOARD[1] * bounce, color[2] + BOARD[2] * bounce];
 }
 
 /** Everything behind the carton at an image point. */

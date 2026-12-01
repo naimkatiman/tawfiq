@@ -189,15 +189,52 @@ describe('buildStandin', () => {
     expect(rectMean(image, left + inset, right - inset, top + inset, bottom - inset)).toBeGreaterThan(0.21);
   });
 
-  it('fills the frame with a yellow carton held up to scan, the wall above it and the counter below neutral', () => {
-    // Plain board between the top band and the ingredients.
-    const [pr, pg, pb] = rgbAt(image, 60, 265);
-    expect(pr).toBeGreaterThan(pb * 1.6);
-    expect(pg).toBeGreaterThan(pb * 1.3);
+  it('fills the frame with a cool pale grey carton held up to scan, the wall above it and the counter below neutral', () => {
+    // Plain board between the print and the label, averaged so the grain does not decide it.
+    const board = [0, 1, 2].map((channel) => {
+      let sum = 0;
+      for (let y = 374; y < 392; y += 1) for (let x = 30; x < 90; x += 1) sum += rgbAt(image, x, y)[channel] ?? 0;
+      return sum / (18 * 60);
+    });
+    const [br = 0, bg = 0, bb = 0] = board;
+    expect(bb).toBeGreaterThan(br);
+    expect(hueOf(br, bg, bb).saturation).toBeLessThan(0.15);
     for (const [x, y] of [[200, 30], [300, 830]] as const) {
       const { saturation } = hueOf(...rgbAt(image, x, y));
       expect(saturation).toBeLessThan(0.25);
     }
+  });
+
+  it('has no warm cast for a scrim or a wash to turn olive, mustard or beige', () => {
+    // Hue 20 to 75 degrees is the band beige, tan, mustard and olive live in. Grain alone may
+    // tip a dark pixel into it; a lit pixel there with any saturation is a warm surface.
+    let warm = 0;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const r = image.data[i] ?? 0;
+      const g = image.data[i + 1] ?? 0;
+      const b = image.data[i + 2] ?? 0;
+      const { hue, saturation } = hueOf(r, g, b);
+      if (Math.max(r, g, b) > 70 && saturation > 0.12 && hue >= 20 && hue <= 75) warm += 1;
+    }
+    expect(warm / (image.width * image.height)).toBeLessThan(0.002);
+  });
+
+  it('keeps only the label crisp: the print above it and the facts below it are soft', () => {
+    const bars = texture(image, 140, 250, 440, 500);
+    // The ingredients print above the doorway's label and the facts block at the lower left.
+    expect(texture(image, 40, 340, 262, 340)).toBeLessThan(bars / 8);
+    expect(texture(image, 30, 150, 580, 700)).toBeLessThan(bars / 8);
+  });
+
+  it('keeps the top band behind the titles gentle: its edge is a soft ramp, not a cut', () => {
+    // Under the band's lower edge the green code may only move a little between neighbouring rows.
+    let worst = 0;
+    for (let y = 200; y < 280; y += 1) {
+      let step = 0;
+      for (let x = 60; x < 330; x += 1) step += Math.abs((rgbAt(image, x, y + 1)[1] ?? 0) - (rgbAt(image, x, y)[1] ?? 0));
+      worst = Math.max(worst, step / 270);
+    }
+    expect(worst).toBeLessThan(8);
   });
 
   it('carries none of the three ruling hues, so the picture never reads as a verdict', () => {
@@ -217,8 +254,8 @@ describe('buildStandin', () => {
   });
 
   it('is lit from the upper left: the board and the counter fall off to the right and down', () => {
-    // Plain board at the upper left of the panel and at its lower right.
-    expect(rectMean(image, 30, 90, 252, 282)).toBeGreaterThan(rectMean(image, 240, 330, 655, 700) * 1.2);
+    // Plain board at the left of the label and at the panel's lower right.
+    expect(rectMean(image, 30, 90, 372, 394)).toBeGreaterThan(rectMean(image, 240, 330, 655, 700) * 1.2);
     expect(rectMean(image, 0, 80, 800, 844)).toBeGreaterThan(rectMean(image, 300, 380, 800, 844) * 1.3);
   });
 
