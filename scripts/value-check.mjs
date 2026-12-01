@@ -36,7 +36,12 @@ const HOLE_SHARE = 0.11 / 0.25;
 const PROCEED = ['S13', 'S04'];
 const OTHER_VERDICTS = ['S04', 'S06', 'S13', 'S15', 'S20', 'S21', 'S22'];
 const CVD_STILLS = ['S04', 'S05', 'S06', 'S07', 'S13'];
-const CVD_PAIRS = [['S04', 'S05'], ['S04', 'S06'], ['S13', 'S05'], ['S13', 'S06'], ['S05', 'S06']];
+// Silhouettes are compared only between the verdicts a user can see: proceed (S13), stop (S05), ask (S06).
+// S04 is the reviewer-only preview (L21 keeps it unfired; never shown to users) and stays in the
+// value-order check above. Its open doorway shows the 0.18 camera still, which a value threshold puts
+// in the same class as shut slate leaves, so a pair with S04 measures the camera, not the door's shape.
+// Lead decision, cook round 3, 2 Dec 2026.
+const CVD_PAIRS = [['S13', 'S05'], ['S13', 'S06'], ['S05', 'S06']];
 
 // ---------------------------------------------------------------- PNG
 

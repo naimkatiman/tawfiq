@@ -24,3 +24,4 @@ public/_headers
 
 coverage/
 .vite/
+.scratch-*/
