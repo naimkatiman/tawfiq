@@ -10,7 +10,7 @@
  * image, is the parent's too. This component only has to know which of the two it is.
  */
 import { Canvas } from '@react-three/fiber';
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import type { Check, DoorPose, DoorState } from '../contract';
 import type { Box } from '../contract/stage';
@@ -79,7 +79,6 @@ export function Stage(props: StageProps) {
   const [stepped, setStepped] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
   const [shown, setShown] = useState(true);
-  const overlay = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     if (askedTier !== 'auto') setTier(askedTier);
@@ -138,7 +137,6 @@ export function Stage(props: StageProps) {
           cameraBehind={cameraBehind}
           reducedMotion={reducedMotion}
           stageBox={stageBox}
-          overlay={overlay}
           onTier={setTier}
           onReady={handleReady}
           onShown={setShown}
@@ -149,7 +147,6 @@ export function Stage(props: StageProps) {
           onToken={onToken}
         />
       </Canvas>
-      <canvas ref={overlay} aria-hidden="true" style={{ ...FILL, pointerEvents: 'none', opacity: 0 }} />
     </div>
   );
 }

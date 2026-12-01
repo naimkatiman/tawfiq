@@ -88,6 +88,12 @@ export interface FireUniforms {
   readonly uCushion: { value: number };
   /** The outer edge of the frame: half width, spring line, radius, centre offset. */
   readonly uOuterArch: { value: Vector4 };
+  /**
+   * Round 5: the light this part takes as a share of the scene's, the room (x) and the Sun (y).
+   * A sealed door is dimmed here and not by the scene, so its plinth and roundels keep their
+   * light; the dissolve darkens the door alone through the same pair. (1, 1) on the stage parts.
+   */
+  readonly uDoorLight: { value: Vector2 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -121,11 +127,12 @@ export function createFireUniforms(): FireUniforms {
     uReveal: { value: new Vector3(0, 0, 0.1) },
     uCushion: { value: 0 },
     uOuterArch: { value: new Vector4(1, 1, 1, 0) },
+    uDoorLight: { value: new Vector2(1, 1) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-4';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-5';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -173,6 +180,7 @@ uniform vec3 uModel;
 uniform vec3 uReveal;
 uniform float uCushion;
 uniform vec4 uOuterArch;
+uniform vec2 uDoorLight;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -286,19 +294,22 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 `;
 
 /**
- * After the lights are summed: a leaf stands inside the reveal and sees little of the room,
- * and a cut or an inlay sees less, so their share of the environment, diffuse and reflected,
- * is cut. Under the dropped bolts the leaf sees less again: on a glossy slate leaf most of the
+ * After the lights are summed: the part's share of the room and the Sun (`uDoorLight`). A
+ * leaf stands inside the reveal and sees little of the room, and a cut or an inlay sees less,
+ * so their share of the environment, diffuse and reflected, is cut. Under the dropped bolts the leaf sees less again: on a glossy slate leaf most of the
  * value is what it mirrors, so a shade on the albedo alone left the band under the bolts as
  * bright as the leaf above it (G18). The Sun is not touched: its occlusion is the shadow map
  * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
 float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - vFirePos.z * boltShade ) * ( 1.0 - modelShade );
-reflectedLight.indirectDiffuse *= leafOcclusion;
-reflectedLight.indirectSpecular *= leafOcclusion;
+reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x;
+reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x;
+reflectedLight.directDiffuse *= uDoorLight.y;
+reflectedLight.directSpecular *= uDoorLight.y;
 #ifdef USE_CLEARCOAT
-	clearcoatSpecularIndirect *= leafOcclusion;
+	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x;
+	clearcoatSpecularDirect *= uDoorLight.y;
 #endif
 `;
 

@@ -19,7 +19,6 @@ import {
   SOCKET,
   SPILL,
   STEPS,
-  THRESHOLD,
   type Arch,
 } from './dims';
 import { extrude } from './extrude';
@@ -203,7 +202,7 @@ export function buildBeyond(): BufferGeometry {
 /** The spill: light on the threshold and on the plinth top in front of it, out to the front edge of the plinth. */
 export function buildSpill(): BufferGeometry {
   const y = DOOR_BASE_Y + SPILL.lift;
-  const back = -THRESHOLD.depth / 2;
+  const back = -PLINTH.depth / 2 + PLINTH.topBevel;
   const near = FRAME_FRONT_Z;
   const far = PLINTH_FRONT_Z - PLINTH.topBevel;
   const positions = [

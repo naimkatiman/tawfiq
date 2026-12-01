@@ -10,6 +10,12 @@ import type { FireHue, Vec3 } from '../contract';
 export const PALETTE = {
   ink: 0x0b0f12,
   porcelain: 0xf3f5f4,
+  /**
+   * Round 5: the light through the doorway and its spill, a step warmer than Porcelain so it
+   * reads as light falling in and not as a cool grey surface. Near white, so no share of it
+   * over the Ink stage comes near beige.
+   */
+  light: 0xf7f6f2,
   /** The roundels and the steps: pale controls on the dark plinth, behind the 12:1 inlays. */
   bisque: 0xd8dddf,
   /**

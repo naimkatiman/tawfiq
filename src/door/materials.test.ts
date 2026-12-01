@@ -168,7 +168,8 @@ describe('materials at rest (section 4.2)', () => {
 
   it('keeps the light through the doorway unlit, untoned and dark until a pose turns it on', () => {
     for (const unlit of [materials.beyond, materials.spill]) {
-      expect([hex(unlit.color), unlit.toneMapped, unlit.opacity, unlit.transparent]).toEqual(['f3f5f4', false, 0, true]);
+      // Round 5: a step warmer than Porcelain (look.ts `light`), near white so no share of it over Ink comes near beige.
+      expect([hex(unlit.color), unlit.toneMapped, unlit.opacity, unlit.transparent]).toEqual(['f7f6f2', false, 0, true]);
     }
     expect(materials.blob.opacity).toBe(0.55);
     expect(materials.blobTexture.colorSpace).toBe('srgb');

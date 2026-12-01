@@ -80,8 +80,12 @@ export const PHASES = {
    * outward from that seat and the door recoils from it.
    */
   stop: { open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 },
-  /** The leaves shut; the token lifts off its seat from 170, drops out from 280, lands on its stop at 467 and fires. */
-  ask: { shut: 0, lift: 170, arm: 280, fire: 467 },
+  /**
+   * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
+   * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
+   * holds there; the arm drops it out from 420 and lands it on its stop at 584, where it fires.
+   */
+  ask: { shut: 0, lift: 200, arm: 420, fire: 584 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -120,8 +124,11 @@ export const MOVES = {
   openDeg: 8,
   /** The bolts kick back this far off the slam of the leaves, then drop. */
   boltBraceDeg: -7,
-  /** The token tips this far out of its seat, a share of the arm's swing, before it drops out. */
-  armLift: 0.055,
+  /**
+   * The token tips this far out of its seat, a share of the arm's swing, before it drops out.
+   * Round 5: 0.14 (22 degrees), up from 0.055 (9), which no strip frame showed.
+   */
+  armLift: 0.14,
   /** Rigid recoil of the door group along z when the bolts have met. */
   recoil: -0.025,
   /** The acted hint turns the door a quarter. */
@@ -143,11 +150,14 @@ export const FALLS = {
 } as const;
 
 /**
- * Round 4: the share of the 150 ms dissolve in which the outgoing picture leaves; the end
- * pose comes in over the rest. The two never show at once, so no mid-frame mixes a pale door
- * with a fired one into beige.
+ * Round 5, the 150 ms cross-dissolve drawn inside the scene (dissolve.ts). The plinth, the
+ * roundels, the floor and the stage stay as they are: only the door changes. The outgoing door
+ * darkens to `outFloor` of its own value, gives way to the end door at `swap`, and that door
+ * comes up from `inFloor` of its own value. The two doors never show at once, so no frame
+ * mixes a pale door with a fired one, and neither door goes near black. The outgoing door is
+ * the paler one, so it falls further: at the swap the two stand at about the same value.
  */
-export const DISSOLVE_DIP = 0.4;
+export const DISSOLVE = { swap: 0.5, outFloor: 0.08, inFloor: 0.75 } as const;
 
 /** Hints repeat at most this often, then stop for good. */
 export const HINTS = {

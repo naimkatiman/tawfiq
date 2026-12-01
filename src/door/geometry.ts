@@ -196,8 +196,7 @@ export function buildStars(): BufferGeometry {
       }),
     ),
   );
-  // The hinge straps share the inlay's glaze, a step deeper, so they cost no draw call of their own.
-  return toGeometry(mergeMeshes([translateMesh(mergeMeshes(stars), LEAF_PIVOT.x, 0, -LEAF.thickness), strapsMesh()]), LEAF_FIRE);
+  return toGeometry(translateMesh(mergeMeshes(stars), LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
 }
 
 /**
@@ -224,29 +223,6 @@ export function buildAstragal(): BufferGeometry {
     uvTile: GRAIN_TILE,
   });
   return toGeometry(translateMesh(strip, LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
-}
-
-/**
- * The hinge straps of the left leaf, in the leaf's space: one on the face at each hinge pin,
- * from the hinge edge toward the meeting edge, with a rounded end. They are glazed with the
- * stars, a step deeper, and lie over the border rail.
- */
-function strapsMesh(): MeshData {
-  const { length, width, thickness, tint } = LEAF.strap;
-  const radius = width / 2 - 0.002;
-  return mergeMeshes(
-    PINS.hinge.heights.map((height) =>
-      extrude({
-        outline: roundedRect(0, height - width / 2, length, height + width / 2, radius, 2),
-        back: -0.004,
-        front: LEAF.border.proud + thickness,
-        frontEdge: { bevel: thickness * 0.6, segments: 1 },
-        capBack: false,
-        tints: { front: grey(tint), wall: grey(tint) },
-        uvTile: GRAIN_TILE,
-      }),
-    ),
-  );
 }
 
 /**

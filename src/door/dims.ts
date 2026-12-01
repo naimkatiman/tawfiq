@@ -150,11 +150,6 @@ export const LEAF = {
    * up to the held one, and turns away edge on with its leaf when the doors open.
    */
   astragal: { reach: 0.16, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 8 },
-  /**
-   * Round 4: a strap on the leaf face at each hinge, so the hinge reads as fitted hardware and
-   * not as a speck. Glazed with the stars, `tint` deeper, so it reads as a plate and not a star.
-   */
-  strap: { length: 0.2, width: 0.06, thickness: 0.008, tint: 0.62 },
 } as const;
 
 export const LEAF_FRONT_Z = FRAME_FRONT_Z - LEAF.setBack;
@@ -228,6 +223,11 @@ export const ARM = {
   hingeY: 2.61,
   /** Where the arm lands: this far proud of the leaves, measured from hanging straight down. */
   offeredDeg: 20,
+  /**
+   * Round 5: as it tips out of its seat the token rides this far up its arm, out of the seat's
+   * rim, and slides back down as the arm swings it over. A move along a rail: it never scales.
+   */
+  rise: 0.06,
   bar: { width: 0.06, thickness: 0.022, embed: 0.03 },
   knuckle: { radius: 0.028, length: 0.11, segments: 12 },
 } as const;
@@ -284,12 +284,14 @@ export const BEYOND = {
     nearHalfWidth: 0.95,
     farHalfWidth: 1.75,
     /**
-     * Round 4: 0.55, up from 0.15. The near floor fell darker than both the far light above it
-     * and the spill below it, and read as a dark band across the doorway (S13, S15). It now
-     * carries the light from the far opening down to the threshold.
+     * Round 4: 0.55, up from 0.15. Round 5: full at the threshold, falling to 0.82 into the
+     * depth. Seen through the doorway at under full alpha, the light over the Ink stage was a
+     * grey: a lit room, not light coming through. The light is now brightest where it comes
+     * through, at the threshold, and falls off steadily up the doorway into the depth; the
+     * floor meets the far light at its own value, so no horizon line crosses the doorway.
      */
-    alphaNear: 0.55,
-    alphaFar: 0.8,
+    alphaNear: 1,
+    alphaFar: 0.82,
     /** Rows across its depth, so the ramp of its alpha is smooth. */
     rows: 8,
   },
@@ -301,15 +303,20 @@ export const BEYOND = {
     /** Where its sides end and its pointed head begins, as a share of the height. */
     springShare: 0.55,
     arcSegments: 12,
-    /** Brightest on the floor line and falling off upward: the light lies low, beyond the door. */
-    alphaBottom: 0.85,
-    alphaTop: 0.1,
+    /**
+     * Brightest on the floor line and falling off upward: the light lies low, beyond the door.
+     * Round 5: 0.82 and 0.5, from 0.85 and 0.1, whose top half read as a dark grey wall.
+     */
+    alphaBottom: 0.82,
+    alphaTop: 0.5,
   },
 } as const;
 
 /**
  * The spill: light on the threshold and the plinth top in front of it. Full from the back of
- * the threshold to the frame front, then falling off to the plinth front edge.
+ * the plinth top to the frame front, then falling off to the plinth front edge. Round 5: it
+ * starts at the plinth's back edge, not the threshold's, so the strip of plinth top behind the
+ * leaves is lit too and no dark band lies across the foot of the doorway.
  */
 export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008 } as const;
 
@@ -343,8 +350,13 @@ export const GROUND = {
    * across the screen under the plinth (S14, S14b). As the camera rises the floor is drawn in
    * about the plinth to this share of its size, so from the dial view it is a pool that has
    * fallen to Ink well inside the canvas. Elevations in degrees.
+   *
+   * Round 5: squash 0.85, up from 0.5. At half size the pool's falloff began under the plinth's
+   * own corners, and the plinth stood on a grey haze instead of a floor. The pool now reaches
+   * past the plinth on every side before it falls away, and still fades out inside the canvas.
+   * `shadow` is the share of the Sun's mapped shadow left in the dial view (assembly.ts).
    */
-  rise: { from: 13, to: 50, squash: 0.5 },
+  rise: { from: 13, to: 50, squash: 0.85, shadow: 0.3 },
 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */

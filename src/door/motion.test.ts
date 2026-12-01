@@ -26,7 +26,7 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
   it('lists the phase offsets of the motion table, with the fire and recoil on the bolts\' seat', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 });
     expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 90, fire: 190 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 170, arm: 280, fire: 467 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 584 });
   });
 
   it('opens up to 8 degrees first, then slams shut at full speed and rings off the jambs', () => {
@@ -139,17 +139,21 @@ describe('proceed: pull back, swing onto the stop and ring down, fire along the 
 describe('ask: shut, lift the token off its seat, drop it out onto its stop, fire it', () => {
   const state = travel(HELD_ON_INK, ASK);
 
-  it('shuts the leaves first and keeps the token seated until 170 ms', () => {
-    expect(at(state, 169).arm).toBe(0);
-    expect(at(state, 169).leafDeg).toBeLessThan(2);
+  it('shuts the leaves first and keeps the token seated until 200 ms', () => {
+    expect(at(state, 199).arm).toBe(0);
+    expect(at(state, 199).leafDeg).toBeLessThan(1);
     expect(at(state, 600).leafDeg).toBe(0);
   });
 
   it('lifts the token off its seat before the arm swings it out', () => {
-    const lifted = at(state, 275).arm;
-    expect(lifted).toBeGreaterThan(MOVES.armLift * 0.8);
-    expect(lifted).toBeLessThanOrEqual(MOVES.armLift + 0.005);
-    expect(at(state, 380).arm).toBeGreaterThan(0.2);
+    // Round 5: a beat of its own, held long enough for a strip frame 100 ms apart to find it.
+    for (const ms of [330, 380, 419]) {
+      const lifted = at(state, ms).arm;
+      expect(lifted).toBeGreaterThan(MOVES.armLift * 0.9);
+      expect(lifted).toBeLessThanOrEqual(MOVES.armLift + 0.005);
+    }
+    expect(at(state, 500).arm).toBeGreaterThan(0.3);
+    expect(at(state, 500).arm).toBeLessThan(0.9);
   });
 
   it('drops the arm onto its stop and never through it, comes off it once and settles', () => {

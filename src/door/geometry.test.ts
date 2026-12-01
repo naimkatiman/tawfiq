@@ -200,7 +200,7 @@ describe('leaf', () => {
         expect(top).toBeLessThan(SPEC.leaf.railProud);
       }
     }
-    // One face for each of the 10 stars, on their tops. Round 4: the hinge straps share the mesh and stand higher.
+    // One face for each of the 10 stars, on their tops, and nothing else in the mesh (round 5: no hinge straps).
     const starTop = frontHeightAt(stars, fromCentre(SPEC.stars.columns[0] ?? 0), SPEC.stars.rows[0] ?? 0) ?? Number.NaN;
     expect(outlineLoopsAt(stars, starTop)).toBe(10);
     // Each inlay is a star of the spec's outer radius, and keeps clear of the next one.

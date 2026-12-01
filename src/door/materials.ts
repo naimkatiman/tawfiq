@@ -195,7 +195,7 @@ export function createMaterials(): DoorMaterials {
   const grain = buildGrain();
   const blobTexture = buildBlob();
   const unlit = (): MeshBasicMaterial =>
-    new MeshBasicMaterial({ color: PALETTE.porcelain, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+    new MeshBasicMaterial({ color: PALETTE.light, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
   return {
     door: doorPart(grain, PALETTE.glaze, true),
@@ -267,9 +267,17 @@ export interface FinishOptions {
   readonly tier: Tier;
   /** A roundel under the thumb right now, before the state says so. */
   readonly pressed: Check | null;
+  /**
+   * The light the door takes as a share of the scene's: the room and the Sun. Below 1 on a
+   * sealed door and through a dissolve. The plinth, the roundels and the steps never take it.
+   */
+  readonly doorLight?: { readonly env: number; readonly sun: number } | undefined;
 }
 
+const FULL_LIGHT = { env: 1, sun: 1 } as const;
+
 const BISQUE = new Color(PALETTE.bisque);
+const STEEL = new Color(PALETTE.steel);
 const PRESSED = new Color(PALETTE.pressed);
 const BOLT_SHADE_FROM_DEG = 60;
 const BOLT_DOWN_DEG = 90;
@@ -289,11 +297,16 @@ export function leafOcclusionOf(leafDeg: number): number {
 export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: FinishOptions): void {
   const base = pose.sealed ? FINISH.sealed : FINISH.rest;
   const fired = pose.sealed ? FINISH.sealed : FINISH.fired;
+  const doorLight = options.doorLight ?? FULL_LIGHT;
   for (const part of DOOR_PARTS) {
     setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
     setFire(materials[part], part, pose.hue, pose.fire, fired);
+    materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
-  setBase(materials.steps, base);
+  // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
+  materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
+  // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.
+  setBase(materials.steps, FINISH.rest);
 
   // The shadow map of the High tier shades the leaves itself. The band under the bolts is on every tier.
   // Only the leaves and their stars carry the leaf mark the shade reads; the frame ignores it.
@@ -309,10 +322,11 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     const roundel = materials.roundels[check];
     const travelled = Math.min(1, Math.max(0, -pose.roundels[check] / ROUNDEL.travel));
     const press = options.pressed === check ? 1 : travelled;
+    const rest = FINISH.rest;
     roundel.material.color.copy(BISQUE).lerp(PRESSED, press);
-    roundel.material.roughness = base.roughness + (FINISH.pressed.roughness - base.roughness) * press + FINISH.grainRoughness;
-    roundel.material.clearcoat = clearcoatOf(base) + (FINISH.pressed.clearcoat - clearcoatOf(base)) * press;
-    roundel.material.clearcoatRoughness = base.clearcoatRoughness + (FINISH.pressed.clearcoatRoughness - base.clearcoatRoughness) * press;
+    roundel.material.roughness = rest.roughness + (FINISH.pressed.roughness - rest.roughness) * press + FINISH.grainRoughness;
+    roundel.material.clearcoat = clearcoatOf(rest) + (FINISH.pressed.clearcoat - clearcoatOf(rest)) * press;
+    roundel.material.clearcoatRoughness = rest.clearcoatRoughness + (FINISH.pressed.clearcoatRoughness - rest.clearcoatRoughness) * press;
   }
 
   materials.beyond.opacity = pose.beyond;

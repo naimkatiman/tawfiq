@@ -1,0 +1,113 @@
+/**
+ * The cross-dissolve drawn inside the scene and the sealed door's own light (round 5, S07):
+ * the stage holds still, only the door changes, and it passes through a darker value of
+ * itself, never through black and never through a mix of two doors.
+ */
+import { describe, expect, it } from 'vitest';
+import type { DoorPose } from '../contract';
+import { POSES } from '../contract/samples.poses';
+import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf } from './assembly';
+import { VIEWS } from './dims';
+import { dissolveFrame, doorDipAt, lightingOf } from './dissolve';
+import { LOOKING, SEALED_STOP, dissolve } from './fixture';
+import { ENV_INTENSITY, SUN, environmentOf } from './look';
+import { DISSOLVE, MOVES } from './motion';
+import { settledPose } from './plan';
+import { poseAt } from './poses';
+
+const sealedStop = dissolve(LOOKING, SEALED_STOP);
+const looking = settledPose(LOOKING);
+const at = (tMs: number): DoorPose => poseAt(sealedStop, tMs);
+
+describe('the sealed repeat dissolve', () => {
+  it('runs 150 ms and draws the stage of the end pose from its first frame to its last', () => {
+    for (const t of [0, 20, 40, 60, 74, 76, 100, 120, 149]) {
+      const pose = at(t);
+      expect(pose.dissolve).toBeLessThan(1);
+      const { pose: drawn, lighting } = dissolveFrame(pose, looking);
+      expect([drawn.camera, drawn.ground, drawn.roundels, drawn.yawRad, drawn.visible]).toEqual([pose.camera, pose.ground, pose.roundels, pose.yawRad, pose.visible]);
+      // The stage keeps the rest light it had: the sealed level lights the door alone.
+      expect(lighting.stage).toEqual({ env: environmentOf(ENV_INTENSITY.rest), sun: SUN.intensity });
+    }
+    expect(at(150).dissolve).toBe(1);
+  });
+
+  it('shows one door at a time: the outgoing pose, then the sealed one, and no part travels', () => {
+    const before = dissolveFrame(at(70), looking).pose;
+    expect([before.leafDeg, before.boltDeg, before.hue, before.sealed]).toEqual([looking.leafDeg, looking.boltDeg, looking.hue, false]);
+    const after = dissolveFrame(at(80), looking).pose;
+    const end = settledPose(sealedStop);
+    expect([after.leafDeg, after.boltDeg, after.hue, after.fire, after.sealed]).toEqual([end.leafDeg, end.boltDeg, 'stop', 1, true]);
+  });
+
+  it('darkens the door through a darker value of itself and never near black', () => {
+    const shares = Array.from({ length: 151 }, (_, t) => doorDipAt(t / 150, true));
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(DISSOLVE.outFloor);
+    expect(DISSOLVE.outFloor).toBeGreaterThan(0.05);
+    expect(doorDipAt(0, true)).toBe(1);
+    expect(doorDipAt(1, true)).toBe(1);
+    // Down to the swap, then up.
+    expect(doorDipAt(0.25, true)).toBeLessThan(1);
+    expect(doorDipAt(0.49, true)).toBeLessThan(doorDipAt(0.25, true));
+    expect(doorDipAt(0.75, true)).toBeGreaterThan(doorDipAt(0.5, true));
+    for (const t of [0, 60, 80, 120]) {
+      const { lighting } = dissolveFrame(at(t), looking);
+      expect(lighting.door.env).toBeGreaterThan(0);
+      expect(lighting.door.sun).toBeGreaterThan(0);
+    }
+  });
+
+  it('draws the end pose as it is once the dissolve has run', () => {
+    const end = at(400);
+    expect(dissolveFrame(end, looking).pose).toBe(end);
+  });
+});
+
+describe('the sealed finish dims the door and not the stage', () => {
+  it('lights the stage at rest and the door at the sealed level', () => {
+    const { stage, door } = lightingOf(POSES.sealed);
+    expect(stage).toEqual({ env: environmentOf(ENV_INTENSITY.rest), sun: SUN.intensity });
+    expect(door).toEqual({ env: environmentOf(ENV_INTENSITY.sealed), sun: SUN.sealedIntensity });
+    expect(lightingOf(POSES.stop).stage).toEqual(lightingOf(POSES.stop).door);
+  });
+
+  it('keeps the roundels and the Sun of a sealed door as they were, and dims the door uniform', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, POSES.stop, { tier: 'mid', cameraBehind: false, pressed: null });
+    const roundel = rig.materials.roundels.food.material;
+    const before = [roundel.roughness, roundel.clearcoat, rig.sun.intensity];
+    applyPose(rig, POSES.sealed, { tier: 'mid', cameraBehind: false, pressed: null });
+    expect([roundel.roughness, roundel.clearcoat]).toEqual(before.slice(0, 2));
+    expect(rig.sun.intensity).toBe(SUN.intensity);
+    const light = rig.materials.door.uniforms.uDoorLight.value;
+    expect(light.x).toBeCloseTo(environmentOf(ENV_INTENSITY.sealed), 5);
+    expect(light.y).toBeCloseTo(SUN.sealedIntensity / SUN.intensity, 5);
+    expect(rig.materials.roundels.food.uniforms.uDoorLight.value.toArray()).toEqual([1, 1]);
+  });
+});
+
+describe('the token rides up its arm as it lifts out of its seat (round 5)', () => {
+  it('is seated at rest and on its stop, and highest at the lift', () => {
+    expect(tokenRiseOf(0)).toBe(0);
+    expect(tokenRiseOf(MOVES.armLift)).toBe(1);
+    expect(tokenRiseOf(1)).toBe(0);
+    expect(tokenRiseOf(0.85)).toBe(0);
+  });
+
+  it('moves the token along its arm and never scales it', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, { ...POSES.ask, arm: MOVES.armLift }, { tier: 'mid', cameraBehind: false, pressed: null });
+    expect(rig.tokens.hollow.scale.toArray()).toEqual([1, 1, 1]);
+    const lifted = rig.tokens.hollow.position.y;
+    applyPose(rig, POSES.ask, { tier: 'mid', cameraBehind: false, pressed: null });
+    expect(lifted).toBeGreaterThan(rig.tokens.hollow.position.y);
+  });
+});
+
+describe('the thrown shadow in the dial view (round 5)', () => {
+  it('keeps the full shadow in the standard view and a trace of it from above', () => {
+    expect(shadowIntensityOf(VIEWS.standard)).toBeCloseTo(SUN.shadow.intensity, 5);
+    expect(shadowIntensityOf(VIEWS.dial)).toBeLessThan(SUN.shadow.intensity * 0.5);
+    expect(shadowIntensityOf(VIEWS.dial)).toBeGreaterThan(0);
+  });
+});

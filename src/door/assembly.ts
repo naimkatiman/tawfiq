@@ -26,7 +26,9 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { TIERS, type Tier } from './look';
+import { lightingOf, type Lighting } from './dissolve';
+import { SUN, TIERS, type Tier } from './look';
+import { MOVES } from './motion';
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials } from './materials';
 import { buildSun, configureSun } from './rig';
 
@@ -230,6 +232,27 @@ export interface PoseOptions {
   readonly cameraBehind: boolean;
   /** A roundel held down by a pointer right now, and how far it has travelled. */
   readonly pressed: { readonly check: Check; readonly travel: number } | null;
+  /** The light of the stage and of the door, when it is not the pose's own: through a dissolve. */
+  readonly lighting?: Lighting | undefined;
+}
+
+const shareOf = (some: number, whole: number): number => (whole > 0 ? some / whole : 1);
+
+const smooth = (t: number): number => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+/** The token is back down its arm by this share of the swing. */
+const ARM_RISE_GONE = 0.45;
+
+/**
+ * How far up its arm the token rides, as a share of `ARM.rise`: up as it tips out of its
+ * seat, back down as the arm swings it over, so it lands where the state table holds it.
+ */
+export function tokenRiseOf(arm: number): number {
+  if (arm <= MOVES.armLift) return smooth(arm / MOVES.armLift);
+  return 1 - smooth((arm - MOVES.armLift) / (ARM_RISE_GONE - MOVES.armLift));
 }
 
 /**
@@ -238,13 +261,31 @@ export interface PoseOptions {
  * the plinth whose fall toward the viewer tucks under the plinth's front edge.
  */
 export function groundReach(view: View): number {
+  return 1 - (1 - GROUND.rise.squash) * riseShare(view);
+}
+
+/** How far a view has risen from the standard view toward the dial view, 0 to 1, eased. */
+function riseShare(view: View): number {
   const [x, y, z] = view.position.map((value, i) => value - (view.lookAt[i] ?? 0));
   const riseDeg = (Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI;
   const t = Math.min(1, Math.max(0, (riseDeg - GROUND.rise.from) / (GROUND.rise.to - GROUND.rise.from)));
-  return 1 - (1 - GROUND.rise.squash) * t * t * (3 - 2 * t);
+  return t * t * (3 - 2 * t);
 }
 
-/** Puts every part where a pose says, and sets the materials and the Sun to match. */
+/**
+ * Round 5: the strength of the Sun's mapped shadow for a view. From the dial view, high above
+ * the door, the shadow the door throws back across the floor lay beside the plinth as a grey
+ * shape with no object above it, and read as smoke (S14, S14b). There the contact shadow
+ * grounds the plinth and the thrown shadow is held to a trace. A uniform: it compiles nothing.
+ */
+export function shadowIntensityOf(view: View): number {
+  return SUN.shadow.intensity * (1 - (1 - GROUND.rise.shadow) * riseShare(view));
+}
+
+/**
+ * Puts every part where a pose says, and sets the materials and the Sun to match. The scene's
+ * environment level is the caller's: `lightingOf(pose).stage.env`, or the dissolve's.
+ */
 export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): void {
   rig.root.visible = pose.visible;
   rig.leaves.left.rotation.y = pose.leafDeg * DEG_TO_RAD;
@@ -252,6 +293,9 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.bolts.left.rotation.z = -pose.boltDeg * DEG_TO_RAD;
   rig.bolts.right.rotation.z = pose.boltDeg * DEG_TO_RAD;
   rig.armPivot.rotation.x = pose.arm * ARM_SWING_DEG * DEG_TO_RAD;
+  const tokenY = ARM.length + ARM.rise * tokenRiseOf(pose.arm);
+  rig.tokens.hollow.position.y = tokenY;
+  rig.tokens.solid.position.y = tokenY;
   rig.door.position.z = pose.recoil;
   rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
   rig.shadowTurn.rotation.y = pose.yawRad;
@@ -272,8 +316,12 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
-  rig.sun.intensity = pose.sun;
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null });
+  // The Sun and the room light the stage; the door takes its own share of them (dissolve.ts).
+  const { stage, door } = options.lighting ?? lightingOf(pose);
+  rig.sun.intensity = stage.sun;
+  rig.sun.shadow.intensity = shadowIntensityOf(pose.camera);
+  const doorLight = { env: shareOf(door.env, stage.env), sun: shareOf(door.sun, stage.sun) };
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight });
   rig.root.updateMatrixWorld(true);
 }
 
