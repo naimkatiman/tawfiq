@@ -104,7 +104,7 @@
   white-space: nowrap;
 }
 
-/* Two lines at most, broken where the lines come out even. */
+/* A heading or a quote of a few lines, broken where the lines come out even. */
 .tq-balance {
   text-wrap: balance;
 }

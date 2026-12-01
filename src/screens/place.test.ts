@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DOCK_LINE, FRAME, HOME, TYPE, VERDICT, ZONES } from '../contract/stage';
-import { at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
+import { SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
 import { ASKED, DOCK, HOME_LABEL, HOME_PILL } from './targets';
 
 describe('rootVars', () => {
@@ -86,11 +86,20 @@ describe('reach', () => {
 
 describe('scrimVars', () => {
   it('hands the stylesheet the Ink of section 4.3 for each state', () => {
-    expect(scrimVars('looking')).toEqual({ '--scrim-out': 0.45, '--scrim-in': 0, '--scrim-blur': '0px' });
-    expect(scrimVars('held')).toEqual({ '--scrim-out': 0.62, '--scrim-in': 0, '--scrim-blur': '0px' });
-    expect(scrimVars('proceed')).toEqual({ '--scrim-out': 0.5, '--scrim-in': 0, '--scrim-blur': '14px' });
-    expect(scrimVars('stop')).toEqual({ '--scrim-out': 0.8, '--scrim-in': 0.8, '--scrim-blur': '0px' });
-    expect(scrimVars('framing')).toEqual({ '--scrim-out': 0.6, '--scrim-in': 0.6, '--scrim-blur': '0px' });
+    expect(scrimVars('looking')).toEqual({ '--scrim-out': 0.45, '--scrim-in': 0, '--scrim-blur': '0px', '--scrim-edge': 1 });
+    expect(scrimVars('held')).toEqual({ '--scrim-out': 0.62, '--scrim-in': 0, '--scrim-blur': '0px', '--scrim-edge': 1 });
+    expect(scrimVars('proceed')).toEqual({ '--scrim-out': 0.5, '--scrim-in': 0, '--scrim-blur': '14px', '--scrim-edge': 1 });
+    expect(scrimVars('stop')).toEqual({ '--scrim-out': 0.8, '--scrim-in': 0.8, '--scrim-blur': '0px', '--scrim-edge': 0 });
+    expect(scrimVars('framing')).toEqual({ '--scrim-out': 0.6, '--scrim-in': 0.6, '--scrim-blur': '0px', '--scrim-edge': 0 });
+  });
+
+  it('only adds Ink toward the edges, and leaves the even scrims of the front camera and of a stop alone', () => {
+    const vars = rootVars();
+    expect(SCRIM_EDGE.ink).toBeGreaterThan(0);
+    expect(SCRIM_EDGE.ink).toBeLessThan(0.5);
+    expect(SCRIM_EDGE.from).toBeGreaterThan(0);
+    expect(vars['--edge-ink']).toBe(SCRIM_EDGE.ink);
+    expect(vars['--edge-from']).toBe(`${SCRIM_EDGE.from * 100}%`);
   });
 });
 

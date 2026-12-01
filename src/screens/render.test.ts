@@ -185,7 +185,7 @@ describe('the document', () => {
   it('sets quoted Arabic right to left in its own face, and nothing else', () => {
     for (const { model, markup, label } of ALL) {
       const arabic = model.layout === 'source' && model.governing?.script === 'ar';
-      expect(markup.includes('class="tq-arabic" lang="ar" dir="rtl"'), label).toBe(arabic);
+      expect(markup.includes('class="tq-arabic tq-balance" lang="ar" dir="rtl"'), label).toBe(arabic);
     }
   });
 });

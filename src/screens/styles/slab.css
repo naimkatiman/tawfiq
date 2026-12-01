@@ -83,10 +83,22 @@
   padding-bottom: calc(var(--fb) * var(--u));
 }
 
-/* The sound toggle, seated like the ear of frame Q, at the head of the slab on the right gutter. The first lines wrap around it. */
+/*
+ * The sound toggle, seated like the ear of frame Q on the right gutter, beside the status line
+ * and not beside the quote: the text the answer rests on keeps the whole measure. The status
+ * line wraps around it and is as tall as it, so the rule of the rows below never touches it.
+ */
 .tq-slab-sound {
   float: right;
-  margin: calc(-6 * var(--u)) 0 calc(4 * var(--u)) calc(12 * var(--u));
+  margin: calc(-4 * var(--u)) 0 0 calc(16 * var(--u));
+}
+
+.tq-slab-sound:not(.is-mist) {
+  color: var(--porcelain);
+}
+
+.tq-status {
+  display: flow-root;
 }
 
 .tq-slab-sound[aria-pressed='true'] {

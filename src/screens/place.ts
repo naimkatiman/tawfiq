@@ -163,6 +163,10 @@ export function rootVars(): Style {
     '--grain-opacity': BACKDROP.grainOpacity,
     '--doorway-window': doorwayWindow(),
     '--doorway-shape': doorwayShape(),
+    '--edge-rx': SCRIM_EDGE.rx,
+    '--edge-ry': SCRIM_EDGE.ry,
+    '--edge-from': `${SCRIM_EDGE.from * 100}%`,
+    '--edge-ink': SCRIM_EDGE.ink,
     '--in-ms': `${MOTION.textInMs}ms`,
     '--out-ms': `${MOTION.textOutMs}ms`,
     '--rise': MOTION.textRisePx,
@@ -176,8 +180,19 @@ export function rootVars(): Style {
   };
 }
 
+/**
+ * The Ink the scrim adds toward the frame's edges, outside the doorway (a departure from the
+ * even scrim of 4.3, recorded in cook round 6): an ellipse on the stage centre, clear to
+ * `from` of its radii and this much Ink at its rim. Over the 50% of a proceed still the sides
+ * reach about 66% and the corners 72%; next to the door the row's own value holds.
+ */
+export const SCRIM_EDGE = { rx: 240, ry: 360, from: 0.3, ink: 0.45 } as const;
+
+/** Two scrims stay even: the front camera of S10, where the person filmed stands toward the edges, and the flat dark stage of a stop (3.1). */
+const EVEN_SCRIMS: readonly ScrimName[] = ['framing', 'stop'];
+
 /** The Ink over the camera image for one row of the scrim table (section 4.3). */
 export function scrimVars(name: ScrimName): Style {
   const row = SCRIM[name];
-  return { '--scrim-out': row.outside, '--scrim-in': row.inside, '--scrim-blur': `${row.blurPx}px` };
+  return { '--scrim-out': row.outside, '--scrim-in': row.inside, '--scrim-blur': `${row.blurPx}px`, '--scrim-edge': EVEN_SCRIMS.includes(name) ? 0 : 1 };
 }

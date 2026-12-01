@@ -146,6 +146,24 @@
   backdrop-filter: blur(var(--scrim-blur, 0px));
 }
 
+/*
+ * The Ink outside the doorway deepens toward the frame's edges, so the camera image reads as
+ * a lit pool around the door and not as a flat grey band between the two panels. It only adds
+ * Ink: next to the door the scrim keeps its value, and nothing inside the doorway changes.
+ */
+.tq-scrim-out::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse calc(var(--edge-rx) * var(--u)) calc(var(--edge-ry) * var(--u)) at calc(var(--ox) + var(--glow-x) * var(--u)) calc(var(--oy) + var(--glow-y) * var(--u)),
+    rgb(var(--ink-rgb) / 0) var(--edge-from),
+    rgb(var(--ink-rgb) / var(--edge-ink)) 100%
+  );
+  opacity: var(--scrim-edge, 0);
+  transition: opacity var(--stage-ms) linear;
+}
+
 .tq-scrim-in {
   clip-path: var(--doorway-shape);
   background-color: rgb(var(--ink-rgb) / var(--scrim-in, 0));

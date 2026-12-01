@@ -32,30 +32,24 @@ function Outside({ href, className, children }: { readonly href: string; readonl
 
 /**
  * A source row is one citation line. A long label that only repeats the short one with more
- * after it ("Quran 2:173 (The Clear Quran as displayed)") is set as that line, the reference
- * in the strong weight and the rest after it in Mist, so the reference is not read twice.
+ * after it ("Quran 2:173 (The Clear Quran as displayed)") is split where the reference ends:
+ * the reference keeps the strong line to itself, and the rest leads the Small line of facts
+ * under it, so the reference is not read twice and never breaks beside "Read in full".
  */
 function Evidence({ row }: { readonly row: EvidenceRow }) {
   const { label, short } = row;
   const folds = label !== null && label !== short && label.startsWith(short);
-  // The reference keeps the punctuation that closes it ("IOCDF,"), so no word is split across the two weights.
+  // The reference keeps the punctuation that closes it ("IOCDF,"), so no word is split across the two lines.
   const cut = folds ? label.indexOf(' ', short.length) : -1;
   const reference = folds && cut !== -1 ? label.slice(0, cut) : folds ? label : short;
-  const rest = folds && cut !== -1 ? label.slice(cut) : null;
-  const facts = [folds ? null : label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null);
+  const rest = folds && cut !== -1 ? label.slice(cut + 1) : null;
+  const facts = [rest, folds ? null : label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null && fact !== '');
   return (
     <li>
       <Outside href={row.url} className="tq-row tq-row-link">
         <span className="tq-row-main">
-          <span className="tq-body">
-            <span className="is-strong">
-              <Hyphened text={reference} />
-            </span>
-            {rest === null ? null : (
-              <span className="is-mist">
-                <Hyphened text={rest} />
-              </span>
-            )}
+          <span className="tq-body is-strong">
+            <Hyphened text={reference} />
           </span>
           {facts.length === 0 ? null : (
             <span className="tq-row-facts tq-small is-mist">
@@ -150,26 +144,34 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     if (pane === null) return;
     pane.scrollTop = model.focus === 'routes' && routes.current !== null ? routes.current.offsetTop : 0;
   }, [model.focus, model.topic, model.routes.length]);
+  // Three synthesized cues, off by default. Seated beside the quiet status line, so the text the answer rests on keeps the whole measure.
+  const sound = (
+    <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
+      <SpeakerGlyph on={model.sound.on} />
+    </button>
+  );
+  const noStatus = model.status.length === 0;
   return (
     <section className="tq-slab" style={SLAB} data-source="">
       <div className="tq-slab-pane" ref={scroller}>
-        {/* Three synthesized cues, off by default. Docked in the slab's head, so the rows run to the foot of the frame. */}
-        <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
-          <SpeakerGlyph on={model.sound.on} />
-        </button>
+        {/* With no status line the toggle keeps the slab's head. */}
+        {noStatus ? sound : null}
         {/* The text the answer rests on is the headline here, then one quiet status line, then rows. */}
-        {model.about === null ? null : <p className="tq-block tq-lead is-strong">{model.about}</p>}
+        {model.about === null ? null : <p className="tq-block tq-lead is-strong tq-balance">{model.about}</p>}
         {governing === null ? null : (
           <figure className="tq-block tq-governing">
-            <blockquote className={governing.script === 'ar' ? 'tq-arabic' : 'tq-lead is-strong'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
+            <blockquote className={governing.script === 'ar' ? 'tq-arabic tq-balance' : 'tq-lead is-strong tq-balance'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
               {governing.text}
             </blockquote>
-            {model.translation === null ? null : <figcaption className="tq-lead is-mist">{model.translation}</figcaption>}
+            {model.translation === null ? null : <figcaption className="tq-lead is-mist tq-balance">{model.translation}</figcaption>}
           </figure>
         )}
-        {model.status.length === 0 ? null : (
+        {noStatus ? null : (
           // Set like the draft line of every other screen: Small, Mist, never dimmed. Both sentences run as one line of text.
-          <p className="tq-block tq-status tq-small is-mist">{model.status.join(' ')}</p>
+          <p className="tq-block tq-status tq-small is-mist">
+            {sound}
+            {model.status.join(' ')}
+          </p>
         )}
         {model.evidence.length + model.seen.length === 0 ? null : (
           <ul className="tq-rows">
