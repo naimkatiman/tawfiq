@@ -31,6 +31,8 @@ const STAND_UP = new Matrix4().makeRotationX(-Math.PI / 2);
 const NO_FIRE = (): readonly [number, number, number] => [0, 0, 0];
 /** How far a socket boss is sunk into the plinth front, so no seam shows at its foot. */
 const SOCKET_ROOT = 0.01;
+/** The top of a glyph's wall, where the chamfer meets it: a little under the face, as a side face reads. */
+const INLAY_WALL_TOP = [0.8, 0.8, 0.8] as const;
 
 /** The plinth standing on the ground, with a socket boss for each roundel on its front. */
 export function buildPlinth(): BufferGeometry {
@@ -74,7 +76,9 @@ export function buildRoundel(check: Check): BufferGeometry {
     frontEdge: { bevel: ROUNDEL.bevel, segments: ROUNDEL.bevelSegments },
     holeFrontEdge: { bevel: ROUNDEL.inlay.bevel, segments: 1 },
     capBack: false,
-    tints: { holeWall: INLAY_TINT },
+    // The chamfer keeps the glaze and the wall falls into the Inlay of the floor, so the
+    // glyph reads as cut 0.03 into the face and not printed on it.
+    tints: { holeWall: INLAY_WALL_TOP, holeWallDeep: INLAY_TINT },
     uvTile: GRAIN_TILE,
   });
   const stem = translateMesh(

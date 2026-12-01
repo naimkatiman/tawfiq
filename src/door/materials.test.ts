@@ -7,7 +7,8 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FIRE_MODE, FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { applyFinish, createMaterials, type DoorMaterials, type FiredMaterial } from './materials';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, environmentOf } from './look';
+import { applyFinish, createMaterials, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 const firedOf = (materials: DoorMaterials): readonly FiredMaterial[] => [
   materials.door,
@@ -28,6 +29,8 @@ const allOf = (materials: DoorMaterials): readonly Material[] => [
 const everyPose: readonly DoorPose[] = [...Object.values(POSES), ...Object.values(POSES_IN_MOTION)];
 const mid = { tier: 'mid', pressed: null } as const;
 const hex = (color: Color): string => color.getHexString();
+/** A hue at a share of its value, in linear albedo, the way a fired part carries it. */
+const toned = (hue: number, tone: number): string => hex(new Color(hue).multiplyScalar(tone));
 
 describe('the fire patch on the r187 physical shader', () => {
   const { vertexShader, fragmentShader } = ShaderLib.physical;
@@ -42,7 +45,7 @@ describe('the fire patch on the r187 physical shader', () => {
     const fragment = patchFragment(fragmentShader);
     expect(vertex).toContain('attribute vec3 firePos;');
     expect(vertex).toContain('vFirePos = firePos;');
-    for (const name of ['uFire', 'uFireColor', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uBoltShade']) {
+    for (const name of ['uFire', 'uFireColor', 'uFireAxis', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uBoltShade', 'uLeafTone', 'uLeafOcclusion', 'uGlazeRamp', 'uGlazeMottle', 'uCut']) {
       expect(fragment).toContain(`uniform`);
       expect(fragment).toContain(name);
     }
@@ -62,7 +65,16 @@ describe('the fire patch on the r187 physical shader', () => {
 
   it('writes the front after the vertex color, the roughness after its map and the clearcoat after the material is set up', () => {
     const fragment = patchFragment(fragmentShader);
-    const order = ['#include <color_fragment>', 'float fireMix', '#include <roughnessmap_fragment>', 'fireGrain', '#include <lights_physical_fragment>', 'material.clearcoat = saturate'];
+    const order = [
+      '#include <color_fragment>',
+      'float fireMix',
+      '#include <roughnessmap_fragment>',
+      'fireGrain',
+      '#include <lights_physical_fragment>',
+      'material.clearcoat = saturate',
+      '#include <aomap_fragment>',
+      'reflectedLight.indirectDiffuse *= leafOcclusion',
+    ];
     const places = order.map((text) => fragment.indexOf(text));
     expect(places.every((place) => place >= 0)).toBe(true);
     expect([...places].sort((a, b) => a - b)).toEqual(places);
@@ -88,18 +100,36 @@ describe('the fire patch on the r187 physical shader', () => {
 describe('materials at rest (section 4.2)', () => {
   const materials = createMaterials();
 
-  it('makes the door Bisque with a faint clearcoat, no metal and the glaze grain from the first frame', () => {
+  it('makes the door a mid-value satin glaze, no metal and the glaze grain from the first frame', () => {
     const { material } = materials.door;
-    expect(hex(material.color)).toBe('d8dddf');
+    expect(hex(material.color)).toBe('8a9499');
     expect(material.metalness).toBe(0);
-    expect(material.clearcoat).toBe(0.06);
-    expect(material.clearcoatRoughness).toBe(0.5);
+    // Satin: enough clearcoat to carry the front light on the vertical faces, short of the fired 1.0.
+    expect(material.clearcoat).toBe(0.55);
+    expect(material.clearcoatRoughness).toBe(0.22);
     // The grain scales the roughness down from the top of its range: 0.62 plus 0.06.
     expect(material.roughness).toBeCloseTo(0.68, 12);
     expect(material.roughnessMap).toBe(materials.grain.roughness);
     expect(material.clearcoatNormalMap).toBe(materials.grain.normal);
     expect(material.clearcoatNormalScale.x).toBe(0.04);
     expect(material.vertexColors).toBe(true);
+  });
+
+  it('keeps the roundels and the steps Bisque, behind their inlays, and the unfired bolts and token in the door glaze', () => {
+    for (const fired of [...Object.values(materials.roundels), materials.steps]) expect(hex(fired.material.color)).toBe('d8dddf');
+    for (const fired of [materials.bolts, materials.token]) expect(hex(fired.material.color)).toBe('8a9499');
+  });
+
+  it('sets the leaves back in the reveal, ramps the door from foot to crown and mottles the glaze, on the door alone', () => {
+    const { uLeafTone, uGlazeRamp, uGlazeMottle } = materials.door.uniforms;
+    expect(uLeafTone.value).toBe(GLAZE.leafTone);
+    expect(uLeafTone.value).toBeLessThan(1);
+    expect(uGlazeRamp.value.toArray()).toEqual([GLAZE.ramp.foot, GLAZE.ramp.crown, GLAZE.ramp.height, 1]);
+    expect(uGlazeRamp.value.x).toBeLessThan(uGlazeRamp.value.y);
+    expect(uGlazeMottle.value.x).toBe(GLAZE.mottle);
+    for (const fired of [materials.bolts, materials.token, materials.steps, ...Object.values(materials.roundels)]) {
+      expect([fired.uniforms.uLeafTone.value, fired.uniforms.uGlazeRamp.value.w]).toEqual([1, 0]);
+    }
   });
 
   it('gives the token, the bolts, the steps and each roundel an instance of their own on one shared program', () => {
@@ -111,7 +141,8 @@ describe('materials at rest (section 4.2)', () => {
   });
 
   it('uses the plinth, steel and ground values of the table', () => {
-    expect([hex(materials.plinth.color), materials.plinth.roughness, materials.plinth.metalness]).toEqual(['3a454c', 0.72, 0]);
+    // Round 2: the plinth is smoother than the table's 0.72, so its rounded edges catch the strip.
+    expect([hex(materials.plinth.color), materials.plinth.roughness, materials.plinth.metalness]).toEqual(['3a454c', 0.48, 0]);
     expect([hex(materials.steel.color), materials.steel.roughness, materials.steel.metalness]).toEqual(['c9ced3', 0.32, 1]);
     expect([hex(materials.ground.color), materials.ground.roughness]).toEqual(['232c33', 0.9]);
   });
@@ -122,6 +153,16 @@ describe('materials at rest (section 4.2)', () => {
     }
     expect(materials.blob.opacity).toBe(0.55);
     expect(materials.blobTexture.colorSpace).toBe('srgb');
+  });
+
+  it('holds the contact shadow full under the plinth footprint and lets it fall to nothing at the edge of its quad', () => {
+    const { data, width, height } = materials.blobTexture.image as { data: Uint8Array; width: number; height: number };
+    const alphaAt = (u: number, v: number): number => data[(Math.floor(v * height) * width + Math.floor(u * width)) * 4 + 3] ?? -1;
+    expect(alphaAt(0.5, 0.5)).toBe(255);
+    // The plinth's long edge: 2.6 of the 3.7 wide quad, so its right edge is at u 0.85.
+    expect(alphaAt(0.5 + 1.25 / 3.7, 0.5)).toBeGreaterThan(200);
+    expect(alphaAt(0.995, 0.5)).toBeLessThan(5);
+    expect(alphaAt(0.5, 0.005)).toBeLessThan(5);
   });
 });
 
@@ -144,32 +185,54 @@ describe('applyFinish', () => {
     expect(allOf(materials).map((material) => material.version)).toEqual(versions);
   });
 
-  it('fires the door alone on a proceed, upward from the threshold to the apex', () => {
+  it('fires the whole door on a proceed, bolts and token too, upward from the threshold to the apex', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.proceed, mid);
     const { uniforms } = materials.door;
     expect(uniforms.uFire.value).toBe(1);
     expect(uniforms.uFireMode.value).toBe(FIRE_MODE.rise);
     expect([uniforms.uFireOrigin.value.x, uniforms.uFireOrigin.value.y]).toEqual([0, 0]);
+    expect([uniforms.uFireAxis.value.x, uniforms.uFireAxis.value.y]).toEqual([0, 1]);
     expect(uniforms.uFireSpan.value).toBeCloseTo(3.2, 3);
     expect(hex(uniforms.uFireColor.value)).toBe('009e73');
-    expect([materials.bolts.uniforms.uFire.value, materials.token.uniforms.uFire.value]).toEqual([0, 0]);
+    expect([materials.bolts.uniforms.uFire.value, materials.token.uniforms.uFire.value]).toEqual([1, 1]);
+    // A step off the door either way, so each part still parts from the face behind it.
+    expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.bolts));
+    expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.token));
+    // The token's coordinates start at the arm hinge, 2.61 up: the door's front, moved there.
+    expect(materials.token.uniforms.uFireOrigin.value.y).toBeCloseTo(-2.61, 9);
+    // A stowed bolt's coordinates are those of the dropped bolt, mirrored about its hinge at 1.12.
+    expect([materials.bolts.uniforms.uFireOrigin.value.y, materials.bolts.uniforms.uFireAxis.value.y]).toEqual([2.24, -1]);
   });
 
-  it('fires the door and both bolts on a stop, outward from where the bolts meet', () => {
+  it('fires the door, both bolts and the token on a stop, outward from where the bolts meet', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES_IN_MOTION.stopFiring, mid);
-    for (const part of [materials.door, materials.bolts]) {
+    for (const part of [materials.door, materials.bolts, materials.token]) {
       expect(part.uniforms.uFire.value).toBe(0.5);
       expect(part.uniforms.uFireMode.value).toBe(FIRE_MODE.radial);
-      expect([part.uniforms.uFireOrigin.value.x, part.uniforms.uFireOrigin.value.y]).toEqual([0, 1.12]);
-      expect(hex(part.uniforms.uFireColor.value)).toBe('d55e00');
     }
-    // One span for both, so the front leaves the bolts and crosses the door as one ring.
+    for (const part of [materials.door, materials.bolts]) {
+      expect([part.uniforms.uFireOrigin.value.x, part.uniforms.uFireOrigin.value.y]).toEqual([0, 1.12]);
+    }
+    expect(materials.token.uniforms.uFireOrigin.value.y).toBeCloseTo(1.12 - 2.61, 9);
+    expect(hex(materials.door.uniforms.uFireColor.value)).toBe('d55e00');
+    expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.bolts));
+    expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.token));
+    // One span for all, so the front leaves the bolts and crosses the door as one ring.
     expect(materials.bolts.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
+    expect(materials.token.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
     // The farthest point of the door from the seat is its apex, 3.2 up, with the seat at 1.12.
     expect(materials.door.uniforms.uFireSpan.value).toBeCloseTo(3.2 - 1.12, 3);
-    expect(materials.token.uniforms.uFire.value).toBe(0);
+  });
+
+  it('keeps the hue angle of every fired part: a tone moves the value and no channel clips', () => {
+    for (const hue of [0x009e73, 0xd55e00, 0x0072b2]) {
+      for (const tone of Object.values(FIRE_TONE)) {
+        const color = new Color(hue).multiplyScalar(tone);
+        expect(Math.max(color.r, color.g, color.b)).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   it('fires the token alone on an ask, from its hinge, and leaves the door at rest', () => {
@@ -210,6 +273,7 @@ describe('applyFinish', () => {
     // And back to the rest finish when a live pose follows.
     applyFinish(materials, POSES.rest, mid);
     expect(material.roughness).toBeCloseTo(0.62 + 0.06, 12);
+    expect(material.clearcoat).toBe(0.55);
     expect(uniforms.uFire.value).toBe(0);
   });
 
@@ -255,11 +319,36 @@ describe('applyFinish', () => {
     expect(food.material.clearcoat).toBe(1);
     expect(food.material.roughness).toBeCloseTo(0.38 + 0.06, 12);
     expect(hex(prayer.material.color)).toBe('d8dddf');
-    expect(prayer.material.clearcoat).toBe(0.06);
+    expect(prayer.material.clearcoat).toBe(0.55);
     // Under the thumb it is bright at once, before the state has moved it.
     applyFinish(materials, POSES.rest, { tier: 'mid', pressed: 'prayer' });
     expect(hex(prayer.material.color)).toBe('eef1f1');
     expect(hex(food.material.color)).toBe('d8dddf');
     expect(food.uniforms.uFire.value).toBe(0);
+  });
+});
+
+describe('the leaves in the reveal and the stage exposure', () => {
+  it('cuts the room light on a shut or held leaf and gives it all back once the leaf stands open', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.held, mid);
+    expect(materials.door.uniforms.uLeafOcclusion.value).toBeCloseTo(GLAZE.leafOcclusion.shut, 12);
+    applyFinish(materials, POSES.proceed, mid);
+    expect(materials.door.uniforms.uLeafOcclusion.value).toBeCloseTo(GLAZE.leafOcclusion.open, 12);
+    expect(leafOcclusionOf(0)).toBeCloseTo(GLAZE.leafOcclusion.shut, 12);
+    expect(leafOcclusionOf(-90)).toBe(GLAZE.leafOcclusion.open);
+    const values = [0, 30, 45, 60, 75, 85, 90].map(leafOcclusionOf);
+    expect([...values].sort((a, b) => a - b)).toEqual(values);
+  });
+
+  it('renders the environment levels of the state table in their order, rest at 1, the stop well under it', () => {
+    const { rest, proceed, stop, sealed } = ENV_INTENSITY;
+    expect(environmentOf(rest)).toBe(1);
+    expect(environmentOf(stop)).toBeLessThan(0.5);
+    expect(environmentOf(sealed)).toBeLessThan(environmentOf(stop));
+    expect(environmentOf(proceed)).toBeGreaterThan(1.3);
+    expect(environmentOf(0)).toBe(0);
+    const rendered = Array.from({ length: 31 }, (_, i) => environmentOf(i * 0.05));
+    for (let i = 1; i < rendered.length; i += 1) expect(rendered[i]).toBeGreaterThanOrEqual(rendered[i - 1] ?? 0);
   });
 });

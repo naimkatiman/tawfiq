@@ -12,7 +12,7 @@ import {
   SRGBColorSpace,
   UnsignedByteType,
 } from 'three';
-import { BLOB } from './dims';
+import { BLOB, PLINTH } from './dims';
 import { FINISH } from './look';
 
 export const GRAIN = {
@@ -27,6 +27,9 @@ export const GRAIN = {
 } as const;
 
 const BYTE = 255;
+
+/** The lowest value of the roughness map: the material's own roughness is the top of the range, so the map only ever scales down. */
+export const GRAIN_LOWEST = (FINISH.rest.roughness - FINISH.grainRoughness) / (FINISH.rest.roughness + FINISH.grainRoughness);
 
 /** A small seeded generator (mulberry32). `Math.random` would give a different door every load. */
 function seeded(seed: number): () => number {
@@ -100,8 +103,7 @@ export function buildGrain(): Grain {
   const heights = grainHeights(size);
   const roughness = new Uint8Array(size * size * 4);
   const normal = new Uint8Array(size * size * 4);
-  // The material's own roughness is the top of the range, so the map only ever scales down.
-  const lowest = (FINISH.rest.roughness - FINISH.grainRoughness) / (FINISH.rest.roughness + FINISH.grainRoughness);
+  const lowest = GRAIN_LOWEST;
   const heightAt = (x: number, y: number): number => heights[((y + size) % size) * size + ((x + size) % size)] ?? 0;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -123,19 +125,33 @@ export function buildGrain(): Grain {
   return { roughness: tile(roughness, size), normal: tile(normal, size) };
 }
 
+/** How the contact shadow falls off outside the plinth footprint. */
+export const CONTACT = {
+  /** World units from the plinth edge to where the shadow is gone: the margin the quad leaves. */
+  reach: Math.min(BLOB.width - PLINTH.width, BLOB.depth - PLINTH.depth) / 2,
+  /** Alpha right at the plinth edge, and the exponent of its fall: a dark line at the foot, then a soft tail. */
+  edge: 1,
+  falloff: 2.2,
+} as const;
+
 /**
- * The contact shadow: black, with an alpha that is full under the plinth and gone at the
- * edge of the quad. It is color data, so it carries the sRGB tag.
+ * The contact shadow: black, with an alpha that is full under the plinth and falls off with
+ * the distance from its footprint, so the shadow hugs all four sides of the plinth. The old
+ * round falloff had already faded to 5% at the plinth's own edge and left it floating. It is
+ * color data, so it carries the sRGB tag.
  */
 export function buildBlob(): DataTexture {
   const size = BLOB.textureSize;
   const data = new Uint8Array(size * size * 4);
+  const halfX = PLINTH.width / 2 - PLINTH.cornerRadius;
+  const halfZ = PLINTH.depth / 2 - PLINTH.cornerRadius;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const u = ((x + 0.5) / size) * 2 - 1;
-      const v = ((y + 0.5) / size) * 2 - 1;
-      const fade = 1 - smooth(Math.min(1, Math.hypot(u, v)));
-      data[(y * size + x) * 4 + 3] = Math.round(fade * fade * BYTE);
+      const wx = (((x + 0.5) / size) * 2 - 1) * (BLOB.width / 2);
+      const wz = (((y + 0.5) / size) * 2 - 1) * (BLOB.depth / 2);
+      const outside = Math.max(0, Math.hypot(Math.max(0, Math.abs(wx) - halfX), Math.max(0, Math.abs(wz) - halfZ)) - PLINTH.cornerRadius);
+      const fade = (1 - Math.min(1, outside / CONTACT.reach)) ** CONTACT.falloff;
+      data[(y * size + x) * 4 + 3] = Math.round(CONTACT.edge * fade * BYTE);
     }
   }
   const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);

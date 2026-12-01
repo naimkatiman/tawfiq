@@ -107,6 +107,43 @@ export function rectOutline(left: number, bottom: number, right: number, top: nu
   ];
 }
 
+export interface Tab {
+  /** Half its width, centred on x 0. */
+  readonly half: number;
+  /** How far it stands above the top edge. Negative cuts a square notch that deep instead. */
+  readonly reach: number;
+  /** Rounding of a tab's two outer corners. */
+  readonly radius: number;
+  readonly segments: number;
+}
+
+/**
+ * A rounded rectangle with a tab standing on its top edge, or a notch cut down into it: a
+ * tenon, or the mortise it fits. The rest of the outline is the same as `roundedRect`.
+ */
+export function tabbedRect(left: number, bottom: number, right: number, top: number, radius: number, segments: number, tab: Tab): readonly Vec2[] {
+  if (!(tab.half > 0 && left < -tab.half && tab.half < right)) throw new RangeError('A tab must lie inside the top edge');
+  const box = roundedRect(left, bottom, right, top, radius, segments);
+  // The top edge runs right to left, from the end of the top-right corner to the start of the top-left one.
+  const at = radius <= 0 ? 3 : 2 * (segments + 1);
+  const crest = top + tab.reach;
+  const rise: readonly Vec2[] =
+    tab.reach > 0
+      ? [
+          [tab.half, top],
+          ...arc(tab.half - tab.radius, crest - tab.radius, tab.radius, 0, Math.PI / 2, tab.segments),
+          ...arc(-tab.half + tab.radius, crest - tab.radius, tab.radius, Math.PI / 2, Math.PI, tab.segments),
+          [-tab.half, top],
+        ]
+      : [
+          [tab.half, top],
+          [tab.half, crest],
+          [-tab.half, crest],
+          [-tab.half, top],
+        ];
+  return [...box.slice(0, at), ...rise, ...box.slice(at)];
+}
+
 /** A rectangle with quarter-circle corners. A radius of zero gives the plain rectangle. */
 export function roundedRect(left: number, bottom: number, right: number, top: number, radius: number, segments: number): readonly Vec2[] {
   if (radius <= 0) return rectOutline(left, bottom, right, top);

@@ -1,7 +1,7 @@
 /**
  * The light rig of spec section 3.3 and the quality tiers of section 4.3.
  *
- * The environment is four emissive planes in a dark surround, rendered once through
+ * The environment is five emissive planes in a dark surround, rendered once through
  * `PMREMGenerator.fromScene`. There is no image file, no ambient light and no emissive
  * material on the door. The Sun is the only scene light and the only shadow caster.
  */
@@ -87,6 +87,8 @@ export function configureSun(sun: DirectionalLight, tier: Tier): void {
   sun.shadow.camera.far = shadow.far;
   sun.shadow.bias = shadow.bias;
   sun.shadow.normalBias = shadow.normalBias;
+  // A uniform in r187, not a define: setting it compiles nothing.
+  sun.shadow.intensity = shadow.intensity;
   sun.shadow.camera.updateProjectionMatrix();
 }
 

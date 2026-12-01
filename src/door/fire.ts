@@ -9,7 +9,7 @@
  * The patch replaces `#include` lines of the r187 shader and nothing else. If three renames
  * one of them, `patchFragment` throws at startup, and `materials.test.ts` fails before that.
  */
-import { Color, Vector2, Vector4 } from 'three';
+import { Color, Vector2, Vector3, Vector4 } from 'three';
 import { FIRE_ATTRIBUTE } from './mesh';
 
 /** How the distance behind the front is measured. */
@@ -25,6 +25,8 @@ export interface FireUniforms {
   readonly uFire: { value: number };
   readonly uFireMode: { value: number };
   readonly uFireOrigin: { value: Vector2 };
+  /** The direction a rising front travels, in fire coordinates: up the door, or down a stowed bolt's coordinates. */
+  readonly uFireAxis: { value: Vector2 };
   /** The farthest distance on the part, so that 1 always means "all of it". */
   readonly uFireSpan: { value: number };
   readonly uFireEdge: { value: number };
@@ -44,6 +46,16 @@ export interface FireUniforms {
   readonly uShadeSize: { value: Vector4 };
   /** The band under the dropped bolts: strength, its top edge, full depth, fade depth. */
   readonly uBoltShade: { value: Vector4 };
+  /** Share of the albedo a leaf keeps, set back inside the reveal. 1 leaves it as it is. */
+  readonly uLeafTone: { value: number };
+  /** Share of the room light (diffuse and reflected) a leaf receives. The Sun is left to its shadow. */
+  readonly uLeafOcclusion: { value: number };
+  /** Cuts and inlays, told by a dark vertex tint: the tint at which they start and are full, and how much room light they lose. */
+  readonly uCut: { value: Vector3 };
+  /** The glaze ramp up the door: value at the foot, value at the crown, its height, and 0 or 1 to switch it on. */
+  readonly uGlazeRamp: { value: Vector4 };
+  /** Mottling of the albedo by the grain field: strength, and the lowest value of the grain map. */
+  readonly uGlazeMottle: { value: Vector2 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -51,6 +63,7 @@ export function createFireUniforms(): FireUniforms {
     uFire: { value: 0 },
     uFireMode: { value: FIRE_MODE.rise },
     uFireOrigin: { value: new Vector2(0, 0) },
+    uFireAxis: { value: new Vector2(0, 1) },
     uFireSpan: { value: 1 },
     uFireEdge: { value: 0.25 },
     uFireBand: { value: 0.08 },
@@ -64,11 +77,16 @@ export function createFireUniforms(): FireUniforms {
     uShadeArch: { value: new Vector4(1, 1, 1, 0) },
     uShadeSize: { value: new Vector4(0.1, 0.1, 0.6, 0) },
     uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
+    uLeafTone: { value: 1 },
+    uLeafOcclusion: { value: 1 },
+    uCut: { value: new Vector3(0.5, 0.15, 0) },
+    uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
+    uGlazeMottle: { value: new Vector2(0, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-1';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-2';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -83,6 +101,7 @@ const FRAGMENT_PARS = /* glsl */ `
 uniform float uFire;
 uniform float uFireMode;
 uniform vec2 uFireOrigin;
+uniform vec2 uFireAxis;
 uniform float uFireSpan;
 uniform float uFireEdge;
 uniform float uFireBand;
@@ -96,6 +115,11 @@ uniform float uShadeSide;
 uniform vec4 uShadeArch;
 uniform vec4 uShadeSize;
 uniform vec4 uBoltShade;
+uniform float uLeafTone;
+uniform float uLeafOcclusion;
+uniform vec3 uCut;
+uniform vec4 uGlazeRamp;
+uniform vec2 uGlazeMottle;
 varying vec3 vFirePos;
 `;
 
@@ -105,7 +129,7 @@ varying vec3 vFirePos;
  */
 const FRAGMENT_COLOR = /* glsl */ `
 // Distance of this pixel from where the front starts. Never negative, so nothing is fired at uFire 0.
-float fireDistance = max( mix( vFirePos.y - uFireOrigin.y, distance( vFirePos.xy, uFireOrigin ), uFireMode ), 0.0 );
+float fireDistance = max( mix( dot( vFirePos.xy - uFireOrigin, uFireAxis ), distance( vFirePos.xy, uFireOrigin ), uFireMode ), 0.0 );
 float fireFront = uFire * ( uFireSpan + uFireEdge );
 float fireMix = 1.0 - smoothstep( fireFront - uFireEdge, fireFront, fireDistance );
 float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( fireFront - uFireEdge * 0.5 ) ) );
@@ -115,6 +139,23 @@ float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( f
 	vec3 fireTint = uFireColor;
 #endif
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
+
+// The glaze is never one value: darker at the foot, mottled by the grain, the leaves deeper in the reveal.
+float glazeRamp = mix( uGlazeRamp.x, uGlazeRamp.y, smoothstep( 0.0, uGlazeRamp.z, vFirePos.y ) );
+diffuseColor.rgb *= mix( 1.0, glazeRamp, uGlazeRamp.w );
+diffuseColor.rgb *= mix( 1.0, uLeafTone, vFirePos.z );
+// A dark vertex tint is an inlay or the deep end of a cut: a matte fill that sees little of the
+// room. Without this the glaze reflected the front light off the Inlay web of the washer and
+// the floors of the stars, and a hole read as a grey disc.
+#ifdef USE_COLOR
+	float cutMatte = 1.0 - smoothstep( uCut.y, uCut.x, max( max( vColor.r, vColor.g ), vColor.b ) );
+#else
+	float cutMatte = 0.0;
+#endif
+#ifdef USE_ROUGHNESSMAP
+	float glazeHeight = ( texture2D( roughnessMap, vRoughnessMapUv ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
+	diffuseColor.rgb *= 1.0 + uGlazeMottle.x * ( 2.0 * glazeHeight - 1.0 );
+#endif
 
 // The doorway arch above this pixel, for the shade its head throws on a leaf.
 float shadeAcross = abs( vFirePos.x ) + uShadeArch.w;
@@ -131,6 +172,7 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
 float fireGrain = roughnessFactor / max( roughness, 0.0001 );
 roughnessFactor = mix( roughnessFactor, uFireRoughness * fireGrain, fireMix );
 roughnessFactor = mix( roughnessFactor, uFireBandRoughness, fireBand );
+roughnessFactor = mix( roughnessFactor, 1.0, cutMatte );
 `;
 
 /** After the material is set up: the clearcoat follows the front. It never reaches zero. */
@@ -139,6 +181,21 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 	material.clearcoat = saturate( mix( clearcoat, uFireClearcoat, fireMix ) );
 	float fireCoatRoughness = mix( mix( clearcoatRoughness, uFireClearcoatRoughness, fireMix ), uFireBandRoughness, fireBand );
 	material.clearcoatRoughness = min( max( fireCoatRoughness, 0.045 ) + geometryRoughness, 1.0 );
+	material.clearcoat *= 1.0 - cutMatte;
+#endif
+`;
+
+/**
+ * After the lights are summed: a leaf stands inside the reveal and sees little of the room,
+ * and a cut or an inlay sees less, so their share of the environment, diffuse and reflected,
+ * is cut. The Sun is not touched: its occlusion is the shadow map or the baked shade.
+ */
+const FRAGMENT_OCCLUSION = /* glsl */ `
+float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte );
+reflectedLight.indirectDiffuse *= leafOcclusion;
+reflectedLight.indirectSpecular *= leafOcclusion;
+#ifdef USE_CLEARCOAT
+	clearcoatSpecularIndirect *= leafOcclusion;
 #endif
 `;
 
@@ -148,6 +205,7 @@ export const FRAGMENT_ANCHORS = [
   '#include <color_fragment>',
   '#include <roughnessmap_fragment>',
   '#include <lights_physical_fragment>',
+  '#include <aomap_fragment>',
 ] as const;
 
 function insertAfter(source: string, anchor: string, addition: string): string {
@@ -165,6 +223,6 @@ export function patchVertex(source: string): string {
 }
 
 export function patchFragment(source: string): string {
-  const additions = [FRAGMENT_PARS, FRAGMENT_COLOR, FRAGMENT_ROUGHNESS, FRAGMENT_CLEARCOAT];
+  const additions = [FRAGMENT_PARS, FRAGMENT_COLOR, FRAGMENT_ROUGHNESS, FRAGMENT_CLEARCOAT, FRAGMENT_OCCLUSION];
   return FRAGMENT_ANCHORS.reduce((patched, anchor, i) => insertAfter(patched, anchor, additions[i] ?? ''), source);
 }

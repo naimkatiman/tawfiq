@@ -115,8 +115,14 @@ export const LEAF = {
     /** Distance of each column from the centre line. */
     columns: [0.2, 0.5],
     rows: [0.22, 0.52, 0.82, 1.42, 1.72],
-    bevel: 0.008,
-    bevelSegments: 2,
+    /**
+     * One flat chamfer round each piercing, carried at full miter into every point. A rounded
+     * bevel clamped at the points broke each star into askew facets that read as a torn hole.
+     * At the points the chamfer reaches 0.014 out, which leaves 0.052 of the 0.08 ligament flat.
+     */
+    bevel: 0.006,
+    bevelSegments: 1,
+    miterLimit: 2.6,
   },
 } as const;
 
@@ -139,8 +145,15 @@ export const BOLT = {
   cornerSegments: 3,
   bevel: 0.02,
   bevelSegments: 2,
-  /** The tongue that laps the other bolt across the centre line, half the depth of the bolt. */
+  /**
+   * The lap: each bolt carries a tenon this much past the centre line and a mortise as deep
+   * behind it, in the two middle quarters of its depth. Front and back quarters butt on the
+   * centre line, so a stowed pair shows the same face, bevel and tenon on both sides.
+   */
   lap: 0.08,
+  /** Half the width of the tenon, and the rounding of its corners. */
+  tenonHalf: 0.05,
+  tenonRadius: 0.012,
 } as const;
 
 export const PINS = {
@@ -164,6 +177,12 @@ export const TOKEN = {
   domeSegments: 2,
   /** The middle plane of the seated token in front of the frame face: its back lies on the frame. */
   proud: 0.03,
+  /**
+   * A thin Inlay web across the middle of the draft's bore, so its hole reads dark from either
+   * face whatever lies behind it: offered, the token hangs in front of the shut leaves and an
+   * open bore showed their glaze at 1.36:1 against the token face (G18 asks 3:1).
+   */
+  web: 0.006,
 } as const;
 
 export const ARM = {
@@ -191,7 +210,8 @@ export const ROUNDEL = {
   segments: 32,
   bevel: 0.012,
   bevelSegments: 2,
-  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.003 },
+  /** The glyph cut: a chamfer wide enough to catch the key, then a wall that falls into the Inlay floor. */
+  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.005 },
   stem: { radius: 0.09, length: 0.06, segments: 8 },
 } as const;
 

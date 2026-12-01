@@ -1,15 +1,17 @@
 /**
  * The light rig and the tier rules against spec sections 3.3 and 4.3. The table of lights is
- * written out here as the spec gives it. Baking the environment needs a GPU and is checked
- * in the stills, not here.
+ * written out here as round 2 tuned it from the stills: the key moved to the upper left and a
+ * fifth plane lights the vertical faces from in front. Baking the environment needs a GPU and
+ * is checked in the stills, not here.
  */
 import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr } from './rig';
 
-/** Section 3.3, the four environment planes. */
+/** Section 3.3, the environment planes, as tuned in round 2. */
 const SPEC_LIGHTS = {
-  key: { position: [0, 4, 3], size: [6, 3], intensity: 3 },
+  key: { position: [-3, 4.6, 3.2], size: [5, 3.5], intensity: 3 },
+  front: { position: [-1.6, 1, 7], size: [4.4, 1.4], intensity: 12 },
   strip: { position: [-4, 1, 1], size: [0.4, 6], intensity: 6 },
   rim: { position: [3, 2, -4], size: [3, 3], intensity: 2 },
   bounce: { position: [0, -3, 1], size: [5, 5], intensity: 0.6 },
@@ -19,8 +21,8 @@ describe('environment scene', () => {
   const scene = buildEnvScene();
   const planes = scene.children.filter((child): child is Mesh<PlaneGeometry, MeshBasicMaterial> => child instanceof Mesh);
 
-  it('holds the four planes of the table and nothing else: no light, no ambient, no image', () => {
-    expect(scene.children.length).toBe(4);
+  it('holds the five planes of the table and nothing else: no light, no ambient, no image', () => {
+    expect(scene.children.length).toBe(5);
     expect(planes.map((plane) => plane.name).sort()).toEqual(Object.keys(SPEC_LIGHTS).sort());
   });
 
@@ -57,16 +59,20 @@ describe('Sun', () => {
     expect(buildSun('low').castShadow).toBe(false);
   });
 
-  it('carries the shadow camera of the table: a 1024 map, x within 2.2, y from -0.4 to 4.2, near 1, far 14', () => {
+  it('carries the shadow camera of the table: a 2048 map at 0.8, x within 2.2, y from -0.4 to 4.2, near 1, far 14', () => {
     const { shadow } = buildSun('high');
-    expect([shadow.mapSize.x, shadow.mapSize.y]).toEqual([1024, 1024]);
+    expect([shadow.mapSize.x, shadow.mapSize.y]).toEqual([2048, 2048]);
+    // A shadow takes 0.8 of the Sun: a shade on the glaze, not a hole in it.
+    expect(shadow.intensity).toBe(0.8);
     expect([shadow.camera.left, shadow.camera.right, shadow.camera.bottom, shadow.camera.top]).toEqual([-2.2, 2.2, -0.4, 4.2]);
     expect([shadow.camera.near, shadow.camera.far]).toEqual([1, 14]);
   });
 
-  it('stands at the height and distance of the table, above and in front of the door, to its right', () => {
+  it('stands high, in front of the door and to its right, steeper than it is deep so it models the top faces', () => {
     const sun = buildSun('high');
-    expect([sun.position.y, sun.position.z]).toEqual([5, 4]);
+    expect([sun.position.y, sun.position.z]).toEqual([7, 3.2]);
+    expect(sun.position.y).toBeGreaterThan(2 * sun.position.z);
+    // To the right: the G16 jamb shade falls on the right leaf.
     expect(sun.position.x).toBeGreaterThanOrEqual(2);
   });
 });

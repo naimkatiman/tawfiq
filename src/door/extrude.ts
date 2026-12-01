@@ -24,7 +24,13 @@ export interface ExtrudeTints {
   readonly front?: Rgb;
   readonly back?: Rgb;
   readonly wall?: Rgb;
+  /** The wall of each hole where it meets the front cap. */
   readonly holeWall?: Rgb;
+  /**
+   * The wall of each hole where it meets the back cap. Given, the hole wall darkens with
+   * depth from `holeWall` to this, the way a pierced or inlaid cut falls into its own shade.
+   */
+  readonly holeWallDeep?: Rgb;
 }
 
 export interface ExtrudeSpec {
@@ -47,6 +53,11 @@ export interface ExtrudeSpec {
   readonly creaseDeg?: number;
   /** How far a bevel may push a sharp corner, as a multiple of the bevel. */
   readonly miterLimit?: number;
+  /**
+   * The same for the holes. A star's points need the full miter: clamped, the chamfer at each
+   * point turns askew and the cut reads as torn rather than cut.
+   */
+  readonly holeMiterLimit?: number;
 }
 
 const DEFAULT_CREASE_DEG = 28;
@@ -157,15 +168,27 @@ function ringsOf(front: number, back: number, frontEdge: EdgeFinish, backEdge: E
   return rings;
 }
 
-function addWall(mesh: MeshCollector, corners: readonly Corner[], rings: readonly Ring[], tint: Rgb, uvTile: number): void {
+/** A wall tint: one color, or one per ring height. */
+type WallTint = Rgb | ((z: number) => Rgb);
+
+/** Linear blend from `front` at the front cap to `back` at the back cap. */
+function depthTint(front: Rgb, back: Rgb, frontZ: number, backZ: number): (z: number) => Rgb {
+  return (z) => {
+    const t = Math.min(1, Math.max(0, (frontZ - z) / (frontZ - backZ)));
+    return [front[0] + (back[0] - front[0]) * t, front[1] + (back[1] - front[1]) * t, front[2] + (back[2] - front[2]) * t];
+  };
+}
+
+function addWall(mesh: MeshCollector, corners: readonly Corner[], rings: readonly Ring[], tint: WallTint, uvTile: number): void {
+  const tints = rings.map((ring) => (typeof tint === 'function' ? tint(ring.z) : tint));
   const column = (corner: Corner, normal: Vec2, along: number): readonly number[] =>
-    rings.map((ring) => {
+    rings.map((ring, r) => {
       const length = Math.hypot(normal[0] * ring.side, normal[1] * ring.side, ring.up);
       return mesh.add({
         position: [corner.point[0] + corner.inward[0] * ring.inset, corner.point[1] + corner.inward[1] * ring.inset, ring.z],
         normal: [(normal[0] * ring.side) / length, (normal[1] * ring.side) / length, ring.up / length],
         uv: [along / uvTile, ring.z / uvTile],
-        color: tint,
+        color: tints[r] ?? WHITE,
       });
     });
   corners.forEach((corner, i) => {
@@ -228,12 +251,14 @@ export function extrude(spec: ExtrudeSpec): MeshData {
 
   const outline = cornersOf(counterClockwise(spec.outline), crease, miter);
   // A hole runs the other way round, so the same rule puts its material on the left as well.
-  const holes = (spec.holes ?? []).map((hole) => cornersOf(clockwise(hole), crease, miter));
+  const holes = (spec.holes ?? []).map((hole) => cornersOf(clockwise(hole), crease, spec.holeMiterLimit ?? miter));
 
   const mesh = collectMesh();
   addWall(mesh, outline, ringsOf(spec.front, spec.back, frontEdge, backEdge), tints.wall ?? WHITE, spec.uvTile);
   const holeRings = ringsOf(spec.front, spec.back, holeFrontEdge, holeBackEdge);
-  for (const hole of holes) addWall(mesh, hole, holeRings, tints.holeWall ?? tints.wall ?? WHITE, spec.uvTile);
+  const holeWall = tints.holeWall ?? tints.wall ?? WHITE;
+  const holeTint = tints.holeWallDeep === undefined ? holeWall : depthTint(holeWall, tints.holeWallDeep, spec.front, spec.back);
+  for (const hole of holes) addWall(mesh, hole, holeRings, holeTint, spec.uvTile);
 
   const contours = [outline, ...holes];
   if (spec.capFront ?? true) {

@@ -15,7 +15,7 @@ import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from 
 import { Door } from './Door';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
 import { frameCamera, placeCamera } from './layout';
-import { TIERS, type Tier } from './look';
+import { TIERS, environmentOf, type Tier } from './look';
 import { VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
@@ -99,7 +99,7 @@ export function Scene(props: SceneProps) {
   const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>): void => {
     applyPose(rig, pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, pressed });
     placeCamera(camera, pose.camera);
-    scene.environmentIntensity = pose.env;
+    scene.environmentIntensity = environmentOf(pose.env);
   };
 
   /** Draws the outgoing pose once and keeps that picture on the overlay canvas. */

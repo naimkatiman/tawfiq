@@ -236,12 +236,44 @@ describe('bolt', () => {
     expect(extent.max[1]).toBeLessThanOrEqual(SPEC.bolt.length + 0.05);
   });
 
-  it('ends in a tongue half its depth, so two bolts can lap', () => {
+  it('ends in a tongue in the front middle quarter, so two bolts can lap', () => {
     const bolt = buildBolt();
     const tip = trianglesOf(bolt).filter((t) => Math.min(t.a[1], t.b[1], t.c[1]) > SPEC.bolt.length);
     expect(tip.length).toBeGreaterThan(0);
     const depths = tip.flatMap((t) => [t.a[2], t.b[2], t.c[2]]);
     expect(Math.min(...depths)).toBeGreaterThanOrEqual(SPEC.bolt.depth / 2 - 1e-6);
+    expect(Math.max(...depths)).toBeLessThanOrEqual((SPEC.bolt.depth * 3) / 4 + 1e-6);
+  });
+
+  it('looks the same from its front and its back but for the lap, so the turned right bolt matches the left at rest', () => {
+    const bolt = buildBolt();
+    const position = bolt.getAttribute('position');
+    const outer = (front: boolean): readonly string[] =>
+      Array.from({ length: position.count }, (_, i) => i)
+        .map((i) => [position.getX(i), position.getY(i), front ? position.getZ(i) : SPEC.bolt.depth - position.getZ(i)] as const)
+        .filter(([, , z]) => z > (SPEC.bolt.depth * 3) / 4 + 1e-6)
+        .map(([x, y, z]) => `${Math.round(Math.abs(x) * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`);
+    expect(new Set(outer(true))).toEqual(new Set(outer(false)));
+  });
+
+  it('meets the other bolt on the centre line without overlap: its tenon fills the mortise of the turned one', () => {
+    // Per quarter of the depth, back to front: how far the walls of that quarter reach, and
+    // how short they stop inside the width of the tenon.
+    const quarter = SPEC.bolt.depth / 4;
+    const walls = trianglesOf(buildBolt()).filter((t) => Math.abs(t.normal[2]) < 0.5);
+    const inQuarter = (q: number) =>
+      walls.filter((t) => [t.a, t.b, t.c].every((p) => p[2] >= q * quarter - 1e-6 && p[2] <= (q + 1) * quarter + 1e-6));
+    const reach = (q: number): number => Math.max(...inQuarter(q).flatMap((t) => [t.a[1], t.b[1], t.c[1]]));
+    const centreStop = (q: number): number =>
+      Math.min(...inQuarter(q).flatMap((t) => [t.a, t.b, t.c]).filter((p) => Math.abs(p[0]) <= 0.05 + 1e-6 && p[1] > 0.5).map((p) => p[1]));
+    const lap = 0.08;
+    close(reach(0), SPEC.bolt.length);
+    close(reach(3), SPEC.bolt.length);
+    close(reach(2), SPEC.bolt.length + lap / 2);
+    close(centreStop(1), SPEC.bolt.length - lap / 2);
+    // Down, the left bolt's tenon (third quarter) runs lap/2 past the centre line, and the
+    // turned right bolt's third quarter is this bolt's second: it stops lap/2 short of it.
+    close(reach(2) - SPEC.bolt.length, SPEC.bolt.length - centreStop(1));
   });
 });
 
@@ -259,8 +291,27 @@ describe('token', () => {
   });
 
   it('is a washer with a hole of radius 0.11 as a draft, and solid once signed', () => {
-    close(Math.min(...radial(buildToken(true))), SPEC.token.hole);
+    const hollow = buildToken(true);
+    const color = hollow.getAttribute('color');
+    // The glazed body, without the dark web across its bore.
+    const glazed = radial(hollow).filter((_, i) => color.getX(i) === 1);
+    close(Math.min(...glazed), SPEC.token.hole);
     expect(Math.min(...radial(buildToken(false)))).toBe(0);
+  });
+
+  it('closes the draft bore with a thin web in Inlay at mid-depth, so the hole reads dark whatever is behind it', () => {
+    const hollow = buildToken(true);
+    const color = hollow.getAttribute('color');
+    const position = hollow.getAttribute('position');
+    const web = Array.from({ length: position.count }, (_, i) => i).filter((i) => color.getX(i) < 1);
+    expect(web.length).toBeGreaterThan(0);
+    for (const i of web) {
+      expect(Math.hypot(position.getX(i), position.getY(i))).toBeLessThanOrEqual(SPEC.token.hole + 1e-6);
+      expect(Math.abs(position.getZ(i))).toBeLessThan(SPEC.token.thickness / 4);
+      // Inlay on the token's own albedo: under a tenth of it in every channel.
+      expect(Math.max(color.getX(i), color.getY(i), color.getZ(i))).toBeLessThan(0.1);
+    }
+    expect(frontHeightAt(hollow, 0, 0)).not.toBeNull();
   });
 });
 

@@ -29,10 +29,10 @@ import {
   offsetArch,
 } from './dims';
 import { extrude } from './extrude';
-import { OCCLUSION } from './look';
-import { FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb } from './mesh';
+import { INLAY_TINT, OCCLUSION } from './look';
+import { collectMesh, FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb, type Vec2 } from './mesh';
 import { discProfile, pinProfile, revolve } from './revolve';
-import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline } from './shapes';
+import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
 export { buildBeyond, buildBlobQuad, buildGround, buildPlinth, buildRoundel, buildSpill, buildSteps } from './geometry.stage';
@@ -46,6 +46,13 @@ const AXIS_TO_X = new Matrix4().makeRotationY(Math.PI / 2);
 
 const PIN_BEVEL = 0.005;
 
+/**
+ * How dark the far end of a cut is painted, as a multiplier on the albedo. A piercing seen
+ * from above shows its lower wall; lit evenly that wall reads as a pale splinter inside the
+ * star. Falling into shade with depth, it reads as the thickness of the leaf.
+ */
+const CUT_SHADE = { starDeep: 0.2, seatDeep: 0.35 } as const;
+
 function frameMesh(): MeshData {
   const opening = offsetArch(DOORWAY, REVEAL);
   const outer = extrude({
@@ -57,7 +64,7 @@ function frameMesh(): MeshData {
     backEdge: { bevel: FRAME.backBevel, segments: 1 },
     holeFrontEdge: { bevel: TOKEN_SEAT.bevel, segments: TOKEN_SEAT.bevelSegments },
     holeBackEdge: { bevel: TOKEN_SEAT.bevel, segments: 1 },
-    tints: { wall: grey(OCCLUSION.revealWall) },
+    tints: { wall: grey(OCCLUSION.revealWall), holeWall: grey(OCCLUSION.revealWall), holeWallDeep: grey(CUT_SHADE.seatDeep) },
     uvTile: GRAIN_TILE,
   });
   const inner = extrude({
@@ -123,7 +130,8 @@ function leafMesh(): MeshData {
     front: field,
     backEdge: { bevel: LEAF.bevel, segments: 1 },
     holeFrontEdge: { bevel: LEAF.star.bevel, segments: LEAF.star.bevelSegments },
-    tints: { front: grey(OCCLUSION.field), holeWall: grey(OCCLUSION.starWall) },
+    holeMiterLimit: LEAF.star.miterLimit,
+    tints: { front: grey(OCCLUSION.field), holeWall: grey(OCCLUSION.starWall), holeWallDeep: grey(CUT_SHADE.starDeep) },
     uvTile: GRAIN_TILE,
   });
   // The rails: the leaf face, open over the two star panels.
@@ -177,39 +185,42 @@ export function mirrorLeaf(left: BufferGeometry): BufferGeometry {
 
 function boltMesh(): MeshData {
   const half = BOLT.width / 2;
-  const middle = BOLT.depth / 2;
-  // Two halves, one on the other. The front half runs on past the centre line as the tongue
-  // and the back half stops short of it, which leaves the room the other bolt's tongue takes.
-  const frontHalf = extrude({
-    outline: roundedRect(-half, 0, half, BOLT.length + BOLT.lap / 2, BOLT.cornerRadius, BOLT.cornerSegments),
-    back: middle,
-    front: BOLT.depth,
-    frontEdge: { bevel: BOLT.bevel, segments: BOLT.bevelSegments },
-    uvTile: GRAIN_TILE,
-  });
-  const backHalf = extrude({
-    outline: roundedRect(-half, 0, half, BOLT.length - BOLT.lap / 2, BOLT.cornerRadius, BOLT.cornerSegments),
-    back: 0,
-    front: middle,
-    backEdge: { bevel: BOLT.bevel / 2, segments: 1 },
-    capFront: false,
-    uvTile: GRAIN_TILE,
-  });
-  return mergeMeshes([frontHalf, backHalf]);
+  const quarter = BOLT.depth / 4;
+  const body = (tab: number): readonly Vec2[] =>
+    tabbedRect(-half, 0, half, BOLT.length, BOLT.cornerRadius, BOLT.cornerSegments, {
+      half: BOLT.tenonHalf,
+      reach: tab,
+      radius: BOLT.tenonRadius,
+      segments: 2,
+    });
+  const plain = roundedRect(-half, 0, half, BOLT.length, BOLT.cornerRadius, BOLT.cornerSegments);
+  const edge = { bevel: BOLT.bevel, segments: BOLT.bevelSegments };
+  // Four layers, back to front. The outer two are the same plain box with the same bevel and
+  // butt on the centre line. The middle two carry the lap: a mortise in the second quarter
+  // and a tenon in the third. Turned about its long axis, the bolt swaps the two, so the
+  // other bolt's tenon fills this one's mortise. A cap is kept only where some of it shows.
+  const back = extrude({ outline: plain, back: 0, front: quarter, backEdge: edge, uvTile: GRAIN_TILE });
+  const mortise = extrude({ outline: body(-BOLT.lap / 2), back: quarter, front: 2 * quarter, capFront: false, capBack: false, uvTile: GRAIN_TILE });
+  const tenon = extrude({ outline: body(BOLT.lap / 2), back: 2 * quarter, front: 3 * quarter, uvTile: GRAIN_TILE });
+  const front = extrude({ outline: plain, back: 3 * quarter, front: BOLT.depth, frontEdge: edge, capBack: false, uvTile: GRAIN_TILE });
+  return mergeMeshes([back, mortise, tenon, front]);
 }
 
 /**
  * One bolt about its hinge, stowed: it stands up the y axis and its back lies on the frame
  * face. The fire coordinate is where each point lands in door space once the bolt is down,
- * so the front runs along both bolts outward from where they meet.
+ * so the front runs along both bolts outward from where they meet. The bolt is the same seen
+ * from the front and from the back but for its middle quarters, so the right bolt, the same
+ * triangles turned about the long axis, looks like the left one at rest.
  */
 export function buildBolt(): BufferGeometry {
   return toGeometry(boltMesh(), (x, y) => [y - BOLT.hinge.x, BOLT.hinge.y - x, 0]);
 }
 
 /**
- * The token about its own centre, face toward the viewer. A draft is a washer and a signed
- * token is solid. The fire coordinate is measured from the arm hinge, where its front starts.
+ * The token about its own centre, face toward the viewer. A draft is a washer, its bore
+ * closed at mid-depth by a dark Inlay web, and a signed token is solid. The fire coordinate
+ * is measured from the arm hinge, where its front starts.
  */
 export function buildToken(hollow: boolean): BufferGeometry {
   const profile = discProfile({
@@ -221,8 +232,31 @@ export function buildToken(hollow: boolean): BufferGeometry {
     domeSegments: TOKEN.domeSegments,
     ...(hollow ? { hole: { radius: TOKEN.holeRadius, fillet: TOKEN.holeFillet } } : {}),
   });
-  const mesh = revolve(profile, { segments: TOKEN.segments, uvTile: GRAIN_TILE, closed: hollow });
+  const body = revolve(profile, { segments: TOKEN.segments, uvTile: GRAIN_TILE, closed: hollow });
+  const mesh = hollow ? mergeMeshes([body, webFace(WEB_FRONT_NORMAL), webFace([0, 0, -1])]) : body;
   return toGeometry(mesh, (x, y) => [x, y + ARM.length, 0]);
+}
+
+/**
+ * The seated web faces the key softbox square on, and even an Inlay albedo then mirrors it
+ * as a grey disc. Its front is shaded as the floor of a bore that the rim above it hides
+ * from the key: the normal leans down, so the glaze mirrors the dark below the door.
+ * Offered, the token shows its back, which already faces away from the key.
+ */
+const WEB_FRONT_NORMAL = [0, -0.8, 0.6] as const;
+
+function webFace(normal: readonly [number, number, number]): MeshData {
+  const mesh = collectMesh();
+  const z = (Math.sign(normal[2]) * TOKEN.web) / 2;
+  const vertex = (x: number, y: number): number =>
+    mesh.add({ position: [x, y, z], normal, uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: INLAY_TINT });
+  const centre = vertex(0, 0);
+  const rim = Array.from({ length: TOKEN.segments }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / TOKEN.segments;
+    return vertex(TOKEN.holeRadius * Math.cos(angle), TOKEN.holeRadius * Math.sin(angle));
+  });
+  rim.forEach((point, i) => mesh.triangle(centre, point, rim[(i + 1) % rim.length] ?? point));
+  return mesh.finish();
 }
 
 /** The steel arm about its hinge: a knuckle on the hinge line and a bar that runs into the rim of the token. */
