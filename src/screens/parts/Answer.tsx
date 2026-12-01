@@ -59,19 +59,22 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
   const rows = model.subject === null ? ASKED.alone : ASKED.withSubject;
   return (
     <>
-      {model.subject === null ? null : (
-        <p className="tq-at tq-body is-mist tq-centre tq-one" style={at(ASKED.subject)}>
-          {model.subject}
-        </p>
-      )}
-      {/* With no subject above it, a one-line question stands on its second row, so the draft line keeps its distance. */}
+      {/* A one-line question stands on its second row, so what follows it keeps its distance. */}
       <h1
         ref={heading}
-        className={cx('tq-at tq-question tq-centre', model.question.item === null && 'tq-balance', model.subject === null && 'is-foot')}
+        className={cx('tq-at tq-question tq-centre is-foot', model.question.item === null && 'tq-balance')}
         style={{ ...at(rows.question), ...LEADING }}
       >
         <FilledLine value={model.question} />
       </h1>
+      {/* The question leads. The product name hangs under it as what it is about, and gives way with an ellipsis like any record phrase. */}
+      {model.subject === null ? null : (
+        <p className="tq-at tq-body is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
+          <span className="tq-filled">
+            <span className="tq-filled-item">{model.subject}</span>
+          </span>
+        </p>
+      )}
       <DraftLine text={model.draft} style={at(rows.draft)} snug />
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       {model.speak === null ? null : (

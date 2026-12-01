@@ -11,6 +11,7 @@ import {
   CENTRE_X,
   DOCK_LINE,
   DOOR,
+  FOOD_LOOK,
   FRAME,
   HOME,
   LIMITS,
@@ -60,6 +61,8 @@ export const HOME_PILL: Span = HOME.pill;
 export const SENSE = {
   instruction: rows(SECOND_ROW, 'line'),
   hint: rows(SECOND_ROW + TYPE.line.line + 6, 'body'),
+  /** "Type the number" is a pill, drawn at its full 44 px hit height on the centre of the link row. */
+  link: hitRow(FOOD_LOOK.link),
   /** The privacy words: Small type on the dock line, from the gutter. */
   note: { top: DOCK_LINE.top + 1, bottom: DOCK_LINE.top + 1 + TYPE.small.line },
 } as const;
@@ -83,33 +86,39 @@ export const DOCK = {
 } as const;
 
 /**
- * Frame Q's line zone as drawn. The contract rows (subject 96 to 116, question 118 to 174,
- * draft 174 to 192) fill the 96 px zone edge to edge, so the draft line sat on the question
- * with less air than the question has between its own lines and read as a third line of it.
- * Inside the same zone three things buy the air: the draft line gets a box only as tall as its
- * 13 px words and sits on the zone's foot; the question moves up by the 2 px it had under the
- * subject; and its two lines are set 26 apart instead of 28, the leading a 22 px two-line
- * heading wants anyway. The space between the question and the draft line is then about one
- * and a half times the space between the question's own lines. Without a subject the question
- * starts where a key phrase starts, the draft line follows at the same distance, and the arch
- * gets the room the subject would have taken.
+ * Frame Q's line zone as drawn, inside the contract's 96 to 192.
+ *
+ * The question leads, from the zone's top. A product name above it was a small grey label over
+ * a headline, the eyebrow 3.2 bans, so the name sits under the question instead, close to it,
+ * where it reads as what the question is about. The draft line keeps the zone's foot, in a
+ * box only as tall as its 13 px words. The question's two lines are set 26 apart instead of
+ * 28, the leading a 22 px two-line heading wants anyway.
+ *
+ * The zone's spare height is what is left after the question, the name and the draft line.
+ * With a name, a little of it binds the name to the question and the rest parts the draft
+ * line from both. Without one, the draft line follows the question at the whole spare
+ * height, and the arch gets the room the name would have taken.
  */
 const DRAFT_SNUG = TYPE.small.size;
 const QUESTION_LEADING = TYPE.question.size + 4;
 const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
-/** Box to box: the question's foot to the draft line's top, the same with and without a subject. */
-const DRAFT_AIR = ZONES.line.bottom - DRAFT_SNUG - (QUESTION.subject.bottom + QUESTION_ROWS);
+const SUBJECT_ROWS = TYPE.body.line;
+/** Box to box: what the zone has left over once its three rows are set. */
+const DRAFT_AIR = ZONES.line.bottom - ZONES.line.top - QUESTION_ROWS - SUBJECT_ROWS - DRAFT_SNUG;
+/** The name hangs this close under the question, so it is read with it and not with the draft line. */
+const SUBJECT_AIR = 3;
+const QUESTION_ROW: Span = { top: ZONES.line.top, bottom: ZONES.line.top + QUESTION_ROWS };
 
 export const ASKED = {
   leading: QUESTION_LEADING,
-  subject: QUESTION.subject,
   withSubject: {
-    question: { top: QUESTION.subject.bottom, bottom: QUESTION.subject.bottom + QUESTION_ROWS },
+    question: QUESTION_ROW,
+    subject: { top: QUESTION_ROW.bottom + SUBJECT_AIR, bottom: QUESTION_ROW.bottom + SUBJECT_AIR + SUBJECT_ROWS },
     draft: { top: ZONES.line.bottom - DRAFT_SNUG, bottom: ZONES.line.bottom },
   },
   alone: {
-    question: { top: ZONES.line.top, bottom: ZONES.line.top + QUESTION_ROWS },
-    draft: { top: ZONES.line.top + QUESTION_ROWS + DRAFT_AIR, bottom: ZONES.line.top + QUESTION_ROWS + DRAFT_AIR + DRAFT_SNUG },
+    question: QUESTION_ROW,
+    draft: { top: QUESTION_ROW.bottom + DRAFT_AIR, bottom: QUESTION_ROW.bottom + DRAFT_AIR + DRAFT_SNUG },
   },
 } as const;
 
@@ -138,6 +147,13 @@ const START_LABELS = rows(START_RING.bottom + 8, 'small');
 /** S09: one label under the three stacks, one under the ring, set like the labels under the roundels. */
 export const START = {
   ring: START_RING,
+  /**
+   * Each stack and the ring sit in a seat the size of their 56 px hit area, as the answers of
+   * frame Q do, so the four read as four buttons of one weight. The marks are drawn at two
+   * thirds inside it: the stack of four is then 32 px square, and a 40 px ring with a 6 px
+   * stroke holds the same amount of Porcelain as that stack.
+   */
+  seat: { scale: 2 / 3, radius: 16, ring: 40, stroke: 6 },
   film: { ...START_LABELS, left: FIRST_STACK.left, right: LAST_STACK.right },
   prayed: { ...START_LABELS, left: PRAYER_START.ring.x - (RIGHT_EDGE - PRAYER_START.ring.x), right: RIGHT_EDGE },
   /** S17 after a refused prayer camera: the same ring in the left slot of the dock, its label beside it. */

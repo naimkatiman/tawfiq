@@ -72,17 +72,17 @@ function Routes({ routes, anchor }: { readonly routes: readonly RouteRow[]; read
   );
 }
 
+/** What the app saw: plain rows under the source rows, in the same ruled list, so the slab is one text and one list. */
 function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
-  if (sentences.length === 0) return null;
-  return (
-    <div className="tq-block">
-      {sentences.map((sentence) => (
-        <p key={sentence.text} className="tq-body is-mist tq-seen">
+  return sentences.map((sentence) => (
+    <li key={sentence.text}>
+      <p className="tq-row tq-row-plain tq-body is-mist tq-seen">
+        <span>
           <FilledLine value={sentence} />
-        </p>
-      ))}
-    </div>
-  );
+        </span>
+      </p>
+    </li>
+  ));
 }
 
 export function Source({ model, send }: { readonly model: ModelOf<'source'>; readonly send: Send }) {
@@ -98,33 +98,28 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
   return (
     <section className="tq-slab" style={SLAB}>
       <div className="tq-slab-pane" ref={scroller}>
-        {model.status.length === 0 ? null : (
-          // Set like the draft line of every other screen: Small, never dimmed. The text the answer rests on is the headline here.
-          <div className="tq-block tq-status">
-            {model.status.map((sentence, i) => (
-              <p key={sentence} className={i === 0 ? 'tq-small' : 'tq-small is-mist'}>
-                {sentence}
-              </p>
-            ))}
-          </div>
-        )}
-        {model.about === null ? null : <p className="tq-block tq-lead">{model.about}</p>}
+        {/* The text the answer rests on is the headline here, then one quiet status line, then rows. */}
+        {model.about === null ? null : <p className="tq-block tq-lead is-strong">{model.about}</p>}
         {governing === null ? null : (
           <figure className="tq-block tq-governing">
-            <blockquote className={governing.script === 'ar' ? 'tq-arabic' : 'tq-lead'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
+            <blockquote className={governing.script === 'ar' ? 'tq-arabic' : 'tq-lead is-strong'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
               {governing.text}
             </blockquote>
             {model.translation === null ? null : <figcaption className="tq-lead is-mist">{model.translation}</figcaption>}
           </figure>
         )}
-        {model.evidence.length === 0 ? null : (
+        {model.status.length === 0 ? null : (
+          // Set like the draft line of every other screen: Small, Mist, never dimmed. Both sentences run as one line of text.
+          <p className="tq-block tq-status tq-small is-mist">{model.status.join(' ')}</p>
+        )}
+        {model.evidence.length + model.seen.length === 0 ? null : (
           <ul className="tq-rows">
             {model.evidence.map((row) => (
               <Evidence key={`${row.url} ${row.short}`} row={row} />
             ))}
+            <Seen sentences={model.seen} />
           </ul>
         )}
-        <Seen sentences={model.seen} />
         {model.limits.length === 0 ? null : (
           // Each limit is a case the answer does not cover. The hollow mark is the app's sign for "not".
           <ul className="tq-block tq-limits tq-body is-mist">

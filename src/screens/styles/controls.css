@@ -146,13 +146,12 @@
   justify-content: center;
 }
 
-.tq-link {
+/* A quiet way on (S01): words and a chevron, no capsule. The chevron is the one every source line carries. */
+.tq-quiet {
   display: flex;
   align-items: center;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-decoration-thickness: 1px;
-  text-underline-offset: calc(4 * var(--u));
+  gap: calc(2 * var(--u));
+  padding: 0 calc(4 * var(--u)) 0 calc(8 * var(--u));
 }
 
 .tq-label {
@@ -249,34 +248,36 @@
 
 /* ---- Filmed build: the stair stacks and the ring of S09 ---- */
 
-.tq-stack-hit,
-.tq-ring-hit {
+/* A seat for each stack and for the ring: four buttons of one size, one fill, one edge (S09). */
+.tq-seat {
   display: grid;
   place-items: center;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--seat-r) * var(--u));
+  background: var(--slate);
 }
 
-/* The stacks stand on the line the ring rests on. */
-.tq-stack-hit {
-  align-items: end;
+/* The chosen count: its seat takes the Porcelain edge. Nothing else changes, and no numeral appears (L15). */
+.tq-seat[aria-pressed='true'] {
+  border-color: var(--porcelain);
 }
 
+/* Every stack stands in the same square, on its foot, so the three share one baseline. */
 .tq-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  width: calc(48 * var(--u));
-  height: calc(48 * var(--u));
+  width: calc(var(--stack) * var(--u));
+  height: calc(var(--stack) * var(--u));
+  /* Released: back to size on the door's own press spring, as the ring is. */
+  transition: transform var(--press-ms) var(--press-ease);
 }
 
 .tq-bar {
   flex: none;
   width: calc(var(--bar-w) * var(--u));
   height: calc(var(--bar) * var(--u));
-  background: var(--mist);
-}
-
-.tq-stack-hit[aria-pressed='true'] .tq-bar {
   background: var(--porcelain);
 }
 

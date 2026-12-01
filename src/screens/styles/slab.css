@@ -85,8 +85,13 @@
   margin-top: calc(12 * var(--u));
 }
 
-.tq-status > p + p {
-  margin-top: calc(4 * var(--u));
+/* The status line belongs to the text above it, and the list starts a step further down. */
+.tq-block + .tq-status {
+  margin-top: calc(10 * var(--u));
+}
+
+.tq-status + .tq-rows {
+  margin-top: calc(20 * var(--u));
 }
 
 .tq-governing > figcaption {

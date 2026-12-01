@@ -138,21 +138,33 @@ describe('the doorway window of the scrim', () => {
 const air = (rows: { readonly question: { readonly bottom: number }; readonly draft: { readonly top: number } }): number => rows.draft.top - rows.question.bottom;
 
 describe('frame Q as drawn', () => {
-  it('keeps the subject, the question and the draft line inside the 96 to 192 line zone', () => {
+  it('keeps the question, the subject and the draft line inside the 96 to 192 line zone', () => {
     for (const rows of [ASKED.withSubject, ASKED.alone]) {
-      expect(rows.question.top).toBeGreaterThanOrEqual(ZONES.line.top);
+      expect(rows.question.top).toBe(ZONES.line.top);
       expect(rows.draft.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
     }
-    expect(ASKED.subject.bottom).toBeLessThanOrEqual(ASKED.withSubject.question.top);
+    const { question, subject, draft } = ASKED.withSubject;
+    expect(subject.bottom - subject.top).toBe(TYPE.body.line);
+    expect(subject.top).toBeGreaterThanOrEqual(question.bottom);
+    expect(draft.top).toBeGreaterThanOrEqual(subject.bottom);
+  });
+
+  it('never sets the product name above the question, where it would read as an eyebrow label', () => {
+    expect(ASKED.withSubject.subject.top).toBeGreaterThan(ASKED.withSubject.question.top);
+  });
+
+  it('binds the product name to the question and parts the draft line from both', () => {
+    const { question, subject, draft } = ASKED.withSubject;
+    expect(subject.top - question.bottom).toBeLessThan(draft.top - subject.bottom);
   });
 
   it('sets the draft line apart from the question by more than the question leads its own lines', () => {
     // Box to box, plus the half-leading the question's 22 px words leave under their last line.
-    const gap = air(ASKED.withSubject) + (ASKED.leading - TYPE.question.size) / 2;
+    const gap = air(ASKED.alone) + (ASKED.leading - TYPE.question.size) / 2;
     const between = ASKED.leading - TYPE.question.size;
     expect(gap).toBeGreaterThan(between * 2);
-    expect(air(ASKED.alone)).toBe(air(ASKED.withSubject));
     expect(ASKED.withSubject.draft.bottom - ASKED.withSubject.draft.top).toBeGreaterThanOrEqual(TYPE.small.size);
+    expect(ASKED.alone.draft.bottom - ASKED.alone.draft.top).toBeGreaterThanOrEqual(TYPE.small.size);
   });
 });
 

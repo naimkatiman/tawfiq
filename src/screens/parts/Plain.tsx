@@ -4,10 +4,11 @@
  * filmed build (S09, S11).
  */
 import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
-import { CONSENT, DENIED, DOOR, FOOD_LOOK, HOME, PRAYER_START, QUESTION } from '../../contract/stage';
+import { CONSENT, DENIED, DOOR, HOME, PRAYER_START, QUESTION } from '../../contract/stage';
 import { at, centredAt, reach, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
+import { ChevronGlyph } from './glyphs';
 import { FitHeading, FitLine, Passing } from './text';
 
 export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonly send: Send }) {
@@ -27,9 +28,11 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           </button>
         ))}
       </nav>
+      {/* A quiet way to the sources: words and the chevron every source line carries, with no capsule that reads as a badge. */}
       <div className="tq-at tq-row-centre" style={at(HOME_PILL)}>
-        <button type="button" className="tq-pill tq-small tq-tall-hit" style={reach(HOME.pillHitHeight, HOME_PILL)} onClick={() => send({ type: 'openSource', focus: 'top' })}>
+        <button type="button" className="tq-quiet tq-small is-mist tq-tall-hit" style={reach(HOME.pillHitHeight, HOME_PILL)} onClick={() => send({ type: 'openSource', focus: 'top' })}>
           {model.sources}
+          <ChevronGlyph />
         </button>
       </div>
     </>
@@ -43,8 +46,9 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
       <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
       <Passing text={model.note} className="tq-small is-mist tq-one" style={at(SENSE.note)} />
       {model.link === null ? null : (
-        <div className="tq-at tq-row-centre" style={at(FOOD_LOOK.link)}>
-          <button type="button" className="tq-link tq-body is-mist tq-tall-hit" style={reach(FOOD_LOOK.linkHitHeight, FOOD_LOOK.link)} onClick={() => send({ type: 'typeNumber' })}>
+        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px.
+        <div className="tq-at tq-row-centre" style={at(SENSE.link)}>
+          <button type="button" className="tq-pill tq-small tq-hug" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>
@@ -110,14 +114,20 @@ const SMALL_RING = vars({
   '--stroke': Math.round((PRAYER_START.ring.diameter * QUESTION.ring.stroke) / QUESTION.ring.diameter),
 });
 
+/** The ring of S09 in its seat: the same mark as the answers of frame Q, at the seat's size. */
+const SEAT_RING = vars({ '--mark': START.seat.ring, '--stroke': START.seat.stroke });
+const SEAT = vars({ '--seat-r': START.seat.radius });
+const [WIDEST = 0] = PRAYER_START.barWidths;
+const scaled = (px: number): number => px * START.seat.scale;
+
 /** A stair stack drawn like the prayer roundel's glyph: bars with no gap, left aligned, widest at the bottom. */
 function Stack({ count }: { readonly count: RakaatCount }) {
   // The widths are listed from the bottom bar up, and the stack is drawn top down.
   const bars = PRAYER_START.barWidths.slice(0, count).map((_, i, used) => used[used.length - 1 - i] ?? 0);
   return (
-    <span className="tq-stack" style={vars({ '--bar': PRAYER_START.barHeight })}>
+    <span className="tq-stack" style={vars({ '--bar': scaled(PRAYER_START.barHeight), '--stack': scaled(WIDEST) })}>
       {bars.map((barWidth) => (
-        <span key={barWidth} className="tq-bar" style={vars({ '--bar-w': barWidth })} />
+        <span key={barWidth} className="tq-bar" style={vars({ '--bar-w': scaled(barWidth) })} />
       ))}
     </span>
   );
@@ -132,7 +142,7 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
         if (box === undefined) return null;
         return (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).
-          <button key={count} type="button" className="tq-at tq-stack-hit" style={at(box)} aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
+          <button key={count} type="button" className="tq-at tq-seat" style={{ ...at(box), ...SEAT }} aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
             <Stack count={count} />
           </button>
         );
@@ -140,8 +150,8 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
       <p id="tq-film" className="tq-at tq-small is-mist tq-centre tq-one" style={at(START.film)}>
         {model.film}
       </p>
-      <button type="button" className="tq-at tq-ring-hit" style={at(START.ring)} aria-labelledby="tq-prayed" onClick={() => send({ type: 'alreadyPrayed' })}>
-        <span className="tq-ring" style={SMALL_RING} />
+      <button type="button" className="tq-at tq-seat" style={{ ...at(START.ring), ...SEAT }} aria-labelledby="tq-prayed" onClick={() => send({ type: 'alreadyPrayed' })}>
+        <span className="tq-ring" style={SEAT_RING} />
       </button>
       <p id="tq-prayed" className="tq-at tq-small is-mist tq-centre tq-one" style={at(START.prayed)}>
         {model.prayed}
