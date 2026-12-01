@@ -1,12 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { STANDIN_MEAN_LUMINANCE, STANDIN_SIZE, buildStandin, luminanceOf, meanLuminance } from './standin';
+import { readFileSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { DOOR } from '../contract/stage';
+import { GATE_START, reduceGate, toGtin14 } from '../food/barcode';
+import { detectorSession, type DetectorEnv, type FoodDetector } from '../food/detector';
+import { stateForSlug } from './fixtures';
+import { STANDIN_DIGITS, STANDIN_MEAN_LUMINANCE, STANDIN_SIZE, buildStandin, luminanceOf, meanLuminance, type StandinImage } from './standin';
+
+/** One 8-bit sRGB channel in linear light, by the WCAG formula. */
+const lin = (v: number): number => {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
 
 /** WCAG relative luminance, written out here and not shared with the module. */
 function wcag(r: number, g: number, b: number): number {
-  const lin = (v: number): number => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
@@ -15,6 +24,92 @@ function mean(image: { width: number; height: number; data: Uint8ClampedArray })
   for (let i = 0; i < image.data.length; i += 4) sum += wcag(image.data[i] ?? 0, image.data[i + 1] ?? 0, image.data[i + 2] ?? 0);
   return sum / (image.width * image.height);
 }
+
+const rgbAt = (image: StandinImage, x: number, y: number): readonly [number, number, number] => {
+  const i = (y * image.width + x) * 4;
+  return [image.data[i] ?? 0, image.data[i + 1] ?? 0, image.data[i + 2] ?? 0];
+};
+
+/** Mean luminance over a rect of the image, right and bottom exclusive. */
+function rectMean(image: StandinImage, left: number, right: number, top: number, bottom: number): number {
+  let sum = 0;
+  for (let y = top; y < bottom; y += 1) for (let x = left; x < right; x += 1) sum += wcag(...rgbAt(image, x, y));
+  return sum / ((right - left) * (bottom - top));
+}
+
+/** Mean absolute step between horizontal neighbours over a rect, in 8-bit green code values. */
+function texture(image: StandinImage, left: number, right: number, top: number, bottom: number): number {
+  let sum = 0;
+  for (let y = top; y < bottom; y += 1) for (let x = left; x < right - 1; x += 1) sum += Math.abs(rgbAt(image, x + 1, y)[1] - rgbAt(image, x, y)[1]);
+  return sum / ((right - left - 1) * (bottom - top));
+}
+
+/** Hue in degrees and HSV saturation of an 8-bit pixel. */
+function hueOf(r: number, g: number, b: number): { hue: number; saturation: number } {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  if (chroma === 0) return { hue: 0, saturation: 0 };
+  const sector = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+  return { hue: sector * 60, saturation: chroma / max };
+}
+
+// ---------------------------------------------------------------- a real decoder, as detector.real.test.ts runs it
+
+class FakeImageData {
+  readonly colorSpace = 'srgb';
+  constructor(
+    readonly data: Uint8ClampedArray,
+    readonly width: number,
+    readonly height: number,
+  ) {}
+}
+
+class FakeRect {
+  constructor(
+    readonly x = 0,
+    readonly y = 0,
+    readonly width = 0,
+    readonly height = 0,
+  ) {}
+}
+
+function zxingWasm(): ArrayBuffer {
+  const require = createRequire(import.meta.url);
+  const ponyfill = realpathSync(require.resolve('barcode-detector/ponyfill'));
+  const siblings = ponyfill.slice(0, ponyfill.lastIndexOf('barcode-detector'));
+  const bytes = readFileSync(join(siblings, 'zxing-wasm', 'dist', 'reader', 'zxing_reader.wasm'));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+}
+
+const REAL: DetectorEnv = {
+  native: () => null,
+  ponyfill: async () => {
+    const { BarcodeDetector, prepareZXingModule } = await import('barcode-detector/ponyfill');
+    await prepareZXingModule({ overrides: { wasmBinary: zxingWasm() }, fireImmediately: true });
+    return BarcodeDetector;
+  },
+};
+
+const asSource = (image: StandinImage): ImageBitmapSource =>
+  new FakeImageData(new Uint8ClampedArray(image.data), image.width, image.height) as unknown as ImageBitmapSource;
+
+/** A crop of the image, as the doorway window shows it. */
+function crop(image: StandinImage, left: number, right: number, top: number, bottom: number): StandinImage {
+  const width = right - left;
+  const height = bottom - top;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) data.set(image.data.subarray(((top + y) * image.width + left) * 4, ((top + y) * image.width + right) * 4), y * width * 4);
+  return { width, height, data };
+}
+
+/** The GTIN-14 the food shots carry, read from the fixtures and not copied here. */
+function fixtureGtin14(): string {
+  const { phase } = stateForSlug('food-lookup');
+  return phase.at === 'foodLookup' ? phase.gtin14 : '';
+}
+
+// ---------------------------------------------------------------- tests
 
 describe('luminanceOf', () => {
   it('knows black, white and the WCAG primaries', () => {
@@ -73,19 +168,6 @@ describe('buildStandin', () => {
     expect(max / (min + 0.05)).toBeGreaterThan(4);
   });
 
-  it('puts the pack in the middle of the frame and the wall at the edge', () => {
-    const at = (x: number, y: number): readonly number[] => {
-      const i = (y * image.width + x) * 4;
-      return [image.data[i] ?? 0, image.data[i + 1] ?? 0, image.data[i + 2] ?? 0];
-    };
-    const [pr = 0, pg = 0] = at(Math.floor(image.width / 2), Math.floor(image.height * 0.3));
-    const [wr = 0, wg = 0, wb = 0] = at(10, Math.floor(image.height * 0.3));
-    // The pack is red: red leads green. The wall is cool: blue leads red.
-    expect(pr).toBeGreaterThan(pg * 1.5);
-    expect(wb).toBeGreaterThan(wr);
-    expect(wg).toBeGreaterThan(0);
-  });
-
   it('keeps clear of clipping, so a blur or a scrim has detail to work on', () => {
     let clipped = 0;
     for (let i = 0; i < image.data.length; i += 4) {
@@ -98,5 +180,82 @@ describe('buildStandin', () => {
     for (const [width, height] of [[0, 10], [10, 0], [-3, 10], [1.5, 10], [10, Number.NaN], [Number.POSITIVE_INFINITY, 4]] as const) {
       expect(() => buildStandin(width, height)).toThrow(RangeError);
     }
+  });
+
+  it('is brighter in the doorway than over the frame, so the proceed still keeps its G17 margin', () => {
+    // S04's doorway is this rect over the stand-in. 0.203 was the doorway mean when G17 passed at 2.81.
+    const inset = 4;
+    const { left, right, top, bottom } = DOOR.doorway;
+    expect(rectMean(image, left + inset, right - inset, top + inset, bottom - inset)).toBeGreaterThan(0.21);
+  });
+
+  it('fills the frame with a yellow carton held up to scan, the wall above it and the counter below neutral', () => {
+    // Plain board between the top band and the ingredients.
+    const [pr, pg, pb] = rgbAt(image, 60, 265);
+    expect(pr).toBeGreaterThan(pb * 1.6);
+    expect(pg).toBeGreaterThan(pb * 1.3);
+    for (const [x, y] of [[200, 30], [300, 830]] as const) {
+      const { saturation } = hueOf(...rgbAt(image, x, y));
+      expect(saturation).toBeLessThan(0.25);
+    }
+  });
+
+  it('carries none of the three ruling hues, so the picture never reads as a verdict', () => {
+    // Okabe-Ito proceed #009E73 (164 deg), stop #D55E00 (26 deg), ask #0072B2 (202 deg). A hue
+    // only reads as one of them at some brightness: dark print with sensor noise in it is brown.
+    const rulings = [164, 26, 202];
+    let near = 0;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const r = image.data[i] ?? 0;
+      const g = image.data[i + 1] ?? 0;
+      const b = image.data[i + 2] ?? 0;
+      const { hue, saturation } = hueOf(r, g, b);
+      const bright = Math.max(r, g, b) > 115;
+      if (bright && saturation > 0.35 && rulings.some((ruling) => Math.abs(((hue - ruling + 540) % 360) - 180) < 12)) near += 1;
+    }
+    expect(near / (image.width * image.height)).toBeLessThan(0.005);
+  });
+
+  it('is lit from the upper left: the board and the counter fall off to the right and down', () => {
+    // Plain board at the upper left of the panel and at its lower right.
+    expect(rectMean(image, 30, 90, 252, 282)).toBeGreaterThan(rectMean(image, 240, 330, 655, 700) * 1.2);
+    expect(rectMean(image, 0, 80, 800, 844)).toBeGreaterThan(rectMean(image, 300, 380, 800, 844) * 1.3);
+  });
+
+  it('focuses on the pack: the bars are sharp, the wall behind is soft, and the sensor adds grain', () => {
+    const bars = texture(image, 140, 250, 440, 500);
+    const wall = texture(image, 20, 370, 4, 60);
+    expect(bars).toBeGreaterThan(wall * 6);
+    // Grain: even the out-of-focus wall moves by a code value or more between neighbours, but not by many.
+    expect(wall).toBeGreaterThan(0.8);
+    expect(wall).toBeLessThan(6);
+  });
+});
+
+describe('the barcode on the pack', () => {
+  let detector: FoodDetector;
+  const image = buildStandin();
+
+  beforeAll(async () => {
+    // Node has neither class. The ponyfill takes the first as input and builds the second.
+    if (!('ImageData' in globalThis)) vi.stubGlobal('ImageData', FakeImageData);
+    if (!('DOMRectReadOnly' in globalThis)) vi.stubGlobal('DOMRectReadOnly', FakeRect);
+    detector = await detectorSession(REAL)();
+  });
+
+  it('prints the digits of the fixtures, check digit and all', () => {
+    expect(toGtin14(STANDIN_DIGITS)).toBe(fixtureGtin14());
+    expect(fixtureGtin14()).toMatch(/^[0-9]{14}$/);
+  });
+
+  it('reads through a real decoder as the fixtures product, over the whole frame', async () => {
+    const read = await detector.detect(asSource(image));
+    expect(reduceGate(GATE_START, read, 0).event).toEqual({ type: 'barcodeRead', gtin14: fixtureGtin14() });
+  });
+
+  it('reads from what the doorway window shows alone, below the arch', async () => {
+    const { left, right, bottom } = DOOR.doorway;
+    const read = await detector.detect(asSource(crop(image, left, right, DOOR.doorwaySpring, bottom)));
+    expect(reduceGate(GATE_START, read, 0).event).toEqual({ type: 'barcodeRead', gtin14: fixtureGtin14() });
   });
 });
