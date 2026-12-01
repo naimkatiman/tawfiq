@@ -255,8 +255,17 @@ describe('buildStandin', () => {
 
   it('is lit from the upper left: the board and the counter fall off to the right and down', () => {
     // Plain board at the left of the label and at the panel's lower right.
-    expect(rectMean(image, 30, 90, 372, 394)).toBeGreaterThan(rectMean(image, 240, 330, 655, 700) * 1.2);
+    expect(rectMean(image, 30, 90, 372, 394)).toBeGreaterThan(rectMean(image, 240, 330, 655, 700) * 2);
     expect(rectMean(image, 0, 80, 800, 844)).toBeGreaterThan(rectMean(image, 300, 380, 800, 844) * 1.3);
+  });
+
+  it('shows the window side beside the door: the room at the left is lit, the carton shades the room at the right', () => {
+    // The strips of room either side of the carton, which the scanner still shows outside the door.
+    const left = rectMean(image, 0, 8, 340, 700);
+    const right = rectMean(image, 380, 390, 340, 700);
+    expect(left).toBeGreaterThan(right * 3);
+    // The carton's right side faces away from the window: darker than the board beside it.
+    expect(rectMean(image, 330, 345, 400, 600)).toBeGreaterThan(rectMean(image, 364, 370, 400, 600) * 1.5);
   });
 
   it('focuses on the pack: the bars are sharp, the wall behind is soft, and the sensor adds grain', () => {
