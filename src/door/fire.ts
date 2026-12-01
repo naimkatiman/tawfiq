@@ -46,13 +46,15 @@ export interface FireUniforms {
   readonly uShadeSize: { value: Vector4 };
   /** The band under the dropped bolts: strength, its top edge, full depth, fade depth. */
   readonly uBoltShade: { value: Vector4 };
-  /** Share of the albedo a leaf keeps, set back inside the reveal. 1 leaves it as it is. */
-  readonly uLeafTone: { value: number };
   /** Share of the room light (diffuse and reflected) a leaf receives. The Sun is left to its shadow. */
   readonly uLeafOcclusion: { value: number };
   /** Cuts and inlays, told by a dark vertex tint: the tint at which they start and are full, and how much room light they lose. */
   readonly uCut: { value: Vector3 };
-  /** The glaze ramp up the door: value at the foot, value at the crown, its height, and 0 or 1 to switch it on. */
+  /**
+   * The glaze ramp of the door, in door space: value at the foot, value at the crown, its
+   * height, and how much lighter the left edge is than the right, the side the key comes from.
+   * (1, 1, 1, 0) leaves a part as it is.
+   */
   readonly uGlazeRamp: { value: Vector4 };
   /** Mottling of the albedo by the grain field: strength, and the lowest value of the grain map. */
   readonly uGlazeMottle: { value: Vector2 };
@@ -77,7 +79,6 @@ export function createFireUniforms(): FireUniforms {
     uShadeArch: { value: new Vector4(1, 1, 1, 0) },
     uShadeSize: { value: new Vector4(0.1, 0.1, 0.6, 0) },
     uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
-    uLeafTone: { value: 1 },
     uLeafOcclusion: { value: 1 },
     uCut: { value: new Vector3(0.5, 0.15, 0) },
     uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
@@ -86,7 +87,7 @@ export function createFireUniforms(): FireUniforms {
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-2';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-3';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -115,7 +116,6 @@ uniform float uShadeSide;
 uniform vec4 uShadeArch;
 uniform vec4 uShadeSize;
 uniform vec4 uBoltShade;
-uniform float uLeafTone;
 uniform float uLeafOcclusion;
 uniform vec3 uCut;
 uniform vec4 uGlazeRamp;
@@ -140,10 +140,11 @@ float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( f
 #endif
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
 
-// The glaze is never one value: darker at the foot, mottled by the grain, the leaves deeper in the reveal.
+// The glaze is never one value: darker at the foot and mottled by the grain.
+// Image-based light is the same all across a flat face, so the falloff of the soft key from the
+// upper left is laid into the glaze: lighter toward the crown and toward the left.
 float glazeRamp = mix( uGlazeRamp.x, uGlazeRamp.y, smoothstep( 0.0, uGlazeRamp.z, vFirePos.y ) );
-diffuseColor.rgb *= mix( 1.0, glazeRamp, uGlazeRamp.w );
-diffuseColor.rgb *= mix( 1.0, uLeafTone, vFirePos.z );
+diffuseColor.rgb *= glazeRamp * ( 1.0 - uGlazeRamp.w * clamp( vFirePos.x / 1.1, -1.0, 1.0 ) );
 // A dark vertex tint is an inlay or the deep end of a cut: a matte fill that sees little of the
 // room. Without this the glaze reflected the front light off the Inlay web of the washer and
 // the floors of the stars, and a hole read as a grey disc.
@@ -188,10 +189,13 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 /**
  * After the lights are summed: a leaf stands inside the reveal and sees little of the room,
  * and a cut or an inlay sees less, so their share of the environment, diffuse and reflected,
- * is cut. The Sun is not touched: its occlusion is the shadow map or the baked shade.
+ * is cut. Under the dropped bolts the leaf sees less again: on a glossy slate leaf most of the
+ * value is what it mirrors, so a shade on the albedo alone left the band under the bolts as
+ * bright as the leaf above it (G18). The Sun is not touched: its occlusion is the shadow map
+ * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
-float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte );
+float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - vFirePos.z * boltShade );
 reflectedLight.indirectDiffuse *= leafOcclusion;
 reflectedLight.indirectSpecular *= leafOcclusion;
 #ifdef USE_CLEARCOAT

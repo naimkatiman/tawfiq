@@ -13,15 +13,21 @@ export const PALETTE = {
   /** The roundels and the steps: pale controls on the dark plinth, behind the 12:1 inlays. */
   bisque: 0xd8dddf,
   /**
-   * The unfired door, bolts and token: a cool mid-value glaze, not the near-white Bisque.
-   * Lead decision, round 2: a pale door put the held doorway at 0.45 and left no room for the
-   * proceed/held relation of G17, and a pale body read flat because only its bevels had value.
+   * Round 3, lead decision: a two-tone door. The frame, its base blocks and threshold, the
+   * unfired bolts and the token are a porcelain glaze, held a little under Porcelain so the
+   * key never clips a face to white. The leaves are a deep slate glaze, so the doorway at rest
+   * is mostly dark leaf (G17) and the frame keeps its presence on the Ink stage.
    */
-  glaze: 0x8a9499,
+  glaze: 0xdde2e2,
+  leaf: 0x283239,
+  /** The eight-point stars, inlaid in the slate leaves: light on dark, like the frame. */
+  star: 0xb4bbbe,
   plinth: 0x3a454c,
-  ground: 0x232c33,
+  /** Round 3: a step above the spec's #232C33, so the floor reads as a place and the contact shadow shows on it. */
+  ground: 0x2f3a42,
   inlay: 0x161d22,
-  steel: 0xc9ced3,
+  /** Round 3: under the larger key the spec's #C9CED3 hinge barrels read as white bars; a darker steel stays hardware. */
+  steel: 0x8f989e,
   pressed: 0xeef1f1,
 } as const;
 
@@ -43,23 +49,38 @@ export interface Finish {
  * compiles a different program when it crosses zero, and G15 allows none after startup.
  */
 export const FINISH = {
-  /** A satin glaze: enough clearcoat that the vertical faces carry the front light, well short of the fired gloss. */
-  rest: { roughness: 0.62, clearcoat: 0.55, clearcoatRoughness: 0.22 },
+  /**
+   * Round 3: a real glaze at rest too, a satin body under a full, smooth clearcoat, so the
+   * porcelain carries crisp highlights on its edges and curves. The fired glaze differs by its
+   * hue and its smoother body; the sealed one by losing the coat.
+   */
+  rest: { roughness: 0.62, clearcoat: 1.0, clearcoatRoughness: 0.1 },
+  /** The slate leaves are a deep gloss even unfired: they show their glaze by what they mirror, not by their value. */
+  leafRest: { roughness: 0.42, clearcoat: 1.0, clearcoatRoughness: 0.07 },
   fired: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   sealed: { roughness: 0.7, clearcoat: 0.06, clearcoatRoughness: 0.5 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
   grainRoughness: 0.06,
-  clearcoatNormalScale: 0.04,
+  /**
+   * Round 3: the reflection of the body under the coat, as a share of three's default. At
+   * full strength its wide lobe laid a white sheen of the key over every face turned up to it
+   * (the offered ask token measured #A2C4EF for #0072B2). A glaze shows its gloss in the sharp
+   * coat; the body under it is the colour. A uniform, so it compiles nothing.
+   */
+  bodySpecular: 0.3,
+  /** Round 3: under a full coat the spec's 0.04 read as hammered metal; this keeps a living surface without the dimples. */
+  clearcoatNormalScale: 0.012,
 } as const satisfies Readonly<Record<string, Finish | number>>;
 
 export const MIN_CLEARCOAT = 0.06;
 
 /** Rough enough to stay dark, smooth enough that its rounded edges catch the strip and part it from the ground. */
 export const PLINTH_FINISH = { roughness: 0.48, metalness: 0 } as const;
-export const STEEL_FINISH = { roughness: 0.32, metalness: 1 } as const;
-export const GROUND_FINISH = { roughness: 0.9, metalness: 0 } as const;
+export const STEEL_FINISH = { roughness: 0.42, metalness: 1 } as const;
+/** Round 3: a little smoother than the table's 0.9, so the floor carries a faint sheen of the key toward the back. */
+export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
 
 /**
  * The fire front (section 3.4): a soft edge that travels across a part, with a narrow wet
@@ -85,7 +106,12 @@ export const FIRE_TONE = {
   door: 1,
   bolts: 0.6,
   token: 1.5,
-  askToken: 1,
+  askToken: 0.68,
+  /**
+   * The star inlays carry the hue a step lighter than the frame, so on a stop they stay a
+   * light mark on the slate even beside the bolts, and the stop silhouette keeps them (G18).
+   */
+  stars: 1.4,
 } as const;
 
 /**
@@ -94,26 +120,27 @@ export const FIRE_TONE = {
  */
 export const GLAZE = {
   /**
-   * The leaves stand 0.22 back inside a deep reveal and see far less of the room than the
-   * frame face: they take this share of the albedo, which also parts them from the frame.
-   */
-  leafTone: 0.64,
-  /**
    * Share of the room light a shut leaf receives: it is ambient occlusion on the environment
    * alone, so the Sun still models the leaf and its shadow still reads. A leaf swung open
-   * stands out in the doorway light and gets all of it back, between these angles.
+   * stands out in the doorway light and gets all of it back, between these angles. Round 3:
+   * 0.55, up from 0.32, so the glossy slate shows what it mirrors; the held doorway still sits
+   * at a third of the proceed doorway (G17).
    */
-  leafOcclusion: { shut: 0.32, open: 1, fromDeg: 40, toDeg: 85 },
+  leafOcclusion: { shut: 0.55, open: 1, fromDeg: 40, toDeg: 85 },
   /**
    * Inlays and the deep ends of cuts are told by their vertex tint: matte from a tint of
    * `from` down, fully matte at `full` and below, and they lose this share of the room light.
    * The walls of a recess (tint above 0.8) stay glaze.
    */
   cut: { from: 0.5, full: 0.15, roomLight: 0.9 },
-  /** The door is darker at its foot than at its crown, where the key reaches it first. Door space, world units. */
-  ramp: { foot: 0.8, crown: 1.06, height: 3.2 },
-  /** Albedo mottling from the grain field, either way at its strongest. */
-  mottle: 0.12,
+  /**
+   * The door is darker at its foot than at its crown, where the key reaches it first, and
+   * darker on the right, away from the key: `across` is the share either side of the centre
+   * line at the outer edge of the frame. Door space, world units.
+   */
+  ramp: { foot: 0.8, crown: 1.06, height: 3.2, across: 0.1 },
+  /** Albedo mottling from the grain field, either way at its strongest. Round 3: halved, it read as blotches on porcelain. */
+  mottle: 0.05,
 } as const;
 
 /**
@@ -129,8 +156,12 @@ export const SHADE = {
   headDepth: 0.275,
   /** The shade is full up to this share of its width, then fades out. */
   core: 0.6,
-  /** Round 2: 0.42 left the band at 0.81 of the leaf once the leaves sat in the reveal's shade (G18 asks 0.75). */
-  bolt: { strength: 0.7, full: 0.2, fade: 0.34 },
+  /**
+   * Round 2: 0.42 left the band at 0.81 of the leaf. Round 3: the fade is shorter, so the
+   * stars of the row below the band stay lit, and the shade cuts the room light the glossy
+   * slate mirrors as well as its albedo (fire.ts).
+   */
+  bolt: { strength: 0.7, full: 0.2, fade: 0.26 },
 } as const;
 
 /**
@@ -148,7 +179,6 @@ export const INLAY_TINT = tintOn(PALETTE.inlay, PALETTE.bisque);
 
 /** How dark a recess is painted, as a multiplier on the albedo. */
 export const OCCLUSION = {
-  starWall: 0.82,
   field: 0.94,
   /** The face of the inner order, set back in the reveal. */
   reveal: 0.9,
@@ -160,31 +190,56 @@ export interface EnvLight {
   readonly position: Vec3;
   readonly size: readonly [width: number, height: number];
   readonly intensity: number;
+  /** Color of the light, multiplied into its radiance: the key a touch warm, the fills a touch cool. */
+  readonly tint: readonly [r: number, g: number, b: number];
+  /**
+   * A softbox is brightest in its middle and falls off toward its rim: the share of each half
+   * width (x) and half height (y) that stays at full radiance before the fall begins.
+   */
+  readonly core: readonly [x: number, y: number];
+  /** Radiance at the bottom edge as a share of the top, so a long highlight fades toward the foot. */
+  readonly foot: number;
 }
 
+const WARM = [1, 0.965, 0.92] as const;
+const COOL = [0.9, 0.95, 1] as const;
+const WHITE = [1, 1, 1] as const;
+
 /**
- * Section 3.3: the environment is emissive planes, rendered once through
- * `PMREMGenerator.fromScene`. Everything else stays dark, which is what gives the highlights
- * their contrast.
+ * Section 3.3: the environment is emissive softboxes in a dark studio, rendered once through
+ * `PMREMGenerator.fromScene`. Everything between them stays dark, which is what gives the
+ * highlights their contrast.
  *
- * Round 2: the key moved to the upper left, so top faces and the left flank lead and the
- * right flank falls off. A fifth plane, `front`, sits low in front of the door and to the
- * left: from the 4.3 camera the vertical faces reflect directions 2 to 20 degrees below the
- * horizon, and with nothing there the glaze showed no reflection at all. The plane spans
- * about 0 to 12 degrees down and ends 4 degrees right of centre, so the sheen lies on the
- * upper left of each face and fades toward the foot and the right.
+ * Round 3. From the 4.3 camera a flat face that looks at the viewer mirrors a small window of
+ * the room: about 8 degrees either side of straight ahead and 0 to 20 degrees below it. A pillar
+ * of the frame mirrors only 2 degrees of it, so anything lit in that window covers a whole face
+ * as one sheen, and a fired glaze reads pastel (r02 with a front plane, and a narrow streak tried
+ * in round 3, both measured: the left pillar of the proceed frame went from #027A58 to #A3C3BA).
+ * So the window stays dark and the faces keep their full glaze colour; the light lives in the
+ * edges and curves. The big `key` is high on the upper left: it is the soft key the diffuse
+ * light comes from, and it lights the tops and the curve of the arch. It stands 42 degrees
+ * left, so the offered token, tilted 20 degrees up, mirrors the dark beside it and keeps its
+ * blue (at 32 degrees left it took a white sheen: #7FB1E6 for #0072B2). `wall` and `side`
+ * stand low at 64 degrees either side: a leaf standing ajar mirrors them, so each slate leaf
+ * carries one long soft highlight down its height. The `strip` draws a line down every
+ * left-facing bevel and flank, `rim` parts the right edges from the stage and `bounce` keeps
+ * the undersides out of black. The key and the wall are a touch warm, the others a touch cool.
  */
 export const ENV_LIGHTS = {
-  key: { position: [-3, 4.6, 3.2], size: [5, 3.5], intensity: 3 },
-  front: { position: [-1.6, 1, 7], size: [4.4, 1.4], intensity: 12 },
-  strip: { position: [-4, 1, 1], size: [0.4, 6], intensity: 6 },
-  rim: { position: [3, 2, -4], size: [3, 3], intensity: 2 },
-  bounce: { position: [0, -3, 1], size: [5, 5], intensity: 0.6 },
+  key: { position: [-4.7, 6.5, 5.24], size: [9, 8], intensity: 19, tint: WARM, core: [0.5, 0.45], foot: 0.25 },
+  wall: { position: [-7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 5, tint: WARM, core: [0.3, 0.4], foot: 0.35 },
+  side: { position: [7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 3.5, tint: COOL, core: [0.3, 0.4], foot: 0.35 },
+  strip: { position: [-4.2, 1.8, 0.8], size: [0.5, 6], intensity: 5, tint: COOL, core: [0.3, 0.7], foot: 0.5 },
+  top: { position: [0.5, 8.4, 0.6], size: [5, 2.4], intensity: 2, tint: WHITE, core: [0.5, 0.5], foot: 1 },
+  rim: { position: [3.4, 2.6, -4], size: [3, 3.4], intensity: 2.4, tint: COOL, core: [0.4, 0.4], foot: 0.7 },
+  bounce: { position: [0, -3, 1.5], size: [6, 4], intensity: 0.35, tint: WARM, core: [0.5, 0.5], foot: 1 },
 } as const satisfies Readonly<Record<string, EnvLight>>;
 
 export const ENV = {
   /** Blur passed to `fromScene`, in radians. */
   sigma: 0.035,
+  /** Each softbox is a grid of this many cells a side, so its falloff is smooth. */
+  softboxCells: 12,
   near: 0.1,
   far: 40,
   /** Radiance of the surround. Zero is the spec's "leave dark". */
@@ -209,14 +264,16 @@ export const SUN = {
    */
   position: [3, 7, 3.2] as Vec3,
   target: [0, 0, 0] as Vec3,
+  /** The state table's values, which the contract's sample poses carry too. The env key is far stronger, so it leads. */
   intensity: 1.2,
   sealedIntensity: 0.5,
   /**
    * A 2048 map keeps the penumbra of the offered token and its arm tight, where 1024 smeared
    * a soft ring across the shut leaves. The shadow takes this share of the Sun, so a shadow on
-   * the glaze stays a shade and not a hole.
+   * the glaze stays a shade and not a hole. Round 3: the bounds take in the floor the door's
+   * shadow falls on, behind and to the left of the plinth, so the shadow is never cut.
    */
-  shadow: { mapSize: 2048, intensity: 0.8, left: -2.2, right: 2.2, bottom: -0.4, top: 4.2, near: 1, far: 14, bias: -0.0004, normalBias: 0.02 },
+  shadow: { mapSize: 2048, intensity: 0.85, left: -3.4, right: 3.4, bottom: -1.6, top: 4.6, near: 1, far: 18, bias: -0.0004, normalBias: 0.02 },
 } as const;
 
 /** The environment level of each state (section 3.3), carried by the pose as `env`. */
@@ -230,13 +287,19 @@ export const ENV_INTENSITY = { rest: 1.0, proceed: 1.15, stop: 0.75, sealed: 0.4
  * stop it is nearly flat: a sealed repeat (0.4, with its Sun at 0.5) keeps enough light for
  * its roundel inlays and the washer hole to read at 3:1 (G18). The order of the state table
  * is kept, only its spread grows (lead decision, round 2: darker stop stage).
+ *
+ * Round 3, under the studio environment: rest at 1 renders a face turned to the viewer at
+ * about its albedo. The stop at 0.62 renders vermilion at about 85% of #D55E00 and keeps its
+ * stage at 0.54 of the dimmest other verdict (G17 asks 0.6); 0.42 had made it a muddy brown.
+ * The proceed at 1.35 renders green at about 94% of #009E73. The sealed repeat at 0.28 keeps
+ * its door at 0.47 of the first stop (G18 asks 0.55) and its washer at 3.4:1.
  */
 export const ENV_RESPONSE: readonly (readonly [level: number, intensity: number])[] = [
   [0, 0],
-  [0.4, 0.32],
-  [0.75, 0.42],
+  [0.4, 0.28],
+  [0.75, 0.62],
   [1, 1],
-  [1.15, 1.5],
+  [1.15, 1.35],
 ];
 
 export function environmentOf(level: number): number {

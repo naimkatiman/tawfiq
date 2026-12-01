@@ -9,6 +9,8 @@ import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } fr
 import { ARM, ARM_SWING_DEG, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN } from './dims';
 import {
   buildArm,
+  buildAstragal,
+  buildBackdrop,
   buildBeyond,
   buildBlobQuad,
   buildBolt,
@@ -19,6 +21,7 @@ import {
   buildRoundel,
   buildSpill,
   buildSteel,
+  buildStars,
   buildSteps,
   buildToken,
   mirrorLeaf,
@@ -30,7 +33,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { ground: -3, blob: -2, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -4, ground: -3, blob: -2, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -46,6 +49,8 @@ export interface DoorRig {
   readonly tokens: { readonly hollow: Mesh; readonly solid: Mesh };
   readonly roundels: Readonly<Record<Check, Mesh>>;
   readonly steps: Readonly<Record<RakaatCount, Mesh>>;
+  /** Flat Ink behind everything on the Ink stage, so the floor fades into the stage colour. */
+  readonly backdrop: Mesh;
   readonly ground: Mesh;
   readonly blob: Mesh;
   readonly beyond: Mesh;
@@ -101,8 +106,26 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const beyond = part(buildBeyond(), materials.beyond, 'beyond');
 
   const leafGeometry = buildLeaf();
-  const left = group('leaf-left', -LEAF_PIVOT.x, 0, LEAF_PIVOT.z, part(leafGeometry, door, 'leaf-left-mesh'));
-  const right = group('leaf-right', LEAF_PIVOT.x, 0, LEAF_PIVOT.z, part(mirrorLeaf(leafGeometry), door, 'leaf-right-mesh'));
+  const starGeometry = buildStars();
+  const { leaves: slate, stars: inlay } = materials;
+  const left = group(
+    'leaf-left',
+    -LEAF_PIVOT.x,
+    0,
+    LEAF_PIVOT.z,
+    part(leafGeometry, slate.material, 'leaf-left-mesh'),
+    part(starGeometry, inlay.material, 'stars-left'),
+    // Only the left leaf carries the astragal: it reaches under the right one when they shut.
+    part(buildAstragal(), slate.material, 'astragal'),
+  );
+  const right = group(
+    'leaf-right',
+    LEAF_PIVOT.x,
+    0,
+    LEAF_PIVOT.z,
+    part(mirrorLeaf(leafGeometry), slate.material, 'leaf-right-mesh'),
+    part(mirrorLeaf(starGeometry), inlay.material, 'stars-right'),
+  );
   // The second leaf is the first seen in a mirror. three turns the winding over for a mirrored mesh.
   right.scale.x = -1;
 
@@ -142,16 +165,18 @@ export function buildDoorRig(tier: Tier): DoorRig {
   // Turn first, then tip: the tip axes stay with the screen while the door turns under them.
   turn.rotation.order = 'YXZ';
 
+  const backdrop = part(buildBackdrop(), materials.backdrop, 'backdrop');
   const ground = part(buildGround(), materials.ground, 'ground');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
   const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
+  backdrop.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
   blob.renderOrder = ORDER.blob;
   beyond.renderOrder = ORDER.beyond;
   spill.renderOrder = ORDER.spill;
 
   const sun = buildSun(tier);
-  const root = group('door-root', 0, 0, 0, ground, shadowTurn, turn, sun, sun.target);
+  const root = group('door-root', 0, 0, 0, backdrop, ground, shadowTurn, turn, sun, sun.target);
 
   const meshes: Mesh[] = [];
   root.traverse((object) => {
@@ -168,6 +193,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     tokens: { hollow, solid },
     roundels,
     steps,
+    backdrop,
     ground,
     blob,
     beyond,
@@ -182,7 +208,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.ground, rig.blob, rig.beyond, rig.spill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -229,6 +255,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const light = options.cameraBehind ? 0 : 1;
   const shown: DoorPose = { ...pose, beyond: pose.beyond * light, spill: pose.spill * light };
   rig.ground.visible = pose.ground && !options.cameraBehind;
+  rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
   rig.sun.intensity = pose.sun;

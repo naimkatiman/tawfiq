@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { BufferGeometry } from 'three';
 import {
   buildArm,
+  buildAstragal,
   buildBeyond,
   buildBlobQuad,
   buildBolt,
@@ -17,6 +18,7 @@ import {
   buildPlinth,
   buildRoundel,
   buildSpill,
+  buildStars,
   buildSteel,
   buildSteps,
   buildToken,
@@ -48,6 +50,8 @@ const SPEC = {
 const solids: readonly (readonly [string, () => BufferGeometry])[] = [
   ['frame', buildFrame],
   ['leaf', buildLeaf],
+  ['star inlays', buildStars],
+  ['astragal', buildAstragal],
   ['bolt', buildBolt],
   ['hollow token', () => buildToken(true)],
   ['solid token', () => buildToken(false)],
@@ -184,12 +188,36 @@ describe('leaf', () => {
     close(frontHeightAt(leaf, fromCentre(0.35), 1.12) ?? Number.NaN, 0);
   });
 
-  it('is pierced by 2 columns of 5 stars, each a real hole', () => {
+  it('carries 2 columns of 5 star inlays standing on its solid field, under the rails (round 3: inlays, not piercings)', () => {
+    const stars = buildStars();
+    const field = extent.min[2] + SPEC.leaf.thickness - SPEC.leaf.fieldSunk;
     for (const column of SPEC.stars.columns) {
-      for (const row of SPEC.stars.rows) expect(frontHeightAt(leaf, fromCentre(column), row)).toBeNull();
+      for (const row of SPEC.stars.rows) {
+        // The field is whole under every star, and the inlay stands proud of it.
+        close(frontHeightAt(leaf, fromCentre(column), row) ?? Number.NaN, field - extent.min[2] - SPEC.leaf.thickness);
+        const top = frontHeightAt(stars, fromCentre(column), row) ?? Number.NaN;
+        expect(top - (field - extent.min[2] - SPEC.leaf.thickness)).toBeGreaterThan(0.004);
+        expect(top).toBeLessThan(SPEC.leaf.railProud);
+      }
     }
-    // Counted on the sunk field: its own outline, plus one loop for each of the 10 stars.
-    expect(outlineLoopsAt(leaf, extent.min[2] + SPEC.leaf.thickness - SPEC.leaf.fieldSunk)).toBe(1 + 10);
+    // One face for each of the 10 stars, on their tops.
+    expect(outlineLoopsAt(stars, extentOf(stars).max[2])).toBe(10);
+    // Each inlay is a star of the spec's outer radius, and keeps clear of the next one.
+    expect(frontHeightAt(stars, fromCentre(SPEC.stars.columns[0]), SPEC.stars.rows[0] + SPEC.stars.outer + 0.005)).toBeNull();
+    expect(frontHeightAt(stars, fromCentre(SPEC.stars.columns[0]), (SPEC.stars.rows[0] + SPEC.stars.rows[1]) / 2)).toBeNull();
+  });
+
+  it('closes the seam: the astragal reaches past the centre line behind the shut leaves and stays under their head', () => {
+    const astragal = buildAstragal();
+    const strip = extentOf(astragal);
+    // The left leaf's meeting edge is at x 0.68 about its hinge, the centre line at 0.69 and the right leaf's edge at 0.70.
+    expect(strip.max[0]).toBeGreaterThan(SPEC.leaf.width + 0.01);
+    expect(strip.min[0]).toBeLessThan(SPEC.leaf.width - 2 * SPEC.leaf.inset);
+    // Behind the back of the leaf, so the shut right leaf never meets it.
+    expect(strip.max[2]).toBeLessThan(extent.min[2]);
+    expect(strip.min[1]).toBeLessThanOrEqual(SPEC.leaf.inset + 1e-6);
+    expect(strip.max[1]).toBeLessThan(extent.max[1]);
+    expect(strip.max[1]).toBeGreaterThan(SPEC.leaf.height - 0.1);
   });
 
   it('keeps a solid ligament between neighbouring stars and a solid lock rail from 0.93 to 1.31', () => {
@@ -357,6 +385,9 @@ describe('budget', () => {
       buildFrame(),
       buildLeaf(),
       buildLeaf(),
+      buildStars(),
+      buildStars(),
+      buildAstragal(),
       buildBolt(),
       buildBolt(),
       buildSteel(),

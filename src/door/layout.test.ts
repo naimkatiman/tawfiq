@@ -12,6 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
+import { groundAlphaAt } from './geometry.stage';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
 import { poseAt } from './poses';
 
@@ -156,19 +157,23 @@ describe('G16: the standard view', () => {
     expect(plinthBox.bottom + CANVAS.top).toBeLessThanOrEqual(HOME.labels.top);
   });
 
-  it('lays the ground disc under and in front of the plinth, down to the foot of the canvas', () => {
+  it('lays the floor opaque under the plinth and in the ground box, and fades it out by the foot of the canvas', () => {
+    // Under the whole plinth footprint, where the contact shadow lies, the floor is opaque.
+    for (const [x, z] of [[-1.3, -0.6], [1.3, -0.6], [-1.3, 0.6], [1.3, 0.6]] as const) expect(groundAlphaAt(x, z)).toBe(1);
+    // The floor on the centre line, from the plinth front toward the viewer, and where each point lands on the canvas.
+    const along = Array.from({ length: 300 }, (_, i) => 0.6 + i * 0.01).map((z) => ({ z, y: projectPoint(rest.camera, [0, 0, z], VIEWPORT).y }));
     const ground = toCanvas({ left: 0, right: 0, ...DOOR.ground });
-    // The solid core of the disc: where its vertices are fully opaque.
+    const atBoxTop = along.find((point) => point.y >= ground.top);
+    expect(atBoxTop).toBeDefined();
+    expect(groundAlphaAt(0, atBoxTop?.z ?? Number.NaN)).toBe(1);
+    // Round 3: the floor is lit, so it must be gone where the canvas ends, or the canvas edge shows on the page.
+    const atFoot = along.find((point) => point.y >= VIEWPORT.height - 1);
+    expect(atFoot).toBeDefined();
+    expect(groundAlphaAt(0, atFoot?.z ?? Number.NaN)).toBe(0);
+    // The geometry carries the same falloff it is measured by.
     const color = rest.rig.ground.geometry.getAttribute('color');
     const position = rest.rig.ground.geometry.getAttribute('position');
-    const solid: Vec3[] = [];
-    for (let i = 0; i < position.count; i += 1) {
-      if (color.getW(i) === 1) solid.push([position.getX(i), position.getY(i), position.getZ(i)]);
-    }
-    const core = projectBounds(rest.camera, solid, VIEWPORT);
-    expect(core.bottom).toBeGreaterThanOrEqual(ground.bottom - TOLERANCE);
-    const beside = projectPoint(rest.camera, [1.2, 0, 0], VIEWPORT);
-    expect(beside.y).toBeLessThanOrEqual(ground.top + TOLERANCE);
+    for (let i = 0; i < position.count; i += 37) expect(color.getW(i)).toBeCloseTo(groundAlphaAt(position.getX(i), position.getZ(i)), 6);
   });
 });
 
@@ -238,7 +243,7 @@ describe('G16: the dial view', () => {
   /** The box round the door and plinth, seen through the dial view at one reading. */
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
-    return boundsOf(camera, visibleMeshes(rig).filter((mesh) => mesh !== rig.ground && mesh !== rig.blob));
+    return boundsOf(camera, visibleMeshes(rig).filter((mesh) => ![rig.backdrop, rig.ground, rig.blob].includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);
 

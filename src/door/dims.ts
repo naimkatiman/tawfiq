@@ -99,7 +99,7 @@ export const LEAF = {
   bevel: 0.012,
   arcSegments: 14,
   border: { width: 0.05, proud: 0.012, bevel: 0.005, bevelSegments: 2 },
-  /** The pierced field between the rails sits this far below the leaf face. */
+  /** The star field between the rails sits this far below the leaf face. */
   fieldSunk: 0.012,
   /** Edge finish of the step from the rails down to the field. */
   fieldBevel: 0.004,
@@ -116,14 +116,23 @@ export const LEAF = {
     columns: [0.2, 0.5],
     rows: [0.22, 0.52, 0.82, 1.42, 1.72],
     /**
-     * One flat chamfer round each piercing, carried at full miter into every point. A rounded
-     * bevel clamped at the points broke each star into askew facets that read as a torn hole.
-     * At the points the chamfer reaches 0.014 out, which leaves 0.052 of the 0.08 ligament flat.
+     * Round 3, lead decision: the stars are porcelain inlays standing on the slate field, not
+     * piercings. Each is set `seat` into the field and stands `raise` proud of it, still under
+     * the rails, with one flat chamfer carried at full miter into every point so each point
+     * catches the light as a crisp facet. A rounded bevel clamped at the points read as torn.
      */
-    bevel: 0.006,
+    seat: 0.003,
+    raise: 0.008,
+    bevel: 0.005,
     bevelSegments: 1,
     miterLimit: 2.6,
   },
+  /**
+   * A strip on the back of the left leaf along its meeting edge, reaching across the 0.02 gap
+   * between the shut leaves and under the right one. Without it the camera, which stands on
+   * the centre line, saw straight through the gap: a bright sliver down the seam (S06).
+   */
+  astragal: { reach: 0.03, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 6 },
 } as const;
 
 export const LEAF_FRONT_Z = FRAME_FRONT_Z - LEAF.setBack;
@@ -140,7 +149,13 @@ export const BOLT = {
   length: 0.82,
   width: 0.2,
   depth: 0.16,
-  hinge: { x: 0.82, y: 1.12 },
+  /**
+   * Round 3: y 1.155, up from the spec's 1.12. The bolts stand 0.16 proud, so seen from above
+   * their front face reached 5 px below the box of their backs, into the band G18 measures
+   * under them, and a lit bolt edge outweighed the shade there. Raised 4 px, the backs still
+   * land on their box within the 6 px of G16 and the bolts still lie over the lock rail.
+   */
+  hinge: { x: 0.82, y: 1.155 },
   cornerRadius: 0.035,
   cornerSegments: 3,
   bevel: 0.02,
@@ -231,23 +246,72 @@ export const STEPS = {
   backZ: FRAME_FRONT_Z + BASE_BLOCK.proud + 0.005,
 } as const;
 
-/** Light through the doorway when no camera image is behind it. */
+/**
+ * Light through the doorway when no camera image is behind it, in door space. Round 3: not a
+ * card behind the leaves but a place. The floor runs on behind the door, lit more the farther
+ * it goes, to a far light that stands on it: through the open doorway the eye reads a floor
+ * receding to a bright opening. From the 4.3 camera the doorway sees the floor from about 1.5
+ * behind the door to the far light, and the far light up to about 1.95 local; the frame hides
+ * everything wider than the doorway's own view, so neither surface shows past it.
+ */
 export const BEYOND = {
-  width: 1.9,
-  height: 2.9,
-  z: -0.9,
-  /** Local height of its lower edge: below the plinth top, where the view through the doorway ends. */
-  bottom: -0.2,
-  /** Where its sides end and its pointed head begins, as a share of the height. */
-  springShare: 0.6,
-  arcSegments: 12,
-  alphaBottom: 1,
-  alphaTop: 0.35,
+  floor: {
+    /** Just behind the plinth, whose back edge is at -0.6. */
+    near: -0.62,
+    far: -9,
+    nearHalfWidth: 0.95,
+    farHalfWidth: 1.75,
+    alphaNear: 0.15,
+    alphaFar: 0.78,
+    /** Rows across its depth, so the ramp of its alpha is smooth. */
+    rows: 8,
+  },
+  far: {
+    /** Where the floor ends, so the two meet with no seam. */
+    z: -9,
+    width: 4.2,
+    height: 2.9,
+    /** Where its sides end and its pointed head begins, as a share of the height. */
+    springShare: 0.55,
+    arcSegments: 12,
+    /** Brightest on the floor line and falling off upward: the light lies low, beyond the door. */
+    alphaBottom: 0.85,
+    alphaTop: 0.1,
+  },
 } as const;
 
-export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.002 } as const;
+/**
+ * The spill: light on the threshold and the plinth top in front of it. Full from the back of
+ * the threshold to the frame front, then falling off to the plinth front edge.
+ */
+export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008 } as const;
 
-export const GROUND = { radius: 1.9, solidRadius: 1.2, segments: 48, falloffRings: 4, y: 0 } as const;
+/**
+ * The floor the plinth stands on. Round 3: it runs far past the plinth and fades into the Ink
+ * backdrop, so the door stands somewhere and the edges of the stage fall to Ink. The fade is
+ * measured from a point a little behind the door, so the floor reaches far back to a soft
+ * horizon. Toward the viewer it is gone by the foot of the standard view (z about 1.35),
+ * so the canvas meets the Ink of the page below it with no edge.
+ */
+export const GROUND = {
+  y: 0,
+  centreZ: -0.6,
+  /** Opaque out to this distance from the centre, nothing past `radius`. */
+  solidRadius: 1.8,
+  radius: 6.5,
+  /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. */
+  frontFrom: 0.62,
+  frontTo: 1.3,
+  halfWidth: 7,
+  back: -7.2,
+  /** Grid steps: coarse across and behind, fine in front where the floor falls off quickly. */
+  stepX: 0.5,
+  stepBack: 0.6,
+  stepFront: 0.1,
+} as const;
+
+/** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
+export const BACKDROP = { z: -26, width: 200, height: 140 } as const;
 
 /** The contact shadow under the plinth. */
 export const BLOB = { width: 3.7, depth: 2.3, y: 0.004, z: 0.06, opacity: 0.55, textureSize: 64 } as const;

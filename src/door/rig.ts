@@ -1,7 +1,7 @@
 /**
  * The light rig of spec section 3.3 and the quality tiers of section 4.3.
  *
- * The environment is five emissive planes in a dark surround, rendered once through
+ * The environment is seven emissive softboxes in a dark studio, rendered once through
  * `PMREMGenerator.fromScene`. There is no image file, no ambient light and no emissive
  * material on the door. The Sun is the only scene light and the only shadow caster.
  */
@@ -9,6 +9,7 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
   PMREMGenerator,
@@ -19,14 +20,40 @@ import {
 } from 'three';
 import { ENV, ENV_LIGHTS, SUN, TIERS, TIER_RULES, type EnvLight, type Tier } from './look';
 
-/** The scene the environment is rendered from: one plane per light, each turned to face the door. */
+/** 0 to 1 across a half width: flat to `core`, then a smooth fall to nothing at the rim. */
+const falloff = (t: number, core: number): number => {
+  const s = Math.min(1, Math.max(0, (Math.abs(t) - core) / (1 - core)));
+  return 1 - s * s * (3 - 2 * s);
+};
+
+/**
+ * A softbox: a plane cut into a grid whose vertex colors hold its shape, full in the middle,
+ * soft at the rim and dimmer toward its foot. The material color holds its radiance and tint.
+ */
+function softbox(light: EnvLight): PlaneGeometry {
+  const cells = ENV.softboxCells;
+  const geometry = new PlaneGeometry(light.size[0], light.size[1], cells, cells);
+  const position = geometry.getAttribute('position');
+  const shape: number[] = [];
+  for (let i = 0; i < position.count; i += 1) {
+    const u = position.getX(i) / (light.size[0] / 2);
+    const v = position.getY(i) / (light.size[1] / 2);
+    const level = falloff(u, light.core[0]) * falloff(v, light.core[1]) * (light.foot + ((1 - light.foot) * (v + 1)) / 2);
+    shape.push(level, level, level);
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(shape, 3));
+  return geometry;
+}
+
+/** The scene the environment is rendered from: one softbox per light, each turned to face the door. */
 export function buildEnvScene(): Scene {
   const scene = new Scene();
   scene.background = new Color().setScalar(ENV.surround);
   for (const [name, light] of Object.entries(ENV_LIGHTS) as readonly (readonly [string, EnvLight])[]) {
     // A basic material above 1 is radiance: fromScene renders to half floats, so it is kept.
-    const material = new MeshBasicMaterial({ color: new Color().setScalar(light.intensity), side: DoubleSide, toneMapped: false });
-    const plane = new Mesh(new PlaneGeometry(light.size[0], light.size[1]), material);
+    const radiance = new Color(...light.tint).multiplyScalar(light.intensity);
+    const material = new MeshBasicMaterial({ color: radiance, vertexColors: true, side: DoubleSide, toneMapped: false });
+    const plane = new Mesh(softbox(light), material);
     plane.name = name;
     plane.position.set(...light.position);
     plane.lookAt(...ENV.target);

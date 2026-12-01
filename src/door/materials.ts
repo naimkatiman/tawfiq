@@ -41,8 +41,12 @@ export interface FiredMaterial {
 }
 
 export interface DoorMaterials {
-  /** Frame, inner order, base blocks, threshold and both leaves. */
+  /** Frame, inner order, base blocks and threshold: the porcelain glaze. */
   readonly door: FiredMaterial;
+  /** Both leaves and the astragal: the slate glaze. They never fire. */
+  readonly leaves: FiredMaterial;
+  /** The star inlays of both leaves: porcelain on the slate, fired with the door. */
+  readonly stars: FiredMaterial;
   readonly token: FiredMaterial;
   readonly bolts: FiredMaterial;
   /** One each, so a pressed roundel can take its own finish. They never fire. */
@@ -51,6 +55,7 @@ export interface DoorMaterials {
   readonly plinth: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
   readonly ground: MeshStandardMaterial;
+  readonly backdrop: MeshBasicMaterial;
   readonly beyond: MeshBasicMaterial;
   readonly spill: MeshBasicMaterial;
   readonly blob: MeshBasicMaterial;
@@ -81,16 +86,18 @@ export const FIRE_PATTERN: Readonly<Record<FireHue, FirePattern>> = {
   ask: { mode: FIRE_MODE.radial, origin: [0, 0], axis: [0, 1], span: ARM.length + TOKEN.radius, ...FIRE.token },
 };
 
-type FiredPart = 'door' | 'bolts' | 'token';
+type FiredPart = 'door' | 'leaves' | 'stars' | 'bolts' | 'token';
+const DOOR_PARTS = ['door', 'leaves', 'stars', 'bolts', 'token'] as const satisfies readonly FiredPart[];
 
 /**
  * Which parts each hue colors, and at what share of the hue. A proceed and a stop fire the
- * whole door, bolts and token included, so nothing stays unfinished. `ask` fires the token
- * alone and leaves the door at rest.
+ * frame, the stars, the bolts and the token; the slate leaves stay slate, so every fired part
+ * keeps a value step from the one behind it. `ask` fires the token alone and leaves the door
+ * at rest.
  */
 export const FIRED_PARTS: Readonly<Record<FireHue, Readonly<Partial<Record<FiredPart, number>>>>> = {
-  proceed: { door: FIRE_TONE.door, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
-  stop: { door: FIRE_TONE.door, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
+  proceed: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
+  stop: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
   ask: { token: FIRE_TONE.askToken },
 };
 
@@ -119,6 +126,7 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
     roughnessMap: grain.roughness,
     clearcoatNormalMap: grain.normal,
     clearcoatNormalScale: new Vector2(FINISH.clearcoatNormalScale, FINISH.clearcoatNormalScale),
+    specularIntensity: FINISH.bodySpecular,
     vertexColors: true,
     side: FrontSide,
   });
@@ -138,12 +146,11 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
   return { material, uniforms };
 }
 
-/** The door: the leaves set back in the reveal, and the ramp from foot to crown. */
-function doorMaterial(grain: Grain): FiredMaterial {
-  const door = firedMaterial(grain, PALETTE.glaze);
-  door.uniforms.uLeafTone.value = GLAZE.leafTone;
-  door.uniforms.uGlazeRamp.value.set(GLAZE.ramp.foot, GLAZE.ramp.crown, GLAZE.ramp.height, 1);
-  return door;
+/** A part of the door itself, frame, leaf or star: it carries the ramp from foot to crown. */
+function doorPart(grain: Grain, color: number): FiredMaterial {
+  const part = firedMaterial(grain, color);
+  part.uniforms.uGlazeRamp.value.set(GLAZE.ramp.foot, GLAZE.ramp.crown, GLAZE.ramp.height, GLAZE.ramp.across);
+  return part;
 }
 
 /** Builds every material and both textures. Nothing here needs a renderer. */
@@ -154,7 +161,9 @@ export function createMaterials(): DoorMaterials {
     new MeshBasicMaterial({ color: PALETTE.porcelain, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
   return {
-    door: doorMaterial(grain),
+    door: doorPart(grain, PALETTE.glaze),
+    leaves: doorPart(grain, PALETTE.leaf),
+    stars: doorPart(grain, PALETTE.star),
     token: firedMaterial(grain, PALETTE.glaze),
     bolts: firedMaterial(grain, PALETTE.glaze),
     roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
@@ -162,6 +171,8 @@ export function createMaterials(): DoorMaterials {
     plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH }),
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
     ground: new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false }),
+    // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
+    backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
     spill: unlit(),
     blob: new MeshBasicMaterial({ map: blobTexture, transparent: true, opacity: BLOB.opacity, toneMapped: false, depthWrite: false }),
@@ -171,9 +182,9 @@ export function createMaterials(): DoorMaterials {
 }
 
 export function disposeMaterials(materials: DoorMaterials): void {
-  const fired = [materials.door, materials.token, materials.bolts, materials.steps, ...Object.values(materials.roundels)];
+  const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, ...Object.values(materials.roundels)];
   for (const { material } of fired) material.dispose();
-  for (const material of [materials.plinth, materials.steel, materials.ground, materials.beyond, materials.spill, materials.blob]) {
+  for (const material of [materials.plinth, materials.steel, materials.ground, materials.backdrop, materials.beyond, materials.spill, materials.blob]) {
     material.dispose();
   }
   materials.grain.roughness.dispose();
@@ -238,17 +249,21 @@ export function leafOcclusionOf(leafDeg: number): number {
 export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: FinishOptions): void {
   const base = pose.sealed ? FINISH.sealed : FINISH.rest;
   const fired = pose.sealed ? FINISH.sealed : FINISH.fired;
-  for (const part of ['door', 'bolts', 'token'] as const) {
-    setBase(materials[part], base);
+  for (const part of DOOR_PARTS) {
+    setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
     setFire(materials[part], part, pose.hue, pose.fire, fired);
   }
   setBase(materials.steps, base);
 
   // The shadow map of the High tier shades the leaves itself. The band under the bolts is on every tier.
+  // Only the leaves and their stars carry the leaf mark the shade reads; the frame ignores it.
   const bolted = Math.min(1, Math.max(0, (pose.boltDeg - BOLT_SHADE_FROM_DEG) / (BOLT_DOWN_DEG - BOLT_SHADE_FROM_DEG)));
-  materials.door.uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
-  materials.door.uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
-  materials.door.uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
+  for (const part of ['door', 'leaves', 'stars'] as const) {
+    const { uniforms } = materials[part];
+    uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
+    uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
+    uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
+  }
 
   for (const check of CHECKS) {
     const roundel = materials.roundels[check];

@@ -26,6 +26,7 @@ import {
   THRESHOLD,
   TOKEN,
   TOKEN_SEAT,
+  archHeightAt,
   offsetArch,
 } from './dims';
 import { extrude } from './extrude';
@@ -35,7 +36,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBeyond, buildBlobQuad, buildGround, buildPlinth, buildRoundel, buildSpill, buildSteps } from './geometry.stage';
+export { buildBackdrop, buildBeyond, buildBlobQuad, buildGround, buildPlinth, buildRoundel, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -51,7 +52,7 @@ const PIN_BEVEL = 0.005;
  * from above shows its lower wall; lit evenly that wall reads as a pale splinter inside the
  * star. Falling into shade with depth, it reads as the thickness of the leaf.
  */
-const CUT_SHADE = { starDeep: 0.2, seatDeep: 0.35 } as const;
+const CUT_SHADE = { seatDeep: 0.35 } as const;
 
 function frameMesh(): MeshData {
   const opening = offsetArch(DOORWAY, REVEAL);
@@ -115,23 +116,17 @@ function leafMesh(): MeshData {
   const withinBorder = halfArch(panelArch, -rim, rim, LEAF.arcSegments);
   const lowerPanel = rectOutline(-panelArch.halfWidth, rim, -rim, LEAF.lockRail.from + LEAF.lockRail.stepInset);
   const upperPanel = halfArch(panelArch, -rim, LEAF.lockRail.to - LEAF.lockRail.stepInset, LEAF.arcSegments);
-  const stars = LEAF.star.columns.flatMap((column) =>
-    LEAF.star.rows.map((row) => starOutline(-column, row, LEAF.star.outer, LEAF.star.inner, LEAF.star.points)),
-  );
 
   const face = LEAF.thickness;
   const field = face - LEAF.fieldSunk;
   const top = face + LEAF.border.proud;
-  // The pierced slab: everything below the sunk field, with the stars cut through it.
+  // The slab: everything below the sunk field. The stars stand on it as inlays (`buildStars`).
   const slab = extrude({
     outline,
-    holes: stars,
     back: 0,
     front: field,
     backEdge: { bevel: LEAF.bevel, segments: 1 },
-    holeFrontEdge: { bevel: LEAF.star.bevel, segments: LEAF.star.bevelSegments },
-    holeMiterLimit: LEAF.star.miterLimit,
-    tints: { front: grey(OCCLUSION.field), holeWall: grey(OCCLUSION.starWall), holeWallDeep: grey(CUT_SHADE.starDeep) },
+    tints: { front: grey(OCCLUSION.field) },
     uvTile: GRAIN_TILE,
   });
   // The rails: the leaf face, open over the two star panels.
@@ -164,7 +159,60 @@ function leafMesh(): MeshData {
  * face is z 0 and its body lies behind that. The fire coordinate puts it back in door space, shut.
  */
 export function buildLeaf(): BufferGeometry {
-  return toGeometry(leafMesh(), (x, y) => [x - LEAF_PIVOT.x, y, 1]);
+  return toGeometry(leafMesh(), LEAF_FIRE);
+}
+
+/** Leaf space to door space, shut, and the mark that lets the baked shade fall on it. */
+const LEAF_FIRE = (x: number, y: number): readonly [number, number, number] => [x - LEAF_PIVOT.x, y, 1];
+
+/**
+ * The ten star inlays of the left leaf, in the leaf's space: each set into the sunk field and
+ * standing proud of it, with a chamfer that catches the key on every point. They are a mesh of
+ * their own because they take their own glaze: porcelain on the slate leaf.
+ */
+export function buildStars(): BufferGeometry {
+  const field = LEAF.thickness - LEAF.fieldSunk;
+  const stars = LEAF.star.columns.flatMap((column) =>
+    LEAF.star.rows.map((row) =>
+      extrude({
+        outline: starOutline(-column, row, LEAF.star.outer, LEAF.star.inner, LEAF.star.points),
+        back: field - LEAF.star.seat,
+        front: field + LEAF.star.raise,
+        frontEdge: { bevel: LEAF.star.bevel, segments: LEAF.star.bevelSegments },
+        miterLimit: LEAF.star.miterLimit,
+        // The back lies inside the slab and is never seen.
+        capBack: false,
+        uvTile: GRAIN_TILE,
+      }),
+    ),
+  );
+  return toGeometry(translateMesh(mergeMeshes(stars), LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
+}
+
+/**
+ * The astragal of the left leaf, in the leaf's space: a thin strip on its back along the
+ * meeting edge, reaching past the centre line so the shut leaves leave no gap to see through.
+ * It stops under the head of the leaf, so it never shows above the arch.
+ */
+export function buildAstragal(): BufferGeometry {
+  const { reach, under, thickness, gap, headClear, headSegments } = LEAF.astragal;
+  const left = -LEAF.inset - under;
+  const leafArch = offsetArch(DOORWAY, -LEAF.inset);
+  // Counter-clockwise: along the foot, then back along a head that follows the arch just under the leaves.
+  const head = Array.from({ length: headSegments + 1 }, (_, i): Vec2 => {
+    const x = reach + ((left - reach) * i) / headSegments;
+    return [x, archHeightAt(leafArch, x) - headClear];
+  });
+  const strip = extrude({
+    outline: [[left, LEAF.inset], [reach, LEAF.inset], ...head],
+    back: -gap - thickness,
+    front: -gap,
+    frontEdge: { bevel: thickness / 4, segments: 1 },
+    backEdge: { bevel: thickness / 4, segments: 1 },
+    tints: { front: grey(OCCLUSION.revealWall) },
+    uvTile: GRAIN_TILE,
+  });
+  return toGeometry(translateMesh(strip, LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
 }
 
 /**

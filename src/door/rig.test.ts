@@ -1,32 +1,40 @@
 /**
  * The light rig and the tier rules against spec sections 3.3 and 4.3. The table of lights is
- * written out here as round 2 tuned it from the stills: the key moved to the upper left and a
- * fifth plane lights the vertical faces from in front. Baking the environment needs a GPU and
- * is checked in the stills, not here.
+ * written out here as round 3 tuned it from the stills: seven softboxes in a dark studio, none
+ * of them in the window the faces turned to the viewer mirror. Baking the environment needs a
+ * GPU and is checked in the stills, not here.
  */
 import { describe, expect, it } from 'vitest';
-import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr } from './rig';
 
-/** Section 3.3, the environment planes, as tuned in round 2. */
+const WARM = [1, 0.965, 0.92] as const;
+const COOL = [0.9, 0.95, 1] as const;
+
+/** Section 3.3, the environment softboxes, as tuned in round 3. */
 const SPEC_LIGHTS = {
-  key: { position: [-3, 4.6, 3.2], size: [5, 3.5], intensity: 3 },
-  front: { position: [-1.6, 1, 7], size: [4.4, 1.4], intensity: 12 },
-  strip: { position: [-4, 1, 1], size: [0.4, 6], intensity: 6 },
-  rim: { position: [3, 2, -4], size: [3, 3], intensity: 2 },
-  bounce: { position: [0, -3, 1], size: [5, 5], intensity: 0.6 },
+  key: { position: [-4.7, 6.5, 5.24], size: [9, 8], intensity: 19, tint: WARM },
+  wall: { position: [-7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 5, tint: WARM },
+  side: { position: [7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 3.5, tint: COOL },
+  strip: { position: [-4.2, 1.8, 0.8], size: [0.5, 6], intensity: 5, tint: COOL },
+  top: { position: [0.5, 8.4, 0.6], size: [5, 2.4], intensity: 2, tint: [1, 1, 1] },
+  rim: { position: [3.4, 2.6, -4], size: [3, 3.4], intensity: 2.4, tint: COOL },
+  bounce: { position: [0, -3, 1.5], size: [6, 4], intensity: 0.35, tint: WARM },
 } as const;
+
+/** The middle of the door, where the environment is captured. */
+const DOOR_CENTRE = new Vector3(0, 1.75, 0);
 
 describe('environment scene', () => {
   const scene = buildEnvScene();
   const planes = scene.children.filter((child): child is Mesh<PlaneGeometry, MeshBasicMaterial> => child instanceof Mesh);
 
-  it('holds the five planes of the table and nothing else: no light, no ambient, no image', () => {
-    expect(scene.children.length).toBe(5);
+  it('holds the softboxes of the table and nothing else: no light, no ambient, no image', () => {
+    expect(scene.children.length).toBe(Object.keys(SPEC_LIGHTS).length);
     expect(planes.map((plane) => plane.name).sort()).toEqual(Object.keys(SPEC_LIGHTS).sort());
   });
 
-  it.each(Object.entries(SPEC_LIGHTS))('places the %s plane, sizes it and gives it its radiance', (name, spec) => {
+  it.each(Object.entries(SPEC_LIGHTS))('places the %s softbox, sizes it and gives it its radiance and tint', (name, spec) => {
     const plane = planes.find((candidate) => candidate.name === name);
     expect(plane).toBeDefined();
     if (plane === undefined) return;
@@ -34,19 +42,51 @@ describe('environment scene', () => {
     expect([plane.geometry.parameters.width, plane.geometry.parameters.height]).toEqual([...spec.size]);
     // A basic material is unlit: its color is the radiance, kept above 1 and out of tone mapping.
     expect(plane.material).toBeInstanceOf(MeshBasicMaterial);
-    expect(plane.material.color.r).toBeCloseTo(spec.intensity, 6);
+    const radiance = new Color(...spec.tint).multiplyScalar(spec.intensity);
+    expect(plane.material.color.r).toBeCloseTo(radiance.r, 6);
+    expect(plane.material.color.b).toBeCloseTo(radiance.b, 6);
     expect(plane.material.toneMapped).toBe(false);
     expect(plane.material.map).toBeNull();
   });
 
-  it('turns every plane to face the door, and leaves the surround dark', () => {
+  it('is full in the middle of each softbox and falls to nothing at its rim', () => {
+    for (const plane of planes) {
+      const position = plane.geometry.getAttribute('position');
+      const color = plane.geometry.getAttribute('color');
+      const levels = Array.from({ length: position.count }, (_, i) => color.getX(i));
+      expect(Math.max(...levels)).toBeGreaterThan(0.2);
+      expect(Math.max(...levels)).toBeLessThanOrEqual(1);
+      for (let i = 0; i < position.count; i += 1) {
+        const atRim = Math.abs(Math.abs(position.getX(i)) - plane.geometry.parameters.width / 2) < 1e-6;
+        if (atRim) expect(color.getX(i)).toBe(0);
+      }
+    }
+  });
+
+  it('turns every softbox to face the door, and leaves the surround dark', () => {
     for (const plane of planes) {
       plane.updateMatrixWorld(true);
       const facing = new Vector3(0, 0, 1).transformDirection(plane.matrixWorld);
-      const toDoor = new Vector3(0, 1.75, 0).sub(plane.position).normalize();
+      const toDoor = DOOR_CENTRE.clone().sub(plane.position).normalize();
       expect(facing.dot(toDoor)).toBeGreaterThan(0.999);
     }
     expect((scene.background as { r: number }).r).toBe(0);
+  });
+
+  it('keeps out of the window a face turned to the viewer mirrors, so a fired face keeps its colour', () => {
+    // The window: up to 8 degrees either side of straight ahead and 0 to 20 degrees below it,
+    // seen from the middle of the door. No softbox may reach into it.
+    for (const plane of planes) {
+      plane.updateMatrixWorld(true);
+      const position = plane.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i += 1) {
+        const point = new Vector3(position.getX(i), position.getY(i), 0).applyMatrix4(plane.matrixWorld).sub(DOOR_CENTRE);
+        const azimuth = Math.atan2(point.x, point.z) * (180 / Math.PI);
+        const elevation = Math.atan2(point.y, Math.hypot(point.x, point.z)) * (180 / Math.PI);
+        const inWindow = Math.abs(azimuth) < 8 && elevation < 1 && elevation > -20;
+        expect(inWindow).toBe(false);
+      }
+    }
   });
 });
 
@@ -59,13 +99,14 @@ describe('Sun', () => {
     expect(buildSun('low').castShadow).toBe(false);
   });
 
-  it('carries the shadow camera of the table: a 2048 map at 0.8, x within 2.2, y from -0.4 to 4.2, near 1, far 14', () => {
+  it('carries the shadow camera of round 3: a 2048 map at 0.85, x within 3.4, y from -1.6 to 4.6, near 1, far 18', () => {
     const { shadow } = buildSun('high');
     expect([shadow.mapSize.x, shadow.mapSize.y]).toEqual([2048, 2048]);
-    // A shadow takes 0.8 of the Sun: a shade on the glaze, not a hole in it.
-    expect(shadow.intensity).toBe(0.8);
-    expect([shadow.camera.left, shadow.camera.right, shadow.camera.bottom, shadow.camera.top]).toEqual([-2.2, 2.2, -0.4, 4.2]);
-    expect([shadow.camera.near, shadow.camera.far]).toEqual([1, 14]);
+    // A shadow takes 0.85 of the Sun: a shade on the glaze, not a hole in it.
+    expect(shadow.intensity).toBe(0.85);
+    // Wide enough to take in the floor behind and left of the plinth, where the door's shadow falls.
+    expect([shadow.camera.left, shadow.camera.right, shadow.camera.bottom, shadow.camera.top]).toEqual([-3.4, 3.4, -1.6, 4.6]);
+    expect([shadow.camera.near, shadow.camera.far]).toEqual([1, 18]);
   });
 
   it('stands high, in front of the door and to its right, steeper than it is deep so it models the top faces', () => {

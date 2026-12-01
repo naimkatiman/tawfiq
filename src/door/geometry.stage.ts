@@ -6,6 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
 import type { Check, RakaatCount } from '../contract';
 import {
+  BACKDROP,
   BEYOND,
   BLOB,
   DOOR_BASE_Y,
@@ -18,6 +19,7 @@ import {
   SOCKET,
   SPILL,
   STEPS,
+  THRESHOLD,
   type Arch,
 } from './dims';
 import { extrude } from './extrude';
@@ -160,59 +162,104 @@ interface Vec2Like {
  * show past the shoulder of the frame.
  */
 export function buildBeyond(): BufferGeometry {
-  const halfWidth = BEYOND.width / 2;
-  const spring = BEYOND.height * BEYOND.springShare;
-  const rise = BEYOND.height - spring;
+  const { floor, far } = BEYOND;
+  const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
+  // The floor beyond: rows of a trapezoid, its alpha rising with depth toward the far light.
+  const positions: number[] = [];
+  const alphas: number[] = [];
+  const indices: number[] = [];
+  for (let row = 0; row <= floor.rows; row += 1) {
+    const t = row / floor.rows;
+    const z = floor.near + (floor.far - floor.near) * t;
+    const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
+    positions.push(-half, floorY, z, half, floorY, z);
+    const alpha = floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t * t;
+    alphas.push(alpha, alpha);
+    if (row > 0) {
+      const a = (row - 1) * 2;
+      // Seen from above, with z toward the viewer, these run counter-clockwise.
+      indices.push(a, a + 1, a + 3, a, a + 3, a + 2);
+    }
+  }
+  // The far light, standing on the floor where it ends: a pointed surface, so no corner of it shows past the shoulder of the frame.
+  const halfWidth = far.width / 2;
+  const spring = far.height * far.springShare;
+  const rise = far.height - spring;
   // The arcs of a pointed arch that is `rise` tall over `halfWidth`.
   const centre = (rise ** 2 - halfWidth ** 2) / (2 * halfWidth);
   const arch: Arch = { halfWidth, spring, radius: halfWidth + centre, centre };
-  const outline = archOutline(arch, BEYOND.arcSegments).map(([x, y]) => ({ x, y }));
-  const positions = outline.flatMap((p) => [p.x, p.y + BEYOND.bottom, BEYOND.z]);
-  const alphas = outline.map((p) => BEYOND.alphaBottom + (BEYOND.alphaTop - BEYOND.alphaBottom) * (p.y / BEYOND.height));
-  return flatGeometry(positions, alphas, fanIndices(outline), [0, 0, 1]);
+  const outline = archOutline(arch, far.arcSegments).map(([x, y]) => ({ x, y }));
+  const base = positions.length / 3;
+  positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
+  alphas.push(...outline.map((p) => far.alphaBottom + (far.alphaTop - far.alphaBottom) * (p.y / far.height)));
+  indices.push(...fanIndices(outline).map((i) => i + base));
+  const geometry = flatGeometry(positions, alphas, indices, [0, 0, 1]);
+  // The floor faces up, the far light toward the viewer.
+  const normal = geometry.getAttribute('normal');
+  for (let i = 0; i < base; i += 1) normal.setXYZ(i, 0, 1, 0);
+  return geometry;
 }
 
-/** The spill: light on the plinth top, from the front edge of the threshold out to the front edge of the plinth. */
+/** The spill: light on the threshold and on the plinth top in front of it, out to the front edge of the plinth. */
 export function buildSpill(): BufferGeometry {
   const y = DOOR_BASE_Y + SPILL.lift;
+  const back = -THRESHOLD.depth / 2;
   const near = FRAME_FRONT_Z;
   const far = PLINTH_FRONT_Z - PLINTH.topBevel;
   const positions = [
-    -SPILL.nearWidth / 2, y, near,
+    -SPILL.nearWidth / 2, y, back,
+    SPILL.nearWidth / 2, y, back,
     SPILL.nearWidth / 2, y, near,
+    -SPILL.nearWidth / 2, y, near,
     SPILL.farWidth / 2, y, far,
     -SPILL.farWidth / 2, y, far,
   ];
-  const alphas = [SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaFar, SPILL.alphaFar];
-  // Seen from above, with z toward the viewer, this order is counter-clockwise.
-  return flatGeometry(positions, alphas, [0, 2, 1, 0, 3, 2], [0, 1, 0]);
+  const alphas = [SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaFar, SPILL.alphaFar];
+  // Seen from above, with z toward the viewer, these run counter-clockwise.
+  return flatGeometry(positions, alphas, [0, 2, 1, 0, 3, 2, 3, 4, 2, 3, 5, 4], [0, 1, 0]);
 }
 
-/** The ground disc: solid to `solidRadius`, then fading to nothing at its rim. */
+/** The Ink plane far behind everything, facing the viewer. */
+export function buildBackdrop(): BufferGeometry {
+  const x = BACKDROP.width / 2;
+  const y = BACKDROP.height / 2;
+  const z = BACKDROP.z;
+  return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
+}
+
+const smoothFall = (from: number, to: number, value: number): number => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return 1 - t * t * (3 - 2 * t);
+};
+
+/** How opaque the floor is at a point: its fall toward the horizon times its fall toward the viewer. */
+export function groundAlphaAt(x: number, z: number): number {
+  const distance = Math.hypot(x, z - GROUND.centreZ);
+  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(GROUND.frontFrom, GROUND.frontTo, z);
+}
+
+/** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */
 export function buildGround(): BufferGeometry {
-  const radii: number[] = [GROUND.solidRadius];
-  for (let ring = 1; ring <= GROUND.falloffRings; ring += 1) {
-    radii.push(GROUND.solidRadius + ((GROUND.radius - GROUND.solidRadius) * ring) / GROUND.falloffRings);
-  }
-  const positions: number[] = [0, GROUND.y, 0];
-  const alphas: number[] = [1];
-  const indices: number[] = [];
-  radii.forEach((radius, ring) => {
-    const t = ring / GROUND.falloffRings;
-    const alpha = 1 - t * t * (3 - 2 * t);
-    for (let s = 0; s < GROUND.segments; s += 1) {
-      const angle = (Math.PI * 2 * s) / GROUND.segments;
-      positions.push(radius * Math.cos(angle), GROUND.y, radius * Math.sin(angle));
-      alphas.push(alpha);
+  const xs: number[] = [];
+  for (let x = -GROUND.halfWidth; x <= GROUND.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
+  const zs: number[] = [];
+  for (let z = GROUND.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
+  for (let z = GROUND.frontFrom; z <= GROUND.frontTo + 1e-9; z += GROUND.stepFront) zs.push(z);
+  const positions: number[] = [];
+  const alphas: number[] = [];
+  for (const z of zs) {
+    for (const x of xs) {
+      positions.push(x, GROUND.y, z);
+      alphas.push(groundAlphaAt(x, z));
     }
-  });
-  const at = (ring: number, s: number): number => 1 + ring * GROUND.segments + (s % GROUND.segments);
-  for (let s = 0; s < GROUND.segments; s += 1) {
-    // With z toward the viewer, a triangle that faces up runs clockwise in the x, z plane.
-    indices.push(0, at(0, s + 1), at(0, s));
-    for (let ring = 0; ring + 1 < radii.length; ring += 1) {
-      indices.push(at(ring, s), at(ring, s + 1), at(ring + 1, s + 1));
-      indices.push(at(ring, s), at(ring + 1, s + 1), at(ring + 1, s));
+  }
+  const at = (row: number, column: number): number => row * xs.length + column;
+  const indices: number[] = [];
+  for (let row = 0; row + 1 < zs.length; row += 1) {
+    for (let column = 0; column + 1 < xs.length; column += 1) {
+      // Row + 1 is nearer the viewer. Seen from above these run counter-clockwise.
+      indices.push(at(row + 1, column), at(row + 1, column + 1), at(row, column + 1));
+      indices.push(at(row + 1, column), at(row, column + 1), at(row, column));
     }
   }
   return flatGeometry(positions, alphas, indices, [0, 1, 0]);
