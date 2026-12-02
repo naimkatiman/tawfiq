@@ -1,7 +1,7 @@
 /**
  * The light rig of spec section 3.3 and the quality tiers of section 4.3.
  *
- * The environment is seven emissive softboxes in a dark studio, rendered once through
+ * The environment is nine emissive softboxes in a dark studio, rendered once through
  * `PMREMGenerator.fromScene`. There is no image file, no ambient light and no emissive
  * material on the door. The Sun is the only scene light and the only shadow caster.
  */

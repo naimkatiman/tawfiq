@@ -8,7 +8,7 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, STEP_MS, STOP, setting, trace, travel } from './fixture';
-import { MOVES, RUNS } from './motion';
+import { LEAF_DEG, MOVES, PROCEED_STOP_DEG, RUNS } from './motion';
 import { PHASES, poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
@@ -111,14 +111,15 @@ describe('proceed: pull back, swing onto the stop and ring down, fire along the 
     expect(at(state, 250).leafDeg).toBeGreaterThan(60);
   });
 
-  it('overshoots 85 degrees onto the stop at 88, never past it, rings down and settles on 85', () => {
+  // Round 9: open at 72, onto a stop at 76, from 85 onto 88 (motion.ts LEAF_DEG, PROCEED_STOP_DEG).
+  it('overshoots 72 degrees onto the stop at 76, never past it, rings down and settles on 72', () => {
     const leaves = trace(state).map((pose) => pose.leafDeg);
     const peak = Math.max(...leaves);
-    expect(peak).toBeGreaterThan(87);
-    expect(peak).toBeLessThanOrEqual(88);
-    // After the peak it falls back below 85 at least once: a rebound, then the settle.
-    expect(Math.min(...leaves.slice(leaves.indexOf(peak)))).toBeLessThan(84.9);
-    expect(leaves.at(-1)).toBe(85);
+    expect(peak).toBeGreaterThan(PROCEED_STOP_DEG - 1);
+    expect(peak).toBeLessThanOrEqual(PROCEED_STOP_DEG);
+    // After the peak it falls back below 72 at least once: a rebound, then the settle.
+    expect(Math.min(...leaves.slice(leaves.indexOf(peak)))).toBeLessThan(LEAF_DEG.proceed - 0.1);
+    expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
   });
 
   it('runs the front, the Beyond plane and the spill from 190 ms for 300 ms, once the leaves are half open', () => {
@@ -196,9 +197,9 @@ describe('estimate: the camera comes down while the leaves open, unfired', () =>
     for (const distance of distances) expect(distance).toBeGreaterThan(8.39);
   });
 
-  it('opens to 85 degrees with no overshoot and never fires', () => {
+  it('opens to 72 degrees with no overshoot and never fires', () => {
     for (const pose of trace(state)) {
-      expect(pose.leafDeg).toBeLessThanOrEqual(85);
+      expect(pose.leafDeg).toBeLessThanOrEqual(LEAF_DEG.estimate);
       expect([pose.hue, pose.fire, pose.env]).toEqual([null, 0, 1]);
     }
   });

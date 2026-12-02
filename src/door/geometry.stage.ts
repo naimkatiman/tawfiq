@@ -8,6 +8,7 @@ import type { Check, RakaatCount } from '../contract';
 import {
   BACKDROP,
   BEYOND,
+  BEZEL,
   BLOB,
   DOOR_BASE_Y,
   FLOOR_SPILL,
@@ -17,7 +18,6 @@ import {
   PLINTH,
   PLINTH_FRONT_Z,
   ROUNDEL,
-  SOCKET,
   SPILL,
   STEPS,
   type Arch,
@@ -26,12 +26,12 @@ import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
 import { INLAY_TINT } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
-import { bossProfile, pinProfile, revolve } from './revolve';
+import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
 
 const STAND_UP = new Matrix4().makeRotationX(-Math.PI / 2);
 const NO_FIRE = (): readonly [number, number, number] => [0, 0, 0];
-/** How far a socket boss is sunk into the plinth front, so no seam shows at its foot. */
+/** How far a bezel is sunk into the plinth front, so no seam shows at its foot. */
 const SOCKET_ROOT = 0.01;
 /** The top of a glyph's wall, where the chamfer meets it: a little under the face, as a side face reads. */
 const INLAY_WALL_TOP = [0.8, 0.8, 0.8] as const;
@@ -51,8 +51,15 @@ export function buildPlinth(): BufferGeometry {
     }),
     STAND_UP,
   );
-  const boss = revolve(bossProfile(SOCKET.radius, SOCKET.height + SOCKET_ROOT, SOCKET.bevel), { segments: SOCKET.segments, uvTile: GRAIN_TILE });
-  const sockets = Object.values(ROUNDEL.x).map((x) => translateMesh(boss, x, ROUNDEL.y, PLINTH_FRONT_Z - SOCKET_ROOT));
+  // Round 9: the bezel each roundel sits in is its socket: its inner wall is the dark ring round
+  // the disc. The boss that stood behind the disc is gone; inside the bezel nothing could see it.
+  const collar = collarProfiles(BEZEL.inner, BEZEL.outer, BEZEL.height + SOCKET_ROOT, BEZEL.lip, BEZEL.lipSegments);
+  const wallTint = [BEZEL.wallTint, BEZEL.wallTint, BEZEL.wallTint] as const;
+  const bezel = mergeMeshes([
+    revolve(collar.wall, { segments: BEZEL.segments, uvTile: GRAIN_TILE, tint: wallTint }),
+    revolve(collar.lip, { segments: BEZEL.segments, uvTile: GRAIN_TILE }),
+  ]);
+  const sockets = Object.values(ROUNDEL.x).map((x) => translateMesh(bezel, x, ROUNDEL.y, PLINTH_FRONT_Z - SOCKET_ROOT));
   return toGeometry(mergeMeshes([body, ...sockets]));
 }
 
@@ -169,14 +176,18 @@ export function buildBeyond(): BufferGeometry {
   const positions: number[] = [];
   const indices: number[] = [];
   for (let row = 0; row <= floor.rows; row += 1) {
-    const t = row / floor.rows;
+    const t = (row / floor.rows) ** floor.rowPower;
     const z = floor.near + (floor.far - floor.near) * t;
     const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
+    const wide = floor.wideNear + (floor.wideFar - floor.wideNear) * t;
+    positions.push(-wide, floorY, z);
     for (const share of BEYOND_ACROSS) positions.push(share * half, floorY, z);
+    positions.push(wide, floorY, z);
     if (row > 0) {
-      for (let column = 0; column + 1 < BEYOND_ACROSS.length; column += 1) {
-        const a = (row - 1) * BEYOND_ACROSS.length + column;
-        const c = a + BEYOND_ACROSS.length;
+      const across = BEYOND_ACROSS.length + 2;
+      for (let column = 0; column + 1 < across; column += 1) {
+        const a = (row - 1) * across + column;
+        const c = a + across;
         // Seen from above, with z toward the viewer, these run counter-clockwise.
         indices.push(a, a + 1, c + 1, a, c + 1, c);
       }
@@ -202,14 +213,23 @@ export function buildBeyond(): BufferGeometry {
   return geometry;
 }
 
-/** Across the floor beyond, as shares of its half width: an edge, a shoulder either side, an edge. */
-const BEYOND_ACROSS = [-1, -(1 - BEYOND.floor.dial.softEdge), 1 - BEYOND.floor.dial.softEdge, 1] as const;
+/**
+ * Across the path beyond, as shares of its half width. Round 9: the outer columns carry the
+ * soft sides of both views, the standard view's wide fall and the dial view's narrow one. Each
+ * row also runs out to the floor's full width either side (`BEYOND.floor.wideNear`), the dim
+ * floor beside the path.
+ */
+const BEYOND_ACROSS = [-1, -(1 - BEYOND.floor.dial.softEdge), -(1 - BEYOND.floor.softEdge), 1 - BEYOND.floor.softEdge, 1 - BEYOND.floor.dial.softEdge, 1] as const;
+
+/** 0 at the path's edge, 1 from `soft` of its half width in, eased between. */
+const sideOf = (x: number, half: number, soft: number): number => 1 - smoothFall(0, soft, 1 - Math.abs(x) / half);
 
 /**
  * How opaque the light beyond is at a point, for a camera that has risen `rise` of the way to
- * the dial view. From the standard view the floor runs on to the far light at full strength;
- * from the dial view (round 7) the floor fades out by `dial.reach` behind the plinth with soft
- * sides, and the far light is gone.
+ * the dial view. From the standard view (round 9) a path of light runs away from the threshold,
+ * dimming a little into the depth, with soft sides, and meets the far light at a horizon; from
+ * the dial view (round 7) the floor fades out by `dial.reach` behind the plinth with soft sides,
+ * and the far light is gone.
  */
 export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean, rise = 0, facing = 1): number {
   const { floor, far } = BEYOND;
@@ -219,12 +239,12 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
     return (far.alphaBottom + (far.alphaTop - far.alphaBottom) * ((y - floorY) / far.height)) * (1 - r);
   }
   const t = Math.min(1, Math.max(0, (z - floor.near) / (floor.far - floor.near)));
-  const standard = floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t * t;
   const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
-  const side = Math.min(1, Math.max(0, (1 - Math.abs(x) / half) / floor.dial.softEdge));
+  const standard = (floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t) * (floor.besides + (1 - floor.besides) * sideOf(x, half, floor.softEdge));
   const f = Math.min(1, Math.max(0, facing));
   const reach = floor.dial.turnedReach + (floor.dial.reach - floor.dial.turnedReach) * f;
-  const dial = standard * smoothFall(0, reach, floor.near - z) * side;
+  const dialRamp = floor.dial.alphaNear + (floor.dial.alphaFar - floor.dial.alphaNear) * t * t;
+  const dial = dialRamp * smoothFall(0, reach, floor.near - z) * sideOf(x, half, floor.dial.softEdge);
   return standard + (dial - standard) * r;
 }
 

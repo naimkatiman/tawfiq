@@ -131,8 +131,11 @@ export const DOOR = {
   lookingOpening: 144,
   /** Gap at the centre with the leaves at 24 degrees. */
   heldGap: 14,
-  /** Width each fired leaf keeps inside the doorway at 85 degrees. */
-  proceedBlade: 13,
+  /**
+   * Width each fired leaf keeps inside the doorway when open. Round 9, lead decision: 31 at 72
+   * degrees, from 13 at 85, so each leaf shows its face and its stars (src/door/motion.ts LEAF_DEG).
+   */
+  proceedBlade: 31,
   tokenSeat: { x: CENTRE_X, y: 241, diameter: 62 },
   /** Held out on its arm. The spec gives this one as "about". */
   tokenOffered: { x: CENTRE_X, y: 311, diameter: 62 },

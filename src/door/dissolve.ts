@@ -107,7 +107,9 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
    * the hue at less chroma and the same value, dark, so never beige.
    */
   // Eased out, so the hue is most of the way up by the middle and few frames hold the greyed tones.
-  if (pose.sealed) return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: 1 - (1 - d) * (1 - d) };
+  // Round 9: a quartic, from a square. At 25 ms the square left the door at a third of its chroma,
+  // a dark grey brown the critics read as muddy (r08 strip sealed); the quartic is past half by then.
+  if (pose.sealed) return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: 1 - (1 - d) ** 4 };
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;
   const dip = doorDipAt(d, from !== null);

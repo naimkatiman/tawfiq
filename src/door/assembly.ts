@@ -30,7 +30,7 @@ import {
 import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
-import { SUN, TIERS, dialFacingOf, type Tier } from './look';
+import { DIAL_LIGHT, SUN, TIERS, dialFacingOf, qiblaCueOf, type Tier } from './look';
 import { MOVES } from './motion';
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials } from './materials';
 import { buildSun, configureSun } from './rig';
@@ -361,7 +361,10 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.sun.intensity = stage.sun;
   rig.sun.shadow.intensity = shadowIntensityOf(pose.camera);
   const doorLight = { env: shareOf(door.env, stage.env), sun: shareOf(door.sun, stage.sun) };
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma });
+  // Round 9: on the dial, once there is a reading, the qibla roundel brightens as the door faces the qibla.
+  const reading = Math.min(1, Math.max(0, pose.spill / DIAL_LIGHT.turned));
+  const qiblaCue = 1 + (qiblaCueOf(facing) - 1) * rise * reading;
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue });
   rig.root.updateMatrixWorld(true);
 }
 

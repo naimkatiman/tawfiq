@@ -68,8 +68,13 @@ export const FINISH = {
    * Round 7: a satin glaze, from the table's matte (roughness 0.70, clearcoat 0.06). Matte and
    * dim, the sealed vermilion read as a dull rust and not the stop's orange (r06 S07): the half
    * coat keeps a soft highlight on the edges, so it is the same glaze, set and darker.
+   *
+   * Round 9: a full coat, 1.0 at 0.14, from a half coat at 0.22. Under the dimmed rig the half
+   * coat left the set orange dull, and the critics read it as muddy, dirty and not calm (r08 S07).
+   * A full smooth coat keeps the crisp edge highlights of the first answer on a darker body:
+   * the same glaze, set.
    */
-  sealed: { roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.22 },
+  sealed: { roughness: 0.55, clearcoat: 1.0, clearcoatRoughness: 0.14 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
@@ -111,6 +116,13 @@ export const FIRE = {
    * colour line (S06). The front is now one clean line with a soft edge.
    */
   door: { edge: 0.14, band: 0.06, ragged: 0.04 },
+  /**
+   * Round 9: a proceed's front climbs with a soft edge of 0.4. At 0.14 the green rose up the
+   * arch as a hard straight edge that split it in two colours (r08 strip prayer-result). Between
+   * the porcelain and the green every mixed tone is a pale grey green, never a beige, so this
+   * front can be soft. The stop keeps the tight edge: its mixed tones are tans (section 3.4).
+   */
+  proceed: { edge: 0.4, band: 0.06, ragged: 0.04 },
   /**
    * Round 7: the token's edge 0.3, from 0.14: at 0.14 the blue crossed the ring as a hard wipe
    * (S06). Between the pale glaze and the blue the mixed tones are cool greys, never beige, so on
@@ -175,7 +187,7 @@ export const GLAZE = {
    * 0.55, up from 0.32, so the glossy slate shows what it mirrors; the held doorway still sits
    * at a third of the proceed doorway (G17).
    */
-  leafOcclusion: { shut: 0.55, open: 1, fromDeg: 40, toDeg: 85 },
+  leafOcclusion: { shut: 0.55, open: 1, fromDeg: 40, toDeg: 70 },
   /**
    * Inlays and the deep ends of cuts are told by their vertex tint: matte from a tint of
    * `from` down, fully matte at `full` and below, and they lose this share of the room light.
@@ -190,6 +202,20 @@ export const GLAZE = {
   ramp: { foot: 0.8, crown: 1.06, height: 3.2, across: 0.1 },
   /** Albedo mottling from the grain field, either way at its strongest. Round 3: halved, it read as blotches on porcelain. */
   mottle: 0.05,
+  /**
+   * Round 9, the fired frame's own fall of value (fire.ts `uFiredShade`). A fired door was one
+   * flat saturated colour from crown to base (r08 S05, S07, S13). The crown keeps the hue exactly;
+   * the foot falls to `foot` of it, the outer edges lose `edges` and the side returns `returns`.
+   * `saturate`: the weaker channels fall this much faster, so the deep orange is a deeper orange
+   * and not a brown, the deep green a deeper green and not a grey.
+   */
+  fired: { foot: 0.68, edges: 0.2, returns: 0.38, saturate: 0.6 },
+  /**
+   * The sealed glaze under its dimmed rig: a gentler fall, so its foot does not sink into a
+   * brown, and the weaker channels held further down, so the set colour stays the stop's orange
+   * made calm and darker (r08 S07: "muddy").
+   */
+  firedSealed: { foot: 0.88, edges: 0.1, returns: 0.22, saturate: 1.2 },
 } as const;
 
 /**
@@ -279,9 +305,23 @@ export const ENV_LIGHTS = {
   wall: { position: [-7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 5, tint: WARM, core: [0.3, 0.4], foot: 0.35 },
   side: { position: [7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 3.5, tint: COOL, core: [0.3, 0.4], foot: 0.35 },
   strip: { position: [-4.2, 1.8, 0.8], size: [0.5, 6], intensity: 5, tint: COOL, core: [0.3, 0.7], foot: 0.5 },
-  top: { position: [0.5, 8.4, 0.6], size: [5, 2.4], intensity: 2, tint: WHITE, core: [0.5, 0.5], foot: 1 },
+  /**
+   * Round 9: a narrow, strong strip, from 5 x 2.4 at 2. From the standard view the top bevel of
+   * the frame, the crown and the rims of the roundels mirror it, so each carries one crisp
+   * highlight along its top edge (r08 S13: "add a crisp specular on the top bevel").
+   */
+  top: { position: [0.5, 8.4, 0.6], size: [5, 1.4], intensity: 6, tint: WHITE, core: [0.6, 0.3], foot: 1 },
   rim: { position: [3.4, 2.6, -4], size: [3, 3.4], intensity: 2.4, tint: COOL, core: [0.4, 0.4], foot: 0.7 },
   bounce: { position: [0, -3, 1.5], size: [6, 4], intensity: 0.35, tint: WARM, core: [0.5, 0.5], foot: 1 },
+  /**
+   * Round 9: the far light behind the door, low on each side. A leaf standing open at 72
+   * degrees mirrors the one across the doorway from it (its face turns in toward the centre, so
+   * from the standard view it reflects about 37 degrees right of straight back and 16 below),
+   * and its face and stars read lit by the light coming through. Shut, ajar or held, a leaf
+   * faces the viewer and mirrors the room in front, so these are seen on no other pose.
+   */
+  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: WHITE, core: [0.3, 0.3], foot: 0.5 },
+  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: WHITE, core: [0.3, 0.3], foot: 0.5 },
 } as const satisfies Readonly<Record<string, EnvLight>>;
 
 export const ENV = {
@@ -391,6 +431,20 @@ export function dialFacingOf(deltaDeg: number | null): number | null {
   const { fullWithinDeg, goneByDeg } = DIAL_LIGHT;
   const t = Math.min(1, Math.max(0, (Math.abs(deltaDeg) - fullWithinDeg) / (goneByDeg - fullWithinDeg)));
   return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * Round 9: the qibla roundel on the plinth (the wedge) takes this share of the light as the
+ * door comes to face the qibla: dimmer than its two neighbours while the door is turned away,
+ * brighter once it faces you. Value only, no colour, no mark: "this way" is shown on the object
+ * itself. Only on the dial, and only once there is a reading.
+ */
+export const QIBLA_CUE = { turned: 0.5, aligned: 1.7 } as const;
+
+/** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
+export function qiblaCueOf(facing: number): number {
+  const f = Math.min(1, Math.max(0, facing));
+  return QIBLA_CUE.turned + (QIBLA_CUE.aligned - QIBLA_CUE.turned) * f;
 }
 
 /** The dial's light through the doorway for a reading `deltaDeg` off the qibla, or null before one. */

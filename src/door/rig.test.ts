@@ -1,6 +1,7 @@
 /**
  * The light rig and the tier rules against spec sections 3.3 and 4.3. The table of lights is
- * written out here as round 3 tuned it from the stills: seven softboxes in a dark studio, none
+ * written out here as round 3 tuned it from the stills (round 9 added the two far lights behind
+ * the door and narrowed the top strip): nine softboxes in a dark studio, none
  * of them in the window the faces turned to the viewer mirror. Baking the environment needs a
  * GPU and is checked in the stills, not here.
  */
@@ -11,15 +12,18 @@ import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr } fr
 const WARM = [1, 0.965, 0.92] as const;
 const COOL = [0.9, 0.95, 1] as const;
 
-/** Section 3.3, the environment softboxes, as tuned in round 3. */
+/** Section 3.3, the environment softboxes, as tuned in rounds 3 and 9. */
 const SPEC_LIGHTS = {
   key: { position: [-4.7, 6.5, 5.24], size: [9, 8], intensity: 19, tint: WARM },
   wall: { position: [-7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 5, tint: WARM },
   side: { position: [7.2, 0.4, 3.5], size: [2.2, 4.4], intensity: 3.5, tint: COOL },
   strip: { position: [-4.2, 1.8, 0.8], size: [0.5, 6], intensity: 5, tint: COOL },
-  top: { position: [0.5, 8.4, 0.6], size: [5, 2.4], intensity: 2, tint: [1, 1, 1] },
+  top: { position: [0.5, 8.4, 0.6], size: [5, 1.4], intensity: 6, tint: [1, 1, 1] },
   rim: { position: [3.4, 2.6, -4], size: [3, 3.4], intensity: 2.4, tint: COOL },
   bounce: { position: [0, -3, 1.5], size: [6, 4], intensity: 0.35, tint: WARM },
+  // Round 9: the far light behind the door, which a leaf open at 72 degrees mirrors.
+  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: [1, 1, 1] },
+  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: [1, 1, 1] },
 } as const;
 
 /** The middle of the door, where the environment is captured. */

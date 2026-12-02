@@ -24,6 +24,7 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
+import { BEZEL, ROUNDEL } from './dims';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
 const close = (actual: number, expected: number, tolerance = 1e-3): void => {
@@ -351,9 +352,9 @@ describe('plinth, roundels and steps', () => {
     close(extent.min[1], 0);
     close(extent.max[1], SPEC.plinth.height);
     close(extent.min[2], -SPEC.plinth.depth / 2);
-    // The three sockets stand a little proud of the front.
-    expect(extent.max[2]).toBeGreaterThan(SPEC.plinth.depth / 2);
-    expect(extent.max[2]).toBeLessThan(SPEC.plinth.depth / 2 + 0.04);
+    // The three bezels stand proud of the front, a little past the face of a standing roundel (round 9).
+    expect(extent.max[2]).toBeGreaterThan(SPEC.plinth.depth / 2 + ROUNDEL.proud + ROUNDEL.thickness);
+    expect(extent.max[2]).toBeLessThanOrEqual(SPEC.plinth.depth / 2 + BEZEL.height + 1e-6);
   });
 
   it.each([

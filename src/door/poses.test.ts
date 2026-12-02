@@ -16,6 +16,9 @@ import { poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
 const at = (state: DoorState, tMs: number): DoorPose => poseAt(state, tMs);
+/** A row of the state table as this door stands it: the contract's sample, with the round 9 open angle. */
+const rowOf = (name: keyof typeof POSES): DoorPose =>
+  name === 'proceed' || name === 'estimate' ? { ...POSES[name], leafDeg: LEAF_DEG[name] } : POSES[name];
 
 describe('settled poses: the state table', () => {
   it.each([
@@ -28,8 +31,19 @@ describe('settled poses: the state table', () => {
     ['estimate', ESTIMATE],
     ['sealed', SEALED_STOP],
   ] as const)('stands in the %s row from the first frame when nothing was shown before', (name, to) => {
-    expect(poseAt(standing(to), 0)).toEqual(POSES[name]);
-    expect(poseAt(standing(to), 5000)).toEqual(POSES[name]);
+    expect(poseAt(standing(to), 0)).toEqual(rowOf(name));
+    expect(poseAt(standing(to), 5000)).toEqual(rowOf(name));
+  });
+
+  /**
+   * Round 9: the open rows depart from the contract's sample (leaves at 85) by lead decision.
+   * The leaves of a proceed and an estimate stand at 72, so each shows its face and its stars
+   * (motion.ts LEAF_DEG). Everything else is the row.
+   */
+  it('opens the proceed and estimate leaves to 72 degrees, not the sample 85', () => {
+    expect(rowOf('proceed').leafDeg).toBe(72);
+    expect(rowOf('estimate').leafDeg).toBe(72);
+    expect(POSES.proceed.leafDeg).toBe(85);
   });
 
   /**
@@ -80,7 +94,7 @@ describe('settled poses: the state table', () => {
 
   it('keeps an unfired verdict pale: the pose without the hue (L21)', () => {
     const pale = poseAt(standing(setting({ pose: 'proceed', fired: false, light: false })), 0);
-    expect([pale.leafDeg, pale.hue, pale.fire, pale.beyond, pale.spill]).toEqual([85, null, 0, 0, 0]);
+    expect([pale.leafDeg, pale.hue, pale.fire, pale.beyond, pale.spill]).toEqual([LEAF_DEG.proceed, null, 0, 0, 0]);
     expect(poseAt(standing(setting({ pose: 'stop', fired: false })), 0).hue).toBeNull();
     expect(poseAt(standing(setting({ pose: 'ask', fired: false })), 0).fire).toBe(0);
   });

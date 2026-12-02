@@ -240,20 +240,27 @@ export const ROUNDEL = {
   thickness: 0.05,
   /** Gap between the back of a standing roundel and the plinth front. */
   proud: 0.04,
-  /** A pressed roundel travels this far and stops on its socket. */
+  /** A pressed roundel travels this far into its bezel and stops dead. */
   travel: 0.03,
   y: PLINTH.height / 2,
   x: { food: -0.86, prayer: 0, qibla: 0.86 } satisfies Readonly<Record<Check, number>>,
   segments: 32,
-  bevel: 0.012,
+  /** Round 9: 0.02, from 0.012, so the rim carries a small highlight of the top light and the key. */
+  bevel: 0.02,
   bevelSegments: 2,
   /** The glyph cut: a chamfer wide enough to catch the key, then a wall that falls into the Inlay floor. */
   inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.005 },
   stem: { radius: 0.09, length: 0.06, segments: 8 },
 } as const;
 
-/** The boss a pressed roundel lands on. Its height is what the travel leaves of the gap. */
-export const SOCKET = { radius: 0.25, height: ROUNDEL.proud - ROUNDEL.travel, bevel: 0.005, segments: 20 } as const;
+/**
+ * Round 9: a collar of plinth slate round each roundel, standing `height` out of the plinth
+ * front, a little past the roundel's face, so the disc sits inlaid in a recess and not stuck
+ * on (r08 S01, S14b: "flat white circles with no bevel, rim or inset shadow"). Its inner wall
+ * is darkened by `wallTint`, a dark ring round the disc; its rounded lip catches the top light.
+ * The outer radius keeps it on the plinth front, above the plinth's foot.
+ */
+export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.3, segments: 18 } as const;
 
 /** Hollow steps on the plinth top (filmed build only), bottom step first. */
 export const STEPS = {
@@ -281,19 +288,44 @@ export const BEYOND = {
     /** Just behind the plinth, whose back edge is at -0.6. */
     near: -0.62,
     far: -9,
+    /**
+     * Round 9: a path of one width, 0.95 to 0.85, from 0.95 to 1.75. Wider at its far end, its
+     * edges ran parallel on the screen and were hidden by the jambs, so the floor filled the
+     * doorway as one flat card (r08 S13, S15). A path that stays one width narrows on the screen
+     * as it goes: its soft edges come out from behind the jambs and draw in toward the far light,
+     * and the dark floor of the stage shows either side of it.
+     */
     nearHalfWidth: 0.95,
-    farHalfWidth: 1.75,
+    farHalfWidth: 0.85,
     /**
      * Round 4: 0.55, up from 0.15. Round 5: full at the threshold, falling to 0.82 into the
      * depth. Seen through the doorway at under full alpha, the light over the Ink stage was a
-     * grey: a lit room, not light coming through. The light is now brightest where it comes
-     * through, at the threshold, and falls off steadily up the doorway into the depth; the
-     * floor meets the far light at its own value, so no horizon line crosses the doorway.
+     * grey: a lit room, not light coming through.
+     *
+     * Round 9: 0.95 falling to 0.7, and the far light stands at full over it, so a horizon lies
+     * across the doorway where the floor meets it (r08 S13: "no depth, horizon or falloff"). The
+     * floor is still near white where it comes through, which the doorway's value needs (G17).
      */
-    alphaNear: 1,
-    alphaFar: 0.82,
-    /** Rows across its depth, so the ramp of its alpha is smooth. Round 7: 24, from 8, so the dial's short fade below is smooth too. */
-    rows: 24,
+    alphaNear: 0.95,
+    alphaFar: 0.7,
+    /** Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view. */
+    softEdge: 0.35,
+    /**
+     * Round 9: the floor runs on either side of the path, out to these half widths, wider than
+     * the doorway's view of it, at `besides` of the path's light. Beside a path over black the
+     * doorway read as a stage set; over a dim floor the path reads as lit ground going away.
+     * From the dial view the floor beside the path is not drawn.
+     */
+    wideNear: 1.0,
+    wideFar: 2.0,
+    besides: 0.32,
+    /**
+     * Rows across its depth, so the ramp of its alpha is smooth. Round 7: 24, from 8, so the dial's
+     * short fade below is smooth too. Round 9: 14, spaced by `rowPower`, closer near the door: as
+     * many rows lie in the dial's fade as before, and the floor beside the path fits the budget.
+     */
+    rows: 14,
+    rowPower: 1.7,
     /**
      * Round 7, seen from the dial view (S14): from above the door the floor beyond is not a room
      * seen through a doorway but the far half of the path of light through the door. It fades
@@ -305,7 +337,7 @@ export const BEYOND = {
      * At 2.6 the floor beyond showed past the plinth's back corner as a glare (r07 S14); this
      * short it stays behind the door and the plinth, and the light reads as coming through.
      */
-    dial: { reach: 2.6, softEdge: 0.14, turnedReach: 0.15 },
+    dial: { reach: 2.6, softEdge: 0.14, turnedReach: 0.15, alphaNear: 1, alphaFar: 0.82 },
   },
   far: {
     /** Where the floor ends, so the two meet with no seam. */
@@ -318,9 +350,11 @@ export const BEYOND = {
     /**
      * Brightest on the floor line and falling off upward: the light lies low, beyond the door.
      * Round 5: 0.82 and 0.5, from 0.85 and 0.1, whose top half read as a dark grey wall.
+     * Round 9: 1 and 0.42, so the brightest light in the doorway is far off at the
+     * horizon and the space above it falls away softly: depth, not a gradient card.
      */
-    alphaBottom: 0.82,
-    alphaTop: 0.5,
+    alphaBottom: 1,
+    alphaTop: 0.42,
   },
 } as const;
 

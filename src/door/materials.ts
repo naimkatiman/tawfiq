@@ -120,7 +120,7 @@ const PLAIN = { axis: [0, 1], shift: [0, 0], lateral: 0 } as const;
  * Neither is a straight line or a disc: the front follows the band it travels in.
  */
 export const FIRE_PATTERN: Readonly<Record<FireHue, FirePattern>> = {
-  proceed: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, 0], span: APEX_ALONG, ...FIRE.door },
+  proceed: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, 0], span: APEX_ALONG, ...FIRE.proceed },
   stop: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, BOLT.hinge.y], lateral: 1, span: STOP_SPAN, ...FIRE.door },
   ask: { ...PLAIN, mode: FIRE_MODE.radial, origin: [0, 0], span: ARM.length + TOKEN.radius, ...FIRE.token },
 };
@@ -198,6 +198,7 @@ function doorPart(grain: Grain, color: number, modelled: boolean): FiredMaterial
     part.uniforms.uOuterArch.value.set(FRAME.arch.halfWidth, FRAME.arch.spring, FRAME.arch.radius, FRAME.arch.centre);
     // The key stands on the viewer's left in every view (look.ts ENV_LIGHTS.key).
     part.uniforms.uKeyAway.value.set(Math.sign(ENV_LIGHTS.key.position[0]), 0, 0, MODEL.keyAway);
+    part.uniforms.uFiredShade.value.set(GLAZE.fired.foot, GLAZE.fired.edges, GLAZE.fired.returns, GLAZE.fired.saturate);
   }
   return part;
 }
@@ -217,7 +218,8 @@ export function createMaterials(): DoorMaterials {
     bolts: firedMaterial(grain, PALETTE.glaze),
     roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
     steps: bisque(),
-    plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH }),
+    // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.
+    plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH, vertexColors: true }),
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
     ground: new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false }),
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
@@ -317,6 +319,8 @@ export interface FinishOptions {
   readonly doorLight?: { readonly env: number; readonly sun: number } | undefined;
   /** How much of its hue the fired glaze shows: below 1 only while a sealed door tints (dissolve.ts). */
   readonly chroma?: number | undefined;
+  /** Round 9: the light share of the qibla roundel on the dial (look.ts `QIBLA_CUE`); 1 everywhere else. */
+  readonly qiblaCue?: number | undefined;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -348,6 +352,9 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     setFire(materials[part], part, pose.hue, pose.fire, fired, options.chroma ?? 1);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
+  // Only the frame carries the fired fall of value; it is gentler on a sealed door.
+  const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
+  materials.door.uniforms.uFiredShade.value.set(fall.foot, fall.edges, fall.returns, fall.saturate);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.
@@ -372,6 +379,8 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     roundel.material.roughness = rest.roughness + (FINISH.pressed.roughness - rest.roughness) * press + FINISH.grainRoughness;
     roundel.material.clearcoat = clearcoatOf(rest) + (FINISH.pressed.clearcoat - clearcoatOf(rest)) * press;
     roundel.material.clearcoatRoughness = rest.clearcoatRoughness + (FINISH.pressed.clearcoatRoughness - rest.clearcoatRoughness) * press;
+    const cue = check === 'qibla' ? (options.qiblaCue ?? 1) : 1;
+    roundel.uniforms.uDoorLight.value.set(cue, cue);
   }
 
   materials.beyond.opacity = pose.beyond;

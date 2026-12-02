@@ -27,16 +27,21 @@ export const LEAF_DEG = {
    * turned one (S14) stays ajar. Spec S14 holds them at 30 throughout.
    */
   dialFacing: 62,
-  proceed: 85,
+  /**
+   * Round 9, lead decision: 72, from the table's 85. At 85 each leaf was a 13 px blade at the
+   * jamb and every star on it was lost (r08 S13, S15, S04). At 72 each leaf shows its face and
+   * its stars to the viewer, turned in toward the light, and the doorway stays open.
+   */
+  proceed: 72,
   stop: 0,
   ask: 0,
-  estimate: 85,
+  estimate: 72,
 } as const;
 
 /** The leaves stop here and can never pass 90, whatever a spring asks for. */
 export const LEAF_MAX_DEG = 89.5;
-/** The stop a proceed swings the leaves onto: the one overshoot of the table, "at most 88". */
-export const PROCEED_STOP_DEG = 88;
+/** The stop a proceed swings the leaves onto: the one overshoot of the table. Round 9: 76, the table's 3 past the open angle and one more, from 88 past 85. */
+export const PROCEED_STOP_DEG = 76;
 export const BOLT_DOWN_DEG = 90;
 export const ARM_LANDED = 1;
 
@@ -49,7 +54,7 @@ export const SPRINGS = {
   /**
    * Proceed: the one move of the leaves that may overshoot. Round 4: damping 0.55, down from
    * the table's 0.8, which overshot 85 by under a degree and read as no overshoot at all. The
-   * leaves now run past 85 onto their stop at 88, come off it and ring down onto 85.
+   * leaves now run past the open angle onto their stop, come off it and ring down onto it.
    */
   proceed: { response: 0.45, zeta: 0.55 },
   /** The qibla estimate, leaves and camera together. */

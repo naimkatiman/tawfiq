@@ -102,6 +102,14 @@ export interface FireUniforms {
    * the rule holds for every camera. Zero on every part but the frame.
    */
   readonly uKeyAway: { value: Vector4 };
+  /**
+   * Round 9: the fired glaze's own fall of value, on the frame only. x: its value at the foot,
+   * where the crown keeps the hue in full; y: how much the outer edges lose; z: how much a side
+   * return (either side, in view space) loses; w: how much faster the weaker channels of the
+   * hue fall than its strongest, so a deeper glaze keeps its saturation and never goes brown.
+   * (1, 0, 0, 0) leaves a part as it is.
+   */
+  readonly uFiredShade: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -137,11 +145,12 @@ export function createFireUniforms(): FireUniforms {
     uOuterArch: { value: new Vector4(1, 1, 1, 0) },
     uDoorLight: { value: new Vector2(1, 1) },
     uKeyAway: { value: new Vector4(0, 0, 1, 0) },
+    uFiredShade: { value: new Vector4(1, 0, 0, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-6';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-7';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -193,6 +202,7 @@ uniform float uCushion;
 uniform vec4 uOuterArch;
 uniform vec2 uDoorLight;
 uniform vec4 uKeyAway;
+uniform vec4 uFiredShade;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -230,6 +240,15 @@ float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( f
 #else
 	vec3 fireTint = uFireColor;
 #endif
+// The fired glaze is lit at the crown and deeper toward the foot, the outer edges and the side
+// returns. Its weaker channels fall faster than its strongest, so the deep glaze is the same hue
+// more saturated, never a brown; where it is lit the shade is 1 and the hue is exact.
+float firedRise = clamp( vFirePos.y / max( uGlazeRamp.z, 0.0001 ), 0.0, 1.0 );
+float firedShade = mix( uFiredShade.x, 1.0, firedRise * ( 2.0 - firedRise ) );
+firedShade *= 1.0 - uFiredShade.y * smoothstep( 0.45, 1.0, abs( vFirePos.x ) / 1.1 );
+firedShade *= 1.0 - uFiredShade.z * smoothstep( 0.25, 0.85, abs( normalize( vKeyFacing ).x ) );
+vec3 fireWeak = 1.0 + uFiredShade.w * ( 1.0 - fireTint / max( max( max( fireTint.r, fireTint.g ), fireTint.b ), 0.0001 ) );
+fireTint *= pow( vec3( max( firedShade, 0.0001 ) ), fireWeak );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.

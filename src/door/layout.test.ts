@@ -222,7 +222,7 @@ describe('G16: the leaves through the standard view', () => {
     near((left.right + right.left) / 2, CENTRE_X);
   });
 
-  it('keeps each fired leaf a blade of about 13 px inside the doorway on a proceed', () => {
+  it('keeps each fired leaf a blade of about 31 px inside the doorway on a proceed', () => {
     const { left, right } = leavesOf(setting(STANCES.proceed));
     near(left.right - left.left, DOOR.proceedBlade);
     near(right.right - right.left, DOOR.proceedBlade);

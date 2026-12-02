@@ -294,6 +294,12 @@ describe('applyFinish', () => {
     expect([uniforms.uFireEdge.value, uniforms.uFireBand.value, uniforms.uFireBandRoughness.value]).toEqual([0.14, 0.06, 0.15]);
   });
 
+  it('feathers the proceed front to a soft edge of 0.4 (round 9): its mixed tones are pale greens, never tans', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.proceed, mid);
+    expect([materials.door.uniforms.uFireEdge.value, materials.door.uniforms.uFireBand.value]).toEqual([0.4, 0.06]);
+  });
+
   it('glazes what the front has passed: roughness 0.38, clearcoat 1.0, clearcoat roughness 0.08', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.proceed, mid);
@@ -302,14 +308,14 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door to a satin glaze, hue kept: roughness 0.55, clearcoat 0.5, clearcoat roughness 0.22 (round 7)', () => {
+  it('sets a sealed door to a fully coated glaze, hue kept: roughness 0.55, clearcoat 1.0, clearcoat roughness 0.14 (round 9)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
     expect(uniforms.uFire.value).toBe(1);
     expect(hex(uniforms.uFireColor.value)).toBe('d55e00');
     expect(uniforms.uFireRoughness.value).toBeCloseTo(0.55 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.22]);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.14]);
     expect(material.roughness).toBeCloseTo(0.55 + 0.06, 12);
     // And back to the rest finish when a live pose follows.
     applyFinish(materials, POSES.rest, mid);

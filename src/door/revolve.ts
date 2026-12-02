@@ -1,6 +1,6 @@
 /**
  * Solids of revolution about the z axis, with a normal for every point of the profile: the
- * token, the pins and the socket bosses. A profile point on the axis becomes a pole, closed
+ * token, the pins and the roundel bezels. A profile point on the axis becomes a pole, closed
  * with single triangles, so no zero-area triangle is left there.
  */
 import { collectMesh, WHITE, type MeshData, type Rgb } from './mesh';
@@ -125,15 +125,21 @@ export function discProfile(spec: DiscSpec): readonly ProfilePoint[] {
   return [...solid, ...holeBottom.slice(1), ...holeTop.slice(0, -1)];
 }
 
-/** A boss standing on a surface at z 0: an eased top edge and no underside, which nothing can see. */
-export function bossProfile(radius: number, height: number, bevel: number): readonly ProfilePoint[] {
-  if (bevel >= height || bevel >= radius) throw new RangeError('A boss is too small for its bevel');
-  return [
-    { r: 0, z: height, nr: 0, nz: 1 },
-    { r: radius - bevel, z: height, nr: 0, nz: 1 },
-    { r: radius, z: height - bevel, nr: 1, nz: 0 },
-    { r: radius, z: 0, nr: 1, nz: 0 },
+/**
+ * A collar standing on a surface at z 0, round a hole of radius `inner`: its inner wall, and
+ * its lip rounded over at both edges down its outer wall. Two profiles, so the wall can carry
+ * its own tint. No underside, which nothing can see.
+ */
+export function collarProfiles(inner: number, outer: number, height: number, lip: number, segments: number): { readonly wall: readonly ProfilePoint[]; readonly lip: readonly ProfilePoint[] } {
+  if (lip * 2 > outer - inner || lip >= height) throw new RangeError('A collar is too small for its lip');
+  const wall: ProfilePoint[] = [
+    { r: inner, z: 0, nr: -1, nz: 0 },
+    { r: inner, z: height - lip, nr: -1, nz: 0 },
   ];
+  const innerRound = fillet(inner + lip, height - lip, lip, 2 * QUARTER_TURN, QUARTER_TURN, segments);
+  const outerRound = fillet(outer - lip, height - lip, lip, QUARTER_TURN, 0, segments);
+  const flat = outer - inner > lip * 2 ? outerRound : outerRound.slice(1);
+  return { wall, lip: [...innerRound, ...flat, { r: outer, z: 0, nr: 1, nz: 0 }] };
 }
 
 /** A pin standing from z 0 to `length`, its end edges eased by `bevel`. */
