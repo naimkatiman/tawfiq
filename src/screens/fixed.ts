@@ -120,7 +120,9 @@ export function qiblaFindModel(phase: PhaseOf<'qiblaFind'>, frame: Frame): Model
     screen: 'S14',
     instruction: appText('qibla.find.instruction', lang),
     hint: hint ? appText('qibla.find.hint', lang) : null,
-    note: phase.fresh ? appText('qibla.find.note', lang) : null,
+    // Section 5 shows the privacy words for the first 4 s. The dial has no other control below
+    // it, so they stay while the sensors run and the dock is never an empty third (S14b).
+    note: appText('qibla.find.note', lang),
     link: null,
   };
 }

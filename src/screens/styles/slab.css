@@ -76,45 +76,16 @@
 }
 
 /*
- * The source view has no foot: its sound toggle sits in the slab's head, so the rows run down
- * to the bottom inset of the frame (y 810).
- */
-.tq-slab[data-source] {
-  padding-bottom: calc(var(--fb) * var(--u));
-}
-
-/*
- * The sound toggle, seated like the ear of frame Q on the right gutter, beside the status line
- * and not beside the quote: the text the answer rests on keeps the whole measure. The status
- * line wraps around it and is as tall as it, so the rule of the rows below never touches it.
- */
-.tq-slab-sound {
-  float: right;
-  margin: calc(-4 * var(--u)) 0 0 calc(16 * var(--u));
-}
-
-.tq-slab-sound:not(.is-mist) {
-  color: var(--porcelain);
-}
-
-.tq-status {
-  display: flow-root;
-}
-
-.tq-slab-sound[aria-pressed='true'] {
-  background: var(--ink);
-}
-
-/*
- * The handover's foot sits on the footer rows of the frame, y 744 to 800, whatever the pane
- * holds. No rule above it: it is the bottom bar of the slab and not a control left under a
- * divider.
+ * The foot sits on the footer rows of the frame, y 744 to 800, whatever the pane holds. No rule
+ * above it: it is the bottom bar of the slab and not a control left under a divider. The
+ * handover keeps its chip and pill here; the source view its status and the sound toggle.
  */
 .tq-slab-foot {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
+  gap: calc(16 * var(--u));
   height: calc(var(--foot-h) * var(--u));
   margin-bottom: calc((var(--fh) - var(--foot-t) - var(--foot-h)) * var(--u));
   padding: 0 calc(var(--gutter) * var(--u));
@@ -125,6 +96,26 @@
   height: calc(var(--h) * var(--u));
 }
 
+/* The status takes what the toggle leaves of the foot, in two lines. */
+.tq-slab-foot > .tq-status {
+  flex: 1;
+  min-width: 0;
+  text-wrap: pretty;
+}
+
+.tq-slab-sound {
+  flex: none;
+}
+
+.tq-slab-sound:not(.is-mist) {
+  color: var(--porcelain);
+}
+
+.tq-slab-sound[aria-pressed='true'] {
+  background: var(--ink);
+}
+
+/* Three steps of space, so the groups read before the words do: text, sources, notes. */
 .tq-block + .tq-block,
 .tq-block + .tq-rows,
 .tq-rows + .tq-block,
@@ -133,18 +124,19 @@
   margin-top: calc(16 * var(--u));
 }
 
+/* The source view's text starts a little nearer the slab's edge: the quote is the slab's headline. */
+.tq-slab[data-source] > .tq-slab-pane {
+  padding-top: calc(16 * var(--u));
+}
+
+/* The notes under the sources are one group: what was seen, then what the answer does not cover. */
+.tq-note + .tq-note {
+  margin-top: calc(10 * var(--u));
+}
+
 /* The handover is read in one look: its rows sit closer, so nothing waits below the fold. */
 .tq-slab[data-notice] :is(.tq-block, .tq-rows) {
   margin-top: calc(12 * var(--u));
-}
-
-/* The status line belongs to the text above it, and the list starts a step further down. */
-.tq-block + .tq-status {
-  margin-top: calc(8 * var(--u));
-}
-
-.tq-status + .tq-rows {
-  margin-top: calc(16 * var(--u));
 }
 
 .tq-governing > figcaption {
@@ -154,16 +146,9 @@
 
 /* ---- Rows ---- */
 
-.tq-rows > li {
-  border-top: 1px solid var(--line);
-}
-
-.tq-rows > li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.tq-rows + .tq-rows > li:first-child {
-  border-top: 0;
+/* Each way out of the slab is its own pressable row, a little apart from the next. */
+.tq-rows > li + li {
+  margin-top: calc(8 * var(--u));
 }
 
 .tq-row {
@@ -175,7 +160,23 @@
   padding: calc(9 * var(--u)) 0;
 }
 
-/* A sentence, not a link: it needs no 56 px target. */
+/*
+ * A row that opens something is drawn as the controls are: a 1 px Line edge round a surface,
+ * here sunk a step under the Slate so it reads as a well to press, with the chevron in
+ * Porcelain. No color: color is for a ruling only.
+ */
+.tq-row-link {
+  padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u)) calc(16 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: calc(16 * var(--u));
+  background: rgb(var(--ink-rgb) / 0.35);
+}
+
+.tq-row-link .tq-chevron {
+  color: var(--porcelain);
+}
+
+/* A sentence, not a link: it needs no 56 px target, and it has no edge. */
 .tq-row-plain {
   min-height: calc(44 * var(--u));
 }
@@ -192,6 +193,13 @@
   font-weight: var(--body-strong);
 }
 
+.tq-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+}
+
 .tq-row-how {
   flex: none;
 }
@@ -202,26 +210,8 @@
   white-space: pre;
 }
 
-/* ---- The limits: each a case the answer does not cover ---- */
-
-.tq-limits > li {
-  position: relative;
-  padding-left: calc(20 * var(--u));
-}
+/* ---- The limits: each a case the answer does not cover, a plain sentence ---- */
 
 .tq-limits > li + li {
   margin-top: calc(6 * var(--u));
-}
-
-/* The hollow ring is the app's sign for "not there": here, for "not covered". */
-.tq-limits > li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  /* Centred on the first Small line: (18 - 8) / 2. */
-  top: calc(5 * var(--u));
-  width: calc(8 * var(--u));
-  height: calc(8 * var(--u));
-  border: calc(1.5 * var(--u)) solid var(--mist);
-  border-radius: 50%;
 }

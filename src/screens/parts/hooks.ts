@@ -132,8 +132,8 @@ export function useFitChip<T extends HTMLElement>(text: string, room: number, cr
 /** Less than this left to scroll is the end: `scrollTop` is fractional on a phone. */
 const SCROLL_SLACK_PX = 2;
 
-/** The rows of a slab. Each block, and each item of a list, is shown whole or not at all. The sound toggle is not a row. */
-const SLAB_ROWS = ':scope > :not(ul, .tq-slab-sound), :scope > ul > li';
+/** The rows of a slab. Each block, and each item of a list, is shown whole or not at all. */
+const SLAB_ROWS = ':scope > :not(ul), :scope > ul > li';
 
 /**
  * Keeps a slab pane from cutting a row. When its rows are taller than the pane, the pane is

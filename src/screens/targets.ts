@@ -80,8 +80,11 @@ export const SENSE = {
   hint: rows(SECOND_ROW + TYPE.line.line + 6, 'body'),
   /** "Type the number" is a pill, drawn at its full 44 px hit height on the centre of the link row. */
   link: hitRow(FOOD_LOOK.link),
-  /** The privacy words: Small type on the dock line, from the gutter. */
-  note: { top: DOCK_LINE.top + 1, bottom: DOCK_LINE.top + 1 + TYPE.small.line },
+  /**
+   * The privacy words, on the dock line in its own Body type. Set Small they read as a faint
+   * caption over the camera (S02, S14), and they are the one thing the dock says.
+   */
+  note: { top: DOCK_LINE.top, bottom: DOCK_LINE.bottom },
 } as const;
 
 const DOCK_LINE_MID = (DOCK_LINE.top + DOCK_LINE.bottom) / 2;

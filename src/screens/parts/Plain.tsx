@@ -47,7 +47,7 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
       <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
-      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(SENSE.note)} />
+      <Passing text={model.note} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.note)} />
       {model.link === null ? null : (
         // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px.
         <div className="tq-at tq-row-centre" style={at(SENSE.link)}>
@@ -150,13 +150,13 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
           </button>
         );
       })}
-      <p id="tq-film" className="tq-at tq-small is-mist tq-centre tq-one" style={at(START.film)}>
+      <p id="tq-film" className="tq-at tq-small tq-centre tq-one" style={at(START.film)}>
         {model.film}
       </p>
       <button type="button" className="tq-at tq-seat" style={{ ...at(START.ring), ...SEAT }} aria-labelledby="tq-prayed" onClick={() => send({ type: 'alreadyPrayed' })}>
         <span className="tq-ring" style={SEAT_RING} />
       </button>
-      <p id="tq-prayed" className="tq-at tq-small is-mist tq-centre tq-one" style={at(START.prayed)}>
+      <p id="tq-prayed" className="tq-at tq-small tq-centre tq-one" style={at(START.prayed)}>
         {model.prayed}
       </p>
     </>

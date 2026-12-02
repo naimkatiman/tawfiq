@@ -44,12 +44,16 @@ function Evidence({ row }: { readonly row: EvidenceRow }) {
   const reference = folds && cut !== -1 ? label.slice(0, cut) : folds ? label : short;
   const rest = folds && cut !== -1 ? label.slice(cut + 1) : null;
   const facts = [rest, folds ? null : label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null && fact !== '');
+  // The way it was read sits on the reference's line, so the facts under it keep the row's whole width.
   return (
     <li>
       <Outside href={row.url} className="tq-row tq-row-link">
         <span className="tq-row-main">
-          <span className="tq-body is-strong">
-            <Hyphened text={reference} />
+          <span className="tq-row-head">
+            <span className="tq-body is-strong">
+              <Hyphened text={reference} />
+            </span>
+            <span className="tq-row-how tq-small is-mist">{row.how}</span>
           </span>
           {facts.length === 0 ? null : (
             <span className="tq-row-facts tq-small is-mist">
@@ -61,7 +65,6 @@ function Evidence({ row }: { readonly row: EvidenceRow }) {
             </span>
           )}
         </span>
-        <span className="tq-row-how tq-small is-mist">{row.how}</span>
         <ChevronGlyph />
       </Outside>
     </li>
@@ -94,25 +97,21 @@ function Routes({ routes, anchor }: { readonly routes: readonly RouteRow[]; read
 }
 
 /**
- * What the app saw: one plain row under the source rows, in the same ruled list, so the slab
- * is one text and one list. The record's credit and what it lists are read as one note, set
- * like the status line (Small, Mist): it is provenance, under the source it qualifies.
+ * What the app saw: one note under the source rows. The record's credit and what it lists are
+ * read as one note, Small and Mist: it is provenance, under the source it qualifies, and it is
+ * not a control, so it has no edge, no rule and no mark.
  */
 function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
   if (sentences.length === 0) return null;
   return (
-    <li>
-      <p className="tq-row tq-row-plain tq-small is-mist tq-seen">
-        <span>
-          {sentences.map((sentence, i) => (
-            <span key={sentence.text}>
-              {i === 0 ? null : ' '}
-              <FilledLine value={sentence} />
-            </span>
-          ))}
+    <p className="tq-block tq-note tq-small is-mist tq-seen">
+      {sentences.map((sentence, i) => (
+        <span key={sentence.text}>
+          {i === 0 ? null : ' '}
+          <FilledLine value={sentence} />
         </span>
-      </p>
-    </li>
+      ))}
+    </p>
   );
 }
 
@@ -144,46 +143,34 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     if (pane === null) return;
     pane.scrollTop = model.focus === 'routes' && routes.current !== null ? routes.current.offsetTop : 0;
   }, [model.focus, model.topic, model.routes.length]);
-  // Three synthesized cues, off by default. Seated beside the quiet status line, so the text the answer rests on keeps the whole measure.
-  const sound = (
-    <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
-      <SpeakerGlyph on={model.sound.on} />
-    </button>
-  );
-  const noStatus = model.status.length === 0;
   return (
     <section className="tq-slab" style={SLAB} data-source="">
+      {/*
+       * Three levels, as a reference card is set: the text the answer rests on at the Line size,
+       * its translation, then the sources as rows that look pressable, then the notes. The status
+       * sentences leave the head for the foot, where they never scroll away.
+       */}
       <div className="tq-slab-pane" ref={scroller}>
-        {/* With no status line the toggle keeps the slab's head. */}
-        {noStatus ? sound : null}
-        {/* The text the answer rests on is the headline here, then one quiet status line, then rows. */}
-        {model.about === null ? null : <p className="tq-block tq-lead is-strong tq-balance">{model.about}</p>}
+        {model.about === null ? null : <p className="tq-block tq-line tq-balance">{model.about}</p>}
         {governing === null ? null : (
           <figure className="tq-block tq-governing">
-            <blockquote className={governing.script === 'ar' ? 'tq-arabic tq-balance' : 'tq-lead is-strong tq-balance'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
+            <blockquote className={governing.script === 'ar' ? 'tq-arabic tq-balance' : 'tq-line tq-balance'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
               {governing.text}
             </blockquote>
             {model.translation === null ? null : <figcaption className="tq-lead is-mist tq-balance">{model.translation}</figcaption>}
           </figure>
         )}
-        {noStatus ? null : (
-          // Set like the draft line of every other screen: Small, Mist, never dimmed. Both sentences run as one line of text.
-          <p className="tq-block tq-status tq-small is-mist">
-            {sound}
-            {model.status.join(' ')}
-          </p>
-        )}
-        {model.evidence.length + model.seen.length === 0 ? null : (
+        {model.evidence.length === 0 ? null : (
           <ul className="tq-rows">
             {model.evidence.map((row) => (
               <Evidence key={`${row.url} ${row.short}`} row={row} />
             ))}
-            <Seen sentences={model.seen} />
           </ul>
         )}
+        <Seen sentences={model.seen} />
         {model.limits.length === 0 ? null : (
-          // Each limit is a case the answer does not cover, set Small like the other notes under the sources. The hollow mark is the app's sign for "not".
-          <ul className="tq-block tq-limits tq-small is-mist">
+          // Each limit is a case the answer does not cover: a plain sentence under the note, with no mark that could pass for a control.
+          <ul className="tq-block tq-note tq-limits tq-small is-mist">
             {model.limits.map((limit) => (
               <li key={limit}>
                 <Hyphened text={limit} />
@@ -224,6 +211,14 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
         )}
       </div>
       <More pane={scroller} />
+      {/* Section 5: the footer at y 744 to 800 with the sound toggle. The status is set like the draft line of every other screen: Small, Mist, never dimmed. */}
+      <footer className="tq-slab-foot">
+        <p className="tq-status tq-small is-mist">{model.status.join(' ')}</p>
+        {/* Three synthesized cues, off by default. */}
+        <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
+          <SpeakerGlyph on={model.sound.on} />
+        </button>
+      </footer>
     </section>
   );
 }

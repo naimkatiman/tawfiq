@@ -243,8 +243,12 @@ describe('S07 sealed', () => {
 describe('instrument screens', () => {
   it('drop the privacy words once the first seconds are over', () => {
     expect(as(en({ at: 'foodLook', read: 'none', fresh: false }), 'sense').note).toBeNull();
-    expect(as(en({ at: 'qiblaFind', deltaDeg: 3, trusted: true, windowed: false, fresh: false }), 'sense').note).toBeNull();
     expect(as(en({ at: 'prayerWatch', intended: 4, fresh: false }), 'watch').note).toBeNull();
+  });
+
+  it('keeps the privacy words on the qibla dial while the sensors run: the dock has nothing else (S14b)', () => {
+    expect(as(en({ at: 'qiblaFind', deltaDeg: 3, trusted: true, windowed: false, fresh: false }), 'sense').note).toBe('Stays on this phone');
+    expect(as(ms({ at: 'qiblaFind', deltaDeg: 3, trusted: true, windowed: false, fresh: true }), 'sense').note).toBe('Kekal di telefon');
   });
 
   it('S02 moves the leaves on the first read and keeps its words', () => {
