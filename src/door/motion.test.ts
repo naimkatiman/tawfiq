@@ -8,7 +8,7 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, STEP_MS, STOP, setting, trace, travel } from './fixture';
-import { MOVES } from './motion';
+import { MOVES, RUNS } from './motion';
 import { PHASES, poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
@@ -61,10 +61,11 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
     expect(at(state, 380).boltDeg).toBe(90);
   });
 
-  it('runs the fire front from the seat for 220 ms, as a front and never as a jump', () => {
+  it('runs the fire front from the seat for 160 ms, as a front and never as a jump', () => {
+    expect(RUNS.fire.stop).toBe(160);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
-    expect(at(state, PHASES.stop.fire + 110).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, PHASES.stop.fire + 220 + STEP_MS).fire).toBe(1);
+    expect(at(state, PHASES.stop.fire + 80).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, PHASES.stop.fire + 160 + STEP_MS).fire).toBe(1);
     expect(at(state, 300).hue).toBe('stop');
     const fires = trace(state).map((pose) => pose.fire);
     fires.reduce((before, fire) => {

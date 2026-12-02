@@ -133,6 +133,13 @@ export const MODEL = {
   reveal: 0.38,
   /** How far the cushion of the outer order rolls its normal at the edges, as the length of the tilt added to a unit normal. */
   cushion: 0.55,
+  /**
+   * Round 8: the share of the albedo a side return loses when it faces straight away from the
+   * soft key (fire.ts `uKeyAway`). The key does not turn with the door, so on a turned dial the
+   * return toward the viewer read as bright as the front (r07 S14), and on the standard view the
+   * right return read as a cut-out edge (r07 S02).
+   */
+  keyAway: 0.4,
 } as const;
 
 /**

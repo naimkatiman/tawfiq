@@ -105,8 +105,13 @@ export const RUNS = {
   /**
    * Round 4: each front runs a path along the glaze (fire.ts), longer than the straight line
    * of the table, so each run grows to keep its speed: proceed 300, stop 220, ask 300.
+   *
+   * Round 8: stop 160, the table's own run, from 220. Both critics read the stop's orange as a
+   * wipe with a hard edge, half white and half orange across a strip frame (r07 strip
+   * food-stop): at 220 the front was still crossing the arch 110 ms after the strike. Faster, the
+   * colour goes through the frame on the strike, from the bars out, and is on the arch by 418.
    */
-  fire: { proceed: 300, stop: 220, ask: 300 },
+  fire: { proceed: 300, stop: 160, ask: 300 },
   /** A hue leaving the door when it returns to rest: the front runs back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */

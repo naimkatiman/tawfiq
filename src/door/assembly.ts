@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOOR_BASE_Y, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOOR_BASE_Y, FLOOR_SPILL, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -30,7 +30,7 @@ import {
 import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
-import { SUN, TIERS, type Tier } from './look';
+import { SUN, TIERS, dialFacingOf, type Tier } from './look';
 import { MOVES } from './motion';
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials } from './materials';
 import { buildSun, configureSun } from './rig';
@@ -155,6 +155,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const plinth = part(buildPlinth(), materials.plinth, 'plinth');
   const spill = part(buildSpill(), materials.spill, 'spill');
   const floorSpill = part(buildFloorSpill(), materials.floorSpill, 'floor-spill');
+  floorSpill.position.z = PLINTH_FRONT_Z + FLOOR_SPILL.gap;
   const roundels = Object.fromEntries(
     CHECKS.map((check) => {
       const roundel = part(buildRoundel(check), materials.roundels[check].material, `roundel-${check}`, { kind: 'roundel', check });
@@ -331,18 +332,29 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const reach = groundReach(pose.camera);
   rig.ground.scale.set(reach, 1, reach);
   const rise = riseShare(pose.camera);
+  // Round 8: how nearly the door faces the viewer. Only the dial turns it, so elsewhere it is 1.
+  const facing = dialFacingOf(pose.yawRad / DEG_TO_RAD) ?? 1;
   // Only a camera on its way to or from the dial view rewrites the floor's falloff.
   if (rig.ground.userData.rise !== rise) {
     setGroundRise(rig.ground.geometry, rise);
-    setBeyondRise(rig.beyond.geometry, rise);
     rig.ground.userData.rise = rise;
+  }
+  // And only a camera on that way, or a turning dial, the reach of the light beyond.
+  if (rig.beyond.userData.rise !== rise || rig.beyond.userData.facing !== facing) {
+    setBeyondRise(rig.beyond.geometry, rise, facing);
+    rig.beyond.userData.rise = rise;
+    rig.beyond.userData.facing = facing;
   }
   rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
   rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
   // Round 7: the path on the floor in front is the dial's (S14): from the standard view it lay under the plinth as a glow.
-  rig.materials.floorSpill.opacity = shown.spill * rise;
+  // Round 8: turned away, it is a short soft pool at the plinth's foot (dims FLOOR_SPILL.turned).
+  const { turned } = FLOOR_SPILL;
+  const toward = (share: number): number => share + (1 - share) * facing;
+  rig.floorSpill.scale.set(toward(turned.width), 1, toward(turned.length));
+  rig.materials.floorSpill.opacity = shown.spill * rise * toward(turned.strength);
   rig.floorSpill.visible = rig.materials.floorSpill.opacity > 0;
   // The Sun and the room light the stage; the door takes its own share of them (dissolve.ts).
   const { stage, door } = options.lighting ?? lightingOf(pose);

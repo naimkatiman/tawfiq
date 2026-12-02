@@ -16,6 +16,7 @@ import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
 import { ARM, BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN, archApex, offsetArch } from './dims';
 import { FIRE_MODE, FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import {
+  ENV_LIGHTS,
   FINISH,
   FIRE,
   FIRE_TONE,
@@ -195,6 +196,8 @@ function doorPart(grain: Grain, color: number, modelled: boolean): FiredMaterial
     part.uniforms.uModel.value.set(MODEL.contact, MODEL.contactHeight, MODEL.reveal);
     part.uniforms.uCushion.value = MODEL.cushion;
     part.uniforms.uOuterArch.value.set(FRAME.arch.halfWidth, FRAME.arch.spring, FRAME.arch.radius, FRAME.arch.centre);
+    // The key stands on the viewer's left in every view (look.ts ENV_LIGHTS.key).
+    part.uniforms.uKeyAway.value.set(Math.sign(ENV_LIGHTS.key.position[0]), 0, 0, MODEL.keyAway);
   }
   return part;
 }

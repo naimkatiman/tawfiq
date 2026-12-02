@@ -211,7 +211,7 @@ const BEYOND_ACROSS = [-1, -(1 - BEYOND.floor.dial.softEdge), 1 - BEYOND.floor.d
  * from the dial view (round 7) the floor fades out by `dial.reach` behind the plinth with soft
  * sides, and the far light is gone.
  */
-export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean, rise = 0): number {
+export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean, rise = 0, facing = 1): number {
   const { floor, far } = BEYOND;
   const r = Math.min(1, Math.max(0, rise));
   if (!isFloor) {
@@ -222,57 +222,82 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
   const standard = floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t * t;
   const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
   const side = Math.min(1, Math.max(0, (1 - Math.abs(x) / half) / floor.dial.softEdge));
-  const dial = standard * smoothFall(0, floor.dial.reach, floor.near - z) * side;
+  const f = Math.min(1, Math.max(0, facing));
+  const reach = floor.dial.turnedReach + (floor.dial.reach - floor.dial.turnedReach) * f;
+  const dial = standard * smoothFall(0, reach, floor.near - z) * side;
   return standard + (dial - standard) * r;
 }
 
-/** Round 7: lays the alphas of the light beyond for a camera that has risen `rise` of the way to the dial view. */
-export function setBeyondRise(geometry: BufferGeometry, rise: number): void {
+/**
+ * Round 7: lays the alphas of the light beyond for a camera that has risen `rise` of the way to
+ * the dial view. Round 8: and for a door that faces the viewer by `facing` (look.ts `dialFacingOf`).
+ */
+export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1): void {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const floorVertices = Number(geometry.userData.floorVertices ?? 0);
   for (let i = 0; i < position.count; i += 1) {
-    color.setW(i, beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise));
+    color.setW(i, beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing));
   }
   color.needsUpdate = true;
 }
 
-/** The spill: light on the threshold and on the plinth top in front of it, out to the front edge of the plinth. */
+/**
+ * The spill: light on the threshold and on the plinth top in front of it, out to the front edge
+ * of the plinth. Round 8: its sides fall to nothing over `SPILL.softSide` either side of its
+ * edge, so on the turned dial (r07 S14) the light on the plinth reads as light and not as a cut
+ * shape; full across the middle as before.
+ */
 export function buildSpill(): BufferGeometry {
   const y = DOOR_BASE_Y + SPILL.lift;
-  const back = -PLINTH.depth / 2 + PLINTH.topBevel;
-  const near = FRAME_FRONT_Z;
-  const far = PLINTH_FRONT_Z - PLINTH.topBevel;
-  const positions = [
-    -SPILL.nearWidth / 2, y, back,
-    SPILL.nearWidth / 2, y, back,
-    SPILL.nearWidth / 2, y, near,
-    -SPILL.nearWidth / 2, y, near,
-    SPILL.farWidth / 2, y, far,
-    -SPILL.farWidth / 2, y, far,
+  const rows = [
+    { z: -PLINTH.depth / 2 + PLINTH.topBevel, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
+    { z: FRAME_FRONT_Z, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
+    { z: PLINTH_FRONT_Z - PLINTH.topBevel, half: SPILL.farWidth / 2, alpha: SPILL.alphaFar },
   ];
-  const alphas = [SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaFar, SPILL.alphaFar];
-  // Seen from above, with z toward the viewer, these run counter-clockwise.
-  return flatGeometry(positions, alphas, [0, 2, 1, 0, 3, 2, 3, 4, 2, 3, 5, 4], [0, 1, 0]);
+  // Across: nothing, full, full, nothing, from `softSide` outside each edge to as far inside it.
+  const across = [-1, -1, 1, 1] as const;
+  const pad = [1, -1, -1, 1] as const;
+  const sideAlpha = [0, 1, 1, 0] as const;
+  const positions: number[] = [];
+  const alphas: number[] = [];
+  const indices: number[] = [];
+  rows.forEach((row, r) => {
+    across.forEach((side, column) => {
+      positions.push(side * (row.half + (pad[column] ?? 0) * SPILL.softSide), y, row.z);
+      alphas.push(row.alpha * (sideAlpha[column] ?? 0));
+    });
+    if (r > 0) {
+      for (let column = 0; column + 1 < across.length; column += 1) {
+        const a = (r - 1) * across.length + column;
+        const c = a + across.length;
+        // Row + 1 is nearer the viewer. Seen from above these run counter-clockwise.
+        indices.push(a, c + 1, a + 1, a, c, c + 1);
+      }
+    }
+  });
+  return flatGeometry(positions, alphas, indices, [0, 1, 0]);
 }
 
 /**
  * Round 7: the light that carries on past the plinth's front edge and lies on the floor in
  * front of it, a path that widens and fades as it leaves the door (dims `FLOOR_SPILL`).
+ * Round 8: laid from its near edge at z 0, so the mesh stands at the plinth's front edge and
+ * is shortened and narrowed by its scale on a turned dial (assembly.ts).
  */
 export function buildFloorSpill(): BufferGeometry {
-  const { gap, length, nearHalfWidth, farHalfWidth, alphaNear, alphaFar, hold, gone, rows, lift, softEdge } = FLOOR_SPILL;
+  const { length, nearHalfWidth, farHalfWidth, alphaNear, alphaFar, hold, gone, rows, lift, softEdge } = FLOOR_SPILL;
   const y = GROUND.y + lift;
-  // Across the path: nothing at each side, full from `softEdge` of the half width in.
-  const across = [-1, -(1 - softEdge), 1 - softEdge, 1] as const;
-  const sideAlpha = [0, 1, 1, 0] as const;
+  // Across the path: nothing at each side, rising eased to full `softEdge` of the half width in.
+  const across = Array.from({ length: FLOOR_SPILL.columns + 1 }, (_, column) => (2 * column) / FLOOR_SPILL.columns - 1);
+  const sideAlpha = across.map((share) => 1 - smoothFall(0, softEdge, 1 - Math.abs(share)));
   const columns = across.length;
   const positions: number[] = [];
   const alphas: number[] = [];
   const indices: number[] = [];
   for (let row = 0; row <= rows; row += 1) {
     const t = row / rows;
-    const z = PLINTH_FRONT_Z + gap + length * t;
+    const z = length * t;
     const half = nearHalfWidth + (farHalfWidth - nearHalfWidth) * t;
     // Eased out, so the path has no edge where it ends.
     const f = Math.min(1, Math.max(0, (t - hold) / (gone - hold)));

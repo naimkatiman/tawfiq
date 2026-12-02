@@ -300,8 +300,12 @@ export const BEYOND = {
      * out by `reach` behind the plinth and its sides fall off over `softEdge` of its half width,
      * so it reads as light lying on the floor and never as a long slab or a line. The far light
      * is not drawn there: it stood over the door's head as a pale card.
+     *
+     * Round 8: turned away from the viewer it reaches only `turnedReach` behind the plinth.
+     * At 2.6 the floor beyond showed past the plinth's back corner as a glare (r07 S14); this
+     * short it stays behind the door and the plinth, and the light reads as coming through.
      */
-    dial: { reach: 2.6, softEdge: 0.14 },
+    dial: { reach: 2.6, softEdge: 0.14, turnedReach: 0.15 },
   },
   far: {
     /** Where the floor ends, so the two meet with no seam. */
@@ -326,7 +330,7 @@ export const BEYOND = {
  * starts at the plinth's back edge, not the threshold's, so the strip of plinth top behind the
  * leaves is lit too and no dark band lies across the foot of the doorway.
  */
-export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008 } as const;
+export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008, softSide: 0.12 } as const;
 
 /**
  * Round 7: the light out of the doorway does not stop at the plinth's edge. It carries on over
@@ -349,8 +353,20 @@ export const FLOOR_SPILL = {
   alphaFar: 0,
   rows: 10,
   lift: 0.006,
-  /** The share of each half width over which the side falls to nothing, so the path has no hard edge. */
-  softEdge: 0.14,
+  /**
+   * The share of each half width over which the side falls to nothing, so the path has no hard
+   * edge. Round 8: 0.55, from 0.14, eased over 12 columns: at 0.14 the side of the path showed
+   * past the plinth's corner as a hard-edged streak on the turned dial (r07 S14), and the
+   * aligned path read as a projector beam (r07 S14b).
+   */
+  softEdge: 0.55,
+  columns: 12,
+  /**
+   * Round 8: turned away from the viewer the path is short and narrow, a pool at the plinth's
+   * foot in front of the threshold and not a streak slanting off past its corner (r07 S14).
+   * Shares of the aligned length, width and strength, reached at `DIAL_LIGHT.goneByDeg`.
+   */
+  turned: { length: 0.62, width: 0.85, strength: 0.4 },
 } as const;
 
 /**

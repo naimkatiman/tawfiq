@@ -94,6 +94,14 @@ export interface FireUniforms {
    * light; the dissolve darkens the door alone through the same pair. (1, 1) on the stage parts.
    */
   readonly uDoorLight: { value: Vector2 };
+  /**
+   * Round 8: the side returns that face away from the key. xy: the way to the soft key across
+   * the screen, in view space (it stands on the viewer's left); w: how much of the albedo a face
+   * turned straight away from it loses. The door turns under a key that does not, so on a turned
+   * dial the return it shows the viewer read as bright as the front (r07 S14). In view space
+   * the rule holds for every camera. Zero on every part but the frame.
+   */
+  readonly uKeyAway: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -128,11 +136,12 @@ export function createFireUniforms(): FireUniforms {
     uCushion: { value: 0 },
     uOuterArch: { value: new Vector4(1, 1, 1, 0) },
     uDoorLight: { value: new Vector2(1, 1) },
+    uKeyAway: { value: new Vector4(0, 0, 1, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-5';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-6';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -140,6 +149,7 @@ varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
+varying vec3 vKeyFacing;
 `;
 
 /** Besides the fire coordinates, the part's own depth and how far its surface faces up, for the modelling. */
@@ -148,6 +158,7 @@ vFirePos = ${FIRE_ATTRIBUTE};
 vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, 0.0 );
 vCushionX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
 vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
+vKeyFacing = normalMatrix * objectNormal;
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -181,10 +192,12 @@ uniform vec3 uReveal;
 uniform float uCushion;
 uniform vec4 uOuterArch;
 uniform vec2 uDoorLight;
+uniform vec4 uKeyAway;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
+varying vec3 vKeyFacing;
 `;
 
 /**
@@ -233,6 +246,10 @@ diffuseColor.rgb *= glazeRamp * ( 1.0 - uGlazeRamp.w * clamp( vFirePos.x / 1.1, 
 	float cutMatte = 0.0;
 #endif
 diffuseColor.rgb *= 1.0 + uGlazeMottle.x * ( 2.0 * glazeHeight - 1.0 );
+// A face turned away from the key, as the viewer sees it, is in its own shade: the front and the
+// tops keep their light and a return falls off the further it turns.
+float keyAway = -dot( normalize( vKeyFacing ).xy, uKeyAway.xy );
+diffuseColor.rgb *= 1.0 - uKeyAway.w * smoothstep( 0.3, 0.9, keyAway );
 
 // Porcelain modelling. Where a jamb stands on the plinth its foot sees less of the room: a
 // short contact shade on the faces that stand up, not on the tops. In the stepped reveal the
