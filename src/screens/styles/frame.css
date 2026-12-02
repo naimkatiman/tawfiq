@@ -8,7 +8,12 @@
   --slate: #283239;
   --line: #46535b;
   --porcelain: #f3f5f4;
-  --mist: #a7b0b5;
+  /*
+   * Departure (cook round 9): Mist is lifted from 3.1's #a7b0b5 (8.72:1 on Ink, 5.93:1 on
+   * Slate) to 10.65:1 on Ink and 7.24:1 on Slate, so secondary text clears 7:1 on every
+   * surface it sits on. Porcelain (17.57:1) stays the brighter by a clear step.
+   */
+  --mist: #bac2c6;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;
@@ -195,6 +200,31 @@
 
 .tq-stage[data-visible='false'] {
   visibility: hidden;
+}
+
+/*
+ * The source view grows the stage by 1.55 about a point on the axis (`SOURCE_VIEW`), on the
+ * slab's own spring, so the door it stands back to is drawn large and sharp over the slab. The
+ * box itself grows, never a transform: the canvas renders at its new size and a press on it
+ * still lands where it is drawn.
+ */
+.tq-stage {
+  transition-property: left, top, width, height;
+  transition-duration: var(--source-ms);
+  transition-timing-function: var(--source-ease);
+}
+
+.tq-root[data-layout='source'] > .tq-stage {
+  left: calc(var(--ox) + var(--source-l) * var(--u));
+  top: calc(var(--oy) + var(--source-t) * var(--u));
+  width: calc(var(--source-w) * var(--u));
+  height: calc(var(--source-h) * var(--u));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tq-stage {
+    transition: none;
+  }
 }
 
 /* The frame lets a press through to the canvas under it. Only a control takes one. */

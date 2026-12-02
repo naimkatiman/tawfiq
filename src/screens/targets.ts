@@ -8,6 +8,7 @@
  * other way on: the chip, or the pill that needs no camera.
  */
 import {
+  CANVAS,
   CENTRE_X,
   DOCK_LINE,
   DOOR,
@@ -19,6 +20,8 @@ import {
   PRAYER_START,
   PRAYER_WATCH,
   QUESTION,
+  SEALED,
+  SOURCE,
   TOP_BAR,
   TYPE,
   VERDICT,
@@ -32,11 +35,39 @@ import {
 const RIGHT_EDGE = FRAME.width - FRAME.gutter;
 const GAP = 12;
 
-const rows = (top: number, style: keyof typeof TYPE, lines = 1): Span => ({ top, bottom: top + lines * TYPE[style].line });
+/**
+ * The type scale the screens set: section 3.2 with one departure (cook round 9). Small is
+ * 14 / 20 and not 13 / 18. Small carries the draft line, the chips, the pills and the
+ * captions, and at 13 px in Mist every critic read it as too small and too dim. The key phrase
+ * is still the largest and brightest text on every screen.
+ */
+export const TYPE_SET = { ...TYPE, small: { ...TYPE.small, size: 14, line: 20 } } as const;
+
+const rows = (top: number, style: keyof typeof TYPE_SET, lines = 1): Span => ({ top, bottom: top + lines * TYPE_SET[style].line });
 const hitRow = (span: Span): Span => {
   const mid = (span.top + span.bottom) / 2;
   return { top: mid - LIMITS.minTouch / 2, bottom: mid + LIMITS.minTouch / 2 };
 };
+
+/**
+ * Departure (cook round 9): the dock stands this much higher than section 5's 712 to 810, so
+ * its line and its row sit nearer the plinth (it ends at 662, its ground at 700) and do not
+ * float in the bottom band. The 44 px targets and the order of the row are unchanged.
+ */
+export const DOCK_LIFT = 20;
+const lift = <T extends Span>(span: T): T => ({ ...span, top: span.top - DOCK_LIFT, bottom: span.bottom - DOCK_LIFT });
+
+/** The dock line and the two pills of the dock row, as drawn. */
+export const DOCK_LINE_AT: Span = lift(DOCK_LINE);
+export const DONE: Box = lift(VERDICT.done);
+export const LEAVE: Box = lift(SEALED.leave);
+
+/**
+ * Departure (cook round 9): one pill for every footer. The citation chip is drawn at the Done
+ * pill's 44 px height and on its row, where section 5 drew it 36 px high, so the two share one
+ * height, one edge and one baseline.
+ */
+export const CHIP: Box = { left: FRAME.gutter, right: FRAME.gutter + LINE_WIDTH, top: DONE.top, bottom: DONE.bottom };
 
 /** Frame Q starts its question at this row. Every screen with one instruction starts it here too. */
 const SECOND_ROW = QUESTION.question.top;
@@ -52,48 +83,44 @@ export const TOP = {
 /**
  * The labels under the roundels, in a 44 px hit area that stops short of the roundel. Section
  * 5 sets them Small in Mist at y 672 to 690. Under the lit plinth that read as faint captions,
- * so they take one Body row from the same top, in Porcelain: the names of the three doors.
+ * so they take one Lead row in Porcelain, the names of the three doors, from a little under
+ * 672, so the group under the plinth reaches into the foot of the screen (cook round 9).
  */
-const HOME_LABEL_ROW = rows(HOME.labels.top, 'body');
+const HOME_LABEL_ROW = rows(HOME.labels.top + 4, 'lead');
 
 export const HOME_LABEL = {
   hit: hitRow(HOME_LABEL_ROW),
   width: DOOR.roundels[1].x - DOOR.roundels[0].x - GAP,
 } as const;
 
-/** The citation chip's height: the way to the sources is drawn as the chip every verdict carries. */
-const CHIP_HEIGHT = height(VERDICT.chip);
-
 /**
- * The way to the sources, drawn like the citation chip and set at the top of the dock, one
+ * The way to the sources, drawn as the citation chip and the Done pill are, 44 px high, one
  * step under the labels, so the labels and the way to what they rest on read as one group
- * and not as a link left alone at the foot. Its 44 px hit row starts where the labels' ends.
+ * and not as a link left alone at the foot.
  */
-export const HOME_PILL: Span = {
-  top: hitRow(HOME_LABEL_ROW).bottom + (LIMITS.minTouch - CHIP_HEIGHT) / 2,
-  bottom: hitRow(HOME_LABEL_ROW).bottom + (LIMITS.minTouch + CHIP_HEIGHT) / 2,
-};
+const HOME_PILL_TOP = hitRow(HOME_LABEL_ROW).bottom + 4;
+export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIMITS.minTouch };
 
 /** One instruction and at most one hint: the pair is centred on the middle of the line zone. */
 export const SENSE = {
   instruction: rows(SECOND_ROW, 'line'),
-  hint: rows(SECOND_ROW + TYPE.line.line + 6, 'body'),
-  /** "Type the number" is a pill, drawn at its full 44 px hit height on the centre of the link row. */
-  link: hitRow(FOOD_LOOK.link),
+  hint: rows(SECOND_ROW + TYPE_SET.line.line + 6, 'body'),
+  /** "Type the number" is a pill, drawn at its full 44 px hit height on the centre of the link row, lifted with the dock. */
+  link: lift(hitRow(FOOD_LOOK.link)),
   /**
-   * The privacy words: Small type (3.2) centred on the dock line. They are the one thing the
-   * dock says, so they are set in Porcelain and not Mist: Small in Mist read as a faint caption
-   * over the camera and the dial (S02, S14).
+   * The privacy words: Small type (3.2) centred on the dock line, in Mist. Round 8 set them in
+   * Porcelain, where they read as a second headline (S14); the Mist of round 9 is light enough
+   * (10.65:1 on Ink) that they stay readable over the camera and the dial as a caption.
    */
-  note: { top: DOCK_LINE.top + 1, bottom: DOCK_LINE.top + 1 + TYPE.small.line },
+  note: { top: DOCK_LINE_AT.top, bottom: DOCK_LINE_AT.top + TYPE_SET.small.line },
 } as const;
 
-const DOCK_LINE_MID = (DOCK_LINE.top + DOCK_LINE.bottom) / 2;
+const DOCK_LINE_MID = (DOCK_LINE_AT.top + DOCK_LINE_AT.bottom) / 2;
 
 /** The dock row's two slots. */
 export const DOCK = {
-  right: VERDICT.done,
-  left: { left: FRAME.gutter, top: VERDICT.done.top, bottom: VERDICT.done.bottom },
+  right: DONE,
+  left: { left: FRAME.gutter, top: DONE.top, bottom: DONE.bottom },
   /** The furthest right a chip may reach before the pill of the given box. */
   chipRoom: (pill: Box): number => pill.left - GAP - FRAME.gutter,
   /**
@@ -120,10 +147,10 @@ export const DOCK = {
  * line from both. Without one, the draft line follows the question at the whole spare
  * height, and the arch gets the room the name would have taken.
  */
-const DRAFT_SNUG = TYPE.small.size;
-const QUESTION_LEADING = TYPE.question.size + 4;
+const DRAFT_SNUG = TYPE_SET.small.size;
+const QUESTION_LEADING = TYPE_SET.question.size + 4;
 const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
-const SUBJECT_ROWS = TYPE.body.line;
+const SUBJECT_ROWS = TYPE_SET.body.line;
 /** Box to box: what the zone has left over once its three rows are set. */
 const DRAFT_AIR = ZONES.line.bottom - ZONES.line.top - QUESTION_ROWS - SUBJECT_ROWS - DRAFT_SNUG;
 /** The name hangs this close under the question, so it is read with it and not with the draft line. */
@@ -155,18 +182,23 @@ export const GATE = {
 
 /** S26: the field and its button share one row in the line zone, above any keyboard. */
 export const NUMBER = {
-  field: { left: FRAME.gutter, right: VERDICT.done.left - 8, top: SECOND_ROW, bottom: SECOND_ROW + LIMITS.minTouch },
-  submit: { left: VERDICT.done.left, right: VERDICT.done.right, top: SECOND_ROW, bottom: SECOND_ROW + LIMITS.minTouch },
+  field: { left: FRAME.gutter, right: DONE.left - 8, top: SECOND_ROW, bottom: SECOND_ROW + LIMITS.minTouch },
+  submit: { left: DONE.left, right: DONE.right, top: SECOND_ROW, bottom: SECOND_ROW + LIMITS.minTouch },
   /** The second line sits where the draft line of a verdict sits. */
   error: VERDICT.draft,
 } as const;
 
-const [FIRST_STACK, , LAST_STACK] = PRAYER_START.stacks;
-const START_RING = boxOfDisc(PRAYER_START.ring);
+/** S09's row stands with the dock, this much nearer the plinth than section 5's y 744 (cook round 9). */
+const FIRST_STACK = lift(PRAYER_START.stacks[0]);
+const MIDDLE_STACK = lift(PRAYER_START.stacks[1]);
+const LAST_STACK = lift(PRAYER_START.stacks[2]);
+const START_RING = lift(boxOfDisc(PRAYER_START.ring));
 const START_LABELS = rows(START_RING.bottom + 8, 'small');
 
 /** S09: one label under the three stacks, one under the ring, set like the labels under the roundels. */
 export const START = {
+  /** Hit areas for 2, 3 and 4 rak'ahs, left to right. */
+  stacks: [FIRST_STACK, MIDDLE_STACK, LAST_STACK],
   ring: START_RING,
   /**
    * Each stack and the ring sit in a seat the size of their 56 px hit area, as the answers of
@@ -176,13 +208,14 @@ export const START = {
    */
   seat: { scale: 2 / 3, radius: 16, ring: 40, stroke: 6 },
   film: { ...START_LABELS, left: FIRST_STACK.left, right: LAST_STACK.right },
-  prayed: { ...START_LABELS, left: PRAYER_START.ring.x - (RIGHT_EDGE - PRAYER_START.ring.x), right: RIGHT_EDGE },
+  /** Centred on the ring, and wide enough for its words at the Small size of round 9: it may run past the gutter toward the frame's edge. */
+  prayed: { ...START_LABELS, left: 2 * PRAYER_START.ring.x - (FRAME.width - 8), right: FRAME.width - 8 },
   /** S17 after a refused prayer camera: the same ring in the left slot of the dock, its label beside it. */
   aside: {
     left: FRAME.gutter,
-    right: VERDICT.done.left - GAP,
-    top: (VERDICT.done.top + VERDICT.done.bottom - PRAYER_START.ring.diameter) / 2,
-    bottom: (VERDICT.done.top + VERDICT.done.bottom + PRAYER_START.ring.diameter) / 2,
+    right: DONE.left - GAP,
+    top: (DONE.top + DONE.bottom - PRAYER_START.ring.diameter) / 2,
+    bottom: (DONE.top + DONE.bottom + PRAYER_START.ring.diameter) / 2,
   },
 } as const;
 
@@ -193,4 +226,32 @@ export const WATCH = {
   note: rows(PRAYER_WATCH.noteY, 'body'),
   privacy: boxOfDisc({ x: CENTRE_X, y: PRAYER_WATCH.privacyY, diameter: DOT }),
   privacyOpacity: PRAYER_WATCH.privacyOpacity,
+} as const;
+
+/**
+ * S08 as drawn, a departure from section 5 (cook round 9). At half size in y 184 to 402 the
+ * door was a thumbnail over a wall of text, so the source view grows the stage by 1.55
+ * about one point on the axis: the camera's picture is the same, drawn larger and at full
+ * resolution, because the canvas itself grows and not a transform of it. The door then
+ * stands in y 134 to 472, and the slab rises to just under it. The slab shows the governing
+ * text and its source row; the rest of its rows wait under the fold.
+ */
+const SOURCE_SCALE = 1.55;
+const SOURCE_DOOR_TOP = 134;
+/** The height that stays put as the stage grows: where the door's box lands with its top at 120. */
+const SOURCE_ORIGIN_Y = (SOURCE_DOOR_TOP - SOURCE_SCALE * SOURCE.door.top) / (1 - SOURCE_SCALE);
+const grow = (value: number, origin: number): number => origin + (value - origin) * SOURCE_SCALE;
+const SOURCE_DOOR: Span = { top: grow(SOURCE.door.top, SOURCE_ORIGIN_Y), bottom: grow(SOURCE.door.bottom, SOURCE_ORIGIN_Y) };
+
+export const SOURCE_VIEW = {
+  scale: SOURCE_SCALE,
+  door: SOURCE_DOOR,
+  /** The stage box in the source view: the canvas of section 4.3, grown about (195, origin). */
+  stage: {
+    left: grow(CANVAS.left, CENTRE_X),
+    right: grow(CANVAS.right, CENTRE_X),
+    top: grow(CANVAS.top, SOURCE_ORIGIN_Y),
+    bottom: grow(CANVAS.bottom, SOURCE_ORIGIN_Y),
+  },
+  slabTop: Math.round(SOURCE_DOOR.bottom) + 12,
 } as const;

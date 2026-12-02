@@ -19,7 +19,6 @@ import {
   SCRIM,
   TOP_BAR,
   TOP_PANEL,
-  TYPE,
   height,
   width,
   type Point,
@@ -27,6 +26,7 @@ import {
   type Span,
 } from '../contract/stage';
 import { MOTION, springEasing } from './motion';
+import { SOURCE_VIEW, TYPE_SET } from './targets';
 
 export type Style = CSSProperties & Readonly<Record<`--${string}`, string | number>>;
 
@@ -126,9 +126,10 @@ export function doorwayShape(): string {
   return `polygon(${doorwayPoints().map(corner).join(', ')})`;
 }
 
+/** The type scale as the screens set it (`TYPE_SET`: section 3.2 with Small at 14 / 20). */
 const typeVars = (): Readonly<Record<`--${string}`, number>> =>
   Object.fromEntries(
-    Object.entries(TYPE).flatMap(([name, style]) => [
+    Object.entries(TYPE_SET).flatMap(([name, style]) => [
       [`--${name}-size`, style.size],
       [`--${name}-line`, style.line],
       [`--${name}-weight`, style.weight],
@@ -153,6 +154,10 @@ export function rootVars(): Style {
     '--stage-t': CANVAS.top,
     '--stage-h': height(CANVAS),
     '--stage-w': width(CANVAS),
+    '--source-l': SOURCE_VIEW.stage.left,
+    '--source-t': SOURCE_VIEW.stage.top,
+    '--source-w': width(SOURCE_VIEW.stage),
+    '--source-h': height(SOURCE_VIEW.stage),
     '--panel-top': topPanel(),
     '--panel-dock': dockPanel(),
     '--glow-x': BACKDROP.centre.x,

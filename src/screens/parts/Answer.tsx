@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { ASKED, answerBox } from '../targets';
+import { ASKED, DONE, LEAVE, answerBox } from '../targets';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -57,6 +57,15 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
     send({ type: 'answer', questionId: model.questionId, answer });
   };
   const rows = model.subject === null ? ASKED.alone : ASKED.withSubject;
+  // Speaks the question and both labels through a voice on the phone, inside this tap (L24).
+  // It ends the question's last line, so it reads as the question's own control and not as a
+  // third answer between the two (cook round 9; section 5 set it at (195, 746)).
+  const ear =
+    model.speak === null ? null : (
+      <button type="button" className="tq-icon tq-seated tq-ear" aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
+        <EarGlyph />
+      </button>
+    );
   return (
     <>
       {/* A one-line question stands on its second row, so what follows it keeps its distance. */}
@@ -65,7 +74,7 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
         className={cx('tq-at tq-question tq-centre is-foot', model.question.item === null && 'tq-balance')}
         style={{ ...at(rows.question), ...LEADING }}
       >
-        <FilledLine value={model.question} />
+        <FilledLine value={model.question} tail={ear} />
       </h1>
       {/* The question leads. The product name hangs under it as what it is about, and gives way with an ellipsis like any record phrase. */}
       {model.subject === null ? null : (
@@ -77,12 +86,6 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
       )}
       <DraftLine text={model.draft} style={at(rows.draft)} snug />
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
-      {model.speak === null ? null : (
-        // Speaks the question and both labels through a voice on the phone, inside this tap (L24).
-        <button type="button" className="tq-at tq-icon tq-seated" style={at(QUESTION.speak)} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
-          <EarGlyph />
-        </button>
-      )}
       <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>
   );
@@ -95,7 +98,7 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
       <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT.key)} />
       {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT.rest)} />}
       <DraftLine text={model.draft} style={at(VERDICT.draft)} />
-      <Dock line={model.dock} chip={model.chip} pill={{ label: model.done, box: VERDICT.done }} send={send} />
+      <Dock line={model.dock} chip={model.chip} pill={{ label: model.done, box: DONE }} send={send} />
     </div>
   );
 }
@@ -104,9 +107,9 @@ export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; rea
   return (
     <div className="tq-group">
       <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED.title)} />
-      <FitLine text={model.time} className="tq-lead is-mist tq-centre tq-figures" style={at(SEALED.time)} />
+      <FitLine text={model.time} className="tq-lead is-strong is-mist tq-centre tq-figures" style={at(SEALED.time)} />
       <DraftLine text={model.draft} style={at(VERDICT.draft)} />
-      <Dock line={model.dock} chip={model.chip} pill={{ label: model.leave, box: SEALED.leave }} send={send} />
+      <Dock line={model.dock} chip={model.chip} pill={{ label: model.leave, box: LEAVE }} send={send} />
     </div>
   );
 }

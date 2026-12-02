@@ -2,6 +2,7 @@
  * Text pieces the layouts share. None of them holds a word of its own: every string is
  * handed in from the screen model.
  */
+import type { ReactNode } from 'react';
 import { ITEM_SLOT, type Filled } from '../../contract';
 import type { Style } from '../place';
 import { useFit, usePassing } from './hooks';
@@ -77,20 +78,34 @@ export function Passing({ text, className, style }: { readonly text: string | nu
  * and ends in an ellipsis when it is long. Whatever punctuation follows the slot stays with
  * it, and the rest of the sentence takes the next line.
  */
-export function FilledLine({ value }: { readonly value: Filled }) {
+export function FilledLine({ value, tail = null }: { readonly value: Filled; readonly tail?: ReactNode }) {
   const [before, after] = value.text.split(ITEM_SLOT);
-  if (value.item === null || before === undefined || after === undefined) return <>{value.text}</>;
+  if (value.item === null || before === undefined || after === undefined) {
+    return tail === null ? <>{value.text}</> : (
+      <span className="tq-asked">
+        {value.text}
+        {tail}
+      </span>
+    );
+  }
   const gap = after.search(/\s/);
   const closing = gap === -1 ? after : after.slice(0, gap);
   const rest = gap === -1 ? '' : after.slice(gap).trim();
+  // `tail` (the ear of frame Q) ends the last row of the sentence, so it is read with the question.
   return (
     <>
       <span className="tq-filled">
         <span className="tq-filled-fixed">{before}</span>
         <span className="tq-filled-item">{value.item}</span>
         <span className="tq-filled-fixed">{closing}</span>
+        {rest.length > 0 ? null : tail}
       </span>
-      {rest.length > 0 ? <span className="tq-filled-rest"> {rest}</span> : null}
+      {rest.length > 0 ? (
+        <span className="tq-filled-rest">
+          {` ${rest}`}
+          {tail}
+        </span>
+      ) : null}
     </>
   );
 }

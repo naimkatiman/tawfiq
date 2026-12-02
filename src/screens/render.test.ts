@@ -182,10 +182,10 @@ describe('the document', () => {
     }
   });
 
-  it('sets the privacy words Small in Porcelain, never Mist (S02, S14)', () => {
+  it('sets the privacy words Small in the lifted Mist, a caption under the instruction (S02, S14, cook round 9)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'sense' || model.note === null) continue;
-      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small tq-centre tq-one" style="[^"]*">${model.note}</p>`));
+      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small is-mist tq-centre tq-one" style="[^"]*">${model.note}</p>`));
     }
   });
 

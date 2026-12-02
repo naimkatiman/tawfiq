@@ -2,11 +2,11 @@
  * The Slate slab of the source view (S08) and of the handover notice (S16), which shares its
  * layout: the door stands at half size above, and the slab holds rows, no paragraphs.
  */
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
 import { SEALED, SOURCE, VERDICT } from '../../contract/stage';
 import { vars } from '../place';
-import { DOCK } from '../targets';
+import { DOCK, SOURCE_VIEW } from '../targets';
 import { Chip, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
 import { scrollOn, useSlabCut } from './hooks';
@@ -19,7 +19,49 @@ const SLAB = vars({
   '--foot-t': SOURCE.footer.top,
   '--foot-h': SOURCE.footer.bottom - SOURCE.footer.top,
 });
+/** The source view's slab rises only to just under the door, which stands larger there (`SOURCE_VIEW`). */
+const SOURCE_SLAB = vars({ ...SLAB, '--slab-t': SOURCE_VIEW.slabTop });
 const FOOT_PILL = vars({ '--w': VERDICT.done.right - VERDICT.done.left, '--h': SEALED.leave.bottom - SEALED.leave.top });
+
+/** A bracketed gloss in a quote ("[to eat]"): kept on one line, so the quote never breaks inside it. */
+const GLOSS = /(\[[^\]]*\])/;
+
+/**
+ * A run of short sentences that may break only between them: the draft status reads
+ * "Draft. Not a fatwa." over "No scholar has reviewed it.", never with a word left over.
+ */
+function Sentences({ text }: { readonly text: string }) {
+  const parts = text.split(/(?<=[.!?]) (?=\S)/);
+  return (
+    <>
+      {parts.map((part, i) => (
+        // One string's sentences, in order: an index key is stable. The space between two stays outside them, where the line may break.
+        <Fragment key={i}>
+          {i === 0 ? null : ' '}
+          <span className="tq-word">{part}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function Quote({ text }: { readonly text: string }) {
+  if (!GLOSS.test(text)) return <>{text}</>;
+  return (
+    <>
+      {text.split(GLOSS).map((part, i) =>
+        // The parts alternate: text, then a gloss. Index keys are stable for one string.
+        i % 2 === 0 ? (
+          part
+        ) : (
+          <span key={i} className="tq-word">
+            {part}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
 
 /** A page that opens in a new tab, away from the app: the primary source, or a way to reach a person. */
 function Outside({ href, className, children }: { readonly href: string; readonly className: string; readonly children: ReactNode }) {
@@ -137,6 +179,8 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
   const scroller = useSlabCut<HTMLDivElement>(contentOf(model));
   const routes = useRef<HTMLUListElement | null>(null);
   const { governing } = model;
+  // The foot keeps the first status sentence, the one that says draft, on one quiet line. The rest leads the notes under the fold.
+  const [standing = null, ...later] = model.status;
   // Opened from an ask verdict, the view starts at the rows that lead to a person (S06).
   useLayoutEffect(() => {
     const pane = scroller.current;
@@ -144,18 +188,19 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     pane.scrollTop = model.focus === 'routes' && routes.current !== null ? routes.current.offsetTop : 0;
   }, [model.focus, model.topic, model.routes.length]);
   return (
-    <section className="tq-slab" style={SLAB} data-source="">
+    <section className="tq-slab" style={SOURCE_SLAB} data-source="">
       {/*
        * Three levels, as a reference card is set: the text the answer rests on at the Line size,
-       * its translation, then the sources as rows that look pressable, then the notes. The status
-       * sentences leave the head for the foot, where they never scroll away.
+       * its translation, then the sources as rows that look pressable, then the notes. What shows
+       * before any scroll is the text and its source row; the notes wait under the fold. The
+       * status sentence that says draft stands in the foot, where it never scrolls away.
        */}
       <div className="tq-slab-pane" ref={scroller}>
         {model.about === null ? null : <p className="tq-block tq-line tq-balance">{model.about}</p>}
         {governing === null ? null : (
           <figure className="tq-block tq-governing">
             <blockquote className={governing.script === 'ar' ? 'tq-arabic tq-balance' : 'tq-line tq-balance'} lang={governing.script} dir={governing.script === 'ar' ? 'rtl' : 'ltr'}>
-              {governing.text}
+              {governing.script === 'ar' ? governing.text : <Quote text={governing.text} />}
             </blockquote>
             {model.translation === null ? null : <figcaption className="tq-lead is-mist tq-balance">{model.translation}</figcaption>}
           </figure>
@@ -178,6 +223,8 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
             ))}
           </ul>
         )}
+        {/* The status sentences after the first close the notes, under the fold. */}
+        {later.length === 0 ? null : <p className="tq-block tq-note tq-small is-mist">{later.join(' ')}</p>}
         {model.school === null ? null : <p className="tq-block tq-body is-strong">{model.school}</p>}
         <Routes
           routes={model.routes}
@@ -213,7 +260,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
       <More pane={scroller} />
       {/* Section 5: the footer at y 744 to 800 with the sound toggle. The status is set like the draft line of every other screen: Small, Mist, never dimmed. */}
       <footer className="tq-slab-foot">
-        <p className="tq-status tq-small is-mist">{model.status.join(' ')}</p>
+        <p className="tq-status tq-small is-mist">{standing === null ? null : <Sentences text={standing} />}</p>
         {/* Three synthesized cues, off by default. */}
         <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
           <SpeakerGlyph on={model.sound.on} />

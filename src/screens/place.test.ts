@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOCK_LINE, FRAME, HOME, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
-import { ASKED, DOCK, HOME_LABEL, HOME_PILL } from './targets';
+import { ASKED, CHIP, DOCK, DOCK_LIFT, DONE, HOME_LABEL, HOME_PILL } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -18,10 +18,10 @@ describe('rootVars', () => {
     expect(vars['--gutter']).toBe(24);
   });
 
-  it('gives it the type scale of section 3.2', () => {
+  it('gives it the type scale of section 3.2, with Small at 14 / 20 (cook round 9)', () => {
     const scale: readonly (readonly [string, number, number, number])[] = [
       ['key', 34, 38, 800], ['sealed', 30, 36, 800], ['question', 22, 28, 700], ['line', 20, 26, 600],
-      ['lead', 17, 22, 500], ['body', 15, 20, 500], ['small', 13, 18, 600], ['arabic', 26, 44, 600],
+      ['lead', 17, 22, 500], ['body', 15, 20, 500], ['small', 14, 20, 600], ['arabic', 26, 44, 600],
     ];
     for (const [name, size, line, weight] of scale) {
       expect([vars[`--${name}-size`], vars[`--${name}-line`], vars[`--${name}-weight`]], name).toEqual([size, line, weight]);
@@ -179,27 +179,34 @@ describe('frame Q as drawn', () => {
 
 describe('the dock when a citation needs the row', () => {
   it('raises the way out beside the dock line at its own size, clear of the chip below it', () => {
-    const raised = DOCK.raised(VERDICT.done);
+    const raised = DOCK.raised(DONE);
     expect([raised.left, raised.right, raised.bottom - raised.top]).toEqual([VERDICT.done.left, VERDICT.done.right, VERDICT.done.bottom - VERDICT.done.top]);
-    expect((raised.top + raised.bottom) / 2).toBe((DOCK_LINE.top + DOCK_LINE.bottom) / 2);
-    expect(raised.bottom).toBeLessThan(VERDICT.chip.top);
+    expect((raised.top + raised.bottom) / 2).toBe((DOCK_LINE.top + DOCK_LINE.bottom) / 2 - DOCK_LIFT);
+    expect(raised.bottom).toBeLessThan(CHIP.top);
     expect(DOCK.wideRoom).toBe(342);
-    expect(FRAME.gutter + DOCK.lineRoom(VERDICT.done)).toBeLessThan(raised.left);
+    expect(FRAME.gutter + DOCK.lineRoom(DONE)).toBeLessThan(raised.left);
+  });
+
+  it('stands the whole dock a fixed step above section 5, nearer the plinth, and draws the chip as the Done pill (cook round 9)', () => {
+    expect(DOCK_LIFT).toBe(20);
+    expect([DONE.top, DONE.bottom, DONE.left, DONE.right]).toEqual([VERDICT.done.top - 20, VERDICT.done.bottom - 20, 270, 366]);
+    expect([CHIP.top, CHIP.bottom, CHIP.left]).toEqual([DONE.top, DONE.bottom, FRAME.gutter]);
+    expect(DONE.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
   });
 });
 
 describe('home as drawn', () => {
-  it('names the three doors in one Body row from the top section 5 gives the labels', () => {
+  it('names the three doors in one Lead row just under the top section 5 gives the labels', () => {
     const mid = (HOME_LABEL.hit.top + HOME_LABEL.hit.bottom) / 2;
-    expect(mid).toBe(HOME.labels.top + TYPE.body.line / 2);
+    expect(mid).toBe(HOME.labels.top + 4 + TYPE.lead.line / 2);
     expect(HOME_LABEL.hit.bottom - HOME_LABEL.hit.top).toBe(44);
   });
 
   it('sets the way to the sources one step under the labels, at the chip height, with targets that do not overlap', () => {
-    expect(HOME_PILL.bottom - HOME_PILL.top).toBe(VERDICT.chip.bottom - VERDICT.chip.top);
-    const pillHit = { top: (HOME_PILL.top + HOME_PILL.bottom) / 2 - 22, bottom: (HOME_PILL.top + HOME_PILL.bottom) / 2 + 22 };
-    expect(pillHit.top).toBe(HOME_LABEL.hit.bottom);
-    expect(HOME_PILL.top - (HOME.labels.top + TYPE.body.line)).toBeLessThanOrEqual(20);
+    expect(HOME_PILL.bottom - HOME_PILL.top).toBe(CHIP.bottom - CHIP.top);
+    const pillHit = HOME_PILL;
+    expect(pillHit.top).toBeGreaterThanOrEqual(HOME_LABEL.hit.bottom);
+    expect(HOME_PILL.top - HOME_LABEL.hit.bottom).toBeLessThanOrEqual(8);
     expect(pillHit.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
   });
 });

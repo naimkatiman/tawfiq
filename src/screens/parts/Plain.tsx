@@ -22,7 +22,7 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           <button
             key={check}
             type="button"
-            className="tq-at tq-label tq-body is-strong"
+            className="tq-at tq-label tq-lead is-strong"
             style={centredAt(DOOR.roundels[i]?.x ?? 0, HOME_LABEL.width, HOME_LABEL.hit)}
             onClick={() => send({ type: 'openCheck', check })}
           >
@@ -47,7 +47,7 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
       <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
-      <Passing text={model.note} className="tq-small tq-centre tq-one" style={at(SENSE.note)} />
+      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(SENSE.note)} />
       {model.link === null ? null : (
         // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px.
         <div className="tq-at tq-row-centre" style={at(SENSE.link)}>
@@ -141,7 +141,7 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
   return (
     <>
       {COUNTS.map((count, i) => {
-        const box = PRAYER_START.stacks[i];
+        const box = START.stacks[i];
         if (box === undefined) return null;
         return (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).

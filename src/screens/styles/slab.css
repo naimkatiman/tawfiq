@@ -100,11 +100,33 @@
 .tq-slab-foot > .tq-status {
   flex: 1;
   min-width: 0;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
-.tq-slab-sound {
+/*
+ * The sound toggle is seated like the ear of frame Q: a 36 px seat inside a 44 px target, so
+ * the status keeps one line of the foot to itself (cook round 9).
+ */
+.tq-icon.tq-slab-sound {
+  position: relative;
   flex: none;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+}
+
+.tq-slab-sound::after {
+  content: '';
+  position: absolute;
+  inset: calc(-4 * var(--u));
+}
+
+.tq-slab-sound > .tq-glyph {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.tq-slab[data-source] > .tq-slab-foot {
+  gap: calc(8 * var(--u));
 }
 
 .tq-slab-sound:not(.is-mist) {

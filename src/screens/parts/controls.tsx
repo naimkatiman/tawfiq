@@ -4,9 +4,9 @@
  */
 import { useState } from 'react';
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
-import { DOCK_LINE, VERDICT, type Box } from '../../contract/stage';
-import { at, reach, type Style } from '../place';
-import { DOCK } from '../targets';
+import { height, type Box } from '../../contract/stage';
+import { at, type Style } from '../place';
+import { CHIP, DOCK, DOCK_LINE_AT } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -54,7 +54,8 @@ export function Chip({ chip, send, room, flow = false, cramped }: ChipProps) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
-  const style: Style = { ...at(VERDICT.chip), ...reach(VERDICT.chip.hitHeight, VERDICT.chip), '--l': VERDICT.chip.left, '--max': room };
+  // Drawn at the Done pill's 44 px, on its row (`CHIP`): one footer pill, one height, one baseline.
+  const style: Style = { '--t': CHIP.top, '--h': height(CHIP), '--l': CHIP.left, '--max': room };
   const ref = useFitChip<HTMLButtonElement>(chip.text, room, cramped);
   return (
     <button ref={ref} type="button" className={cx('tq-chip tq-small', !flow && 'tq-at')} style={style} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
@@ -68,7 +69,7 @@ export function Chip({ chip, send, room, flow = false, cramped }: ChipProps) {
 }
 
 /** The dock line stands on its bottom edge, so a line that needs two rows grows upward and the row under it stays put. */
-const DOCK_LINE_FOOT: Style = { '--b': DOCK_LINE.bottom };
+const DOCK_LINE_FOOT: Style = { '--b': DOCK_LINE_AT.bottom };
 
 interface DockProps {
   readonly line: DockLine | null;
