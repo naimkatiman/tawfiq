@@ -182,6 +182,13 @@ describe('the document', () => {
     }
   });
 
+  it('sets the privacy words Small in Porcelain, never Mist (S02, S14)', () => {
+    for (const { model, markup, label } of ALL) {
+      if (model.layout !== 'sense' || model.note === null) continue;
+      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small tq-centre tq-one" style="[^"]*">${model.note}</p>`));
+    }
+  });
+
   it('sets quoted Arabic right to left in its own face, and nothing else', () => {
     for (const { model, markup, label } of ALL) {
       const arabic = model.layout === 'source' && model.governing?.script === 'ar';
