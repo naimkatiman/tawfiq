@@ -47,10 +47,10 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   return (
     <>
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
-      {/* The hint names what the door acts out, so it stands just under the door. */}
-      <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(dock.hint)} />
-      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. It moves up when the hint passes. */}
-      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(model.hint === null ? dock.note : dock.noteAfterHint)} />
+      {/* The hint says how to do what the instruction asks ("Move like this"), so it stands under the instruction, one group with it. */}
+      <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
+      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
+      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(dock.note)} />
       {model.link === null ? null : (
         // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed.
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
@@ -120,10 +120,9 @@ const SMALL_RING = vars({
   '--stroke': Math.round((PRAYER_START.ring.diameter * QUESTION.ring.stroke) / QUESTION.ring.diameter),
 });
 
-/** The ring of S09 in its seat: the same mark as the answers of frame Q, at the seat's size. */
+/** The ring of S09's pill: the same mark as the answers of frame Q, drawn small. */
 const SEAT_RING = vars({ '--mark': START.seat.ring, '--stroke': START.seat.stroke });
 const SEAT = vars({ '--seat-r': START.seat.radius });
-const RING_SEAT = vars({ '--seat-r': START.seat.radius, '--seat': START.seat.size });
 const [WIDEST = 0] = PRAYER_START.barWidths;
 const scaled = (px: number): number => px * START.seat.scale;
 
@@ -155,15 +154,11 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
           </button>
         ))}
       </div>
-      {/* The other way on, quieter, under the stairs: the ring in its seat and its words, one control. */}
-      <div className="tq-at tq-row-centre" style={at(START.prayed)}>
-        <button type="button" className="tq-ring-row tq-body is-strong" style={RING_SEAT} onClick={() => send({ type: 'alreadyPrayed' })}>
-          <span className="tq-seat tq-ring-seat">
-            <span className="tq-ring" style={SEAT_RING} />
-          </span>
-          {model.prayed}
-        </button>
-      </div>
+      {/* The other way on, a secondary pill on the stairs' axis: the small hollow ring and its words, one control. */}
+      <button type="button" className="tq-at tq-pill tq-small tq-ring-row is-secondary" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
+        <span className="tq-ring" style={SEAT_RING} />
+        {model.prayed}
+      </button>
     </>
   );
 }

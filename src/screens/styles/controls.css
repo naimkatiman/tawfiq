@@ -63,44 +63,22 @@
 }
 
 /*
- * Frame Q's draft line with the ear beside it (cook round 11). The row is centred on the
- * frame's axis: an empty twin as wide as the ear and its gap stands before the words, so the
- * words keep the axis of the question above them. The twin gives way first if a line is long.
- * The seat stands taller than the 14 px row and overhangs it evenly, so the row's box, and
- * the words' baseline, stay where they are.
+ * Frame Q's ear, in the top bar before the language toggle (cook round 12): a 44 px target
+ * holding the 32 px seat, so the question group under it keeps the frame's axis alone.
  */
-.tq-asked-foot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.tq-ear {
+  display: grid;
+  place-items: center;
 }
 
-.tq-asked-draft {
-  flex: none;
-  white-space: nowrap;
-}
-
-.tq-ear-twin {
-  flex: 0 1 calc((var(--ear) + var(--ear-gap)) * var(--u));
-  min-width: 0;
-}
-
-.tq-icon.tq-ear {
-  position: relative;
-  flex: none;
+.tq-ear-seat {
+  display: grid;
+  place-items: center;
   width: calc(var(--ear) * var(--u));
   height: calc(var(--ear) * var(--u));
-  margin-left: calc(var(--ear-gap) * var(--u));
 }
 
-/* A 44 px target round the 32 px seat. */
-.tq-ear::after {
-  content: '';
-  position: absolute;
-  inset: calc((44 - var(--ear)) / -2 * var(--u));
-}
-
-.tq-ear > .tq-glyph {
+.tq-ear-seat > .tq-glyph {
   width: calc(18 * var(--u));
   height: calc(18 * var(--u));
 }
@@ -156,15 +134,14 @@
 
 /*
  * The way out of a verdict (Done, Walk away) is the one primary action of its dock (cook
- * rounds 10 and 11): a 2 px Porcelain edge at full weight, its word in Porcelain at 700, on a
- * pill wider than section 5's (`PRIMARY_WIDTH`). The chip beside it keeps the 1 px Line edge
- * and Mist words. The fill stays Slate, so the fired door is still the brightest mass on the
- * screen; 44 px high, as the chip is.
+ * round 12): the same width, height and fill as the chip beside it (`DOCK_HALF`), told apart
+ * only by its Porcelain edge and its word in Porcelain, where the chip has the Line edge and
+ * Mist words. The edge is 1.5 px, not round 11's 2 px at 700, so the pill never outweighs the
+ * fired door, which stays the brightest mass on the screen.
  */
 .tq-pill.is-primary {
-  border: calc(2 * var(--u)) solid var(--porcelain);
+  border: calc(1.5 * var(--u)) solid var(--porcelain);
   color: var(--porcelain);
-  font-weight: 700;
 }
 
 /*
@@ -186,6 +163,25 @@
 
 .tq-at.tq-chip {
   position: absolute;
+}
+
+/*
+ * The citation of a dock or a handover foot: the left half of the row, as wide as the way out
+ * beside it, its words centred in it as the pill's are (cook round 12). The padding is the
+ * least the 22 px corners leave clear, so the common citations keep one row.
+ */
+.tq-chip.tq-cite {
+  width: calc(var(--max) * var(--u));
+  padding: 0 calc(9 * var(--u));
+}
+
+.tq-cite > .tq-chip-status {
+  margin-right: calc(2 * var(--u));
+}
+
+.tq-cite > .tq-chevron {
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
 }
 
 /* A long citation is set smaller before its name is cut (see `useFitChip`). */
@@ -219,11 +215,22 @@
   flex: 0 1 auto;
   min-width: 0;
   white-space: normal;
+  text-align: center;
   text-wrap: balance;
 }
 
 .tq-chip-words > .tq-chip-status {
   margin-right: 0;
+}
+
+/* A name that fits one row keeps it whole, and the status takes the row under it (cook round 12). */
+.tq-chip-words.is-whole {
+  white-space: nowrap;
+}
+
+.tq-chip-words.is-whole > .tq-chip-status {
+  display: block;
+  white-space: normal;
 }
 
 .tq-chip.is-two > .tq-chevron {
@@ -295,10 +302,11 @@
   background: var(--porcelain);
 }
 
+/* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */
 .tq-socket-label {
   display: grid;
   flex: 1;
-  place-items: center;
+  place-items: end center;
   white-space: nowrap;
 }
 
@@ -348,10 +356,12 @@
 
 /* ---- The seat of stacks: one control in three segments (cook round 10) ---- */
 
+/* The stairs are the primary control of S09: the Porcelain edge of the way on, as the Done pill has (cook round 12). */
 .tq-stairs {
   display: flex;
   align-items: stretch;
   overflow: hidden;
+  border: calc(1.5 * var(--u)) solid var(--porcelain);
 }
 
 .tq-stair {
@@ -408,11 +418,15 @@
   white-space: nowrap;
 }
 
-/* S09: the ring of "Already prayed" in a 44 px seat, beside its words; the row is one control. */
-.tq-ring-seat {
+/* S09: "Already prayed" is a secondary pill as wide as the stairs, its small ring before its words. */
+.tq-pill.tq-ring-row {
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  width: calc(var(--w) * var(--u));
+}
+
+.tq-ring-row > .tq-ring {
   flex: none;
-  width: calc(var(--seat) * var(--u));
-  height: calc(var(--seat) * var(--u));
 }
 
 /* ---- The dock line and what steps back after 8 s ---- */

@@ -2,14 +2,14 @@
  * The Slate slab of the source view (S08) and of the handover notice (S16), which shares its
  * layout: the door stands at half size above, and the slab holds rows, no paragraphs.
  */
-import { Fragment, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
 import { SEALED, SOURCE } from '../../contract/stage';
 import { vars } from '../place';
 import { DOCK, DONE, SOURCE_VIEW } from '../targets';
 import { Chip, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
-import { scrollOn, useSlabCut } from './hooks';
+import { useSlabCut } from './hooks';
 import { FilledLine, Hyphened } from './text';
 
 const SLAB = vars({
@@ -161,20 +161,6 @@ function Seen({ sentences }: { readonly sentences: readonly Filled[] }) {
 const contentOf = (model: ModelOf<'source'>): string =>
   JSON.stringify([model.topic, model.about, model.governing, model.status, model.evidence, model.seen, model.limits, model.school, model.routes, model.ruleset]);
 
-/**
- * Shown under the last whole row when the slab holds more than its pane: the chevron of every
- * source line, turned to point down, in a 44 px target. A tap moves the pane on. It is a mark
- * for the eye and the thumb, not a control of its own: the pane itself scrolls by touch, by
- * keyboard and for a screen reader, so nothing new is announced and no new words are needed.
- */
-function More({ pane }: { readonly pane: RefObject<HTMLDivElement | null> }) {
-  return (
-    <span className="tq-icon tq-slab-more" aria-hidden="true" onClick={() => scrollOn(pane.current)}>
-      <ChevronGlyph />
-    </span>
-  );
-}
-
 export function Source({ model, send }: { readonly model: ModelOf<'source'>; readonly send: Send }) {
   const scroller = useSlabCut<HTMLDivElement>(contentOf(model));
   const routes = useRef<HTMLUListElement | null>(null);
@@ -257,7 +243,6 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
           </ul>
         )}
       </div>
-      <More pane={scroller} />
       {/* Section 5: the footer at y 744 to 800 with the sound toggle. The status is set like the draft line of every other screen: Small, Mist, never dimmed. */}
       <footer className="tq-slab-foot">
         <p className="tq-status tq-small is-mist">{standing === null ? null : <Sentences text={standing} />}</p>
@@ -282,7 +267,6 @@ export function Handover({ model, send }: { readonly model: ModelOf<'handover'>;
         {model.draft === null ? null : <p className="tq-block tq-small is-mist">{model.draft}</p>}
         <Routes routes={model.routes} />
       </div>
-      <More pane={pane} />
       <footer className="tq-slab-foot">
         <Chip chip={model.chip} send={send} room={FOOT_ROOM} flow />
         <button type="button" className="tq-pill tq-small tq-foot-pill is-primary" style={FOOT_PILL} onClick={() => send({ type: 'leave' })}>

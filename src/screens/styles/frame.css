@@ -9,11 +9,13 @@
   --line: #46535b;
   --porcelain: #f3f5f4;
   /*
-   * Departure (cook round 9): Mist is lifted from 3.1's #a7b0b5 (8.72:1 on Ink, 5.93:1 on
-   * Slate) to 10.65:1 on Ink and 7.24:1 on Slate, so secondary text clears 7:1 on every
-   * surface it sits on. Porcelain (17.57:1) stays the brighter by a clear step.
+   * Departure (cook rounds 9 and 12): Mist is lifted from 3.1's #a7b0b5 (8.72:1 on Ink, 5.93:1
+   * on Slate), in round 9 to #bac2c6 (10.65:1) and in round 12 to #c8cfd2: 12.20:1 on Ink and
+   * 8.29:1 on Slate, so the draft line, the reviewer and dock lines and the rest line no longer
+   * read as low grey. Porcelain (17.57:1) stays 1.44 times brighter, and the key phrase, in
+   * Porcelain at 800, is still the brightest text.
    */
-  --mist: #bac2c6;
+  --mist: #c8cfd2;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;

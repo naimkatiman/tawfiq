@@ -15,7 +15,7 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 const RING: Style = { '--mark': QUESTION.ring.diameter, '--stroke': QUESTION.ring.stroke };
 const DISC: Style = { '--mark': QUESTION.disc.diameter };
 const LEADING: Style = { '--leading': ASKED.leading };
-const EAR_SEAT: Style = { '--ear': EAR.seat, '--ear-gap': EAR.gap };
+const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
 
 interface SocketProps {
   readonly answer: Answer;
@@ -58,16 +58,6 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
     send({ type: 'answer', questionId: model.questionId, answer });
   };
   const rows = model.subject === null ? ASKED.alone : ASKED.withSubject;
-  // Speaks the question and both labels through a voice on the phone, inside this tap (L24).
-  // It sits beside the draft line, in the quiet group under the question, so the question keeps
-  // its centred rag and the ear never reads as a third answer (cook round 11; section 5 set it
-  // at (195, 746), round 9 at the end of the question's last line).
-  const ear =
-    model.speak === null ? null : (
-      <button type="button" className="tq-icon tq-seated tq-ear" aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
-        <EarGlyph />
-      </button>
-    );
   return (
     <>
       {/* A one-line question stands on its second row, so what follows it keeps its distance. */}
@@ -86,12 +76,23 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
           </span>
         </p>
       )}
-      {model.draft === null && ear === null ? null : (
-        <p className="tq-at tq-asked-foot tq-small is-mist is-snug" style={{ ...at(rows.draft), ...EAR_SEAT }}>
-          {ear === null ? null : <span className="tq-ear-twin" aria-hidden="true" />}
-          {model.draft === null ? null : <span className="tq-asked-draft">{model.draft}</span>}
-          {ear}
+      {model.draft === null ? null : (
+        <p className="tq-at tq-small is-mist is-snug tq-centre" style={at(rows.draft)}>
+          {model.draft}
         </p>
+      )}
+      {/*
+       * Speaks the question and both labels through a voice on the phone, inside this tap (L24).
+       * It stands in the top bar before the language toggle, so the question group keeps the axis
+       * and the ear never reads as a third answer (cook round 12; section 5 set it at (195, 746),
+       * round 9 at the end of the question, round 11 beside the draft line).
+       */}
+      {model.speak === null ? null : (
+        <button type="button" className="tq-at tq-ear" style={EAR_AT} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
+          <span className="tq-seated tq-ear-seat">
+            <EarGlyph />
+          </span>
+        </button>
       )}
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />

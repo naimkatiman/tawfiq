@@ -36,36 +36,42 @@ export function Pill({ label, style, onPress, hug = false, submit = false, prima
 const CHIP_JOIN = ' · ';
 
 /**
- * The citation chip: one small tappable line. A long one is set smaller first, and only past
- * that does the source name end in an ellipsis. The status after the dot is never cut,
- * because that is where the word draft is. Room and words both scale with the frame unit, so
- * one measure after the fonts arrive holds at every width.
+ * The citation chip: one small tappable line, as wide as the way out beside it. A citation too
+ * long for its half at the Small size breaks onto a second row inside its own 44 px (cook
+ * rounds 10 and 12), so it is never set smaller to fit and the way out never moves. The status
+ * after the dot is never cut, because that is where the word draft is. Room and words both
+ * scale with the frame unit, so one measure after the fonts arrive holds at every width.
+ *
+ * Two rows break one of two ways. `whole`: the source name keeps the first row to itself and
+ * the status takes the second, so a reference ("Phone compass") is never split. `balanced`: a
+ * name too long for one row breaks between its words, and the status stays with its last.
  */
 interface ChipProps {
   readonly chip: ChipModel;
   readonly send: Send;
-  /** The widest the chip may grow, in frame pixels: up to the pill beside it. */
+  /** The chip's width, in frame pixels: the half of the row the pill beside it leaves. */
   readonly room: number;
   /** Laid out by its container (the foot of a slab) and not at the dock's own coordinates. */
   readonly flow?: boolean;
-  /** Called when the words at the Small size do not fit `room` on one row, so the dock can let the chip take two. */
-  readonly cramped?: () => void;
-  /** Two rows inside the same 44 px: the source name may break between its words, the status stays whole. */
-  readonly two?: boolean;
 }
 
-export function Chip({ chip, send, room, flow = false, cramped, two = false }: ChipProps) {
+type TwoRows = 'whole' | 'balanced';
+
+export function Chip({ chip, send, room, flow = false }: ChipProps) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
+  // Which citation needed two rows, and how they break. A new citation is measured afresh.
+  const [twoFor, setTwoFor] = useState<{ readonly text: string; readonly two: TwoRows } | null>(null);
+  const two = twoFor?.text === chip.text ? twoFor.two : null;
   // Drawn at the Done pill's 44 px, on its row (`CHIP`): one footer pill, one height, one baseline.
   const style: Style = { '--t': CHIP.top, '--h': height(CHIP), '--l': CHIP.left, '--max': room };
-  const ref = useFitChip<HTMLButtonElement>(chip.text, room, cramped);
+  const ref = useFitChip<HTMLButtonElement>(chip.text, room, two === null ? (nameFits) => setTwoFor({ text: chip.text, two: nameFits ? 'whole' : 'balanced' }) : undefined);
   // The citation is the way to the sources, not the way out: its words are Mist, so the way out leads the row.
   return (
-    <button ref={ref} type="button" className={cx('tq-chip tq-small is-mist', !flow && 'tq-at', two && 'is-two')} style={style} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
-      {two ? (
-        <span className="tq-chip-words">
+    <button ref={ref} type="button" className={cx('tq-chip tq-cite tq-small is-mist', !flow && 'tq-at', two !== null && 'is-two')} style={style} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
+      {two !== null ? (
+        <span className={cx('tq-chip-words', two === 'whole' && 'is-whole')}>
           <Hyphened text={name} />
           <span className="tq-chip-status">{status}</span>
         </span>
@@ -92,16 +98,8 @@ interface DockProps {
   readonly send: Send;
 }
 
-/**
- * One line, then one row: the chip in the left slot and the way out in the right, on one
- * baseline on every verdict and sealed screen. A chip too long for its slot at the Small size
- * breaks onto a second row inside its own 44 px, so the citation is never set smaller to fit
- * and the way out never moves (cook round 10).
- */
+/** One line, then one row: the chip in the left half and the way out in the right, one width, on one baseline on every verdict and sealed screen. */
 export function Dock({ line, chip, pill, send }: DockProps) {
-  // Which chip needed two rows. A new chip is measured afresh.
-  const [twoFor, setTwoFor] = useState<string | null>(null);
-  const two = chip !== null && twoFor === chip.text;
   return (
     <>
       {line === null ? null : (
@@ -109,7 +107,7 @@ export function Dock({ line, chip, pill, send }: DockProps) {
           {line.text}
         </p>
       )}
-      {chip === null ? null : <Chip chip={chip} send={send} room={DOCK.chipRoom(pill.box)} two={two} cramped={two ? undefined : () => setTwoFor(chip.text)} />}
+      {chip === null ? null : <Chip chip={chip} send={send} room={DOCK.chipRoom(pill.box)} />}
       <Pill label={pill.label} style={at(pill.box)} primary onPress={() => send({ type: 'leave' })} />
     </>
   );
