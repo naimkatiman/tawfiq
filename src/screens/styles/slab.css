@@ -130,7 +130,13 @@
   gap: calc(8 * var(--u));
 }
 
-.tq-slab-sound:not(.is-mist) {
+/*
+ * On the Slate of the slab a Line edge all but vanished, and the off glyph in Mist read as
+ * disabled (cook round 11): the seat takes the Mist edge of a secondary control and the glyph
+ * stays Porcelain. Off and on still part by the glyph's wave and the Ink seat.
+ */
+.tq-icon.tq-slab-sound {
+  border-color: var(--mist);
   color: var(--porcelain);
 }
 

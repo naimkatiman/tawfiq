@@ -4,13 +4,13 @@
  */
 import { Fragment, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
-import { SEALED, SOURCE, VERDICT } from '../../contract/stage';
+import { SEALED, SOURCE } from '../../contract/stage';
 import { vars } from '../place';
-import { DOCK, SOURCE_VIEW } from '../targets';
+import { DOCK, DONE, SOURCE_VIEW } from '../targets';
 import { Chip, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
 import { scrollOn, useSlabCut } from './hooks';
-import { FilledLine, Hyphened, cx } from './text';
+import { FilledLine, Hyphened } from './text';
 
 const SLAB = vars({
   '--slab-t': SOURCE.slabTop,
@@ -21,7 +21,7 @@ const SLAB = vars({
 });
 /** The source view's slab rises only to just under the door, which stands larger there (`SOURCE_VIEW`). */
 const SOURCE_SLAB = vars({ ...SLAB, '--slab-t': SOURCE_VIEW.slabTop });
-const FOOT_PILL = vars({ '--w': VERDICT.done.right - VERDICT.done.left, '--h': SEALED.leave.bottom - SEALED.leave.top });
+const FOOT_PILL = vars({ '--w': DONE.right - DONE.left, '--h': SEALED.leave.bottom - SEALED.leave.top });
 
 /** A bracketed gloss in a quote ("[to eat]"): kept on one line, so the quote never breaks inside it. */
 const GLOSS = /(\[[^\]]*\])/;
@@ -262,7 +262,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
       <footer className="tq-slab-foot">
         <p className="tq-status tq-small is-mist">{standing === null ? null : <Sentences text={standing} />}</p>
         {/* Three synthesized cues, off by default. */}
-        <button type="button" className={cx('tq-icon tq-seated tq-slab-sound', !model.sound.on && 'is-mist')} aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
+        <button type="button" className="tq-icon tq-seated tq-slab-sound" aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
           <SpeakerGlyph on={model.sound.on} />
         </button>
       </footer>
@@ -270,7 +270,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
   );
 }
 
-const FOOT_ROOM = DOCK.chipRoom(VERDICT.done);
+const FOOT_ROOM = DOCK.chipRoom(DONE);
 
 export function Handover({ model, send }: { readonly model: ModelOf<'handover'>; readonly send: Send }) {
   const pane = useSlabCut<HTMLDivElement>(JSON.stringify([model.title, model.body, model.draft, model.routes]));

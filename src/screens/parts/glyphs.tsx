@@ -1,5 +1,5 @@
 /**
- * The four glyphs of the interface. Each is drawn here so no icon package is needed, takes
+ * The five glyphs of the interface. Each is drawn here so no icon package is needed, takes
  * the color of the text around it, and is hidden from a screen reader: the control that holds
  * it carries the name.
  */
@@ -47,6 +47,20 @@ export function EarGlyph() {
       <path d="M6 9.5a6 6 0 0 1 12 0c0 2.7-1.7 3.9-3 5.2-.9.9-1.5 1.7-1.5 3.05a2.75 2.75 0 0 1-5.2 1.25" />
       <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0" />
     </Glyph>
+  );
+}
+
+/**
+ * The privacy mark (cook round 11): a lens, an outer ring round a pupil. The pupil is filled
+ * while a camera or a sensor is live and empty when off, the same two forms as the disc and the
+ * ring. Drawn on its own 14 px grid, so its strokes land on whole pixels at the frame unit.
+ */
+export function LensGlyph({ live }: { readonly live: boolean }) {
+  return (
+    <svg className="tq-lens" viewBox="0 0 14 14" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="7" r="6.25" strokeWidth="1.5" />
+      <circle cx="7" cy="7" r={live ? 2.75 : 2.4} strokeWidth={live ? 0 : 1.2} fill={live ? 'currentColor' : 'none'} />
+    </svg>
   );
 }
 

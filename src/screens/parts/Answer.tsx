@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { ASKED, DONE, LEAVE, answerBox } from '../targets';
+import { ASKED, DONE, EAR, LEAVE, answerBox } from '../targets';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -15,6 +15,7 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 const RING: Style = { '--mark': QUESTION.ring.diameter, '--stroke': QUESTION.ring.stroke };
 const DISC: Style = { '--mark': QUESTION.disc.diameter };
 const LEADING: Style = { '--leading': ASKED.leading };
+const EAR_SEAT: Style = { '--ear': EAR.seat, '--ear-gap': EAR.gap };
 
 interface SocketProps {
   readonly answer: Answer;
@@ -58,8 +59,9 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
   };
   const rows = model.subject === null ? ASKED.alone : ASKED.withSubject;
   // Speaks the question and both labels through a voice on the phone, inside this tap (L24).
-  // It ends the question's last line, so it reads as the question's own control and not as a
-  // third answer between the two (cook round 9; section 5 set it at (195, 746)).
+  // It sits beside the draft line, in the quiet group under the question, so the question keeps
+  // its centred rag and the ear never reads as a third answer (cook round 11; section 5 set it
+  // at (195, 746), round 9 at the end of the question's last line).
   const ear =
     model.speak === null ? null : (
       <button type="button" className="tq-icon tq-seated tq-ear" aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
@@ -74,9 +76,9 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
         className={cx('tq-at tq-question tq-centre is-foot', model.question.item === null && 'tq-balance')}
         style={{ ...at(rows.question), ...LEADING }}
       >
-        <FilledLine value={model.question} tail={ear} />
+        <FilledLine value={model.question} />
       </h1>
-      {/* The question leads. The product name hangs under it as what it is about, and gives way with an ellipsis like any record phrase. */}
+      {/* The question leads. The product name and the draft line under it are one quieter group; the name gives way with an ellipsis like any record phrase. */}
       {model.subject === null ? null : (
         <p className="tq-at tq-body is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
           <span className="tq-filled">
@@ -84,7 +86,13 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
           </span>
         </p>
       )}
-      <DraftLine text={model.draft} style={at(rows.draft)} snug />
+      {model.draft === null && ear === null ? null : (
+        <p className="tq-at tq-asked-foot tq-small is-mist is-snug" style={{ ...at(rows.draft), ...EAR_SEAT }}>
+          {ear === null ? null : <span className="tq-ear-twin" aria-hidden="true" />}
+          {model.draft === null ? null : <span className="tq-asked-draft">{model.draft}</span>}
+          {ear}
+        </p>
+      )}
       <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>

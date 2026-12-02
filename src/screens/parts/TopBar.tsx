@@ -5,7 +5,7 @@
 import { WORDMARK, type AppEvent, type TopBar as TopBarModel } from '../../contract';
 import { at } from '../place';
 import { TOP } from '../targets';
-import { CloseGlyph } from './glyphs';
+import { CloseGlyph, LensGlyph } from './glyphs';
 
 interface TopBarProps {
   readonly top: TopBarModel;
@@ -26,8 +26,10 @@ export function TopBar({ top, send, closing }: TopBarProps) {
           <CloseGlyph />
         </button>
       )}
-      {/* Solid while a camera or a sensor is live, hollow when off. It says nothing aloud: the state is in the screen's own words. */}
-      <span className="tq-at tq-privacy" style={at(TOP.privacy)} data-privacy={top.privacy} aria-hidden="true" />
+      {/* A lens whose pupil is filled while a camera or a sensor is live and empty when off. It says nothing aloud: the state is in the screen's own words. */}
+      <span className="tq-at tq-privacy" style={at(TOP.privacy)} data-privacy={top.privacy} aria-hidden="true">
+        <LensGlyph live={top.privacy === 'live'} />
+      </span>
       <button type="button" className="tq-at tq-toggle tq-small" style={at(TOP.toggle)} lang={top.toggle.to} onClick={() => send({ type: 'setLang', lang: top.toggle.to })}>
         {top.toggle.label}
       </button>

@@ -63,42 +63,64 @@
 }
 
 /*
- * The ear of frame Q ends the question's last line (cook round 9): a 36 px seat drawn on the
- * line, whose margins give back what it stands above the 26 px leading, and a 44 px target
- * round it. It keeps the question's centre axis and never pushes the line box taller.
+ * Frame Q's draft line with the ear beside it (cook round 11). The row is centred on the
+ * frame's axis: an empty twin as wide as the ear and its gap stands before the words, so the
+ * words keep the axis of the question above them. The twin gives way first if a line is long.
+ * The seat stands taller than the 14 px row and overhangs it evenly, so the row's box, and
+ * the words' baseline, stay where they are.
  */
-.tq-icon.tq-ear {
-  position: relative;
-  display: inline-grid;
-  width: calc(36 * var(--u));
-  height: calc(36 * var(--u));
-  margin: calc(-5 * var(--u)) 0 calc(-5 * var(--u)) calc(10 * var(--u));
-  vertical-align: middle;
+.tq-asked-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+.tq-asked-draft {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tq-ear-twin {
+  flex: 0 1 calc((var(--ear) + var(--ear-gap)) * var(--u));
+  min-width: 0;
+}
+
+.tq-icon.tq-ear {
+  position: relative;
+  flex: none;
+  width: calc(var(--ear) * var(--u));
+  height: calc(var(--ear) * var(--u));
+  margin-left: calc(var(--ear-gap) * var(--u));
+}
+
+/* A 44 px target round the 32 px seat. */
 .tq-ear::after {
   content: '';
   position: absolute;
-  inset: calc(-4 * var(--u));
+  inset: calc((44 - var(--ear)) / -2 * var(--u));
 }
 
 .tq-ear > .tq-glyph {
-  width: calc(20 * var(--u));
-  height: calc(20 * var(--u));
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
 }
 
 /* ---- Top bar ---- */
 
+/* The lens fills its box: Porcelain while live, Mist when off, so the live state is also the brighter one. */
 .tq-privacy {
-  border-radius: 50%;
+  display: block;
+  color: var(--mist);
 }
 
 .tq-privacy[data-privacy='live'] {
-  background: var(--porcelain);
+  color: var(--porcelain);
 }
 
-.tq-privacy[data-privacy='off'] {
-  border: calc(1.5 * var(--u)) solid var(--mist);
+.tq-lens {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .tq-toggle {
@@ -133,15 +155,25 @@
 }
 
 /*
- * The way out of a verdict (Done, Walk away) is the one primary action of its dock (cook round
- * 10): a 1.5 px Porcelain edge and its word in Porcelain at 700 on the same Slate, where the
- * chip beside it keeps the 1 px Line edge and Mist words. Neutral, so the fired door stays the
- * brightest saturated mass on the screen; 44 px high, as the chip is.
+ * The way out of a verdict (Done, Walk away) is the one primary action of its dock (cook
+ * rounds 10 and 11): a 2 px Porcelain edge at full weight, its word in Porcelain at 700, on a
+ * pill wider than section 5's (`PRIMARY_WIDTH`). The chip beside it keeps the 1 px Line edge
+ * and Mist words. The fill stays Slate, so the fired door is still the brightest mass on the
+ * screen; 44 px high, as the chip is.
  */
 .tq-pill.is-primary {
-  border: calc(1.5 * var(--u)) solid var(--porcelain);
+  border: calc(2 * var(--u)) solid var(--porcelain);
   color: var(--porcelain);
   font-weight: 700;
+}
+
+/*
+ * A pill that is a way on but not the way out (S02's "Type the number"): a Mist edge, brighter
+ * than the Line edge of the chip and quieter than the Porcelain edge of the primary, so it
+ * reads as pressable over the camera without competing with the door.
+ */
+.tq-pill.is-secondary {
+  border-color: var(--mist);
 }
 
 .tq-chip {
@@ -373,6 +405,14 @@
   align-items: center;
   gap: calc(12 * var(--u));
   width: max-content;
+  white-space: nowrap;
+}
+
+/* S09: the ring of "Already prayed" in a 44 px seat, beside its words; the row is one control. */
+.tq-ring-seat {
+  flex: none;
+  width: calc(var(--seat) * var(--u));
+  height: calc(var(--seat) * var(--u));
 }
 
 /* ---- The dock line and what steps back after 8 s ---- */
@@ -384,6 +424,8 @@
   width: calc(var(--column) * var(--u));
   max-height: calc(2 * var(--body-line) * var(--u));
   overflow: hidden;
+  /* Centred, as the key phrase and the draft line above the door are: one axis for every line of a verdict (cook round 11). */
+  text-align: center;
   text-wrap: balance;
 }
 

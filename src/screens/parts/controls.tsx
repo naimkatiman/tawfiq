@@ -115,11 +115,10 @@ export function Dock({ line, chip, pill, send }: DockProps) {
   );
 }
 
-/** `snug`: a box only as tall as the words, its line set to that height (frame Q). */
-export function DraftLine({ text, style, snug = false }: { readonly text: string | null; readonly style: Style; readonly snug?: boolean }) {
+export function DraftLine({ text, style }: { readonly text: string | null; readonly style: Style }) {
   if (text === null) return null;
   return (
-    <p className={cx('tq-at tq-small is-mist tq-centre', snug && 'is-snug')} style={style}>
+    <p className="tq-at tq-small is-mist tq-centre" style={style}>
       {text}
     </p>
   );

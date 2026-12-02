@@ -8,7 +8,7 @@ import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, PRAYER_START, QUESTION } from 
 import { at, centredAt, reach, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
-import { ChevronGlyph } from './glyphs';
+import { ChevronGlyph, LensGlyph } from './glyphs';
 import { FitHeading, FitLine, Passing } from './text';
 
 const SOURCES_ROOM = vars({ '--max': LINE_WIDTH });
@@ -42,16 +42,19 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
 }
 
 export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; readonly send: Send }) {
+  // The dial turns the plinth, so its dock starts lower (S14).
+  const dock = model.screen === 'S14' ? SENSE.dial : SENSE.flat;
   return (
     <>
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
-      <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
-      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
-      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(SENSE.note)} />
+      {/* The hint names what the door acts out, so it stands just under the door. */}
+      <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(dock.hint)} />
+      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. It moves up when the hint passes. */}
+      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(model.hint === null ? dock.note : dock.noteAfterHint)} />
       {model.link === null ? null : (
-        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px.
-        <div className="tq-at tq-row-centre" style={at(SENSE.link)}>
-          <button type="button" className="tq-pill tq-small tq-hug" onClick={() => send({ type: 'typeNumber' })}>
+        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed.
+        <div className="tq-at tq-row-centre" style={at(dock.link)}>
+          <button type="button" className="tq-pill tq-small tq-hug is-secondary" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>
@@ -120,6 +123,7 @@ const SMALL_RING = vars({
 /** The ring of S09 in its seat: the same mark as the answers of frame Q, at the seat's size. */
 const SEAT_RING = vars({ '--mark': START.seat.ring, '--stroke': START.seat.stroke });
 const SEAT = vars({ '--seat-r': START.seat.radius });
+const RING_SEAT = vars({ '--seat-r': START.seat.radius, '--seat': START.seat.size });
 const [WIDEST = 0] = PRAYER_START.barWidths;
 const scaled = (px: number): number => px * START.seat.scale;
 
@@ -140,7 +144,9 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
   const chosen = model.door.steps?.count ?? null;
   return (
     <>
-      {/* One seat, three segments: the three ways to film a prayer are one control under one caption. */}
+      {/* The screen's title, where every instruction stands. It names the seat of stairs under the door. */}
+      <FitHeading id="tq-film" text={model.film} className="tq-line tq-centre" style={at(START.title)} />
+      {/* One seat, three segments: the three ways to film a prayer are one control. */}
       <div className="tq-at tq-seat tq-stairs" style={{ ...at(START.stairs), ...SEAT }} role="group" aria-labelledby="tq-film">
         {COUNTS.map((count) => (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).
@@ -149,15 +155,15 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
           </button>
         ))}
       </div>
-      <p id="tq-film" className="tq-at tq-body is-strong tq-centre tq-one" style={at(START.film)}>
-        {model.film}
-      </p>
-      <button type="button" className="tq-at tq-seat" style={{ ...at(START.ring), ...SEAT }} aria-labelledby="tq-prayed" onClick={() => send({ type: 'alreadyPrayed' })}>
-        <span className="tq-ring" style={SEAT_RING} />
-      </button>
-      <p id="tq-prayed" className="tq-at tq-body is-strong tq-centre tq-one" style={at(START.prayed)}>
-        {model.prayed}
-      </p>
+      {/* The other way on, quieter, under the stairs: the ring in its seat and its words, one control. */}
+      <div className="tq-at tq-row-centre" style={at(START.prayed)}>
+        <button type="button" className="tq-ring-row tq-body is-strong" style={RING_SEAT} onClick={() => send({ type: 'alreadyPrayed' })}>
+          <span className="tq-seat tq-ring-seat">
+            <span className="tq-ring" style={SEAT_RING} />
+          </span>
+          {model.prayed}
+        </button>
+      </div>
     </>
   );
 }
@@ -166,7 +172,9 @@ export function Watch({ model }: { readonly model: ModelOf<'watch'> }) {
   return (
     <>
       <Passing text={model.note} className="tq-body is-mist tq-centre tq-one" style={at(WATCH.note)} />
-      <span className="tq-at tq-privacy" style={{ ...at(WATCH.privacy), opacity: WATCH.privacyOpacity }} data-privacy="live" aria-hidden="true" />
+      <span className="tq-at tq-privacy" style={{ ...at(WATCH.privacy), opacity: WATCH.privacyOpacity }} data-privacy="live" aria-hidden="true">
+        <LensGlyph live />
+      </span>
     </>
   );
 }

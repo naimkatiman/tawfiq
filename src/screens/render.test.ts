@@ -100,7 +100,8 @@ describe('the document', () => {
   it('has one heading on every screen that says something, and none on S11', () => {
     for (const { model, markup, label } of ALL) {
       const headings = markup.match(/<h1[\s>]/g)?.length ?? 0;
-      if (model.layout === 'watch' || model.layout === 'home' || model.layout === 'start') expect(headings, label).toBe(0);
+      // S09's "Film this prayer" is its title since cook round 11.
+      if (model.layout === 'watch' || model.layout === 'home') expect(headings, label).toBe(0);
       else if (model.layout === 'source') expect(headings, label).toBe(model.topic === 'ruleset' ? 1 : 0);
       else expect(headings, label).toBe(1);
     }
