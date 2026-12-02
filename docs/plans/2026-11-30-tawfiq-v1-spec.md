@@ -143,7 +143,7 @@ Every 3D part moves on a hinge or a rail and ends against a stop. Parts never fa
 | Move | Phase start offsets, ms | Spring or easing |
 |---|---|---|
 | DOM text in, out | in: 120, opacity plus 6 px rise; out: 80 | `cubic-bezier(0.2, 0, 0, 1)`; linear |
-| Swap to sealed | 150 cross-dissolve | linear |
+| Swap to sealed | 150: the sealed door stands from frame 0 and its glaze tints from a grey of the hue's own Oklab lightness up to the hue (cook round 7; no door swap, no dip) | ease-out |
 | 3D roundel press | 0: travels -0.03 on its axis in 50 ms and stops dead on its socket. Release: returns | response 0.20 s, ζ 1.0 |
 | DOM ring, disc press | 0: scale 0.96 in one frame | response 0.20 s, ζ 1.0 |
 | Leaves rest to looking (30° to 88°) | 0 | response 0.38 s, ζ 1.0 |
@@ -299,7 +299,7 @@ Word counts exclude the wordmark, the language toggle and record data (a product
 - Strings (`prayer.doubt-after-salam`): "Prayer is done." / "Solat sudah selesai." (3), "Do not repeat." / "Jangan ulang." (3, 2), chip "Minhaj al-Talibin · draft" (3), "Done" (1), draft line. Total 16 of 30.
 
 ### S14 Qibla finding, slug `qibla-find` (aligned heading: shot S14b)
-- Camera off, phone flat, dial view. The door and plinth turn together by `rotation.y = -clamp(angularDifference(bearing, heading), -85, 85)` in radians. It is a mapped indicator read on the plinth top, not an object fixed in the room: a flat phone turns about the screen normal and the scene's vertical axis is 86° from it (VR). Leaves at 30°. No degree is shown. Compass not trusted: the plinth tips through a figure of eight, at most 3 times. Inside a qibla window the screen allows one settle only (section 8).
+- Camera off, phone flat, dial view. The door and plinth turn together by `rotation.y = -clamp(angularDifference(bearing, heading), -85, 85)` in radians. It is a mapped indicator read on the plinth top, not an object fixed in the room: a flat phone turns about the screen normal and the scene's vertical axis is 86° from it (VR). Leaves at 30°, opening toward 62° as the reading comes within 5° of the bearing, with light through the doorway and a short floor spill ahead of the threshold scaled by alignment (cook round 7). No degree is shown. Compass not trusted: the plinth tips through a figure of eight, at most 3 times. Inside a qibla window the screen allows one settle only (section 8).
 - Strings: "Hold flat. Turn slowly." / "Pegang rata. Pusing perlahan." (4), hint "Move like this" / "Gerak begini" (3, 2), "Stays on this phone" / "Kekal di telefon" (4, 3) for the first 4 s. Total 11 of 12.
 
 ### S15 Qibla estimate, slug `qibla-estimate`
