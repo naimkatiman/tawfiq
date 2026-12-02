@@ -149,7 +149,8 @@
  * than the Line edge of the chip and quieter than the Porcelain edge of the primary, so it
  * reads as pressable over the camera without competing with the door.
  */
-.tq-pill.is-secondary {
+.tq-pill.is-secondary,
+.tq-chip.is-secondary {
   border-color: var(--mist);
 }
 
@@ -166,13 +167,23 @@
 }
 
 /*
- * The citation of a dock or a handover foot: the left half of the row, as wide as the way out
- * beside it, its words centred in it as the pill's are (cook round 12). The padding is the
- * least the 22 px corners leave clear, so the common citations keep one row.
+ * The dock row (cook round 13): the citation chip and the way out on one 44 px row, gutter to
+ * gutter. The chip is as wide as its words on one row and never narrower than half the row;
+ * the way out takes the rest, so a citation never breaks onto a second row and never stands
+ * taller than Done. The chip's padding is the least its 22 px corners leave clear: the
+ * chevron's own box holds 5 px of air on each side of its stroke.
  */
+.tq-dock {
+  display: flex;
+  gap: calc(var(--gap) * var(--u));
+}
+
 .tq-chip.tq-cite {
-  width: calc(var(--max) * var(--u));
-  padding: 0 calc(9 * var(--u));
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: calc(var(--half) * var(--u));
+  max-width: none;
+  padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
 }
 
 .tq-cite > .tq-chip-status {
@@ -182,6 +193,20 @@
 .tq-cite > .tq-chevron {
   width: calc(14 * var(--u));
   height: calc(14 * var(--u));
+}
+
+/* The way out: its word centred in what the chip leaves, never narrower than its word and 10 px either side (the 22 px corners are 1 px in at the height of a word). */
+.tq-pill.tq-way-out {
+  flex: 1 1 0;
+  min-width: max-content;
+  height: calc(var(--h) * var(--u));
+  padding: 0 calc(10 * var(--u));
+}
+
+/* With no chip beside it the way out keeps the right half of the row. */
+.tq-pill.tq-way-out.is-alone {
+  flex: 0 0 calc(var(--half) * var(--u));
+  margin-left: auto;
 }
 
 /* A long citation is set smaller before its name is cut (see `useFitChip`). */
@@ -205,36 +230,6 @@
 
 .tq-chip.is-mist {
   color: var(--mist);
-}
-
-/*
- * A citation too long for its slot breaks onto a second row inside the same 44 px (cook round
- * 10). The rows come out even, and the status never leaves the last word of the name.
- */
-.tq-chip-words {
-  flex: 0 1 auto;
-  min-width: 0;
-  white-space: normal;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.tq-chip-words > .tq-chip-status {
-  margin-right: 0;
-}
-
-/* A name that fits one row keeps it whole, and the status takes the row under it (cook round 12). */
-.tq-chip-words.is-whole {
-  white-space: nowrap;
-}
-
-.tq-chip-words.is-whole > .tq-chip-status {
-  display: block;
-  white-space: normal;
-}
-
-.tq-chip.is-two > .tq-chevron {
-  margin-left: calc(4 * var(--u));
 }
 
 /* A control drawn shorter than 44 px still takes a press over 44: `reach()` says how far past its edge. */

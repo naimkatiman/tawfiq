@@ -4,10 +4,10 @@
  */
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
-import { SEALED, SOURCE } from '../../contract/stage';
+import { SOURCE } from '../../contract/stage';
 import { vars } from '../place';
-import { DOCK, DONE, SOURCE_VIEW } from '../targets';
-import { Chip, type Send } from './controls';
+import { SOURCE_VIEW } from '../targets';
+import { Chip, WayOut, type Send } from './controls';
 import { ChevronGlyph, SpeakerGlyph } from './glyphs';
 import { useSlabCut } from './hooks';
 import { FilledLine, Hyphened } from './text';
@@ -21,7 +21,6 @@ const SLAB = vars({
 });
 /** The source view's slab rises only to just under the door, which stands larger there (`SOURCE_VIEW`). */
 const SOURCE_SLAB = vars({ ...SLAB, '--slab-t': SOURCE_VIEW.slabTop });
-const FOOT_PILL = vars({ '--w': DONE.right - DONE.left, '--h': SEALED.leave.bottom - SEALED.leave.top });
 
 /** A bracketed gloss in a quote ("[to eat]"): kept on one line, so the quote never breaks inside it. */
 const GLOSS = /(\[[^\]]*\])/;
@@ -95,7 +94,7 @@ function Evidence({ row }: { readonly row: EvidenceRow }) {
             <span className="tq-body is-strong">
               <Hyphened text={reference} />
             </span>
-            <span className="tq-row-how tq-small is-mist">{row.how}</span>
+            <span className="tq-row-how tq-small">{row.how}</span>
           </span>
           {facts.length === 0 ? null : (
             <span className="tq-row-facts tq-small is-mist">
@@ -255,8 +254,6 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
   );
 }
 
-const FOOT_ROOM = DOCK.chipRoom(DONE);
-
 export function Handover({ model, send }: { readonly model: ModelOf<'handover'>; readonly send: Send }) {
   const pane = useSlabCut<HTMLDivElement>(JSON.stringify([model.title, model.body, model.draft, model.routes]));
   return (
@@ -268,10 +265,8 @@ export function Handover({ model, send }: { readonly model: ModelOf<'handover'>;
         <Routes routes={model.routes} />
       </div>
       <footer className="tq-slab-foot">
-        <Chip chip={model.chip} send={send} room={FOOT_ROOM} flow />
-        <button type="button" className="tq-pill tq-small tq-foot-pill is-primary" style={FOOT_PILL} onClick={() => send({ type: 'leave' })}>
-          {model.close}
-        </button>
+        <Chip chip={model.chip} send={send} />
+        <WayOut label={model.close} alone={false} onPress={() => send({ type: 'leave' })} />
       </footer>
     </section>
   );

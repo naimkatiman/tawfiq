@@ -19,7 +19,6 @@ import {
   PRAYER_START,
   PRAYER_WATCH,
   QUESTION,
-  SEALED,
   SOURCE,
   TOP_BAR,
   TYPE,
@@ -58,28 +57,36 @@ export const DOCK_LIFT = 28;
 const lift = <T extends Span>(span: T): T => ({ ...span, top: span.top - DOCK_LIFT, bottom: span.bottom - DOCK_LIFT });
 
 /**
- * Departure (cook round 12, lead decision): the dock row is split 1:1. The citation chip and
- * the way out are one width, half the column less a 10 px gap (166), one height and one
- * baseline, where section 5 drew Done 96 and Walk away 140 wide and the chip as wide as its
- * words. The way out is told by its Porcelain edge and label, not by its size. 10 px and not
- * the grid's 12 so that "Al-Kafi 2048 · draft", the widest citation of the verdicts most seen,
- * keeps one row.
+ * The dock row of a verdict, a sealed repeat and a handover (cook round 13, lead decision). It
+ * spans the column, gutter to gutter, 44 px high: the citation chip on the left, the way out
+ * (Done, Walk away, Close) on the right, 10 px apart, one height and one baseline.
+ *
+ * Departure (section 5 drew a 36 px chip as wide as its words, Done 96 and Walk away 140 wide;
+ * round 12 split the row 1:1, 166 and 166): the chip is as wide as its words on one row, and
+ * never narrower than half the row (`DOCK_HALF`); the way out takes the rest of the row, its
+ * right edge on the gutter. Round 12's halves broke every citation longer than "Al-Kafi 2048 ·
+ * draft" onto two rows, taller than Done's single line. On one row at the Small size the
+ * longest citation of the fixtures, "Mukhtasar Tuhfat al-Muhtaj · draft" (227 px), leaves
+ * Done 69 px and "Selesai" 75 px, each more than its word and 10 px either side; a citation
+ * that fits in half, as most do, keeps round 12's even split.
  */
-const DOCK_GAP = 10;
+export const DOCK_GAP = 10;
 export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
 const half = (box: Box): Box => ({ ...box, left: RIGHT_EDGE - DOCK_HALF, right: RIGHT_EDGE });
 
-/** The dock line and the two pills of the dock row, as drawn. */
+/** The dock line, the right half of the row (the slot of Back and of a pill left alone), and the whole row. */
 export const DOCK_LINE_AT: Span = lift(DOCK_LINE);
 export const DONE: Box = half(lift(VERDICT.done));
-export const LEAVE: Box = half(lift(SEALED.leave));
+export const DOCK_ROW: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: DONE.top, bottom: DONE.bottom };
 
 /**
- * Departure (cook round 9): one pill for every footer. The citation chip is drawn at the Done
- * pill's 44 px height and on its row, where section 5 drew it 36 px high, so the two share one
- * height, one edge and one baseline. Round 12: and one width, the left half of the row.
+ * Departure (cook round 13, lead decision): the draft line of a verdict and a sealed repeat
+ * stands at y 174 to 192, the row of frame Q's draft line, where section 5 set it at 170 to
+ * 188. The key phrase and the rest line stay 4 px apart, one group; the draft line is parted
+ * from them by 10, so the stack reads as a headline with its second line and a note under it,
+ * and not as three lines of one weight.
  */
-export const CHIP: Box = { left: FRAME.gutter, right: FRAME.gutter + DOCK_HALF, top: DONE.top, bottom: DONE.bottom };
+export const VERDICT_DRAFT: Span = { top: QUESTION.draft.top, bottom: QUESTION.draft.bottom };
 
 /** Frame Q starts its question at this row. Every screen with one instruction starts it here too. */
 const SECOND_ROW = QUESTION.question.top;
@@ -137,7 +144,7 @@ export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIM
 
 /**
  * An instrument at work (S02, S10, S14), as drawn in cook round 12. The instruction stands in
- * the line zone with the hint the door acts out under it (Body, Mist), as section 5 has it:
+ * the line zone with the hint the door acts out under it (round 13: Lead, Porcelain; `SENSE`):
  * "Move like this" belongs to "Hold flat. Turn slowly." (round 11 had moved it to the dock).
  * The dock is stacked from just under the door so the foot of the screen is not an empty
  * third: the privacy words (Small, Mist; Round 8's Porcelain read as a second headline), then
@@ -154,30 +161,29 @@ const HINT_STEP = 4;
 
 const senseDock = (top: number) => {
   const note = rows(top, 'small');
-  // The pill keeps its place when the privacy words pass after their first seconds.
-  const link = { top: note.bottom + 8, bottom: note.bottom + 8 + LIMITS.minTouch };
+  // The pill keeps its place when the privacy words pass after their first seconds. 12 px under them, the grid's step, not round 12's 8, so the two do not read as one block (cook round 13).
+  const link = { top: note.bottom + GAP, bottom: note.bottom + GAP + LIMITS.minTouch };
   return { note, link };
 };
 
 const INSTRUCTION = rows(SECOND_ROW, 'line');
 
+/**
+ * Departure (cook round 13, lead decision): the hint is the primary instruction under the
+ * headline, Lead in Porcelain where section 5 set it Body in Mist, so "Move like this" leads
+ * and the privacy words under the dial stay the quiet line.
+ */
 export const SENSE = {
   instruction: INSTRUCTION,
-  hint: rows(INSTRUCTION.bottom + HINT_STEP, 'body'),
+  hint: rows(INSTRUCTION.bottom + HINT_STEP, 'lead'),
   flat: senseDock(SENSE_FOOT.flat),
   dial: senseDock(SENSE_FOOT.dial),
 } as const;
 
-/**
- * The dock row's two slots. The way out never leaves its slot (cook round 10): a citation too
- * long for the room beside it keeps its Small size and breaks onto a second row inside the
- * same 44 px chip, so the row, and the baseline of every footer, stay where they are.
- */
+/** The two slots of a dock row that holds two pills and no chip (S02's gate, S17, S26): Back on the right half, the other way on from the left gutter. */
 export const DOCK = {
   right: DONE,
   left: { left: FRAME.gutter, top: DONE.top, bottom: DONE.bottom },
-  /** The furthest right a chip may reach before the pill of the given box: on a verdict, the left half of the row. */
-  chipRoom: (pill: Box): number => pill.left - DOCK_GAP - FRAME.gutter,
 } as const;
 
 /**

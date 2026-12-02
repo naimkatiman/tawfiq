@@ -30,9 +30,9 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
           </button>
         ))}
       </nav>
-      {/* The way to the sources, drawn as the citation chip of every verdict: the same capsule, words and chevron. */}
+      {/* The way to the sources, drawn as the citation chip of every verdict, the same capsule and chevron, with the Body words and Mist edge of the one way on under a door (cook round 13). */}
       <div className="tq-at tq-row-centre" style={at(HOME_PILL)}>
-        <button type="button" className="tq-chip tq-small" style={{ ...reach(HOME.pillHitHeight, HOME_PILL), ...SOURCES_ROOM }} onClick={() => send({ type: 'openSource', focus: 'top' })}>
+        <button type="button" className="tq-chip tq-body is-strong is-secondary" style={{ ...reach(HOME.pillHitHeight, HOME_PILL), ...SOURCES_ROOM }} onClick={() => send({ type: 'openSource', focus: 'top' })}>
           <span className="tq-chip-name">{model.sources}</span>
           <ChevronGlyph />
         </button>
@@ -47,14 +47,14 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   return (
     <>
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
-      {/* The hint says how to do what the instruction asks ("Move like this"), so it stands under the instruction, one group with it. */}
-      <Passing text={model.hint} className="tq-body is-mist tq-centre tq-one" style={at(SENSE.hint)} />
+      {/* The hint says how to do what the instruction asks ("Move like this"): the primary instruction under the headline, in Porcelain, one group with it. */}
+      <Passing text={model.hint} className="tq-lead tq-centre tq-one" style={at(SENSE.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
       <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(dock.note)} />
       {model.link === null ? null : (
-        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed.
+        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed, its words at the Body size (cook round 13).
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
-          <button type="button" className="tq-pill tq-small tq-hug is-secondary" onClick={() => send({ type: 'typeNumber' })}>
+          <button type="button" className="tq-pill tq-body is-strong tq-hug is-secondary" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>

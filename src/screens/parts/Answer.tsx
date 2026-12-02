@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { ASKED, DONE, EAR, LEAVE, answerBox } from '../targets';
+import { ASKED, EAR, VERDICT_DRAFT, answerBox } from '../targets';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -106,8 +106,8 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
     <div className="tq-group" data-dimmed={model.dimmed}>
       <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT.key)} />
       {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT.rest)} />}
-      <DraftLine text={model.draft} style={at(VERDICT.draft)} />
-      <Dock line={model.dock} chip={model.chip} pill={{ label: model.done, box: DONE }} send={send} />
+      <DraftLine text={model.draft} style={at(VERDICT_DRAFT)} />
+      <Dock line={model.dock} chip={model.chip} out={model.done} send={send} />
     </div>
   );
 }
@@ -116,9 +116,9 @@ export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; rea
   return (
     <div className="tq-group">
       <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED.title)} />
-      <FitLine text={model.time} className="tq-lead is-strong is-mist tq-centre tq-figures" style={at(SEALED.time)} />
-      <DraftLine text={model.draft} style={at(VERDICT.draft)} />
-      <Dock line={model.dock} chip={model.chip} pill={{ label: model.leave, box: LEAVE }} send={send} />
+      <FitLine text={model.time} className="tq-lead is-mist tq-centre tq-figures" style={at(SEALED.time)} />
+      <DraftLine text={model.draft} style={at(VERDICT_DRAFT)} />
+      <Dock line={model.dock} chip={model.chip} out={model.leave} send={send} />
     </div>
   );
 }

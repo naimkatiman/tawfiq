@@ -16,6 +16,13 @@
    * Porcelain at 800, is still the brightest text.
    */
   --mist: #c8cfd2;
+  /*
+   * The quiet line (cook round 13): 3.1's own Mist, #a7b0b5, 8.72:1 on Ink, kept for the dock
+   * line of a verdict alone (the caveat, the maxim, the reviewer line), so it sits a step under
+   * the rest line and the chip and the action row leads. Dimmed to 80% after 8 s it still reads
+   * at 6:1.
+   */
+  --hush: #a7b0b5;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;

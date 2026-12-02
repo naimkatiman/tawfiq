@@ -88,6 +88,19 @@
   color: var(--mist);
 }
 
+/* The quiet line under the door: the dock line of a verdict (`--hush`). */
+.is-hush {
+  color: var(--hush);
+}
+
+/*
+ * The draft line under a verdict's rest line: Small in Mist at the Body weight (500), not 600,
+ * so it reads as a note under the headline group and not as its third line (cook round 13).
+ */
+.tq-small.is-note {
+  font-weight: var(--body-weight);
+}
+
 .tq-centre {
   text-align: center;
 }

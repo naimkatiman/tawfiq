@@ -67,16 +67,11 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  /* The handover's chip and Close are the two halves of the dock row (`DOCK_HALF`), 10 px apart. */
+  /* The handover's chip and Close stand as a dock row does (`.tq-dock`), 10 px apart. */
   gap: calc(10 * var(--u));
   height: calc(var(--foot-h) * var(--u));
   margin-bottom: calc((var(--fh) - var(--foot-t) - var(--foot-h)) * var(--u));
   padding: 0 calc(var(--gutter) * var(--u));
-}
-
-.tq-foot-pill {
-  width: calc(var(--w) * var(--u));
-  height: calc(var(--h) * var(--u));
 }
 
 /* The status takes what the toggle leaves of the foot, in two lines. */

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, PRAYER_START, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
-import { ANSWER_LIFT, ASKED, CHIP, DOCK, DOCK_HALF, DOCK_LIFT, DOCK_LINE_AT, DONE, EAR, HOME_LABEL, HOME_PILL, LEAVE, LENS, SENSE, START, TOP, answerBox } from './targets';
+import { ANSWER_LIFT, ASKED, DOCK, DOCK_GAP, DOCK_HALF, DOCK_LIFT, DOCK_LINE_AT, DOCK_ROW, DONE, EAR, HOME_LABEL, HOME_PILL, LENS, SENSE, START, TOP, VERDICT_DRAFT, answerBox } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -30,9 +30,9 @@ describe('rootVars', () => {
     expect(vars['--body-strong']).toBe(600);
   });
 
-  it('builds the top panel with the eased stops that keep it from reading as a bar', () => {
+  it('builds the top panel with the eased stops that keep it from reading as a bar, solid to the canvas edge (cook round 13)', () => {
     const panel = String(vars['--panel-top']);
-    expect(panel.startsWith('linear-gradient(to bottom, rgb(var(--ink-rgb) / 0.8) 0, ')).toBe(true);
+    expect(panel.startsWith('linear-gradient(to bottom, rgb(var(--ink-rgb) / 1) 0, rgb(var(--ink-rgb) / 1) calc(var(--oy) + 180 * var(--u)), ')).toBe(true);
     for (const [opacity, y] of [[0.8, 192], [0.62, 208], [0.35, 228], [0.12, 252], [0, 272]] as const) {
       expect(panel, `${opacity} at ${y}`).toContain(`rgb(var(--ink-rgb) / ${opacity}) calc(var(--oy) + ${y} * var(--u))`);
     }
@@ -212,35 +212,39 @@ describe('frame Q as drawn (cook round 11)', () => {
   });
 });
 
+describe('the draft line of a verdict', () => {
+  it("stands on frame Q's draft row, parted from the headline group by more than the group's own step (cook round 13)", () => {
+    expect([VERDICT_DRAFT.top, VERDICT_DRAFT.bottom]).toEqual([QUESTION.draft.top, QUESTION.draft.bottom]);
+    expect(VERDICT_DRAFT.top - VERDICT.rest.bottom).toBe(10);
+    expect(VERDICT_DRAFT.top - VERDICT.rest.bottom).toBeGreaterThan(VERDICT.rest.top - VERDICT.key.bottom);
+    expect(VERDICT_DRAFT.top).toBeGreaterThan(SEALED.time.bottom);
+    expect(VERDICT_DRAFT.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
+    expect(VERDICT_DRAFT.bottom).toBeLessThan(DOOR.frame.top);
+  });
+});
+
 describe('the dock row', () => {
-  it('keeps the way out in its slot: a long citation has the room up to the pill and no more', () => {
+  it('keeps Back in the right half and the other way on at the left gutter, on the dock row', () => {
     expect(DOCK.right).toBe(DONE);
-    expect(FRAME.gutter + DOCK.chipRoom(DONE)).toBe(DONE.left - 10);
-    expect(FRAME.gutter + DOCK.chipRoom(LEAVE)).toBe(LEAVE.left - 10);
     expect([DOCK.left.top, DOCK.left.bottom]).toEqual([DONE.top, DONE.bottom]);
+    expect([DOCK_ROW.top, DOCK_ROW.bottom]).toEqual([DONE.top, DONE.bottom]);
   });
 
-  it('stands the whole dock a fixed step above section 5, nearer the plinth, and draws the chip as the Done pill (cook rounds 9 and 10)', () => {
+  it('stands the whole dock a fixed step above section 5, nearer the plinth, at the 44 px of a target (cook rounds 9 and 10)', () => {
     expect(DOCK_LIFT).toBe(28);
     expect([DONE.top, DONE.bottom, DONE.right]).toEqual([VERDICT.done.top - 28, VERDICT.done.bottom - 28, 366]);
-    expect([LEAVE.top, LEAVE.bottom]).toEqual([DONE.top, DONE.bottom]);
-    expect([CHIP.top, CHIP.bottom, CHIP.left]).toEqual([DONE.top, DONE.bottom, FRAME.gutter]);
+    expect(DOCK_ROW.bottom - DOCK_ROW.top).toBe(44);
     expect(DONE.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
   });
 
-  it('splits the row 1:1: the chip and the way out are one width, the two halves of the column (cook round 12)', () => {
+  it('spans the column gutter to gutter, the chip never narrower than half of it (cook round 13)', () => {
+    expect([DOCK_ROW.left, DOCK_ROW.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
+    expect(DOCK_ROW.right - DOCK_ROW.left).toBe(LINE_WIDTH);
+    expect(DOCK_GAP).toBe(10);
+    expect(2 * DOCK_HALF + DOCK_GAP).toBe(LINE_WIDTH);
     expect(DOCK_HALF).toBe(166);
-    for (const pill of [DONE, LEAVE]) {
-      expect(pill.right - pill.left).toBe(DOCK_HALF);
-      expect(DOCK.chipRoom(pill)).toBe(DOCK_HALF);
-    }
-    expect(CHIP.right - CHIP.left).toBe(DOCK_HALF);
-    // The row fills the column between the gutters: half, gap, half.
-    expect(DONE.right - CHIP.left).toBe(LINE_WIDTH);
-    expect(DONE.left - CHIP.right).toBe(10);
-    // Wider than section 5's pills, never wider than the chip beside them.
-    expect(DOCK_HALF).toBeGreaterThan(SEALED.leave.right - SEALED.leave.left);
-    expect(DOCK_HALF).toBeGreaterThan(VERDICT.done.right - VERDICT.done.left);
+    // The right half is still the slot of Back and of a way out with no chip beside it.
+    expect(DONE.right - DONE.left).toBe(DOCK_HALF);
   });
 
   it('keeps a dock line of two rows clear of the plinth, and the line clear of the row under it', () => {
@@ -301,7 +305,7 @@ describe('home as drawn', () => {
   });
 
   it('sets the way to the sources one step under the labels, at the chip height, with targets that do not overlap', () => {
-    expect(HOME_PILL.bottom - HOME_PILL.top).toBe(CHIP.bottom - CHIP.top);
+    expect(HOME_PILL.bottom - HOME_PILL.top).toBe(DOCK_ROW.bottom - DOCK_ROW.top);
     const pillHit = HOME_PILL;
     expect(pillHit.top).toBeGreaterThanOrEqual(HOME_LABEL.hit.bottom);
     expect(HOME_PILL.top - HOME_LABEL.hit.bottom).toBeLessThanOrEqual(8);

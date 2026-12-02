@@ -60,9 +60,21 @@ const ink = (opacity: number): string => `rgb(var(--ink-rgb) / ${opacity})`;
 const atY = (y: number): string => `calc(var(--oy) + ${y} * var(--u))`;
 const atX = (x: number): string => `calc(var(--ox) + ${x} * var(--u))`;
 
-/** Ink 80% to y 192, then the eased stops that keep the panel from reading as a letterbox bar. */
+/**
+ * Ink 80% to y 192, then the eased stops that keep the panel from reading as a letterbox bar.
+ *
+ * Departure (cook round 13): the panel is solid Ink down to the canvas's top edge (y 180) and
+ * eases to 80% by y 192, where section 5 holds 80% from the top. Above the canvas there is
+ * nothing for the panel to show through, and at 80% the canvas's top edge stood as a hard
+ * line through the draft line of a fired proceed (S13). Solid at the edge, the edge is gone.
+ */
 function topPanel(): string {
-  const stops = [`${ink(TOP_PANEL.opacity)} 0`, `${ink(TOP_PANEL.opacity)} ${atY(TOP_PANEL.solidTo)}`, ...TOP_PANEL.stops.map((stop) => `${ink(stop.opacity)} ${atY(stop.y)}`)];
+  const stops = [
+    `${ink(1)} 0`,
+    `${ink(1)} ${atY(CANVAS.top)}`,
+    `${ink(TOP_PANEL.opacity)} ${atY(TOP_PANEL.solidTo)}`,
+    ...TOP_PANEL.stops.map((stop) => `${ink(stop.opacity)} ${atY(stop.y)}`),
+  ];
   return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
 
