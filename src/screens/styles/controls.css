@@ -132,6 +132,18 @@
   width: max-content;
 }
 
+/*
+ * The way out of a verdict (Done, Walk away) is the one primary action of its dock (cook round
+ * 10): a 1.5 px Porcelain edge and its word in Porcelain at 700 on the same Slate, where the
+ * chip beside it keeps the 1 px Line edge and Mist words. Neutral, so the fired door stays the
+ * brightest saturated mass on the screen; 44 px high, as the chip is.
+ */
+.tq-pill.is-primary {
+  border: calc(1.5 * var(--u)) solid var(--porcelain);
+  color: var(--porcelain);
+  font-weight: 700;
+}
+
 .tq-chip {
   position: relative;
   width: max-content;
@@ -161,6 +173,29 @@
   flex: none;
   margin-right: calc(4 * var(--u));
   white-space: pre;
+}
+
+.tq-chip.is-mist {
+  color: var(--mist);
+}
+
+/*
+ * A citation too long for its slot breaks onto a second row inside the same 44 px (cook round
+ * 10). The rows come out even, and the status never leaves the last word of the name.
+ */
+.tq-chip-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.tq-chip-words > .tq-chip-status {
+  margin-right: 0;
+}
+
+.tq-chip.is-two > .tq-chevron {
+  margin-left: calc(4 * var(--u));
 }
 
 /* A control drawn shorter than 44 px still takes a press over 44: `reach()` says how far past its edge. */
@@ -279,9 +314,39 @@
   background: var(--slate);
 }
 
-/* The chosen count: its seat takes the Porcelain edge. Nothing else changes, and no numeral appears (L15). */
-.tq-seat[aria-pressed='true'] {
-  border-color: var(--porcelain);
+/* ---- The seat of stacks: one control in three segments (cook round 10) ---- */
+
+.tq-stairs {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.tq-stair {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+/* Between two segments, a 1 px Line divider short of the seat's edges: the seat stays one piece. */
+.tq-stair + .tq-stair::before {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  top: calc(12 * var(--u));
+  bottom: calc(12 * var(--u));
+  width: 1px;
+  background: var(--line);
+}
+
+/* The chosen count: its segment takes the Porcelain edge. Nothing else changes, and no numeral appears (L15). */
+.tq-stair[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: calc(1.5 * var(--u)) solid var(--porcelain);
+  border-radius: calc(var(--seat-r) * var(--u));
 }
 
 /* Every stack stands in the same square, on its foot, so the three share one baseline. */
@@ -316,8 +381,7 @@
   position: absolute;
   left: calc(var(--gutter) * var(--u));
   bottom: calc((var(--fh) - var(--b)) * var(--u));
-  /* Short of the way out when that has risen beside it (`DOCK.raised`). */
-  width: calc(var(--dock-w, var(--column)) * var(--u));
+  width: calc(var(--column) * var(--u));
   max-height: calc(2 * var(--body-line) * var(--u));
   overflow: hidden;
   text-wrap: balance;

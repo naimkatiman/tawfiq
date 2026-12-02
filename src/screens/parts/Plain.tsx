@@ -140,23 +140,22 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
   const chosen = model.door.steps?.count ?? null;
   return (
     <>
-      {COUNTS.map((count, i) => {
-        const box = START.stacks[i];
-        if (box === undefined) return null;
-        return (
+      {/* One seat, three segments: the three ways to film a prayer are one control under one caption. */}
+      <div className="tq-at tq-seat tq-stairs" style={{ ...at(START.stairs), ...SEAT }} role="group" aria-labelledby="tq-film">
+        {COUNTS.map((count) => (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).
-          <button key={count} type="button" className="tq-at tq-seat" style={{ ...at(box), ...SEAT }} aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
+          <button key={count} type="button" className="tq-stair" aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
             <Stack count={count} />
           </button>
-        );
-      })}
-      <p id="tq-film" className="tq-at tq-small tq-centre tq-one" style={at(START.film)}>
+        ))}
+      </div>
+      <p id="tq-film" className="tq-at tq-body is-strong tq-centre tq-one" style={at(START.film)}>
         {model.film}
       </p>
       <button type="button" className="tq-at tq-seat" style={{ ...at(START.ring), ...SEAT }} aria-labelledby="tq-prayed" onClick={() => send({ type: 'alreadyPrayed' })}>
         <span className="tq-ring" style={SEAT_RING} />
       </button>
-      <p id="tq-prayed" className="tq-at tq-small tq-centre tq-one" style={at(START.prayed)}>
+      <p id="tq-prayed" className="tq-at tq-body is-strong tq-centre tq-one" style={at(START.prayed)}>
         {model.prayed}
       </p>
     </>

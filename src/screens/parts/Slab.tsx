@@ -285,7 +285,7 @@ export function Handover({ model, send }: { readonly model: ModelOf<'handover'>;
       <More pane={pane} />
       <footer className="tq-slab-foot">
         <Chip chip={model.chip} send={send} room={FOOT_ROOM} flow />
-        <button type="button" className="tq-pill tq-small tq-foot-pill" style={FOOT_PILL} onClick={() => send({ type: 'leave' })}>
+        <button type="button" className="tq-pill tq-small tq-foot-pill is-primary" style={FOOT_PILL} onClick={() => send({ type: 'leave' })}>
           {model.close}
         </button>
       </footer>

@@ -3,9 +3,9 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOCK_LINE, FRAME, HOME, TYPE, VERDICT, ZONES } from '../contract/stage';
+import { DOOR, FRAME, HOME, PRAYER_START, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, reach, rootVars, scrimVars } from './place';
-import { ASKED, CHIP, DOCK, DOCK_LIFT, DONE, HOME_LABEL, HOME_PILL } from './targets';
+import { ASKED, CHIP, DOCK, DOCK_LIFT, DOCK_LINE_AT, DONE, HOME_LABEL, HOME_PILL, LEAVE, START } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -177,21 +177,42 @@ describe('frame Q as drawn', () => {
   });
 });
 
-describe('the dock when a citation needs the row', () => {
-  it('raises the way out beside the dock line at its own size, clear of the chip below it', () => {
-    const raised = DOCK.raised(DONE);
-    expect([raised.left, raised.right, raised.bottom - raised.top]).toEqual([VERDICT.done.left, VERDICT.done.right, VERDICT.done.bottom - VERDICT.done.top]);
-    expect((raised.top + raised.bottom) / 2).toBe((DOCK_LINE.top + DOCK_LINE.bottom) / 2 - DOCK_LIFT);
-    expect(raised.bottom).toBeLessThan(CHIP.top);
-    expect(DOCK.wideRoom).toBe(342);
-    expect(FRAME.gutter + DOCK.lineRoom(DONE)).toBeLessThan(raised.left);
+describe('the dock row', () => {
+  it('keeps the way out in its slot: a long citation has the room up to the pill and no more', () => {
+    expect(DOCK.right).toBe(DONE);
+    expect(FRAME.gutter + DOCK.chipRoom(DONE)).toBe(DONE.left - 12);
+    expect(FRAME.gutter + DOCK.chipRoom(LEAVE)).toBe(LEAVE.left - 12);
+    expect([DOCK.left.top, DOCK.left.bottom]).toEqual([DONE.top, DONE.bottom]);
   });
 
-  it('stands the whole dock a fixed step above section 5, nearer the plinth, and draws the chip as the Done pill (cook round 9)', () => {
-    expect(DOCK_LIFT).toBe(20);
-    expect([DONE.top, DONE.bottom, DONE.left, DONE.right]).toEqual([VERDICT.done.top - 20, VERDICT.done.bottom - 20, 270, 366]);
+  it('stands the whole dock a fixed step above section 5, nearer the plinth, and draws the chip as the Done pill (cook rounds 9 and 10)', () => {
+    expect(DOCK_LIFT).toBe(28);
+    expect([DONE.top, DONE.bottom, DONE.left, DONE.right]).toEqual([VERDICT.done.top - 28, VERDICT.done.bottom - 28, 270, 366]);
+    expect([LEAVE.top, LEAVE.bottom]).toEqual([DONE.top, DONE.bottom]);
     expect([CHIP.top, CHIP.bottom, CHIP.left]).toEqual([DONE.top, DONE.bottom, FRAME.gutter]);
     expect(DONE.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
+  });
+
+  it('keeps a dock line of two rows clear of the plinth, and the line clear of the row under it', () => {
+    expect(DOCK_LINE_AT.bottom - 2 * TYPE.body.line).toBeGreaterThan(DOOR.plinthFront.bottom);
+    expect(DOCK_LINE_AT.top - DOOR.plinthFront.bottom).toBeLessThanOrEqual(22);
+    expect(DONE.top).toBeGreaterThan(DOCK_LINE_AT.bottom);
+  });
+});
+
+describe('S09 as drawn (cook round 10)', () => {
+  it('seats the three stacks in one control over the span of the three hit areas of section 5, each segment at least 56 px', () => {
+    const { stairs } = START;
+    expect([stairs.left, stairs.right]).toEqual([PRAYER_START.stacks[0].left, PRAYER_START.stacks[2].right]);
+    expect(stairs.bottom - stairs.top).toBe(56);
+    expect((stairs.right - stairs.left) / 3).toBeGreaterThanOrEqual(56);
+    expect([START.ring.top, START.ring.bottom]).toEqual([stairs.top, stairs.bottom]);
+  });
+
+  it('sets each caption directly under its own control, on one row', () => {
+    expect(START.film.top - START.stairs.bottom).toBe(6);
+    expect(START.prayed.top).toBe(START.film.top);
+    expect([START.film.left, START.film.right]).toEqual([START.stairs.left, START.stairs.right]);
   });
 });
 

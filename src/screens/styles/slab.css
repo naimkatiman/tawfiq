@@ -57,12 +57,12 @@
   padding-bottom: calc(var(--clip, 0px) + 12 * var(--u));
 }
 
-/* Below the last whole row, centred: the chevron of the source lines, turned down. */
+/* Below the last whole row, centred: the chevron of the source lines, turned down, in the Porcelain of the row's own chevron. */
 .tq-slab-more {
   position: absolute;
   left: calc(50% - 22 * var(--u));
   visibility: hidden;
-  color: var(--mist);
+  color: var(--porcelain);
 }
 
 .tq-slab[data-more] > .tq-slab-more {
@@ -70,6 +70,7 @@
 }
 
 .tq-slab-more > .tq-chevron {
+  color: inherit;
   width: calc(20 * var(--u));
   height: calc(20 * var(--u));
   transform: rotate(90deg);

@@ -12,7 +12,6 @@ import {
   CENTRE_X,
   DOCK_LINE,
   DOOR,
-  FOOD_LOOK,
   FRAME,
   HOME,
   LIMITS,
@@ -27,7 +26,6 @@ import {
   VERDICT,
   ZONES,
   boxOfDisc,
-  height,
   type Box,
   type Span,
 } from '../contract/stage';
@@ -50,11 +48,13 @@ const hitRow = (span: Span): Span => {
 };
 
 /**
- * Departure (cook round 9): the dock stands this much higher than section 5's 712 to 810, so
- * its line and its row sit nearer the plinth (it ends at 662, its ground at 700) and do not
- * float in the bottom band. The 44 px targets and the order of the row are unchanged.
+ * Departure (cook rounds 9 and 10): the dock stands this much higher than section 5's 712 to
+ * 810, so its line sits 22 px under the plinth (it ends at 662) and its row follows the line,
+ * one baseline on every verdict and sealed screen. 28 is as far as it goes: a dock line of two
+ * rows grows upward from its foot, and its top must stay clear of the plinth at 662. The 44 px
+ * targets and the order of the row are unchanged.
  */
-export const DOCK_LIFT = 20;
+export const DOCK_LIFT = 28;
 const lift = <T extends Span>(span: T): T => ({ ...span, top: span.top - DOCK_LIFT, bottom: span.bottom - DOCK_LIFT });
 
 /** The dock line and the two pills of the dock row, as drawn. */
@@ -105,32 +105,32 @@ export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIM
 export const SENSE = {
   instruction: rows(SECOND_ROW, 'line'),
   hint: rows(SECOND_ROW + TYPE_SET.line.line + 6, 'body'),
-  /** "Type the number" is a pill, drawn at its full 44 px hit height on the centre of the link row, lifted with the dock. */
-  link: lift(hitRow(FOOD_LOOK.link)),
+  /**
+   * "Type the number" is a pill, drawn at its full 44 px hit height on the dock row, where Done
+   * stands on a verdict: the screen's foot has one baseline from scan to answer (cook round 10;
+   * section 5 centred it on the link row, 774 to 794).
+   */
+  link: { top: DONE.top, bottom: DONE.bottom },
   /**
    * The privacy words: Small type (3.2) centred on the dock line, in Mist. Round 8 set them in
    * Porcelain, where they read as a second headline (S14); the Mist of round 9 is light enough
-   * (10.65:1 on Ink) that they stay readable over the camera and the dial as a caption.
+   * (10.65:1 on Ink) that they stay readable over the camera and the dial as a caption. With
+   * the dock at `DOCK_LIFT` they stand just under the dial's box (it ends at 682, the plinth's
+   * near corner turned 85 degrees), as near the turning plinth as they can sit and never under it.
    */
   note: { top: DOCK_LINE_AT.top, bottom: DOCK_LINE_AT.top + TYPE_SET.small.line },
 } as const;
 
-const DOCK_LINE_MID = (DOCK_LINE_AT.top + DOCK_LINE_AT.bottom) / 2;
-
-/** The dock row's two slots. */
+/**
+ * The dock row's two slots. The way out never leaves its slot (cook round 10): a citation too
+ * long for the room beside it keeps its Small size and breaks onto a second row inside the
+ * same 44 px chip, so the row, and the baseline of every footer, stay where they are.
+ */
 export const DOCK = {
   right: DONE,
   left: { left: FRAME.gutter, top: DONE.top, bottom: DONE.bottom },
   /** The furthest right a chip may reach before the pill of the given box. */
   chipRoom: (pill: Box): number => pill.left - GAP - FRAME.gutter,
-  /**
-   * A citation too long for the room beside the pill keeps its Small size and takes the whole
-   * row. The pill rises, at the same x and size, onto the dock line's row, centred on it, and
-   * the dock line stops short of it: `lineRoom` is the width the line keeps.
-   */
-  wideRoom: LINE_WIDTH,
-  raised: (pill: Box): Box => ({ ...pill, top: DOCK_LINE_MID - height(pill) / 2, bottom: DOCK_LINE_MID + height(pill) / 2 }),
-  lineRoom: (pill: Box): number => pill.left - GAP - FRAME.gutter,
 } as const;
 
 /**
@@ -190,24 +190,32 @@ export const NUMBER = {
 
 /** S09's row stands with the dock, this much nearer the plinth than section 5's y 744 (cook round 9). */
 const FIRST_STACK = lift(PRAYER_START.stacks[0]);
-const MIDDLE_STACK = lift(PRAYER_START.stacks[1]);
 const LAST_STACK = lift(PRAYER_START.stacks[2]);
 const START_RING = lift(boxOfDisc(PRAYER_START.ring));
-const START_LABELS = rows(START_RING.bottom + 8, 'small');
+/** One step under the controls: the label is read with the control above it, not with the screen's foot. */
+const START_LABELS = rows(START_RING.bottom + 6, 'body');
 
-/** S09: one label under the three stacks, one under the ring, set like the labels under the roundels. */
+/**
+ * Departure (cook round 10): the three stacks are one control, a segmented seat from the left
+ * edge of the first stack's hit area to the right edge of the last (x 44 to 236), cut into
+ * three equal segments. Section 5's 56 px hit areas with 12 px between them become 64 px
+ * segments that touch, so the one caption under the seat names one control and not three.
+ */
+const STAIRS: Box = { left: FIRST_STACK.left, right: LAST_STACK.right, top: FIRST_STACK.top, bottom: FIRST_STACK.bottom };
+
+/** S09: one label under the seat of stacks, one under the ring, each read with the control above it. */
 export const START = {
-  /** Hit areas for 2, 3 and 4 rak'ahs, left to right. */
-  stacks: [FIRST_STACK, MIDDLE_STACK, LAST_STACK],
+  stairs: STAIRS,
   ring: START_RING,
   /**
-   * Each stack and the ring sit in a seat the size of their 56 px hit area, as the answers of
-   * frame Q do, so the four read as four buttons of one weight. The marks are drawn at two
-   * thirds inside it: the stack of four is then 32 px square, and a 40 px ring with a 6 px
-   * stroke holds the same amount of Porcelain as that stack.
+   * The seat of stacks and the ring's seat share one height, one fill and one edge, as the
+   * answers of frame Q do. The stacks are drawn at five sixths of the glyph of section 5
+   * (bars 10 px, widths 40, 30, 20, 10): the stack of four is 40 px tall, ten more than the
+   * three and twenty more than the two, so the counts part by their height at a glance (at
+   * two thirds in round 9 they parted by 8 px). The ring is 40 px with a 6 px stroke.
    */
-  seat: { scale: 2 / 3, radius: 16, ring: 40, stroke: 6 },
-  film: { ...START_LABELS, left: FIRST_STACK.left, right: LAST_STACK.right },
+  seat: { scale: 5 / 6, radius: 16, ring: 40, stroke: 6 },
+  film: { ...START_LABELS, left: STAIRS.left, right: STAIRS.right },
   /** Centred on the ring, and wide enough for its words at the Small size of round 9: it may run past the gutter toward the frame's edge. */
   prayed: { ...START_LABELS, left: 2 * PRAYER_START.ring.x - (FRAME.width - 8), right: FRAME.width - 8 },
   /** S17 after a refused prayer camera: the same ring in the left slot of the dock, its label beside it. */
