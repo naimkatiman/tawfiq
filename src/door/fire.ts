@@ -110,6 +110,12 @@ export interface FireUniforms {
    * (1, 0, 0, 0) leaves a part as it is.
    */
   readonly uFiredShade: { value: Vector4 };
+  /**
+   * Round 10: the parts of a fired frame told apart by value, on the frame only. x: the share
+   * the inner order of the stepped reveal loses; y: how much the rounded edge that turns toward
+   * the key is lifted, each channel held at 1 so the hue stays. (0, 0, 0, 0) leaves a part as it is.
+   */
+  readonly uFiredParts: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -146,11 +152,12 @@ export function createFireUniforms(): FireUniforms {
     uDoorLight: { value: new Vector2(1, 1) },
     uKeyAway: { value: new Vector4(0, 0, 1, 0) },
     uFiredShade: { value: new Vector4(1, 0, 0, 0) },
+    uFiredParts: { value: new Vector4(0, 0, 0, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-7';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-8';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -164,7 +171,7 @@ varying vec3 vKeyFacing;
 /** Besides the fire coordinates, the part's own depth and how far its surface faces up, for the modelling. */
 const VERTEX_MAIN = /* glsl */ `
 vFirePos = ${FIRE_ATTRIBUTE};
-vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, 0.0 );
+vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, objectNormal.x );
 vCushionX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
 vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
 vKeyFacing = normalMatrix * objectNormal;
@@ -203,6 +210,7 @@ uniform vec4 uOuterArch;
 uniform vec2 uDoorLight;
 uniform vec4 uKeyAway;
 uniform vec4 uFiredShade;
+uniform vec4 uFiredParts;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -247,8 +255,16 @@ float firedRise = clamp( vFirePos.y / max( uGlazeRamp.z, 0.0001 ), 0.0, 1.0 );
 float firedShade = mix( uFiredShade.x, 1.0, firedRise * ( 2.0 - firedRise ) );
 firedShade *= 1.0 - uFiredShade.y * smoothstep( 0.45, 1.0, abs( vFirePos.x ) / 1.1 );
 firedShade *= 1.0 - uFiredShade.z * smoothstep( 0.25, 0.85, abs( normalize( vKeyFacing ).x ) );
+// The inner order of the stepped reveal, set back behind the frame face, is a shade deeper.
+firedShade *= 1.0 - uFiredParts.x * ( 1.0 - smoothstep( uReveal.y - 0.004, uReveal.x - 0.012, vModel.x ) );
 vec3 fireWeak = 1.0 + uFiredShade.w * ( 1.0 - fireTint / max( max( max( fireTint.r, fireTint.g ), fireTint.b ), 0.0001 ) );
 fireTint *= pow( vec3( max( firedShade, 0.0001 ) ), fireWeak );
+// The rounded edge of the frame, where it turns from the face toward the key on the upper
+// left, is lifted: a highlight in the glaze, the same hue lighter, each channel held at 1.
+vec3 firedNormal = normalize( vec3( vModel.w, vModel.y, vModel.z ) + vec3( 0.0, 0.0, 0.0001 ) );
+float firedBevel = smoothstep( 0.3, 0.55, firedNormal.z ) * ( 1.0 - smoothstep( 0.86, 0.97, firedNormal.z ) );
+float firedToKey = clamp( dot( normalize( firedNormal.xy + vec2( 0.0, 0.0001 ) ), vec2( -0.57, 0.82 ) ), 0.0, 1.0 );
+fireTint = min( fireTint * ( 1.0 + uFiredParts.y * firedBevel * ( 0.3 + 0.7 * firedToKey ) ), vec3( 1.0 ) );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.

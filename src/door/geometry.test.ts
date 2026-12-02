@@ -11,6 +11,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildDialRing,
   buildFrame,
   buildGrain,
   buildGround,
@@ -68,6 +69,7 @@ const solids: readonly (readonly [string, () => BufferGeometry])[] = [
 
 const flats: readonly (readonly [string, () => BufferGeometry])[] = [
   ['ground', buildGround],
+  ['dial ring', buildDialRing],
   ['blob', buildBlobQuad],
   ['beyond', buildBeyond],
   ['spill', buildSpill],
@@ -400,6 +402,8 @@ describe('budget', () => {
       buildRoundel('prayer'),
       buildRoundel('qibla'),
       buildGround(),
+      // Round 10: the ring in the floor, drawn on the dial.
+      buildDialRing(),
       buildBlobQuad(),
       buildBeyond(),
       buildSpill(),

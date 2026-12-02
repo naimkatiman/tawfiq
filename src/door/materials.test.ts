@@ -7,7 +7,7 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FIRE_MODE, FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, SEALED_GLAZE, environmentOf } from './look';
 import { FIRE_ARCH, alongGlaze, applyFinish, createMaterials, leafOcclusionOf, withChroma, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -254,8 +254,12 @@ describe('applyFinish', () => {
     }
     expect(materials.token.uniforms.uFireShift.value.y).toBeCloseTo(2.61, 9);
     expect(hex(materials.door.uniforms.uFireColor.value)).toBe('d55e00');
-    expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.bolts));
+    // Round 10: the stop's bars a touch deeper than a proceed's, so they part from the frame.
+    expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.stopBolts));
+    expect(FIRE_TONE.stopBolts).toBeLessThan(FIRE_TONE.bolts);
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.token));
+    // The parts of the frame part by value on a stop.
+    expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, 0, 0]);
     // One span for all, so the front leaves the bolts and crosses the door as one ring.
     expect(materials.bolts.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
     expect(materials.token.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
@@ -308,15 +312,21 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door to a fully coated glaze, hue kept: roughness 0.55, clearcoat 1.0, clearcoat roughness 0.14 (round 9)', () => {
+  it('sets a sealed door to a matte-satin glaze, its hue at less chroma: roughness 0.66, clearcoat 0.5, clearcoat roughness 0.32 (round 10)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
     expect(uniforms.uFire.value).toBe(1);
-    expect(hex(uniforms.uFireColor.value)).toBe('d55e00');
-    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.55 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.14]);
-    expect(material.roughness).toBeCloseTo(0.55 + 0.06, 12);
+    // At rest a sealed door keeps its set, calmer chroma (look.ts SEALED_GLAZE): the same orange, less of it.
+    const full = new Color(0xd55e00);
+    const calm = uniforms.uFireColor.value;
+    expect(hex(calm)).toBe(hex(new Color(...withChroma([full.r, full.g, full.b], SEALED_GLAZE.chroma))));
+    expect(oklabL(calm)).toBeCloseTo(oklabL(full), 2);
+    expect(calm.r > calm.g && calm.g > calm.b).toBe(true);
+    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.66 + 0.06, 12);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.32]);
+    expect(material.roughness).toBeCloseTo(0.66 + 0.06, 12);
+    expect(uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.sealedParts.inner, GLAZE.sealedParts.bevel, 0, 0]);
     // And back to the rest finish when a live pose follows.
     applyFinish(materials, POSES.rest, mid);
     expect(material.roughness).toBeCloseTo(0.62 + 0.06, 12);

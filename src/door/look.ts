@@ -74,7 +74,13 @@ export const FINISH = {
    * A full smooth coat keeps the crisp edge highlights of the first answer on a darker body:
    * the same glaze, set.
    */
-  sealed: { roughness: 0.55, clearcoat: 1.0, clearcoatRoughness: 0.14 },
+  /*
+   * Round 10, lead decision: matte-satin, roughness 0.66 under a coat of 0.5 at 0.32, from a
+   * full coat at 0.14. Under the full coat the set door kept the stop's crisp highlights and the
+   * critics told the two apart only by their text (r09 S07). A satin coat keeps a soft sheen on
+   * the edges, so it is still a glaze, and the door reads at rest.
+   */
+  sealed: { roughness: 0.66, clearcoat: 0.5, clearcoatRoughness: 0.32 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
@@ -166,6 +172,12 @@ export const MODEL = {
 export const FIRE_TONE = {
   door: 1,
   bolts: 0.6,
+  /**
+   * Round 10, lead decision: on a stop the bars are a touch deeper than on a proceed, so the
+   * crossbar parts from the frame behind it by value (r09 S05: "crossbar and frame share one
+   * flat orange"). The proceed keeps 0.6 (S13 won round 9).
+   */
+  stopBolts: 0.46,
   token: 1.5,
   askToken: 0.68,
   /**
@@ -216,7 +228,25 @@ export const GLAZE = {
    * made calm and darker (r08 S07: "muddy").
    */
   firedSealed: { foot: 0.88, edges: 0.1, returns: 0.22, saturate: 1.2 },
+  /**
+   * Round 10, lead decision: the parts of a fired stop frame told apart by value, the lit hue
+   * kept at #D55E00 (fire.ts `uFiredParts`). `inner`: the share the inner order of the stepped
+   * reveal loses, so the arch orders read as two. `bevel`: how much the rounded edge of the frame
+   * that turns toward the key is lifted, a highlight in the glaze itself; channels stop at 1, so
+   * it is the same orange, lighter. A proceed keeps none of it (S13 won round 9); a sealed door
+   * keeps a little, the same door at rest.
+   */
+  stopParts: { inner: 0.24, bevel: 0.62 },
+  sealedParts: { inner: 0.16, bevel: 0.18 },
 } as const;
+
+/**
+ * Round 10, lead decision: the sealed glaze at rest, the same verdict calmer. Its chroma, in
+ * Oklab with lightness and hue kept (materials.ts `withChroma`): lower than the first stop, never
+ * so low that the dark orange turns brown. `tintFrom`: the chroma its 150 ms tint starts from, as
+ * a share of that, so the first frame is already the set orange and not a grey (r09 strip sealed).
+ */
+export const SEALED_GLAZE = { chroma: 0.84, tintFrom: 0.55 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the

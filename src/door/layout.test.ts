@@ -12,6 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
+import { DIAL_RING, GROUND } from './dims';
 import { groundAlphaAt } from './geometry.stage';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
 import { poseAt } from './poses';
@@ -244,7 +245,7 @@ describe('G16: the dial view', () => {
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
     // Round 7: the light through the doorway and on the floor is lit on the dial; it is light, not the door or the plinth.
-    const light = [rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
+    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
     return boundsOf(camera, visibleMeshes(rig).filter((mesh) => !light.includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);
@@ -289,8 +290,10 @@ describe('G16: the dial view', () => {
       if (projectPoint(camera, [point.x, point.y, point.z], VIEWPORT).y >= VIEWPORT.height - 1) expect(color.getW(i)).toBe(0);
     }
     // The fall toward the viewer bends: beside the plinth it is further on than on the centre line, so its edge is no straight line.
-    expect(groundAlphaAt(2, 0.6, 1)).toBeLessThan(groundAlphaAt(0, 0.6, 1));
-    expect(groundAlphaAt(0, 0.6, 1)).toBeLessThan(1);
+    // Round 10: the floor reaches on past the dial ring before it falls, so the ring is cut in a floor.
+    expect(groundAlphaAt(2, 1.4, 1)).toBeLessThan(groundAlphaAt(0, 1.4, 1));
+    expect(groundAlphaAt(0, 1.4, 1)).toBeLessThan(1);
+    expect(groundAlphaAt(0, DIAL_RING.inner / GROUND.rise.squash, 1)).toBeGreaterThan(0.5);
   });
 
   it('lays the path of light on the floor and fades it out inside the canvas at every reading (round 7)', { timeout: 30_000 }, () => {

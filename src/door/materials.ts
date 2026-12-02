@@ -27,6 +27,7 @@ import {
   MIN_CLEARCOAT,
   PALETTE,
   PLINTH_FINISH,
+  SEALED_GLAZE,
   SHADE,
   STEEL_FINISH,
   SUN,
@@ -57,6 +58,8 @@ export interface DoorMaterials {
   readonly plinth: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
   readonly ground: MeshStandardMaterial;
+  /** Round 10: the ring engraved in the floor on the dial. Same parameters as the ground, so the same program. */
+  readonly dialRing: MeshStandardMaterial;
   readonly backdrop: MeshBasicMaterial;
   readonly beyond: MeshBasicMaterial;
   readonly spill: MeshBasicMaterial;
@@ -136,7 +139,7 @@ const DOOR_PARTS = ['door', 'leaves', 'stars', 'bolts', 'token'] as const satisf
  */
 export const FIRED_PARTS: Readonly<Record<FireHue, Readonly<Partial<Record<FiredPart, number>>>>> = {
   proceed: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
-  stop: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.bolts, token: FIRE_TONE.token },
+  stop: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.stopBolts, token: FIRE_TONE.token },
   ask: { token: FIRE_TONE.askToken },
 };
 
@@ -210,6 +213,8 @@ export function createMaterials(): DoorMaterials {
   const unlit = (): MeshBasicMaterial =>
     new MeshBasicMaterial({ color: PALETTE.light, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
+  const floor = (): MeshStandardMaterial =>
+    new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false });
   return {
     door: doorPart(grain, PALETTE.glaze, true),
     leaves: doorPart(grain, PALETTE.leaf, false),
@@ -221,7 +226,8 @@ export function createMaterials(): DoorMaterials {
     // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.
     plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH, vertexColors: true }),
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
-    ground: new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false }),
+    ground: floor(),
+    dialRing: floor(),
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
@@ -236,7 +242,7 @@ export function createMaterials(): DoorMaterials {
 export function disposeMaterials(materials: DoorMaterials): void {
   const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, ...Object.values(materials.roundels)];
   for (const { material } of fired) material.dispose();
-  for (const material of [materials.plinth, materials.steel, materials.ground, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob]) {
+  for (const material of [materials.plinth, materials.steel, materials.ground, materials.dialRing, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob]) {
     material.dispose();
   }
   materials.grain.roughness.dispose();
@@ -324,6 +330,7 @@ export interface FinishOptions {
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
+const NO_PARTS = { inner: 0, bevel: 0 } as const;
 
 const BISQUE = new Color(PALETTE.bisque);
 const STEEL = new Color(PALETTE.steel);
@@ -347,14 +354,18 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const base = pose.sealed ? FINISH.sealed : FINISH.rest;
   const fired = pose.sealed ? FINISH.sealed : FINISH.fired;
   const doorLight = options.doorLight ?? FULL_LIGHT;
+  const chroma = options.chroma ?? (pose.sealed ? SEALED_GLAZE.chroma : 1);
   for (const part of DOOR_PARTS) {
     setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
-    setFire(materials[part], part, pose.hue, pose.fire, fired, options.chroma ?? 1);
+    setFire(materials[part], part, pose.hue, pose.fire, fired, chroma);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
   // Only the frame carries the fired fall of value; it is gentler on a sealed door.
   const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
   materials.door.uniforms.uFiredShade.value.set(fall.foot, fall.edges, fall.returns, fall.saturate);
+  // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
+  const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
+  materials.door.uniforms.uFiredParts.value.set(parts.inner, parts.bevel, 0, 0);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.

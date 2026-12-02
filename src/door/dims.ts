@@ -305,9 +305,14 @@ export const BEYOND = {
      * Round 9: 0.95 falling to 0.7, and the far light stands at full over it, so a horizon lies
      * across the doorway where the floor meets it (r08 S13: "no depth, horizon or falloff"). The
      * floor is still near white where it comes through, which the doorway's value needs (G17).
+     *
+     * Round 10: 0.82, from 0.7. Against the far light at full, the floor's far end left a step of
+     * 0.3 across the doorway that both critics read as a rendering seam between a back wall and a
+     * floor (r09 S13, S15). The floor still dims into the depth and meets a brighter horizon, now
+     * by a step the eye reads as distance and not as a cut.
      */
     alphaNear: 0.95,
-    alphaFar: 0.7,
+    alphaFar: 0.82,
     /** Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view. */
     softEdge: 0.35,
     /**
@@ -352,8 +357,9 @@ export const BEYOND = {
      * Round 5: 0.82 and 0.5, from 0.85 and 0.1, whose top half read as a dark grey wall.
      * Round 9: 1 and 0.42, so the brightest light in the doorway is far off at the
      * horizon and the space above it falls away softly: depth, not a gradient card.
+     * Round 10: 0.93 at its foot, so it meets the floor's far end by a soft step (`floor.alphaFar`).
      */
-    alphaBottom: 1,
+    alphaBottom: 0.93,
     alphaTop: 0.42,
   },
 } as const;
@@ -375,17 +381,26 @@ export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar:
  * Distances from the plinth's front edge, half widths, in world units.
  */
 export const FLOOR_SPILL = {
-  gap: 0.03,
-  length: 0.8,
-  nearHalfWidth: 0.82,
+  /**
+   * Round 10, lead decision: a soft wash ahead of the threshold, not a pool at the plinth's
+   * foot. From 0.03 at 0.5 strength, it lay against the plinth front as a flat bright patch and
+   * read as a glow from under the plinth (r09 S14b). Now it lands `gap` out, where the contact
+   * shadow has thinned, rises over `rise` of its length from nothing, so it has no near edge
+   * and the shadow keeps the plinth's foot dark, and is fainter.
+   */
+  gap: 0.12,
+  length: 0.95,
+  nearHalfWidth: 0.7,
   farHalfWidth: 1.05,
-  alphaNear: 0.5,
+  alphaNear: 0.2,
+  /** Round 10: the share of the length over which it rises from nothing to its strength. */
+  rise: 0.3,
   /** The share of the length it holds its strength before it fades. */
-  hold: 0.1,
+  hold: 0.32,
   /** The share of the length by which it is gone: the last rows are empty, so the tail of the fade never lies at the canvas foot. */
-  gone: 0.8,
+  gone: 0.85,
   alphaFar: 0,
-  rows: 10,
+  rows: 12,
   lift: 0.006,
   /**
    * The share of each half width over which the side falls to nothing, so the path has no hard
@@ -412,21 +427,30 @@ export const FLOOR_SPILL = {
  */
 export const GROUND = {
   y: 0,
-  centreZ: -0.6,
-  /** Opaque out to this distance from the centre, nothing past `radius`. */
-  solidRadius: 1.8,
-  radius: 6.5,
-  /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. */
+  /**
+   * Round 10, lead decision: the floor is a pool lit round the plinth that falls into the dark
+   * on every side, with no edge. It was opaque out to 1.8 from a point behind the door and fell
+   * to nothing by 6.5: from the standard view a lit strip ran the width of the canvas behind the
+   * plinth, between the far fall and the canvas foot, and read as a backdrop seam (r09 S07, S09).
+   * Now it is opaque over the plinth footprint, `footprint` half sizes about the plinth's centre,
+   * and falls to nothing `side` beyond it across and `back` beyond it behind, eased the whole
+   * way: beside the plinth it is gone before the canvas sides, behind it before the far floor
+   * gathers into a line.
+   */
+  footprint: { halfX: 1.35, halfZ: 0.65 },
+  fall: { side: 1.6, back: 3.4 },
+  /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. Round 10: 1.2, from 1.3, so it is gone a little before the canvas foot. */
   frontFrom: 0.62,
-  frontTo: 1.3,
+  frontTo: 1.2,
   /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
   frontCurve: { from: 1.3, bend: 0.3 },
-  halfWidth: 7,
-  back: -7.2,
+  /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
+  halfWidth: 3.6,
+  back: -4.4,
   /** Grid steps: coarse across and behind, fine in front where the floor falls off quickly. */
-  stepX: 0.5,
+  stepX: 0.6,
   stepBack: 0.6,
-  stepFront: 0.1,
+  stepFront: 0.12,
   /**
    * Round 4: seen from the dial view, high above the door, the far floor reached the top of
    * the canvas and its edge showed as a seam, and its straight fall toward the viewer cut
@@ -447,7 +471,38 @@ export const GROUND = {
    * line, so its edge is an arc round the plinth, and it is gone where the contact shadow ends:
    * the pool closes under the shadow instead of across the screen.
    */
-  dial: { frontFrom: 0.3, frontTo: 1.05, curveFrom: 0, bend: 0.2 },
+  /**
+   * Round 10: from 0.3 to 1.05, the floor reaches on in front of the plinth to the dial ring
+   * (`DIAL_RING`), so the ring is cut in a floor and the contact shadow has a floor to fall on.
+   * In floor units: the squash makes 1.12 to 1.7 about 0.95 to 1.45 in the world, gone before the
+   * canvas foot at about 1.52.
+   */
+  dial: { frontFrom: 1.12, frontTo: 1.7, curveFrom: 0, bend: 0.2 },
+} as const;
+
+/**
+ * Round 10, lead decision: the dial (S14, S14b). A ring engraved in the floor round the plinth's
+ * foot, fixed to the world, with one wedge notch cut toward the centre on the side nearest the
+ * viewer: the qibla. The door turns over it and is the needle: aligned, the doorway faces the
+ * notch. Value only, no colour, no mark, one notch. The ring is a groove with real width; the
+ * wall toward the viewer is its lit bevel. It lies under the plinth, so the plinth covers its
+ * far side; the notch and the arc in front stay in view at every reading. World units.
+ */
+export const DIAL_RING = {
+  /** Inner and outer edge of the groove. */
+  inner: 1.15,
+  outer: 1.27,
+  /** The lit bevel on the groove's inner wall, and the soft shoulders either side, as widths. */
+  bevel: 0.026,
+  shoulder: 0.05,
+  /** The notch: a wedge from the groove's inner edge toward the centre, `depth` deep, `halfSteps` segments either side of its point. */
+  notch: { depth: 0.19, halfSteps: 1 },
+  segments: 64,
+  lift: 0.003,
+  /** Vertex values on the floor's colour: the groove and the lit bevel. Above 1 is lighter than the floor. */
+  tone: { groove: 0.42, bevel: 2.1 },
+  /** Its strength on the dial once there is a reading. */
+  opacity: 0.85,
 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */

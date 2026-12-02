@@ -11,7 +11,7 @@ import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf } from './assem
 import { VIEWS } from './dims';
 import { dissolveFrame, doorDipAt, lightingOf } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
-import { ENV_INTENSITY, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
@@ -33,7 +33,7 @@ describe('the sealed repeat dissolve', () => {
     expect(at(150).dissolve).toBe(1);
   });
 
-  it('stands the sealed door from the first frame and only tints its glaze, from grey up to its hue (round 7)', () => {
+  it('stands the sealed door from the first frame and only tints its glaze, up to its calmer hue (rounds 7 and 10)', () => {
     const end = settledPose(sealedStop);
     const chromas: number[] = [];
     for (const t of [0, 25, 50, 67, 75, 100, 125, 149]) {
@@ -44,11 +44,16 @@ describe('the sealed repeat dissolve', () => {
       expect(lighting.door).toEqual(lightingOf(end).door);
       chromas.push(chroma);
     }
-    expect(chromas[0]).toBe(0);
+    // Round 10: from a muted orange, not a grey, which read as a disabled door (r09 strip sealed).
+    expect(chromas[0]).toBeCloseTo(SEALED_GLAZE.chroma * SEALED_GLAZE.tintFrom, 9);
+    expect(chromas[0]).toBeGreaterThan(0.4);
     for (let i = 1; i < chromas.length; i += 1) expect(chromas[i]).toBeGreaterThan(chromas[i - 1] ?? 1);
     // Eased out: most of the hue is up by the middle.
-    expect(dissolveFrame(at(75), looking).chroma).toBeGreaterThan(0.7);
-    expect(dissolveFrame(at(400), looking).chroma).toBe(1);
+    expect(dissolveFrame(at(75), looking).chroma).toBeGreaterThan(0.7 * SEALED_GLAZE.chroma);
+    // At rest the sealed glaze keeps less of its hue than the first answer, which keeps all of it.
+    expect(dissolveFrame(at(400), looking).chroma).toBe(SEALED_GLAZE.chroma);
+    expect(SEALED_GLAZE.chroma).toBeLessThan(1);
+    expect(dissolveFrame(settledPose(PROCEED), null).chroma).toBe(1);
   });
 
   it('darkens the door through a darker value of itself and never near black on a reduced-motion arrival', () => {

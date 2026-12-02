@@ -10,6 +10,7 @@ import {
   BEYOND,
   BEZEL,
   BLOB,
+  DIAL_RING,
   DOOR_BASE_Y,
   FLOOR_SPILL,
   FRAME_FRONT_Z,
@@ -306,7 +307,7 @@ export function buildSpill(): BufferGeometry {
  * is shortened and narrowed by its scale on a turned dial (assembly.ts).
  */
 export function buildFloorSpill(): BufferGeometry {
-  const { length, nearHalfWidth, farHalfWidth, alphaNear, alphaFar, hold, gone, rows, lift, softEdge } = FLOOR_SPILL;
+  const { length, nearHalfWidth, farHalfWidth, alphaNear, alphaFar, rise, hold, gone, rows, lift, softEdge } = FLOOR_SPILL;
   const y = GROUND.y + lift;
   // Across the path: nothing at each side, rising eased to full `softEdge` of the half width in.
   const across = Array.from({ length: FLOOR_SPILL.columns + 1 }, (_, column) => (2 * column) / FLOOR_SPILL.columns - 1);
@@ -322,7 +323,9 @@ export function buildFloorSpill(): BufferGeometry {
     // Eased out, so the path has no edge where it ends.
     const f = Math.min(1, Math.max(0, (t - hold) / (gone - hold)));
     const fade = 1 - f * f * (3 - 2 * f);
-    const alpha = alphaFar + (alphaNear - alphaFar) * fade;
+    // Round 10: it rises from nothing too, so it has no edge where it lands.
+    const up = Math.min(1, t / rise);
+    const alpha = (alphaFar + (alphaNear - alphaFar) * fade) * up * up * (3 - 2 * up);
     across.forEach((share, column) => {
       positions.push(share * half, y, z);
       alphas.push(alpha * (sideAlpha[column] ?? 0));
@@ -353,18 +356,22 @@ const smoothFall = (from: number, to: number, value: number): number => {
 };
 
 /**
- * How opaque the floor is at a point: its fall toward the horizon times its fall toward the
+ * How opaque the floor is at a point: its fall away from the plinth times its fall toward the
  * viewer. Round 4: past the plinth's sides the fall toward the viewer comes sooner, so its
  * edge curves round the plinth instead of running across the screen as a straight seam.
+ * Round 10: the fall away is measured from the plinth's footprint, across and behind on their
+ * own scales, so the floor is a pool round the plinth (dims `GROUND`).
  */
 export function groundAlphaAt(x: number, z: number, rise = 0): number {
-  const distance = Math.hypot(x, z - GROUND.centreZ);
+  const across = Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / GROUND.fall.side;
+  const behind = Math.max(0, -z - GROUND.footprint.halfZ) / GROUND.fall.back;
+  const distance = Math.hypot(across, behind);
   const r = Math.min(1, Math.max(0, rise));
   const mix = (standard: number, dial: number): number => standard + (dial - standard) * r;
   const curveFrom = mix(GROUND.frontCurve.from, GROUND.dial.curveFrom);
   const beside = Math.max(0, Math.abs(x) - curveFrom);
   const bend = mix(GROUND.frontCurve.bend, GROUND.dial.bend);
-  return smoothFall(GROUND.solidRadius, GROUND.radius, distance) * smoothFall(mix(GROUND.frontFrom, GROUND.dial.frontFrom), mix(GROUND.frontTo, GROUND.dial.frontTo), z + bend * beside * beside);
+  return smoothFall(0, 1, distance) * smoothFall(mix(GROUND.frontFrom, GROUND.dial.frontFrom), mix(GROUND.frontTo, GROUND.dial.frontTo), z + bend * beside * beside);
 }
 
 /**
@@ -384,7 +391,9 @@ export function buildGround(): BufferGeometry {
   for (let x = -GROUND.halfWidth; x <= GROUND.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
   const zs: number[] = [];
   for (let z = GROUND.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
-  for (let z = GROUND.frontFrom; z <= GROUND.frontTo + 1e-9; z += GROUND.stepFront) zs.push(z);
+  // The fall toward the viewer is laid finely out to where the farther of its two views ends.
+  const frontEnd = Math.max(GROUND.frontTo, GROUND.dial.frontTo);
+  for (let z = GROUND.frontFrom; z <= frontEnd + 1e-9; z += GROUND.stepFront) zs.push(z);
   const positions: number[] = [];
   const alphas: number[] = [];
   for (const z of zs) {
@@ -403,6 +412,62 @@ export function buildGround(): BufferGeometry {
     }
   }
   return flatGeometry(positions, alphas, indices, [0, 1, 0]);
+}
+
+/**
+ * Round 10: the dial ring engraved in the floor (dims `DIAL_RING`), flat on the ground about
+ * the plinth's centre, with its notch toward the viewer (+z). Bands from the centre out: the
+ * floor's shoulder fading in, the lit bevel of the groove's inner wall, the groove, and the
+ * shoulder fading out past its far edge. Its vertex colour is a value on the floor's colour; its
+ * alpha is the engraving's. Near the notch the inner edge runs in to the notch's point in two
+ * straight lines, so the notch is a wedge with the bevel along both its sides.
+ */
+export function buildDialRing(): BufferGeometry {
+  const { inner, outer, bevel, shoulder, notch, segments, lift, tone } = DIAL_RING;
+  const y = GROUND.y + lift;
+  const step = (2 * Math.PI) / segments;
+  // Radii and values across the ring, as a function of where its inner edge lies.
+  const bands = (edge: number): readonly (readonly [number, number, number])[] => [
+    [edge - bevel - shoulder, 1, 0],
+    [edge - bevel, 1, 1],
+    [edge, tone.bevel, 1],
+    [edge + 0.012, tone.groove, 1],
+    [outer, tone.groove, 1],
+    [outer + shoulder, 1, 0],
+  ];
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const across = bands(inner).length;
+  for (let i = 0; i <= segments; i += 1) {
+    // Segment 0 is the notch's point, at +z, nearest the viewer.
+    const fromPoint = Math.min(i, segments - i);
+    const edge = inner - notch.depth * Math.max(0, 1 - fromPoint / notch.halfSteps);
+    const angle = i * step;
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    for (const [radius, value, alpha] of bands(edge)) {
+      positions.push(radius * sin, y, radius * cos);
+      colors.push(value, value, value, alpha);
+    }
+    if (i > 0) {
+      for (let band = 0; band + 1 < across; band += 1) {
+        const a = (i - 1) * across + band;
+        const c = a + across;
+        // Seen from above, counter-clockwise: the angle runs from +z toward +x.
+        indices.push(a, a + 1, c + 1, a, c + 1, c);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  const count = positions.length / 3;
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 1, 0]).flat(), 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 0]).flat(), 2));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 /** The quad the contact shadow is drawn on, just above the ground, under the plinth. */

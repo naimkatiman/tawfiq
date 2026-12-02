@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOOR_BASE_Y, FLOOR_SPILL, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, FLOOR_SPILL, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -14,6 +14,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildDialRing,
   buildFloorSpill,
   buildFrame,
   buildGround,
@@ -38,7 +39,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { backdrop: -4, ground: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -57,6 +58,8 @@ export interface DoorRig {
   /** Flat Ink behind everything on the Ink stage, so the floor fades into the stage colour. */
   readonly backdrop: Mesh;
   readonly ground: Mesh;
+  /** Round 10: the ring engraved in the floor on the dial, fixed to the world with its notch at the qibla. */
+  readonly dialRing: Mesh;
   readonly blob: Mesh;
   readonly beyond: Mesh;
   readonly spill: Mesh;
@@ -176,17 +179,19 @@ export function buildDoorRig(tier: Tier): DoorRig {
 
   const backdrop = part(buildBackdrop(), materials.backdrop, 'backdrop');
   const ground = part(buildGround(), materials.ground, 'ground');
+  const dialRing = part(buildDialRing(), materials.dialRing, 'dial-ring');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
   const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
   backdrop.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
+  dialRing.renderOrder = ORDER.dialRing;
   blob.renderOrder = ORDER.blob;
   beyond.renderOrder = ORDER.beyond;
   spill.renderOrder = ORDER.spill;
   floorSpill.renderOrder = ORDER.floorSpill;
 
   const sun = buildSun(tier);
-  const root = group('door-root', 0, 0, 0, backdrop, ground, shadowTurn, turn, sun, sun.target);
+  const root = group('door-root', 0, 0, 0, backdrop, ground, dialRing, shadowTurn, turn, sun, sun.target);
 
   const meshes: Mesh[] = [];
   root.traverse((object) => {
@@ -205,6 +210,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     steps,
     backdrop,
     ground,
+    dialRing,
     blob,
     beyond,
     spill,
@@ -219,7 +225,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -231,7 +237,7 @@ export function setTier(rig: DoorRig, tier: Tier): void {
   for (const mesh of rig.meshes) {
     const solid = isSolid(rig, mesh);
     mesh.castShadow = mapped && solid;
-    mesh.receiveShadow = mapped && (solid || mesh === rig.ground);
+    mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing);
   }
 }
 
@@ -364,6 +370,9 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 9: on the dial, once there is a reading, the qibla roundel brightens as the door faces the qibla.
   const reading = Math.min(1, Math.max(0, pose.spill / DIAL_LIGHT.turned));
   const qiblaCue = 1 + (qiblaCueOf(facing) - 1) * rise * reading;
+  // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
+  rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
+  rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
   applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue });
   rig.root.updateMatrixWorld(true);
 }

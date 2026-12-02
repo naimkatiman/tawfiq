@@ -11,7 +11,7 @@
  *
  * Round 7. That dip still read as a flash through black on a sealed repeat (r06 S07), so a
  * sealed arrival no longer swaps doors: the sealed door stands from the first frame and its
- * glaze tints from grey to its hue at one value (`chroma`). The dip stays for a reduced-motion
+ * glaze tints up to its hue at one value (`chroma`); round 10, from a muted orange, not a grey. The dip stays for a reduced-motion
  * arrival at any other pose.
  *
  * The sealed finish dims the door and not the room. The state table asks for the environment
@@ -21,7 +21,7 @@
  */
 import type { DoorPose } from '../contract';
 import { sourceShare } from './layout';
-import { ENV_INTENSITY, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
 import { DISSOLVE } from './motion';
 
 /** Rendered light: `scene.environmentIntensity` and the Sun's intensity. */
@@ -94,7 +94,8 @@ const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun:
  * the pose shown before it began, or null when nothing was.
  */
 export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFrame {
-  if (!(pose.dissolve < 1)) return { pose, lighting: lightingOf(pose), chroma: 1 };
+  // Round 10: a sealed door at rest keeps a calmer glaze than the first answer (look.ts SEALED_GLAZE).
+  if (!(pose.dissolve < 1)) return { pose, lighting: lightingOf(pose), chroma: pose.sealed ? SEALED_GLAZE.chroma : 1 };
   const d = clamp01(pose.dissolve);
   const stageFrom = stageLightOf(from ?? pose);
   const stageTo = stageLightOf(pose);
@@ -109,7 +110,11 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
   // Eased out, so the hue is most of the way up by the middle and few frames hold the greyed tones.
   // Round 9: a quartic, from a square. At 25 ms the square left the door at a third of its chroma,
   // a dark grey brown the critics read as muddy (r08 strip sealed); the quartic is past half by then.
-  if (pose.sealed) return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: 1 - (1 - d) ** 4 };
+  // Round 10: from `tintFrom` of its set chroma, not from grey: the first frame read as a disabled door (r09 strip sealed).
+  if (pose.sealed) {
+    const { chroma, tintFrom } = SEALED_GLAZE;
+    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: chroma * (tintFrom + (1 - tintFrom) * (1 - (1 - d) ** 4)) };
+  }
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;
   const dip = doorDipAt(d, from !== null);
