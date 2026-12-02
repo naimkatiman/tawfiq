@@ -7,7 +7,7 @@ import type { DoorPoseName } from '../contract';
 import { QUIET_MOTION_MS } from '../contract';
 
 /** Round 12: the bolt drop's spring response, in seconds (`SPRINGS.boltDrop`). */
-const BOLT_DROP_RESPONSE = 0.26;
+const BOLT_DROP_RESPONSE = 0.3;
 
 export interface Spring {
   readonly response: number;
@@ -75,10 +75,17 @@ export const SPRINGS = {
    * its pins and rebounded (r11 strip food-stop: "the crossbars stop dead with no overshoot or
    * settle"). The bars swing past level, ends dipping, come back up a touch past it and settle on
    * the pins: an overshoot of about 10 degrees, held long enough for frames 50 ms apart to find.
+   *
+   * Round 13, lead decision: damping 0.45, from 0.55, and a response of 0.3, from 0.26. The round 12
+   * overshoot of about 11 degrees was not read on the strip (r12 strip food-stop: "the bars land
+   * with no overshoot"). The bars now dip well past level, swing back up short of it and settle:
+   * the latch overshoot and its settle each hold for more than one strip frame.
    */
-  boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.55 },
+  boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.45 },
   /** The token easing out of its seat before the arm drops it out. */
   lift: { response: 0.16, zeta: 1 },
+  /** Round 13: the light through the doorway on a proceed, eased onto its level so it settles. */
+  light: { response: 0.3, zeta: 1 },
   /** The plinth tipping through the figure of eight. */
   tip: { response: 0.3, zeta: 1 },
 } as const satisfies Readonly<Record<string, Spring>>;
@@ -93,8 +100,13 @@ export const SPRINGS = {
  * step on which the fall lands, computed from `FALLS` and pinned by `motion.test.ts`.
  */
 export const PHASES = {
-  /** Brace back, swing from 90; the glaze takes the hue as the leaves pass about 45 degrees. */
-  proceed: { pullBack: 0, swing: 90, fire: 190, light: 190 },
+  /**
+   * Brace back, swing from 90; the glaze takes the hue as the leaves pass about 45 degrees.
+   * Round 13, lead decision: a pull inward the strip can read, held a beat (r12 strip
+   * prayer-result: "little anticipation"), so the swing waits until `swing`; and the light through
+   * the doorway leads the glaze by one strip frame and eases onto its level (`SPRINGS.light`).
+   */
+  proceed: { pullBack: 0, swing: 130, fire: 230, light: 180 },
   /**
    * Open, slam from 70 (the leaves land at about 150 and ring off the jambs). Round 12, lead
    * decision: one beat of anticipation before the lock, from bolts that kicked back at 120 while
@@ -103,7 +115,8 @@ export const PHASES = {
    * `bolts` the bars drop on an overshooting spring and the leaves are drawn shut under them
    * (`seat`). The bars pass level at `fire`: the glaze changes and the door recoils there. They
    * overshoot to about 101 degrees near 440, come back a degree short of level near 570 and are
-   * at rest by about 700.
+   * at rest by about 700. Round 13: they overshoot to about 110 near 450, are back through level
+   * near 560, swing up short of it to about 86 near 610 and settle by about 880.
    * `fire` is the step the bars first reach 90, pinned by `motion.test.ts`.
    */
   stop: { open: 0, slam: 70, pull: 200, brace: 200, bolts: 290, seat: 320, fire: 400, recoil: 400 },
@@ -111,8 +124,11 @@ export const PHASES = {
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
    * holds there; the arm drops it out from 420 and lands it on its stop at 634 (round 7, from 584), where it fires.
+   * Round 13, lead decision: the glaze change starts as the token passes the middle of its drop
+   * (`fire`) and is part way through when it lands (`land`), so the token goes from its grey seat
+   * straight to a pale blue and deepens on its stop, and is never seen white in the light between.
    */
-  ask: { shut: 0, lift: 200, arm: 420, fire: 634 },
+  ask: { shut: 0, lift: 200, arm: 420, fire: 520, land: 634 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -129,7 +145,12 @@ export const RUNS = {
    * door; a whole-part change timed to the physical event reads as struck by it, and a longer run
    * left a strip frame half way through the change.
    */
-  fire: { proceed: 160, stop: 160, ask: 160 },
+  /*
+   * Round 13, lead decision: 240 ms on every verdict, from 160. At 160 under the round 12 path
+   * the change was whole by about 25 ms, a one-frame cut (r12 strips). The glaze now deepens over
+   * 240 ms (look.ts `GLAZE_CHANGE`), so strip frames about 50 ms apart find it in progress.
+   */
+  fire: { proceed: 240, stop: 240, ask: 240 },
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */
@@ -148,13 +169,20 @@ export const MOVES = {
    * Proceed pulls the leaves back this far before they swing. Round 4: 7, up from the
    * table's 2, which is under 2 px on the leaf edge and read as no anticipation.
    */
-  pullBackDeg: 7,
+  /* Round 13, lead decision: 13, from 7, so the pull in reads on a strip frame before the swing. */
+  pullBackDeg: 13,
   /**
    * Stop opens them this far before the slam. Round 4: 8, up from 4, for the same reason.
    * Round 6: 12. From the held 24 degrees, 8 more read as no anticipation in the strip (S05):
    * the frame at the top of the opening and the one after the slam looked alike.
    */
-  openDeg: 12,
+  /*
+   * Round 13, lead decision: 5, from 12. At 36 degrees the glossy slate mirrored the low side lights
+   * whole and the camera showed through the parted seam, so the leaves read semi-transparent with a
+   * ghost behind them (r12 strip food-stop, frames 1 and 2). At 29 they stay dark and opaque, the
+   * seam stays behind the astragal, and the slam still lands from an opening.
+   */
+  openDeg: 5,
   /**
    * The bolts wind up this far before they drop. Round 12: -16, from a -7 kick off the slam,
    * which no strip frame showed apart from the slam itself.

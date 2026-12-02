@@ -21,6 +21,7 @@ import {
   FINISH,
   FIRE_TONE,
   GLAZE,
+  GLAZE_CHANGE,
   GROUND_FINISH,
   MODEL,
   HUE_HEX,
@@ -45,7 +46,7 @@ export interface FiredMaterial {
 }
 
 export interface DoorMaterials {
-  /** Frame, inner order, base blocks and threshold: the porcelain glaze. */
+  /** Frame, inner order and base blocks: the porcelain glaze. Round 13: the threshold is slate, in `plinth`. */
   readonly door: FiredMaterial;
   /** Both leaves and the astragal: the slate glaze. They never fire. */
   readonly leaves: FiredMaterial;
@@ -217,9 +218,9 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
     return;
   }
   const rest = target.material.color;
-  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma), t);
+  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma), t, GLAZE_CHANGE[hue]);
   uniforms.uFire.value = 1;
-  uniforms.uFireGloss.value = finishAt(t);
+  uniforms.uFireGloss.value = finishAt(t, GLAZE_CHANGE[hue]);
   uniforms.uFireColor.value.setRGB(r, g, b);
   uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
   uniforms.uFireClearcoat.value = clearcoatOf(finish);
@@ -288,7 +289,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
   // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
   const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
-  const k = finishAt(pose.fire);
+  const k = pose.hue === null ? finishAt(pose.fire) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;

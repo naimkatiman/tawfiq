@@ -1,13 +1,14 @@
 /**
- * The glaze change of round 11 (glaze.ts): every step a 160 ms change shows at 120 frames a
- * second, for every fired part and hue, stays on a high-chroma path. Never a low-chroma warm
- * tone (beige, tan) past the first frames, never toward black, the hue held, chroma never lost.
+ * The glaze change (glaze.ts): every step a 240 ms change shows at 120 frames a second, for every
+ * fired part and hue, measured in Oklab. Round 13: the glaze deepens into the verdict. Each step is
+ * darker than the one before and more saturated, in the verdict hue; no step is a low-chroma warm
+ * tone (beige, tan), a pastel, a grey or white on the way.
  */
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import type { FireHue } from '../contract';
 import { chromaOf, glazeAt, lightnessOf, type Rgb } from './glaze';
-import { FIRE_TONE, HUE_HEX, PALETTE } from './look';
+import { FIRE_TONE, GLAZE_CHANGE, PALETTE } from './look';
 import { RUNS } from './motion';
 import { firedColorOf } from './materials';
 
@@ -36,58 +37,63 @@ const hueOf = (rgb: Rgb): number => {
   return Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s);
 };
 
+const turnOf = (a: Rgb, b: Rgb): number => Math.abs(Math.atan2(Math.sin(hueOf(a) - hueOf(b)), Math.cos(hueOf(a) - hueOf(b))));
+
 describe('the glaze change', () => {
   const steps = Math.round((RUNS.fire.stop / 1000) * 120);
 
-  it('runs about 160 ms on every verdict, timed to its physical event', () => {
-    expect(RUNS.fire).toEqual({ proceed: 160, stop: 160, ask: 160 });
+  it('runs about 240 ms on every verdict, timed to its physical event', () => {
+    expect(RUNS.fire).toEqual({ proceed: 240, stop: 240, ask: 240 });
   });
 
-  it.each(PARTS)('%s on %s: from the rest albedo to the exact fired colour, on a high-chroma path', (_part, hue, restHex, tone) => {
+  it.each(PARTS)('%s on %s: from the rest albedo to the exact fired colour, each step deeper and more saturated', (_part, hue, restHex, tone) => {
     const rest = linear(restHex);
     const fired = firedColorOf(hue, tone, 1);
-    expect(glazeAt(rest, fired, 0)).toEqual(rest);
-    expect(glazeAt(rest, fired, 1)).toEqual(fired);
+    const path = GLAZE_CHANGE[hue];
+    expect(glazeAt(rest, fired, 0, path)).toEqual(rest);
+    expect(glazeAt(rest, fired, 1, path)).toEqual(fired);
     const firedL = lightnessOf(fired);
     const firedC = chromaOf(fired);
-    const restL = lightnessOf(rest);
-    let chroma = 0;
+    let [lightness, chroma] = [lightnessOf(rest), chromaOf(rest)];
     for (let i = 1; i < steps; i += 1) {
-      const color = glazeAt(rest, fired, i / steps);
+      const color = glazeAt(rest, fired, i / steps, path);
       const C = chromaOf(color);
       const L = lightnessOf(color);
-      // Chroma only ever grows: no frame passes back through a greyer tone.
-      expect(C).toBeGreaterThanOrEqual(chroma - 0.002);
-      chroma = C;
-      // Never toward black: no frame is darker than the darker of the rest and fired glazes.
-      expect(L).toBeGreaterThanOrEqual(Math.min(restL, firedL) - 0.005);
-      // From the second step on, the hue is the verdict's and the chroma is a tint's, never a beige's.
-      if (i >= 2) {
-        expect(C).toBeGreaterThan(Math.min(0.06, firedC * 0.45));
-        const turn = Math.abs(Math.atan2(Math.sin(hueOf(color) - hueOf(fired)), Math.cos(hueOf(color) - hueOf(fired))));
-        expect(turn).toBeLessThan(0.2);
-      }
+      // No frame paler or greyer than the frame before it.
+      expect(L).toBeLessThanOrEqual(lightness + 1e-9);
+      expect(C).toBeGreaterThanOrEqual(chroma - 1e-4);
+      // Never past the fired value toward black.
+      expect(L).toBeGreaterThanOrEqual(firedL - 0.005);
+      [lightness, chroma] = [L, C];
+      // The hue is the verdict's from the first step, or leans from it by no more than the stated lead.
+      expect(turnOf(color, fired)).toBeLessThan(path.hueLead + 0.06);
+      // Chroma leads the fall of lightness: never a tint duller than the share of the way it has come.
+      const done = (lightnessOf(rest) - L) / (lightnessOf(rest) - firedL);
+      expect(C).toBeGreaterThanOrEqual(firedC * done - 1e-6);
     }
   });
 
-  // Round 12: no pale tint on the way. Lightness only falls, from the rest value toward the fired
-  // one, and by the third step the part already carries most of the fired chroma.
-  it('goes straight from rest toward the fired colour: never lighter than rest, never a pale mid-frame', () => {
+  // Round 13, lead decision: the round 11 pale peach and the round 12 one-frame cut both lost.
+  it('shows the change in progress at strip frames 50 ms apart, and no mid-frame is beige, tan, a pastel pink or white', () => {
     for (const hue of ['proceed', 'stop', 'ask'] as const) {
       const rest = linear(PALETTE.glaze);
       const fired = firedColorOf(hue, hue === 'ask' ? FIRE_TONE.askToken : 1, 1);
-      const restL = lightnessOf(rest);
-      let lightness = restL;
+      const [restL, firedL] = [lightnessOf(rest), lightnessOf(fired)];
       for (let i = 1; i < steps; i += 1) {
-        const L = lightnessOf(glazeAt(rest, fired, i / steps));
-        expect(L).toBeLessThanOrEqual(lightness + 1e-9);
-        lightness = L;
+        const color = glazeAt(rest, fired, i / steps, GLAZE_CHANGE[hue]);
+        const [L, C] = [lightnessOf(color), chromaOf(color)];
+        // Beige or tan on a stop, a washed mint on a proceed: a low chroma under the rest lightness.
+        // Never once the glaze has left the rest value. The ask goes from grey to a pale blue.
+        if (L < 0.85) expect(C).toBeGreaterThanOrEqual(hue === 'ask' ? 0.045 : 0.06);
+        // Never toward white: no step lighter than the rest glaze.
+        expect(L).toBeLessThanOrEqual(restL + 1e-9);
       }
-      const third = glazeAt(rest, fired, 3 / steps);
-      expect(chromaOf(third)).toBeGreaterThan(0.75 * chromaOf(fired));
-      // The fall of lightness is under way with the chroma, so the third step is no pastel.
-      expect(lightnessOf(third)).toBeLessThan(restL - 0.4 * (restL - lightnessOf(fired)));
-      expect(HUE_HEX[hue]).toBeGreaterThan(0);
+      // Frames 50 and 100 ms in are each part way: past a fifth and short of nine tenths of the fall.
+      for (const ms of [50, 100]) {
+        const done = (restL - lightnessOf(glazeAt(rest, fired, ms / RUNS.fire[hue], GLAZE_CHANGE[hue]))) / (restL - firedL);
+        expect(done).toBeGreaterThan(0.2);
+        expect(done).toBeLessThan(0.9);
+      }
     }
   });
 });

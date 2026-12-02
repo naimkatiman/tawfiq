@@ -18,6 +18,7 @@ import {
   buildLeaf,
   buildPlinth,
   buildRoundel,
+  buildSill,
   buildSpill,
   buildStars,
   buildSteel,
@@ -25,8 +26,8 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { BEZEL, BOLT, ROUNDEL, TOKEN_SEAT } from './dims';
-import { FIRE_ATTRIBUTE, UNFIRED_MARK } from './mesh';
+import { BEZEL, BOLT, ROUNDEL, THRESHOLD, TOKEN_SEAT } from './dims';
+import { FIRE_ATTRIBUTE } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
 const close = (actual: number, expected: number, tolerance = 1e-3): void => {
@@ -61,6 +62,7 @@ const solids: readonly (readonly [string, () => BufferGeometry])[] = [
   ['arm', buildArm],
   ['steel', buildSteel],
   ['plinth', buildPlinth],
+  ['sill', buildSill],
   ['food roundel', () => buildRoundel('food')],
   ['prayer roundel', () => buildRoundel('prayer')],
   ['qibla roundel', () => buildRoundel('qibla')],
@@ -137,19 +139,19 @@ describe('frame', () => {
     close(extent.max[2], SPEC.frame.depth / 2 + SPEC.baseBlock.proud);
   });
 
-  // Round 12: the threshold keeps the rest glaze on every verdict, so no hue lies on the plinth top.
-  it('marks the threshold unfired and every other part of the frame fired', () => {
+  // Round 13: the threshold is a slate sill (`buildSill`), laid in the plinth and drawn in its material: it carries no glaze and never fires.
+  it('leaves the threshold out of the glazed frame and lays it as a sill in the plinth top', () => {
     const position = frame.getAttribute('position');
-    const fire = frame.getAttribute(FIRE_ATTRIBUTE);
-    let sill = 0;
     for (let i = 0; i < position.count; i += 1) {
-      // The sill's faces lie above and below the plinth top; everything else of the frame starts on it.
-      const y = position.getY(i);
-      const inSill = Math.abs(position.getX(i)) <= SPEC.doorway.halfWidth + 1e-6 && y < 0.01 && Math.abs(y) > 1e-5;
-      if (inSill) sill += 1;
-      expect(fire.getZ(i)).toBe(inSill ? UNFIRED_MARK : 0);
+      expect(Math.abs(position.getX(i)) <= SPEC.doorway.halfWidth - 1e-6 && position.getY(i) < 0.01).toBe(false);
     }
-    expect(sill).toBeGreaterThan(0);
+    expect(frame.getAttribute(FIRE_ATTRIBUTE)).toBeDefined();
+    const sill = extentOf(buildSill());
+    close(sill.max[0] - sill.min[0], 2 * SPEC.doorway.halfWidth);
+    expect(sill.max[1]).toBeGreaterThan(0);
+    // Proud of the plinth top by less than the leaves' inset, so they swing clear of it.
+    expect(sill.max[1]).toBeLessThan(SPEC.leaf.inset);
+    expect(buildSill().getAttribute(FIRE_ATTRIBUTE)).toBeUndefined();
   });
 
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
@@ -370,7 +372,8 @@ describe('plinth, roundels and steps', () => {
     const extent = extentOf(buildPlinth());
     close(extent.max[0] - extent.min[0], SPEC.plinth.width);
     close(extent.min[1], 0);
-    close(extent.max[1], SPEC.plinth.height);
+    // Round 13: the slate sill is laid in the plinth top and stands its 0.006 proud of it.
+    close(extent.max[1], SPEC.plinth.height + THRESHOLD.proud);
     close(extent.min[2], -SPEC.plinth.depth / 2);
     // The three bezels stand proud of the front, a little past the face of a standing roundel (round 9).
     expect(extent.max[2]).toBeGreaterThan(SPEC.plinth.depth / 2 + ROUNDEL.proud + ROUNDEL.thickness);

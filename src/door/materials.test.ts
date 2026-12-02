@@ -252,14 +252,16 @@ describe('applyFinish', () => {
     expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, 0, 0]);
   });
 
-  it('starts the glaze change from the rest albedo of each part, so the first fired frame matches the last unfired one', () => {
+  it('starts the glaze change from the rest albedo of each part, so the first fired frame has the lightness of the last unfired one', () => {
     const materials = createMaterials();
-    // Round 12: the change is struck hard (glaze.ts), so the first sliver of it is a smaller step.
+    // Round 13: chroma leads the change (glaze.ts), so the first sliver already carries a little of
+    // the verdict's hue; its lightness is the rest glaze's and it is never lighter.
     applyFinish(materials, { ...POSES_IN_MOTION.stopFiring, fire: 0.0002 }, mid);
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       const color = part.uniforms.uFireColor.value;
       const rest = part.material.color;
-      expect(Math.max(Math.abs(color.r - rest.r), Math.abs(color.g - rest.g), Math.abs(color.b - rest.b))).toBeLessThan(0.01);
+      expect(Math.abs(oklabL(color) - oklabL(rest))).toBeLessThan(0.005);
+      expect(oklabL(color)).toBeLessThanOrEqual(oklabL(rest) + 1e-9);
     }
     // The fired fall of value comes in with the change: none of it on the first frame.
     expect(materials.door.uniforms.uFiredShade.value.x).toBeGreaterThan(0.999);

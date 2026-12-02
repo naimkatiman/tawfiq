@@ -84,9 +84,9 @@ describe('driver', () => {
     const done = drain(drive(idle, live(travel(HELD, STOP)), options));
     expect(tick(done.driver, done.endMs + 16).pose).toEqual(poseAt(standing(STOP), 0));
     expect(tick(done.driver, done.endMs + 16).again).toBe(false);
-    // About 510 ms of motion at 60 frames a second.
-    expect(done.frames).toBeGreaterThan(25);
-    expect(done.frames).toBeLessThan(45);
+    // Round 13: about 890 ms of motion at 60 frames a second, for the bolts' settle.
+    expect(done.frames).toBeGreaterThan(40);
+    expect(done.frames).toBeLessThan(60);
   });
 
   it('does not start again when it is handed the same setting in a new object', () => {

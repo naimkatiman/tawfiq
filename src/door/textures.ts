@@ -137,9 +137,14 @@ export const FLAGS = {
   size: 128,
   seed: 0x51a7,
   /** Half the width of a joint, as a share of a stone's length, and its value at its middle. */
-  joint: 0.045,
-  /** Round 12: 0.86 and 0.93, from 0.78 and 0.88: the stones read as a laid floor, not a noisy grey brick (r11 S15). */
-  jointValue: 0.86,
+  /* Round 13: 0.035, from 0.045, a finer joint now that it is darker. */
+  joint: 0.035,
+  /**
+   * Round 12: 0.86 and 0.93, from 0.78 and 0.88: the stones read as a laid floor, not a noisy grey brick (r11 S15).
+   * Round 13, lead decision: joints at 0.72, from 0.86, with the stones as they were, so the joints
+   * carry the floor's perspective into the corridor (r12 S13, S15: "no floor perspective").
+   */
+  jointValue: 0.72,
   /** The lowest value of a stone: each lies between this and 1. */
   stoneLowest: 0.93,
 } as const;

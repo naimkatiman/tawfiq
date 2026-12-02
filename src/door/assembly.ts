@@ -273,6 +273,22 @@ export function tokenRiseOf(arm: number): number {
 }
 
 /**
+ * Round 13, lead decision: how far the token is tilted from facing the viewer, in degrees, for an
+ * arm `arm` of the way through its swing (positive tips its face down). It turned with its arm
+ * through the whole 160 degree swing and showed the viewer its edge mid-drop, a thin dark ring that
+ * read as a glitch (r12 strip food-ask, S06). It still tips out of its seat with the arm, then rolls
+ * on its own pin back through face-on to the offered tilt, which is the round 12 offered plane seen
+ * from the other face. It never turns further from the viewer than it does as it leaves the seat,
+ * so through the whole drop it reads as a disc. It never scales.
+ */
+export function tokenTiltOf(arm: number): number {
+  const seatedTip = MOVES.armLift * ARM_SWING_DEG;
+  const offered = ARM_SWING_DEG - 180;
+  if (arm <= MOVES.armLift) return arm * ARM_SWING_DEG;
+  return seatedTip + (offered - seatedTip) * smooth((arm - MOVES.armLift) / (1 - MOVES.armLift));
+}
+
+/**
  * How far the floor reaches for a camera: all of it from the standard view, drawn in about
  * the plinth as the camera rises to the dial view, so that seen from above it is a pool round
  * the plinth whose fall toward the viewer tucks under the plinth's front edge.
@@ -320,6 +336,10 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const tokenY = ARM.length + ARM.rise * tokenRiseOf(pose.arm);
   rig.tokens.hollow.position.y = tokenY;
   rig.tokens.solid.position.y = tokenY;
+  // Round 13: the token rolls on its own pin against the arm's swing, so it keeps facing the viewer.
+  const tokenRoll = (tokenTiltOf(pose.arm) - pose.arm * ARM_SWING_DEG) * DEG_TO_RAD;
+  rig.tokens.hollow.rotation.x = tokenRoll;
+  rig.tokens.solid.rotation.x = tokenRoll;
   rig.door.position.z = pose.recoil;
   rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
   rig.shadowTurn.rotation.y = pose.yawRad;

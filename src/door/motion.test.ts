@@ -26,14 +26,16 @@ describe('stop: brace, slam, draw in and wind up, bolts drop past level and sett
 
   it('lists the phase offsets of the motion table, with the fire and recoil where the bolts pass level', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 70, pull: 200, brace: 200, bolts: 290, seat: 320, fire: 400, recoil: 400 });
-    expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 90, fire: 190 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 634 });
+    expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 130, fire: 230, light: 180 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 520, land: 634 });
   });
 
-  it('opens up to 12 degrees first, then slams shut at full speed and rings off the jambs', () => {
+  // Round 13: up to 5 degrees, from 12, so the slate stays dark and the seam stays shut (r12 strip food-stop).
+  it('opens up to 5 degrees first, then slams shut at full speed and rings off the jambs', () => {
     const held = POSES.held.leafDeg;
     const leaves = trace(state).map((pose) => pose.leafDeg);
-    expect(at(state, 50).leafDeg).toBeGreaterThan(held + 4);
+    expect(MOVES.openDeg).toBe(5);
+    expect(at(state, 50).leafDeg).toBeGreaterThan(held + 0.7 * MOVES.openDeg);
     for (const leaf of leaves) expect(leaf).toBeLessThanOrEqual(held + MOVES.openDeg);
     for (const leaf of leaves) expect(leaf).toBeGreaterThanOrEqual(0);
     // A fall, not a spring: it is still gathering speed when it lands.
@@ -57,27 +59,30 @@ describe('stop: brace, slam, draw in and wind up, bolts drop past level and sett
     expect(at(state, PHASES.stop.fire + 40).leafDeg).toBeLessThan(0.5);
   });
 
-  it('drops the bolts past level, about 10 degrees, back a touch short of it and onto the pins', () => {
+  // Round 13: about 20 degrees past level, from 10, and back about 4 short of it, each held for more than a strip frame.
+  it('drops the bolts past level, about 20 degrees, back short of it and onto the pins', () => {
     const bolts = trace(state).map((pose) => pose.boltDeg);
     const cross = bolts.findIndex((bolt) => bolt >= 90);
     // The fire and the recoil start on the step the bolts pass level.
     expect(Math.abs(cross * STEP_MS - PHASES.stop.fire)).toBeLessThanOrEqual(STEP_MS);
     const peak = Math.max(...bolts);
-    expect(peak).toBeGreaterThan(98);
-    expect(peak).toBeLessThan(104);
-    // Readable on frames 50 ms apart: past 95 degrees for at least 60 ms.
-    expect(bolts.filter((bolt) => bolt > 95).length * STEP_MS).toBeGreaterThan(60);
+    expect(peak).toBeGreaterThan(106);
+    expect(peak).toBeLessThan(112);
+    // Readable on frames 50 ms apart: past 95 degrees for at least 100 ms.
+    expect(bolts.filter((bolt) => bolt > 95).length * STEP_MS).toBeGreaterThan(100);
     const after = bolts.slice(bolts.indexOf(peak));
-    expect(Math.min(...after)).toBeLessThan(89.5);
-    expect(Math.min(...after)).toBeGreaterThan(86);
+    expect(Math.min(...after)).toBeLessThan(88);
+    expect(Math.min(...after)).toBeGreaterThan(84);
+    // Short of level for at least 100 ms, then back up onto the pins.
+    expect(after.filter((bolt) => bolt < 88.5).length * STEP_MS).toBeGreaterThan(100);
     expect(bolts.at(-1)).toBe(90);
   });
 
-  it('runs the glaze change from the crossing for 160 ms, in steps and never as a jump', () => {
-    expect(RUNS.fire.stop).toBe(160);
+  it('runs the glaze change from the crossing for 240 ms, in steps and never as a jump', () => {
+    expect(RUNS.fire.stop).toBe(240);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
-    expect(at(state, PHASES.stop.fire + 80).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, PHASES.stop.fire + 160 + STEP_MS).fire).toBe(1);
+    expect(at(state, PHASES.stop.fire + 120).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, PHASES.stop.fire + 240 + STEP_MS).fire).toBe(1);
     expect(at(state, 450).hue).toBe('stop');
     const fires = trace(state).map((pose) => pose.fire);
     fires.reduce((before, fire) => {
@@ -97,13 +102,14 @@ describe('stop: brace, slam, draw in and wind up, bolts drop past level and sett
   });
 
   // Round 12: at rest by about 700 ms, from 510, for the anticipation beat and the bolts' settle.
-  it('darkens the stage to 0.75 and has every part at rest by 720 ms', () => {
+  // Round 13: by about 890 ms, for the larger overshoot and its settle.
+  it('darkens the stage to 0.75 and has every part at rest by 900 ms', () => {
     expect(at(state, 800).env).toBe(0.75);
-    const last = at(state, 720);
+    const last = at(state, 900);
     expect([last.boltDeg, last.leafDeg, last.fire, last.recoil]).toEqual([90, 0, 1, 0]);
     const settle = settleMsOf(state);
-    expect(settle).toBeGreaterThanOrEqual(620);
-    expect(settle).toBeLessThanOrEqual(720);
+    expect(settle).toBeGreaterThanOrEqual(800);
+    expect(settle).toBeLessThanOrEqual(900);
   });
 
   it('does not slam again, or recoil, when only the view changes', () => {
@@ -117,11 +123,13 @@ describe('stop: brace, slam, draw in and wind up, bolts drop past level and sett
 describe('proceed: pull back, swing onto the stop and ring down, fire along the glaze', () => {
   const state = travel(HELD_ON_INK, PROCEED);
 
-  it('pulls the leaves back by at most 7 degrees before the swing starts at 90 ms', () => {
+  // Round 13: 13 degrees, from 7, held until the swing at 130 ms, so a strip frame finds the pull.
+  it('pulls the leaves in by at most 13 degrees and holds them there until the swing starts at 130 ms', () => {
     const held = POSES.held.leafDeg;
-    expect(at(state, 85).leafDeg).toBeLessThan(held - 4);
+    expect(at(state, 85).leafDeg).toBeLessThan(held - 0.85 * MOVES.pullBackDeg);
+    expect(at(state, 125).leafDeg).toBeLessThan(held - 0.85 * MOVES.pullBackDeg);
     for (const pose of trace(state)) expect(pose.leafDeg).toBeGreaterThanOrEqual(held - MOVES.pullBackDeg);
-    expect(at(state, 250).leafDeg).toBeGreaterThan(60);
+    expect(at(state, 290).leafDeg).toBeGreaterThan(60);
   });
 
   // Round 9: open at 72, onto a stop at 76, from 85 onto 88 (motion.ts LEAF_DEG, PROCEED_STOP_DEG).
@@ -135,18 +143,28 @@ describe('proceed: pull back, swing onto the stop and ring down, fire along the 
     expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
   });
 
-  // Round 11: the glaze change runs 160 ms from the leaves passing about 45 degrees; the light keeps its 300 ms.
-  it('changes the glaze from 190 ms for 160 ms, as the leaves pass 45 degrees, and brings the Beyond plane and the spill up over 300 ms', () => {
-    const before = at(state, 189);
+  // Round 13: the glaze change runs 240 ms from the leaves passing about 45 degrees; the light leads it
+  // by 50 ms on a spring that eases onto its level and settles, from a straight 300 ms run.
+  it('changes the glaze from 230 ms for 240 ms, as the leaves pass about 45 degrees, after the light has come up', () => {
+    const before = at(state, 179);
     expect([before.fire, before.beyond, before.spill]).toEqual([0, 0, 0]);
-    expect(at(state, 190).leafDeg).toBeGreaterThan(45);
-    expect(at(state, 190 - 2 * STEP_MS).leafDeg).toBeLessThan(60);
-    expect(at(state, 270).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, 350 + STEP_MS).fire).toBe(1);
-    const half = at(state, 340);
-    for (const value of [half.beyond, half.spill]) expect(value).toBeCloseTo(0.5, 1);
-    const after = at(state, 490 + STEP_MS);
-    expect([after.fire, after.beyond, after.spill, after.env]).toEqual([1, 1, 1, 1.15]);
+    expect(at(state, 229).fire).toBe(0);
+    expect(at(state, 229).beyond).toBeGreaterThan(0.2);
+    expect(at(state, 235).leafDeg).toBeGreaterThan(45);
+    expect(at(state, 230 - 2 * STEP_MS).leafDeg).toBeLessThan(60);
+    expect(at(state, 350).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, 470 + STEP_MS).fire).toBe(1);
+    // Eased: most of the way up by the middle of the glaze change, and still settling after it.
+    expect(at(state, 330).beyond).toBeGreaterThan(0.75);
+    expect(at(state, 480).beyond).toBeGreaterThan(0.95);
+    const end = trace(state).at(-1);
+    expect([end?.fire, end?.beyond, end?.spill, end?.env]).toEqual([1, 1, 1, 1.15]);
+    const lights = trace(state).map((pose) => pose.beyond);
+    lights.reduce((previous, light) => {
+      expect(light).toBeGreaterThanOrEqual(previous);
+      expect(light).toBeLessThanOrEqual(1);
+      return light;
+    }, 0);
   });
 
   it('leaves the light off when the stance says so, as over a camera image', () => {
@@ -180,16 +198,20 @@ describe('ask: shut, lift the token off its seat, drop it out onto its stop, fir
     expect(Math.max(...arms)).toBeLessThanOrEqual(1);
     expect(arms.at(-1)).toBe(1);
     const landed = strikeMs(arms, 1, 0.9);
-    expect(Math.abs(landed - PHASES.ask.fire)).toBeLessThanOrEqual(STEP_MS);
+    expect(Math.abs(landed - PHASES.ask.land)).toBeLessThanOrEqual(STEP_MS);
     const rebound = Math.min(...arms.slice(Math.round(landed / STEP_MS)));
     expect(rebound).toBeLessThan(0.95);
     expect(rebound).toBeGreaterThan(0.8);
   });
 
-  it('fires the token alone, from its landing for 160 ms, and leaves the door, bolts and rig at rest', () => {
+  // Round 13: from the middle of the drop for 240 ms, half way on the landing, so the token goes from its grey seat to blue.
+  it('fires the token alone, from the middle of its drop for 240 ms, and leaves the door, bolts and rig at rest', () => {
     expect(at(state, PHASES.ask.fire - STEP_MS).fire).toBe(0);
-    expect(at(state, PHASES.ask.fire + 80).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, PHASES.ask.fire + 160 + STEP_MS).fire).toBe(1);
+    expect(at(state, PHASES.ask.fire).arm).toBeGreaterThan(0.25);
+    expect(at(state, PHASES.ask.fire).arm).toBeLessThan(0.5);
+    expect(at(state, PHASES.ask.land).fire).toBeGreaterThan(0.4);
+    expect(at(state, PHASES.ask.land).fire).toBeLessThan(0.6);
+    expect(at(state, PHASES.ask.fire + 240 + STEP_MS).fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
       expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);

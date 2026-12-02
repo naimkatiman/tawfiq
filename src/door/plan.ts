@@ -209,6 +209,9 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
   const rigAt = after.hue === null ? 0 : FIRE_AT[after.hue];
   const moved = (was: number, will: number, segments: readonly Segment[]): readonly Segment[] => (was === will ? [] : segments);
   const knock = rampTo(PHASES.stop.recoil, MOVES.recoil, RUNS.recoilOut);
+  // Round 13: on a proceed the light eases onto its level and settles there; elsewhere it runs straight.
+  const lightTo = (level: number): readonly Segment[] =>
+    pose === 'proceed' ? [springTo(lightAt, level, SPRINGS.light, REST.unit)] : [rampTo(lightAt, level, RUNS.light)];
 
   const segments: Partial<Record<Channel, readonly Segment[]>> = {
     leaf: moved(before.leafDeg, after.leafDeg, leafPlan(now, from, to, after.leafDeg, unbolting ? PHASES.unbolt.leaves : 0)),
@@ -235,8 +238,8 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
         : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
     ),
     fire: firePlan(before, after),
-    beyond: moved(before.beyond, after.beyond, [rampTo(lightAt, after.beyond, RUNS.light)]),
-    spill: moved(before.spill, after.spill, [rampTo(lightAt, after.spill, RUNS.light)]),
+    beyond: moved(before.beyond, after.beyond, lightTo(after.beyond)),
+    spill: moved(before.spill, after.spill, lightTo(after.spill)),
     env: moved(before.env, after.env, [rampTo(rigAt, after.env, RUNS.light)]),
     sun: moved(before.sun, after.sun, [rampTo(rigAt, after.sun, RUNS.light)]),
     // The whole door is knocked back when the bolts have met, and returns.

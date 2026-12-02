@@ -187,9 +187,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 #else
 	float glazeHeight = 0.5;
 #endif
-// The shade mark: 1 on a leaf, 0 on the frame, -1 on the threshold, which never fires (round 12).
-float leafMark = max( vFirePos.z, 0.0 );
-float fireMix = uFire * step( -0.5, vFirePos.z );
+// The shade mark: 1 on a leaf, 0 on the frame. Round 13: the threshold is slate, drawn in the plinth's material.
+float leafMark = vFirePos.z;
+float fireMix = uFire;
 #ifdef USE_COLOR
 	vec3 fireTint = uFireColor * vColor.rgb;
 #else

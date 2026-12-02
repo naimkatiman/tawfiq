@@ -132,7 +132,8 @@ describe('G16: the standard view', () => {
     near(top.bottom, target.top);
     near(top.bottom, toCanvas({ ...DOOR.plinthFront, ...DOOR.plinthTop }).bottom);
     // The band runs from the front edge of the threshold to the front edge of the plinth top.
-    const threshold = boundsOf(rest.camera, [frame], (x, y, z) => Math.abs(x) < 0.72 && y >= 0 && y < 0.02 && z > 0.1);
+    // Round 13: the threshold is the slate sill laid in the plinth: the only part of it above the plinth top.
+    const threshold = boundsOf(rest.camera, [plinth], (_x, y, z) => y > 0.56 + 1e-4 && z > 0.1);
     near(threshold.bottom, toCanvas({ ...DOOR.plinthFront, ...DOOR.plinthTop }).top);
     expect(top.bottom - threshold.bottom).toBeGreaterThanOrEqual(LIMITS.minPlinthBand);
   });

@@ -21,6 +21,7 @@ import {
   ROUNDEL,
   SPILL,
   STEPS,
+  THRESHOLD,
   type Arch,
 } from './dims';
 import { extrude } from './extrude';
@@ -31,6 +32,7 @@ import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
 
 const STAND_UP = new Matrix4().makeRotationX(-Math.PI / 2);
+const grey = (level: number): readonly [number, number, number] => [level, level, level];
 const NO_FIRE = (): readonly [number, number, number] => [0, 0, 0];
 /** How far a bezel is sunk into the plinth front, so no seam shows at its foot. */
 const SOCKET_ROOT = 0.01;
@@ -61,7 +63,38 @@ export function buildPlinth(): BufferGeometry {
     revolve(collar.lip, { segments: BEZEL.segments, uvTile: GRAIN_TILE }),
   ]);
   const sockets = Object.values(ROUNDEL.x).map((x) => translateMesh(bezel, x, ROUNDEL.y, PLINTH_FRONT_Z - SOCKET_ROOT));
-  return toGeometry(mergeMeshes([body, ...sockets]));
+  // Round 13: the sill is laid in the plinth top, so it costs no draw call of its own.
+  return toGeometry(mergeMeshes([body, ...sockets, translateMesh(sillMesh(), 0, DOOR_BASE_Y, 0)]));
+}
+
+/**
+ * The threshold, lying in the plinth top between the base blocks, in door space.
+ *
+ * Round 13, lead decision: a slate sill, the plinth's own stone, laid in the plinth and drawn in its
+ * material. It is not glazed and never fires. Kept in the rest glaze (round 12) it lay at the foot
+ * of every fired door as a pale slab that read as an unfinished part (r12 S05, S07, S13); fired
+ * (round 11) it read as the frame's colour bleeding onto the plinth. Its top is a shade under the
+ * plinth top and its edges a shade under that (`SILL_TINT`), so it reads as a stone set into it.
+ */
+function sillMesh(): MeshData {
+  return transformMesh(
+    extrude({
+      outline: rectOutline(-THRESHOLD.width / 2, -THRESHOLD.depth / 2, THRESHOLD.width / 2, THRESHOLD.depth / 2),
+      back: THRESHOLD.proud - THRESHOLD.height,
+      front: THRESHOLD.proud,
+      frontEdge: { bevel: THRESHOLD.bevel, segments: 1 },
+      tints: { front: grey(SILL_TINT.top), wall: grey(SILL_TINT.edge) },
+      uvTile: GRAIN_TILE,
+    }),
+    STAND_UP,
+  );
+}
+
+const SILL_TINT = { top: 0.86, edge: 0.7 } as const;
+
+/** The sill alone, in door space, for its tests: `buildPlinth` lays it in the plinth top. */
+export function buildSill(): BufferGeometry {
+  return toGeometry(sillMesh());
 }
 
 /**
@@ -205,19 +238,68 @@ export function buildBeyond(): BufferGeometry {
   const base = positions.length / 3;
   positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
   indices.push(...fanIndices(outline).map((i) => i + base));
+  const wallBase = positions.length / 3;
+  positions.push(...corridorWalls(floorY, indices, wallBase));
   const geometry = flatGeometry(positions, Array.from({ length: positions.length / 3 }, () => 1), indices, [0, 0, 1]);
-  // The floor faces up, the far light toward the viewer. Round 11: the floor carries the
-  // flagstones (textures.ts FLAGS), two stones by two courses to a tile; the far light reads the
-  // tile's white origin.
+  // The floor faces up, the far light toward the viewer, each wall in toward the path. Round 11:
+  // the floor carries the flagstones (textures.ts FLAGS), two stones by two courses to a tile; the
+  // far light and the walls read the tile's white origin.
   const normal = geometry.getAttribute('normal');
   const uv = geometry.getAttribute('uv');
   for (let i = 0; i < base; i += 1) {
     normal.setXYZ(i, 0, 1, 0);
     uv.setXY(i, (positions[i * 3] ?? 0) / (2 * floor.stone.length), (positions[i * 3 + 2] ?? 0) / (2 * floor.stone.depth));
   }
+  for (let i = wallBase; i < positions.length / 3; i += 1) normal.setXYZ(i, -Math.sign(positions[i * 3] ?? 1), 0, 0);
   geometry.userData.floorVertices = base;
+  geometry.userData.wallVertices = wallBase;
   setBeyondRise(geometry, 0);
   return geometry;
+}
+
+/**
+ * Round 13, lead decision: the side walls of the corridor beyond (r12 S13, S15, S21: "still a flat
+ * grey gradient"). One wall stands on each edge of the path and runs with it to the far opening, so
+ * the two converge on it in perspective. They are light lying on a wall, not surfaces: dim near the
+ * door, lit through the middle of the corridor and gone by the far opening, in shade where they
+ * meet the floor, lit a little above it and gone by their top (`BEYOND.walls`), so neither has an
+ * edge, a crease or a horizon. Rows as the floor's; the indices are appended to `indices`,
+ * numbered from `first`, each triangle wound to face the path.
+ */
+function corridorWalls(floorY: number, indices: number[], first: number): readonly number[] {
+  const { floor, walls } = BEYOND;
+  const levels = [0, walls.knee, 1] as const;
+  const positions: number[] = [];
+  for (const side of [-1, 1] as const) {
+    const start = first + positions.length / 3;
+    for (let row = 0; row <= floor.rows; row += 1) {
+      const t = (row / floor.rows) ** floor.rowPower;
+      const z = floor.near + (floor.far - floor.near) * t;
+      const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
+      for (const level of levels) positions.push(side * half, floorY + level * walls.height, z);
+      if (row === 0) continue;
+      for (let level = 0; level + 1 < levels.length; level += 1) {
+        const a = start + (row - 1) * levels.length + level;
+        const c = a + levels.length;
+        // a and a + 1 are nearer the viewer than c and c + 1. Seen from the path, counter-clockwise.
+        if (side < 0) indices.push(a, c, c + 1, a, c + 1, a + 1);
+        else indices.push(a, c + 1, c, a, a + 1, c + 1);
+      }
+    }
+  }
+  return positions;
+}
+
+/**
+ * Round 13: how opaque the light on a corridor wall is, `t` of the way along the path and `h` of the
+ * way up the wall, for a camera that has risen `rise` of the way to the dial view, where no wall shows.
+ */
+export function wallAlphaAt(t: number, h: number, rise = 0): number {
+  const { walls } = BEYOND;
+  const u = Math.min(1, Math.max(0, t));
+  const along = u < walls.midAt ? walls.alphaNear + (walls.alphaMid - walls.alphaNear) * smoothStep(u / walls.midAt) : walls.alphaMid + (walls.alphaFar - walls.alphaMid) * smoothStep((u - walls.midAt) / (1 - walls.midAt));
+  const up = h <= walls.knee ? walls.footShare + (1 - walls.footShare) * (h / walls.knee) : 1 - (h - walls.knee) / (1 - walls.knee);
+  return along * Math.max(0, up) * (1 - Math.min(1, Math.max(0, rise)));
 }
 
 /**
@@ -269,8 +351,15 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const floorVertices = Number(geometry.userData.floorVertices ?? 0);
+  const wallVertices = Number(geometry.userData.wallVertices ?? position.count);
+  const { floor, walls } = BEYOND;
+  const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
   for (let i = 0; i < position.count; i += 1) {
-    color.setW(i, beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing));
+    const alpha =
+      i >= wallVertices
+        ? wallAlphaAt((position.getZ(i) - floor.near) / (floor.far - floor.near), (position.getY(i) - floorY) / walls.height, rise)
+        : beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing);
+    color.setW(i, alpha);
   }
   color.needsUpdate = true;
 }

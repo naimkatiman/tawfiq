@@ -118,8 +118,36 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * against the fired 0.62 and 0.17; the ask blue L 0.63 against 0.47), and the rest of the run
  * deepens it onto the fired colour. The fired finish and the fired fall of value come in on the
  * lightness ease.
+ *
+ * Round 13, lead decision: an arc of about 240 ms the strip can see, not a cut (r12 strips: "a hard
+ * cut between two frames"), and still no pale frame (r11: "washed peach"). The glaze deepens into
+ * the verdict: lightness falls steadily from the rest value to the fired one, by
+ * `1 - (1 - t)^lightPower`, and chroma rises with it in the verdict hue, as the share of the fall
+ * done raised to `chromaLead`, so chroma leads and no frame is a pastel, a beige or a grey. Each
+ * frame is darker and more saturated than the one before (glaze.test.ts measures every step in
+ * Oklab: the stop frame never drops under C 0.06 once it is under L 0.85). `hueLead`: on a stop the
+ * light end of the path leans toward amber by this many radians and comes back to the vermilion as
+ * it deepens, because a light vermilion is a salmon pink (rendered at 25 ms: sRGB 249 181 149).
  */
-export const GLAZE_CHANGE = { lightPower: 8, chromaPower: 14 } as const;
+export interface GlazePath {
+  readonly lightPower: number;
+  readonly chromaLead: number;
+  readonly hueLead: number;
+}
+
+/*
+ * Per verdict. The proceed falls in lightness sooner (`lightPower` 3.5) and its chroma comes in sooner
+ * still (`chromaLead` 0.1): a light jade green read as a washed mint (rendered 50 ms in at power 2:
+ * sRGB 131 242 194). The ask goes from the grey token to a pale blue.
+ */
+export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
+  proceed: { lightPower: 3.5, chromaLead: 0.1, hueLead: 0 },
+  stop: { lightPower: 2, chromaLead: 0.15, hueLead: 0.2 },
+  ask: { lightPower: 2, chromaLead: 0.15, hueLead: 0 },
+};
+
+/** The path of a glaze change that names no verdict: the stop's lightness and chroma, no hue lead. */
+export const GLAZE_PATH: GlazePath = { lightPower: 2, chromaLead: 0.15, hueLead: 0 };
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb

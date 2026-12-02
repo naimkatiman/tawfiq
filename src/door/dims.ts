@@ -102,17 +102,22 @@ export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
  * at `capTint` 0.3, from 0.9, and its rim at `capRim`, falling to `capRimTop` under the upper lip,
  * which shades it: an inner shadow from the top, and still a glaze, not a hole.
  */
+/*
+ * Round 13, lead decision: the vacated seat is closed door glaze. The dark recess read as a ghost
+ * empty housing above the offered token, a doubled eye (r12 S06, strip food-ask). The floor now
+ * lies `capDepth` 0.0015 behind the face, from 0.05, in the plain glaze (`capTint` 1, from 0.3),
+ * and the lip is square at the face, from a 0.012 round (`bevel` now finishes the hole's back edge
+ * only): flush, with no ring and no shade (`capRim` and `capRimTop` are gone). Seated, the token
+ * still covers it whole.
+ */
 export const TOKEN_SEAT = {
   x: 0,
   y: 2.88,
   radius: 0.11,
   segments: 28,
   bevel: 0.012,
-  bevelSegments: 2,
-  capDepth: 0.05,
-  capTint: 0.3,
-  capRim: 0.3,
-  capRimTop: 0.1,
+  capDepth: 0.0015,
+  capTint: 1,
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -183,7 +188,8 @@ export const LEAF = {
    * as a bright strip down the seam (S03). The strip now stands behind that gap at every angle
    * up to the held one, and turns away edge on with its leaf when the doors open.
    */
-  astragal: { reach: 0.16, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 8 },
+  /* Round 13: reach 0.22, from 0.16, so the seam stays closed up to the 29 degrees a stop opens to before its slam (motion.ts MOVES.openDeg). */
+  astragal: { reach: 0.22, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 8 },
 } as const;
 
 export const LEAF_FRONT_Z = FRAME_FRONT_Z - LEAF.setBack;
@@ -366,11 +372,16 @@ export const BEYOND = {
      * `alphaMid`, and brightens again toward the far opening, whose light lies on it. It is laid
      * with flagstones (textures.ts `FLAGS`), `stone` long across and deep, in world units.
      */
-    alphaNear: 0.85,
-    alphaMid: 0.4,
+    /*
+     * Round 13, lead decision: 0.62, 0.3 and 0.68, from 0.85, 0.4 and 0.75. The corridor read as a
+     * flat grey card blown out in the middle (r12 S13, S15); it is dimmer and deeper now, its side
+     * walls (`walls`) carry the space, and its flagstone joints carry the perspective.
+     */
+    alphaNear: 0.62,
+    alphaMid: 0.3,
     midAt: 0.4,
     /** Round 12: 0.75, from 0.88, to meet the far opening's foot at 0.82. */
-    alphaFar: 0.75,
+    alphaFar: 0.68,
     stone: { length: 1.1, depth: 0.95 },
     /**
      * Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view.
@@ -386,7 +397,8 @@ export const BEYOND = {
     wideNear: 1.0,
     wideFar: 2.0,
     /** Round 11: 0.14 at the door, from 0.32, and none at the far end, so the floor beside the path goes into shade and its far edge is never a horizon. */
-    besides: 0.14,
+    /* Round 13: 0.05, from 0.14: the walls now stand on the path's edges and the floor past them is out of the corridor. */
+    besides: 0.05,
     /**
      * Rows across its depth, so the ramp of its alpha is smooth. Round 7: 24, from 8, so the dial's
      * short fade below is smooth too. Round 9: 14, spaced by `rowPower`, closer near the door: as
@@ -439,9 +451,19 @@ export const BEYOND = {
      * up to 0.88 to meet its foot, so where the two meet is a sill and not a horizon.
      */
     /* Round 12: 0.82 and 0.5, from 1 and 0.72: the far opening holds some value and no longer clips to a flat white (r11 strip prayer-result). */
-    alphaBottom: 0.82,
-    alphaTop: 0.5,
+    /* Round 13: 0.68 and 0.4, from 0.82 and 0.5, a light at the end of a corridor and not a white card in the middle of the doorway; the floor meets its foot at the same 0.68, so no horizon line lies between them. */
+    alphaBottom: 0.68,
+    alphaTop: 0.4,
   },
+  /**
+   * Round 13, lead decision: the corridor's side walls (geometry.stage.ts `corridorWalls`), one on
+   * each edge of the path, `height` tall. Light lies on them dim near the door (`alphaNear`), more
+   * of it by `midAt` of the depth (`alphaMid`), and it is all but gone by the far opening
+   * (`alphaFar`), so the walls end in the dark round it and not at an edge. Up each wall it is
+   * `footShare` of that where the wall meets the floor, a shaded corner, full at `knee` of its height
+   * and nothing at its top.
+   */
+  walls: { height: 2.8, knee: 0.22, footShare: 0.4, alphaNear: 0.16, alphaMid: 0.24, midAt: 0.45, alphaFar: 0.03 },
 } as const;
 
 /**
@@ -450,7 +472,8 @@ export const BEYOND = {
  * starts at the plinth's back edge, not the threshold's, so the strip of plinth top behind the
  * leaves is lit too and no dark band lies across the foot of the doorway.
  */
-export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008, softSide: 0.12 } as const;
+/* Round 13, lead decision: alphaNear 0.58, from 0.85, so the slate sill at the foot of an open door is lit stone and not a pale slab (r12 S13: "lime glow on the threshold", strip prayer-result: "bright floor slab"). */
+export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.58, alphaFar: 0, lift: 0.008, softSide: 0.12 } as const;
 
 /**
  * Round 7: the light out of the doorway does not stop at the plinth's edge. It carries on over

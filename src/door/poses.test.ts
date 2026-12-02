@@ -192,8 +192,8 @@ describe('travel: start, end and time', () => {
           expect(pose.leafDeg).toBeGreaterThanOrEqual(0);
           // Round 4: on a stop the bolts kick back off the slam of the leaves before they drop.
           expect(pose.boltDeg).toBeGreaterThanOrEqual(MOVES.boltBraceDeg - 0.5);
-          // Round 12: they drop past level by about 10 degrees and settle back onto the pins.
-          expect(pose.boltDeg).toBeLessThanOrEqual(104);
+          // Round 12: they drop past level and settle back onto the pins. Round 13: by about 20 degrees.
+          expect(pose.boltDeg).toBeLessThanOrEqual(112);
           expect(pose.fire).toBeGreaterThanOrEqual(0);
           expect(pose.fire).toBeLessThanOrEqual(1);
         }
