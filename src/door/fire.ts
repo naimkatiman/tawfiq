@@ -32,6 +32,11 @@ export interface FireUniforms {
   readonly uShadeSize: { value: Vector4 };
   /** The band under the dropped bolts: strength, its top edge, full depth, fade depth. */
   readonly uBoltShade: { value: Vector4 };
+  /**
+   * Round 12: the contact shade round the offered token, on the frame and the leaves behind it:
+   * strength, its centre in door space (x, y) and its outer radius. Zero but on an ask.
+   */
+  readonly uTokenShade: { value: Vector4 };
   /** Share of the room light (diffuse and reflected) a leaf receives. The Sun is left to its shadow. */
   readonly uLeafOcclusion: { value: number };
   /** Cuts and inlays, told by a dark vertex tint: the tint at which they start and are full, and how much room light they lose. */
@@ -103,6 +108,7 @@ export function createFireUniforms(): FireUniforms {
     uShadeArch: { value: new Vector4(1, 1, 1, 0) },
     uShadeSize: { value: new Vector4(0.1, 0.1, 0.6, 0) },
     uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
+    uTokenShade: { value: new Vector4(0, 0, 0, 0.4) },
     uLeafOcclusion: { value: 1 },
     uCut: { value: new Vector3(0.5, 0.15, 0) },
     uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
@@ -119,7 +125,7 @@ export function createFireUniforms(): FireUniforms {
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-9';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-10';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -151,6 +157,7 @@ uniform float uShadeSide;
 uniform vec4 uShadeArch;
 uniform vec4 uShadeSize;
 uniform vec4 uBoltShade;
+uniform vec4 uTokenShade;
 uniform float uLeafOcclusion;
 uniform vec3 uCut;
 uniform vec4 uGlazeRamp;
@@ -180,7 +187,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 #else
 	float glazeHeight = 0.5;
 #endif
-float fireMix = uFire;
+// The shade mark: 1 on a leaf, 0 on the frame, -1 on the threshold, which never fires (round 12).
+float leafMark = max( vFirePos.z, 0.0 );
+float fireMix = uFire * step( -0.5, vFirePos.z );
 #ifdef USE_COLOR
 	vec3 fireTint = uFireColor * vColor.rgb;
 #else
@@ -244,7 +253,10 @@ float jambShade = 1.0 - smoothstep( uShadeSize.x * uShadeSize.z, uShadeSize.x, u
 float headShade = 1.0 - smoothstep( uShadeSize.y * uShadeSize.z, uShadeSize.y, shadeArchY - vFirePos.y );
 float boltDrop = uBoltShade.y - vFirePos.y;
 float boltShade = uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( uBoltShade.z, uBoltShade.w, boltDrop ) );
-diffuseColor.rgb *= 1.0 - vFirePos.z * max( uShade * max( jambShade, headShade ), boltShade );
+diffuseColor.rgb *= 1.0 - leafMark * max( uShade * max( jambShade, headShade ), boltShade );
+// Round 12: the offered token's contact shade, a soft disc a little below it on whatever stands behind.
+float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * 0.45, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
+diffuseColor.rgb *= 1.0 - tokenShade;
 `;
 
 /**
@@ -292,7 +304,7 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
-float leafOcclusion = mix( 1.0, uLeafOcclusion, vFirePos.z ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - vFirePos.z * boltShade ) * ( 1.0 - modelShade );
+float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade );
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x;
 reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x;
 reflectedLight.directDiffuse *= uDoorLight.y;

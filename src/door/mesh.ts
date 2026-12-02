@@ -141,11 +141,13 @@ export const translateMesh = (mesh: MeshData, x: number, y: number, z: number): 
 
 /**
  * Where a vertex sits in door space, for the glaze ramp and the fired fall of value, and whether the baked
- * shade of the doorway may fall on it (1 on a leaf, 0 elsewhere). See `fire.ts`.
+ * shade of the doorway may fall on it (1 on a leaf, 0 elsewhere, `UNFIRED_MARK` on a part that never fires). See `fire.ts`.
  */
 export type FireCoordinate = (x: number, y: number, z: number) => readonly [x: number, y: number, shade: number];
 
 export const FIRE_ATTRIBUTE = 'firePos';
+/** Round 12: the shade mark of a part of the door that never takes a verdict's hue, the threshold (fire.ts). */
+export const UNFIRED_MARK = -1;
 
 /** Builds the fire attribute for a mesh: one coordinate per vertex. */
 export function fireAttribute(mesh: MeshData, coordinate: FireCoordinate): Float32BufferAttribute {

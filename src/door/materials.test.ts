@@ -7,7 +7,7 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { withChroma } from './glaze';
+import { finishAt, withChroma } from './glaze';
 import { ENV_INTENSITY, FIRE_TONE, GLAZE, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
@@ -236,7 +236,7 @@ describe('applyFinish', () => {
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       // Round 11: no front. The part is one colour of the change all over, and its finish is part way.
       expect(part.uniforms.uFire.value).toBe(1);
-      expect(part.uniforms.uFireGloss.value).toBeCloseTo(0.5, 9);
+      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5), 9);
     }
     // Half way the frame is a light orange: lighter than the fired glaze and red well ahead of blue.
     const half = materials.door.uniforms.uFireColor.value;
@@ -254,7 +254,8 @@ describe('applyFinish', () => {
 
   it('starts the glaze change from the rest albedo of each part, so the first fired frame matches the last unfired one', () => {
     const materials = createMaterials();
-    applyFinish(materials, { ...POSES_IN_MOTION.stopFiring, fire: 0.001 }, mid);
+    // Round 12: the change is struck hard (glaze.ts), so the first sliver of it is a smaller step.
+    applyFinish(materials, { ...POSES_IN_MOTION.stopFiring, fire: 0.0002 }, mid);
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       const color = part.uniforms.uFireColor.value;
       const rest = part.material.color;
@@ -294,7 +295,7 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door to a matte-satin glaze, its hue at less chroma: roughness 0.66, clearcoat 0.5, clearcoat roughness 0.32 (round 10)', () => {
+  it('sets a sealed door to a matte-satin glaze, its hue at less chroma: roughness 0.72, clearcoat 0.3, clearcoat roughness 0.44 (round 12)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
@@ -305,10 +306,17 @@ describe('applyFinish', () => {
     expect(hex(calm)).toBe(hex(new Color(...withChroma([full.r, full.g, full.b], SEALED_GLAZE.chroma))));
     expect(oklabL(calm)).toBeCloseTo(oklabL(full), 2);
     expect(calm.r > calm.g && calm.g > calm.b).toBe(true);
-    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.66 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.32]);
-    expect(material.roughness).toBeCloseTo(0.66 + 0.06, 12);
+    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.72 + 0.06, 12);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.3, 0.44]);
+    expect(material.roughness).toBeCloseTo(0.72 + 0.06, 12);
     expect(uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.sealedParts.inner, GLAZE.sealedParts.bevel, 0, 0]);
+    // Round 12: the bars carry less of the hue and the inlays stand off the slate by less than on the first stop.
+    const first = createMaterials();
+    applyFinish(first, POSES.stop, mid);
+    const chromaOf = (color: Color): number => Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
+    const share = (part: 'bolts' | 'stars'): number => chromaOf(materials[part].uniforms.uFireColor.value) / chromaOf(first[part].uniforms.uFireColor.value);
+    expect(share('bolts')).toBeLessThan(SEALED_GLAZE.chroma);
+    expect(share('stars')).toBeLessThan(SEALED_GLAZE.chroma);
     // And back to the rest finish when a live pose follows.
     applyFinish(materials, POSES.rest, mid);
     expect(material.roughness).toBeCloseTo(0.62 + 0.06, 12);

@@ -80,7 +80,8 @@ export const FINISH = {
    * critics told the two apart only by their text (r09 S07). A satin coat keeps a soft sheen on
    * the edges, so it is still a glaze, and the door reads at rest.
    */
-  sealed: { roughness: 0.66, clearcoat: 0.5, clearcoatRoughness: 0.32 },
+  /* Round 12: roughness 0.72 under a coat of 0.3 at 0.44, from 0.66 under 0.5 at 0.32, so the set glaze holds no crisp highlight (r11 S07). */
+  sealed: { roughness: 0.72, clearcoat: 0.3, clearcoatRoughness: 0.44 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
@@ -108,11 +109,17 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * Round 11, lead decision: the glaze change (glaze.ts), in place of the travelling front of
  * section 3.4. Four rounds of tuning a front (its edge, band and ragged grain) were still read
  * as a hard wipe band, a scan line or a progress bar. Each fired part now changes as a whole
- * along a high-chroma path. `tintAt`: the share of the change by which the light tint is
- * reached, struck fast and slowing; `lightDrop`: how far toward the fired lightness the tint has moved, so it is a light
- * colour; `tintChroma`: the tint's chroma as a share of the fired chroma, held inside sRGB.
+ * along a high-chroma path.
+ *
+ * Round 12, lead decision: no light tint on the way (r11 strip food-stop: a washed peach before
+ * the orange). The change runs straight from rest toward the fired colour, eased out: lightness
+ * by `1 - (1 - t)^lightPower`, chroma faster by `1 - (1 - t)^chromaPower`. At 1/120 s steps the
+ * first step (8 ms) is the only light one; the second is already an orange (Oklab L 0.72, C 0.13
+ * against the fired 0.62 and 0.17; the ask blue L 0.63 against 0.47), and the rest of the run
+ * deepens it onto the fired colour. The fired finish and the fired fall of value come in on the
+ * lightness ease.
  */
-export const GLAZE_CHANGE = { tintAt: 0.3, lightDrop: 0.1, tintChroma: 0.7 } as const;
+export const GLAZE_CHANGE = { lightPower: 8, chromaPower: 14 } as const;
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -197,7 +204,12 @@ export const GLAZE = {
    * `saturate`: the weaker channels fall this much faster, so the deep orange is a deeper orange
    * and not a brown, the deep green a deeper green and not a grey.
    */
-  fired: { foot: 0.68, edges: 0.2, returns: 0.38, saturate: 0.6 },
+  /*
+   * Round 12, lead decision: foot 0.56, edges 0.3 and returns 0.48, from 0.68, 0.2 and 0.38. At
+   * full strength over the whole arch the fired frame read as one saturated mass (r11 S13, S05):
+   * the sides and the foot now stand a value under the lit crown, so its top face reads.
+   */
+  fired: { foot: 0.56, edges: 0.3, returns: 0.48, saturate: 0.6 },
   /**
    * The sealed glaze under its dimmed rig: a gentler fall, so its foot does not sink into a
    * brown, and the weaker channels held further down, so the set colour stays the stop's orange
@@ -213,7 +225,8 @@ export const GLAZE = {
    * keeps a little, the same door at rest.
    */
   stopParts: { inner: 0.24, bevel: 0.62 },
-  sealedParts: { inner: 0.16, bevel: 0.18 },
+  /** Round 12: a quieter edge, bevel 0.06 from 0.18, so the set glaze is matte-satin and the first stop keeps the lit edge. */
+  sealedParts: { inner: 0.16, bevel: 0.06 },
 } as const;
 
 /**
@@ -224,7 +237,25 @@ export const GLAZE = {
  * Round 11: 0.85, from 0.55. At 0.55 the first frame was still a dull brown that read as a brief
  * unlit flash (r10 strip sealed); the door now arrives at nearly its set orange and settles.
  */
-export const SEALED_GLAZE = { chroma: 0.84, tintFrom: 0.85 } as const;
+/*
+ * Round 12, lead decision: chroma 0.76, from 0.84, and the bolts and the star inlays quieter. The
+ * critics still told the set door from the first stop by a shade only (r11 S07). It is the same
+ * orange (the hue held in Oklab, never a brown), clearly less of it, darker under its dimmed rig
+ * and matte-satin (FINISH.sealed). `stars`: the share of their tone the inlays keep, so they stand
+ * off the slate by less; `bolts`: the share of the door's chroma the bars keep.
+ */
+export const SEALED_GLAZE = { chroma: 0.76, tintFrom: 0.85, stars: 0.74, bolts: 0.85 } as const;
+
+/**
+ * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
+ * frame head and the shut leaves behind it (r11 S06: "the blue lens sits on the leaves with no
+ * contact shadow, so it floats"). An occlusion ring: full under the token and falling off just
+ * past its rim (radius 0.25) to nothing at `radius`, about a point `drop` under its landed centre
+ * and `aside` away from the Sun, at `strength` of the albedo and the room light, so the inner order
+ * round its rim and the leaves under it darken where it stands close. It comes in over the last
+ * `landing` of the arm's swing, as the token lands.
+ */
+export const TOKEN_SHADE = { strength: 0.6, radius: 0.4, drop: 0.05, aside: -0.02, landing: 0.22 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
@@ -453,6 +484,13 @@ export function dialFacingOf(deltaDeg: number | null): number | null {
  * itself. Only on the dial, and only once there is a reading.
  */
 export const QIBLA_CUE = { turned: 0.5, aligned: 1.7 } as const;
+
+/**
+ * Round 12: the light the roundels keep from the dial view. Seen from above their glyphs foreshorten
+ * into smears (r11 S14: "the icon discs foreshorten into unreadable smears"), so there they step
+ * back to this share and leave the ring and the door to lead. The qibla cue rides on top of it.
+ */
+export const DIAL_ROUNDELS = { light: 0.6 } as const;
 
 /** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
 export function qiblaCueOf(facing: number): number {

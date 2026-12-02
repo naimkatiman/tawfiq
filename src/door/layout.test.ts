@@ -299,8 +299,8 @@ describe('G16: the dial view', () => {
     expect(groundAlphaAt(0, (DIAL_RING.outer + DIAL_RING.notch.depth) / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
   });
 
-  it('keeps the notch of the dial ring clear of the plinth at every yaw, and above the canvas foot (round 11)', () => {
-    const step = (2 * Math.PI) / DIAL_RING.segments;
+  it('keeps the ring and its notch clear of the plinth at every yaw, and the notch above the canvas foot (rounds 11, 12)', () => {
+    const step = (2 * Math.PI * DIAL_RING.notch.halfSteps) / DIAL_RING.segments;
     // The notch's point and the two ends of its base, on the groove's outer edge, flat on the floor.
     const notch: readonly (readonly [number, number])[] = [
       [0, DIAL_RING.outer + DIAL_RING.notch.depth],
@@ -308,6 +308,8 @@ describe('G16: the dial view', () => {
       [-DIAL_RING.outer * Math.sin(step), DIAL_RING.outer * Math.cos(step)],
     ];
     const reach = Math.hypot(PLINTH.width / 2 - PLINTH.cornerRadius, PLINTH.depth / 2 - PLINTH.cornerRadius) + PLINTH.cornerRadius;
+    // Round 12: the whole ring, its lit inner bevel included, lies outside the plinth's reach.
+    expect(DIAL_RING.inner - DIAL_RING.bevel - DIAL_RING.edge).toBeGreaterThan(reach);
     for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 1) {
       const yaw = (-deltaDeg * Math.PI) / 180;
       for (const [x, z] of notch) {

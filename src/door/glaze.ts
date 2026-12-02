@@ -3,11 +3,10 @@
  * front travelling across the door were read as a wipe band, a scan line or a progress bar.
  * Now each fired part changes as a whole, on the physical event, along one path of colour.
  *
- * The path runs in Oklab. From the rest glaze it first gains chroma at nearly the rest
- * lightness, a light saturated tint of the verdict hue (peach, mint, sky), then settles in
- * lightness and chroma onto the exact fired colour. Its hue is the verdict's from the first
- * step and its chroma never falls, so no frame passes through a low-chroma warm tone (beige,
- * tan) and none dips toward black.
+ * The path runs in Oklab, straight from the rest glaze toward the fired colour (round 12). Its
+ * hue is the verdict's from the first step, its chroma never falls and its lightness never rises
+ * above the rest, so no frame passes through a pale tint, a low-chroma warm tone (beige, tan)
+ * after the first step, or toward black.
  */
 import { GLAZE_CHANGE } from './look';
 
@@ -82,16 +81,19 @@ function gamutChroma(L: number, dirA: number, dirB: number, wanted: number): num
   return low;
 }
 
-const smooth = (t: number): number => {
-  const x = unit(t);
-  return x * x * (3 - 2 * x);
-};
-/** Fast at first, then slowing: the tint is struck by the event and arrives in a frame or two. */
-const easeOut = (t: number): number => 1 - (1 - unit(t)) ** 3;
+/** Fast at first, then slowing: struck by the event, then settling onto the fired colour. */
+const easeOut = (t: number, power: number): number => 1 - (1 - unit(t)) ** power;
 
 /**
  * The colour of a fired part `t` of the way through its change, 0 at rest and 1 fired, in
  * linear RGB. `rest` is the part's unfired albedo, `fired` its fired one.
+ *
+ * Round 12, lead decision: straight from rest toward the fired colour, with no light tint
+ * between (r11 strip food-stop: "the door goes pale before it goes orange"). Lightness falls from
+ * the rest value to the fired one, never above the rest; chroma, in the verdict hue, rises faster
+ * than lightness falls, held inside sRGB at each lightness. Both are struck hard: by about 25 ms
+ * the part is already a full orange (green, blue), lighter than the fired glaze, and the rest of
+ * the run deepens it onto the exact fired colour.
  */
 export function glazeAt(rest: Rgb, fired: Rgb, t: number): Rgb {
   const u = unit(t);
@@ -99,31 +101,19 @@ export function glazeAt(rest: Rgb, fired: Rgb, t: number): Rgb {
   if (u >= 1) return fired;
   const from = toLab(rest);
   const to = toLab(fired);
+  const { lightPower, chromaPower } = GLAZE_CHANGE;
+  const L = from.L + (to.L - from.L) * easeOut(u, lightPower);
+  const kc = easeOut(u, chromaPower);
   const firedChroma = Math.hypot(to.a, to.b);
-  if (firedChroma < 1e-6) return clampRgb(fromLab({ L: from.L + (to.L - from.L) * u, a: from.a * (1 - u), b: from.b * (1 - u) }));
+  if (firedChroma < 1e-6) return clampRgb(fromLab({ L, a: from.a * (1 - kc), b: from.b * (1 - kc) }));
   const dirA = to.a / firedChroma;
   const dirB = to.b / firedChroma;
-  const { tintAt, lightDrop, tintChroma } = GLAZE_CHANGE;
-  // The tint: just under the rest lightness, at a share of the fired chroma, held inside sRGB.
-  const tintL = from.L - lightDrop * Math.max(0, from.L - to.L);
-  const tintC = gamutChroma(tintL, dirA, dirB, tintChroma * firedChroma);
-  if (u < tintAt) {
-    const s = u / tintAt;
-    const k = easeOut(s);
-    // The rest glaze's own faint cast goes as the verdict hue comes in.
-    const lab = { L: from.L + (tintL - from.L) * s, a: from.a * (1 - k) + dirA * tintC * k, b: from.b * (1 - k) + dirB * tintC * k };
-    return clampRgb(fromLab(lab));
-  }
-  // The settle is eased at both ends, so it leaves the tint gently and lands on the fired colour.
-  const s = smooth((u - tintAt) / (1 - tintAt));
-  const L = tintL + (to.L - tintL) * s;
-  const wanted = tintC + (firedChroma - tintC) * s;
-  // Toward the fired colour the gamut opens up again; at s = 1 this is the fired colour exactly.
-  const C = s >= 1 ? firedChroma : gamutChroma(L, dirA, dirB, wanted);
-  return clampRgb(fromLab({ L, a: dirA * C, b: dirB * C }));
+  const C = gamutChroma(L, dirA, dirB, firedChroma * kc);
+  // The rest glaze's own faint cast goes as the verdict hue comes in.
+  return clampRgb(fromLab({ L, a: from.a * (1 - kc) + dirA * C, b: from.b * (1 - kc) + dirB * C }));
 }
 
 /** How far the fired finish (roughness, clearcoat, the fired fall of value) has come at `t`. */
 export function finishAt(t: number): number {
-  return smooth(t);
+  return easeOut(t, GLAZE_CHANGE.lightPower);
 }

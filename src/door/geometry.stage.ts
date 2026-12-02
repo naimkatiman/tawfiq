@@ -252,9 +252,12 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
   const besides = floor.besides * (1 - t);
   const standard = depth * (besides + (1 - besides) * sideOf(x, half, floor.softEdge));
   const f = Math.min(1, Math.max(0, facing));
-  const reach = floor.dial.turnedReach + (floor.dial.reach - floor.dial.turnedReach) * f;
-  const dialRamp = floor.dial.alphaNear + (floor.dial.alphaFar - floor.dial.alphaNear) * t * t;
-  const dial = dialRamp * smoothFall(0, reach, floor.near - z) * sideOf(x, half, floor.dial.softEdge);
+  const { dial: seen } = floor;
+  const reach = seen.turnedReach + (seen.reach - seen.turnedReach) * f ** 3;
+  // Round 12: lit at the threshold, into shade, up again toward the far light, then gone behind the door.
+  const d = floor.near - z;
+  const dialRamp = d < seen.midAt ? seen.alphaNear + (seen.alphaMid - seen.alphaNear) * smoothStep(d / seen.midAt) : seen.alphaMid + (seen.alphaFar - seen.alphaMid) * smoothStep((d - seen.midAt) / (seen.farAt - seen.midAt));
+  const dial = dialRamp * smoothFall(Math.min(reach - seen.fade, reach * 0.5), reach, d) * sideOf(x, half, seen.softEdge);
   return standard + (dial - standard) * r;
 }
 
@@ -430,49 +433,73 @@ export function buildGround(): BufferGeometry {
 
 /**
  * Round 10: the dial ring engraved in the floor (dims `DIAL_RING`), flat on the ground about
- * the plinth's centre, with its notch toward the viewer (+z). Bands from the centre out: the
- * floor's shoulder fading in, the lit bevel of the groove's inner wall, the groove, the lit lip
- * of its outer edge (round 11), and the shoulder fading out. Its vertex colour is a value on the
- * floor's colour; its alpha is the engraving's. Round 11: at the notch the outer edge runs out
- * to the notch's point in two straight lines, so the notch is a wedge of groove pointing at the
- * viewer with the lit lip along both its sides, outside the plinth's reach at every yaw.
+ * the plinth's centre, with its notch toward the viewer (+z). Bands from the centre out: the lit
+ * bevel of the groove's inner wall, the groove, the lit lip of its outer edge. Its vertex colour is
+ * a value on the floor's colour; its alpha is the engraving's. Round 11: at the notch the outer
+ * edge runs out to the notch's point in two straight lines, so the notch is a wedge of groove
+ * pointing at the viewer with the lit lip along both its sides, outside the plinth's reach at every
+ * yaw. Round 12: every edge is hard (`DIAL_RING.edge`), and the ring carries its ticks.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, bevel, lip, shoulder, notch, segments, lift, tone } = DIAL_RING;
+  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone } = DIAL_RING;
   const y = GROUND.y + lift;
   const step = (2 * Math.PI) / segments;
   // Radii, values and alphas across the ring, as a function of where its outer edge lies.
   const bands = (edge: number): readonly (readonly [number, number, number])[] => [
-    [inner - bevel - shoulder, 1, 0],
-    [inner - bevel, 1, 1],
+    [inner - bevel - hard, tone.bevel, 0],
+    [inner - bevel, tone.bevel, 1],
     [inner, tone.bevel, 1],
-    [inner + 0.014, tone.groove, 1],
+    [inner + hard, tone.groove, 1],
     [edge, tone.groove, 1],
+    [edge + hard, tone.lip, 1],
     [edge + lip, tone.lip, 1],
-    [edge + lip + shoulder, 1, 0],
+    [edge + lip + hard, tone.lip, 0],
   ];
   const positions: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
   const across = bands(outer).length;
-  for (let i = 0; i <= segments; i += 1) {
-    // Segment 0 is the notch's point, at +z, nearest the viewer.
-    const fromPoint = Math.min(i, segments - i);
-    const edge = outer + notch.depth * Math.max(0, 1 - fromPoint / notch.halfSteps);
+  const reach = Math.floor((DIAL_RING.reachDeg * Math.PI) / 180 / step + 1e-9);
+  const fadeFrom = (DIAL_RING.fadeDeg * Math.PI) / 180;
+  const fadeTo = reach * step;
+  // Column 0 is the notch's point, at +z, nearest the viewer; the angle runs from +z toward +x.
+  for (let i = -reach; i <= reach; i += 1) {
+    const edge = outer + notch.depth * Math.max(0, 1 - Math.abs(i) / notch.halfSteps);
     const angle = i * step;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    const fade = smoothFall(fadeFrom, fadeTo, Math.abs(angle));
     for (const [radius, value, alpha] of bands(edge)) {
       positions.push(radius * sin, y, radius * cos);
-      colors.push(value, value, value, alpha);
+      colors.push(value, value, value, alpha * fade);
     }
-    if (i > 0) {
+    if (i > -reach) {
+      const column = i + reach;
       for (let band = 0; band + 1 < across; band += 1) {
-        const a = (i - 1) * across + band;
+        const a = (column - 1) * across + band;
         const c = a + across;
-        // Seen from above, counter-clockwise: the angle runs from +z toward +x.
+        // Seen from above, counter-clockwise.
         indices.push(a, a + 1, c + 1, a, c + 1, c);
       }
     }
+  }
+  // The ticks: thin radial quads on the floor outside the lip, evenly round, none near the notch.
+  const { everyDeg, clearDeg, gap, length, width } = DIAL_RING.ticks;
+  const from = outer + lip + gap;
+  for (let deg = 0; deg < 360; deg += everyDeg) {
+    const fromNotch = Math.min(deg, 360 - deg);
+    if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
+    const angle = (deg * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    const base = positions.length / 3;
+    for (const radius of [from, from + length]) {
+      for (const side of [-1, 1]) {
+        const half = (side * width) / 2;
+        positions.push(radius * sin + half * cos, y, radius * cos - half * sin);
+        colors.push(tone.tick, tone.tick, tone.tick, 1);
+      }
+    }
+    // Seen from above, counter-clockwise.
+    indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
   }
   const geometry = new BufferGeometry();
   const count = positions.length / 3;

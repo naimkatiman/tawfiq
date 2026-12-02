@@ -138,9 +138,10 @@ export const FLAGS = {
   seed: 0x51a7,
   /** Half the width of a joint, as a share of a stone's length, and its value at its middle. */
   joint: 0.045,
-  jointValue: 0.78,
+  /** Round 12: 0.86 and 0.93, from 0.78 and 0.88: the stones read as a laid floor, not a noisy grey brick (r11 S15). */
+  jointValue: 0.86,
   /** The lowest value of a stone: each lies between this and 1. */
-  stoneLowest: 0.88,
+  stoneLowest: 0.93,
 } as const;
 
 /** Which stone of the tile a point lies in, and how far it is from that stone's nearest joint, in stone lengths. */

@@ -32,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { INLAY_TINT, OCCLUSION } from './look';
-import { collectMesh, FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb, type Vec2 } from './mesh';
+import { collectMesh, FIRE_ATTRIBUTE, UNFIRED_MARK, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb, type Vec2 } from './mesh';
 import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
@@ -100,7 +100,12 @@ function frameMesh(): MeshData {
     });
     return transformMesh(lying, STAND_UP);
   };
-  const threshold = transformMesh(
+  return mergeMeshes([outer, inner, bead, block(-1), block(1), seatCap()]);
+}
+
+/** The threshold, lying in the plinth top between the base blocks, in door space. */
+function thresholdMesh(): MeshData {
+  return transformMesh(
     extrude({
       outline: rectOutline(-THRESHOLD.width / 2, -THRESHOLD.depth / 2, THRESHOLD.width / 2, THRESHOLD.depth / 2),
       back: THRESHOLD.proud - THRESHOLD.height,
@@ -110,27 +115,45 @@ function frameMesh(): MeshData {
     }),
     STAND_UP,
   );
-  return mergeMeshes([outer, inner, bead, block(-1), block(1), threshold, seatCap()]);
 }
 
-/** Round 11: the floor of the token's seat, a disc of glaze a little behind the frame face. */
+/**
+ * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
+ * recess, lighter in its middle and darkest at its rim under the upper lip, an inner shadow.
+ */
 function seatCap(): MeshData {
   const mesh = collectMesh();
   const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
-  const tint = grey(TOKEN_SEAT.capTint);
-  const vertex = (x: number, y: number): number => mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: tint });
-  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y);
+  const vertex = (x: number, y: number, tint: number): number =>
+    mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(tint) });
+  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint);
   const rim = Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
     const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
-    return vertex(TOKEN_SEAT.x + TOKEN_SEAT.radius * Math.cos(angle), TOKEN_SEAT.y + TOKEN_SEAT.radius * Math.sin(angle));
+    // 1 at the top of the rim, under the lip, 0 at its foot.
+    const under = (1 + Math.sin(angle)) / 2;
+    const tint = TOKEN_SEAT.capRim + (TOKEN_SEAT.capRimTop - TOKEN_SEAT.capRim) * under;
+    return vertex(TOKEN_SEAT.x + TOKEN_SEAT.radius * Math.cos(angle), TOKEN_SEAT.y + TOKEN_SEAT.radius * Math.sin(angle), tint);
   });
   rim.forEach((point, i) => mesh.triangle(centre, point, rim[(i + 1) % rim.length] ?? point));
   return mesh.finish();
 }
 
-/** Outer order, inner order, base blocks and threshold as one mesh, in door space. */
+/**
+ * Outer order, inner order, base blocks and threshold as one mesh, in door space.
+ *
+ * Round 12, lead decision: the threshold never fires. Fired with the frame and lit by the light
+ * through the doorway, it lay on the plinth top as a band of the verdict's colour that read as the
+ * frame bleeding onto the plinth, a halo (r11 S13, S05, S07). Its fire coordinate carries the
+ * unfired mark (fire.ts, a shade mark of -1), so the hue stops at the jambs and the sill keeps the
+ * rest glaze. Same mesh, same draw call.
+ */
 export function buildFrame(): BufferGeometry {
-  return toGeometry(frameMesh(), (x, y) => [x, y, 0]);
+  const body = frameMesh();
+  const sill = thresholdMesh();
+  const geometry = toGeometry(mergeMeshes([body, sill]), (x, y) => [x, y, 0]);
+  const fire = geometry.getAttribute(FIRE_ATTRIBUTE);
+  for (let i = body.positions.length / 3; i < fire.count; i += 1) fire.setZ(i, UNFIRED_MARK);
+  return geometry;
 }
 
 function leafMesh(): MeshData {
@@ -204,6 +227,7 @@ export function buildStars(): BufferGeometry {
         back: field - LEAF.star.seat,
         front: field + LEAF.star.raise,
         frontEdge: { bevel: LEAF.star.bevel, segments: LEAF.star.bevelSegments },
+        tints: { wallDeep: grey(LEAF.star.wallDeep) },
         miterLimit: LEAF.star.miterLimit,
         // The back lies inside the slab and is never seen.
         capBack: false,
@@ -276,7 +300,26 @@ function boltMesh(): MeshData {
   const mortise = extrude({ outline: body(-BOLT.lap / 2), back: quarter, front: 2 * quarter, capFront: false, capBack: false, uvTile: GRAIN_TILE });
   const tenon = extrude({ outline: body(BOLT.lap / 2), back: 2 * quarter, front: 3 * quarter, uvTile: GRAIN_TILE });
   const front = extrude({ outline: plain, back: 3 * quarter, front: BOLT.depth, frontEdge: edge, capBack: false, uvTile: GRAIN_TILE });
-  return mergeMeshes([back, mortise, tenon, front]);
+  return mergeMeshes([back, mortise, tenon, front, boltPin(1), boltPin(-1)]);
+}
+
+/** Round 12: the pivot pin's head on one face of the bolt, `side` 1 the front and -1 the back. */
+function boltPin(side: 1 | -1): MeshData {
+  const { along, radius, proud, root, edge, rootTint, segments } = BOLT.pin;
+  const head = revolve(
+    [
+      { r: 0, z: proud, nr: 0, nz: 1 },
+      { r: radius - edge, z: proud, nr: 0, nz: 1 },
+      { r: radius, z: proud - edge, nr: 1, nz: 0 },
+      { r: radius, z: -root, nr: 1, nz: 0 },
+    ],
+    { segments, uvTile: GRAIN_TILE },
+  );
+  // Its root falls into shade where it meets the face.
+  const colors = head.colors.map((value, i) => ((head.positions[i - (i % 3) + 2] ?? 0) < 0 ? value * rootTint : value));
+  const shaded: MeshData = { ...head, colors };
+  const placed = side === 1 ? shaded : transformMesh(shaded, new Matrix4().makeScale(1, 1, -1));
+  return translateMesh(placed, 0, along, side === 1 ? BOLT.depth : 0);
 }
 
 /**

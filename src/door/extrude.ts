@@ -24,6 +24,8 @@ export interface ExtrudeTints {
   readonly front?: Rgb;
   readonly back?: Rgb;
   readonly wall?: Rgb;
+  /** Round 12: the outer wall where it meets the back cap. Given, the wall darkens with depth from `wall` to this. */
+  readonly wallDeep?: Rgb;
   /** The wall of each hole where it meets the front cap. */
   readonly holeWall?: Rgb;
   /**
@@ -254,7 +256,9 @@ export function extrude(spec: ExtrudeSpec): MeshData {
   const holes = (spec.holes ?? []).map((hole) => cornersOf(clockwise(hole), crease, spec.holeMiterLimit ?? miter));
 
   const mesh = collectMesh();
-  addWall(mesh, outline, ringsOf(spec.front, spec.back, frontEdge, backEdge), tints.wall ?? WHITE, spec.uvTile);
+  const wall = tints.wall ?? WHITE;
+  const wallTint = tints.wallDeep === undefined ? wall : depthTint(wall, tints.wallDeep, spec.front, spec.back);
+  addWall(mesh, outline, ringsOf(spec.front, spec.back, frontEdge, backEdge), wallTint, spec.uvTile);
   const holeRings = ringsOf(spec.front, spec.back, holeFrontEdge, holeBackEdge);
   const holeWall = tints.holeWall ?? tints.wall ?? WHITE;
   const holeTint = tints.holeWallDeep === undefined ? holeWall : depthTint(holeWall, tints.holeWallDeep, spec.front, spec.back);

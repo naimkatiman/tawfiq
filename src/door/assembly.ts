@@ -31,7 +31,7 @@ import {
 import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
-import { DIAL_LIGHT, SUN, TIERS, dialFacingOf, qiblaCueOf, type Tier } from './look';
+import { DIAL_LIGHT, DIAL_ROUNDELS, SUN, TIERS, dialFacingOf, qiblaCueOf, type Tier } from './look';
 import { MOVES } from './motion';
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials } from './materials';
 import { buildSun, configureSun } from './rig';
@@ -373,7 +373,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue });
+  const roundelLight = 1 - (1 - DIAL_ROUNDELS.light) * rise;
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight });
   rig.root.updateMatrixWorld(true);
 }
 

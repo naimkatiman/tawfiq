@@ -21,16 +21,16 @@ function strikeMs(values: readonly number[], stop: number, near: number): number
   return step * STEP_MS;
 }
 
-describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (round 4)', () => {
+describe('stop: brace, slam, draw in and wind up, bolts drop past level and settle, fire on the crossing, recoil', () => {
   const state = travel(HELD, STOP);
 
-  it('lists the phase offsets of the motion table, with the fire and recoil on the bolts\' seat', () => {
-    expect(PHASES.stop).toEqual({ open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 });
+  it('lists the phase offsets of the motion table, with the fire and recoil where the bolts pass level', () => {
+    expect(PHASES.stop).toEqual({ open: 0, slam: 70, pull: 200, brace: 200, bolts: 290, seat: 320, fire: 400, recoil: 400 });
     expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 90, fire: 190 });
     expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 634 });
   });
 
-  it('opens up to 8 degrees first, then slams shut at full speed and rings off the jambs', () => {
+  it('opens up to 12 degrees first, then slams shut at full speed and rings off the jambs', () => {
     const held = POSES.held.leafDeg;
     const leaves = trace(state).map((pose) => pose.leafDeg);
     expect(at(state, 50).leafDeg).toBeGreaterThan(held + 4);
@@ -39,35 +39,46 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
     // A fall, not a spring: it is still gathering speed when it lands.
     const lastStep = (ms: number): number => (at(state, ms).leafDeg - at(state, ms + STEP_MS).leafDeg);
     expect(lastStep(130)).toBeGreaterThan(lastStep(100));
-    // It comes off the jambs once, visibly, and seats.
+    // It comes off the jambs once, visibly, and seats before the lock begins.
     const landed = leaves.findIndex((leaf, i) => i > 8 && leaf > (leaves[i - 1] ?? 0));
     expect(landed * STEP_MS).toBeGreaterThan(120);
     expect(landed * STEP_MS).toBeLessThan(170);
     expect(Math.max(...leaves.slice(landed, landed + 12))).toBeGreaterThan(1.5);
-    expect(at(state, 220).leafDeg).toBe(0);
+    expect(at(state, PHASES.stop.pull).leafDeg).toBe(0);
   });
 
-  it('kicks the bolts back off the slam, then drops both onto their pins with one seat bounce', () => {
-    expect(at(state, 119).boltDeg).toBe(0);
-    expect(at(state, 145).boltDeg).toBeLessThan(-1);
-    expect(at(state, 220).boltDeg).toBeGreaterThan(20);
-    expect(at(state, 220).boltDeg).toBeLessThan(80);
+  // Round 12, lead decision: one beat of anticipation before the bars move (r11 strip food-stop).
+  it('draws the leaves in a touch and winds the bolts up before the drop, then shuts the leaves under the bars', () => {
+    const wound = at(state, PHASES.stop.bolts);
+    expect(wound.leafDeg).toBeGreaterThan(MOVES.pullInDeg * 0.85);
+    expect(wound.boltDeg).toBeLessThan(MOVES.boltBraceDeg * 0.85);
+    expect(at(state, PHASES.stop.pull - STEP_MS).boltDeg).toBe(0);
+    for (const pose of trace(state)) expect(pose.leafDeg).toBeLessThanOrEqual(POSES.held.leafDeg + MOVES.openDeg);
+    expect(at(state, PHASES.stop.fire + 40).leafDeg).toBeLessThan(0.5);
+  });
+
+  it('drops the bolts past level, about 10 degrees, back a touch short of it and onto the pins', () => {
     const bolts = trace(state).map((pose) => pose.boltDeg);
-    for (const bolt of bolts) expect(bolt).toBeLessThanOrEqual(90);
-    const seat = strikeMs(bolts, 90, 80);
-    // The fire and the recoil start on the step the bolts strike.
-    expect(Math.abs(seat - PHASES.stop.fire)).toBeLessThanOrEqual(STEP_MS);
-    const after = bolts.slice(Math.round(seat / STEP_MS));
-    expect(Math.min(...after)).toBeLessThan(86);
-    expect(at(state, 380).boltDeg).toBe(90);
+    const cross = bolts.findIndex((bolt) => bolt >= 90);
+    // The fire and the recoil start on the step the bolts pass level.
+    expect(Math.abs(cross * STEP_MS - PHASES.stop.fire)).toBeLessThanOrEqual(STEP_MS);
+    const peak = Math.max(...bolts);
+    expect(peak).toBeGreaterThan(98);
+    expect(peak).toBeLessThan(104);
+    // Readable on frames 50 ms apart: past 95 degrees for at least 60 ms.
+    expect(bolts.filter((bolt) => bolt > 95).length * STEP_MS).toBeGreaterThan(60);
+    const after = bolts.slice(bolts.indexOf(peak));
+    expect(Math.min(...after)).toBeLessThan(89.5);
+    expect(Math.min(...after)).toBeGreaterThan(86);
+    expect(bolts.at(-1)).toBe(90);
   });
 
-  it('runs the glaze change from the seat for 160 ms, in steps and never as a jump', () => {
+  it('runs the glaze change from the crossing for 160 ms, in steps and never as a jump', () => {
     expect(RUNS.fire.stop).toBe(160);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
     expect(at(state, PHASES.stop.fire + 80).fire).toBeCloseTo(0.5, 1);
     expect(at(state, PHASES.stop.fire + 160 + STEP_MS).fire).toBe(1);
-    expect(at(state, 300).hue).toBe('stop');
+    expect(at(state, 450).hue).toBe('stop');
     const fires = trace(state).map((pose) => pose.fire);
     fires.reduce((before, fire) => {
       expect(fire).toBeGreaterThanOrEqual(before);
@@ -76,7 +87,7 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
     }, 0);
   });
 
-  it('knocks the door back 0.025 on the seat, over 30 ms, and returns it over 60 ms', () => {
+  it('knocks the door back 0.025 on the crossing, over 30 ms, and returns it over 60 ms', () => {
     expect(at(state, PHASES.stop.recoil - STEP_MS).recoil).toBe(0);
     const recoils = trace(state).map((pose) => pose.recoil);
     expect(Math.min(...recoils)).toBe(-0.025);
@@ -85,13 +96,14 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
     expect(at(state, PHASES.stop.recoil + 90 + STEP_MS).recoil).toBe(0);
   });
 
-  it('darkens the stage to 0.75 and has every part at rest by 510 ms, the end of its strip', () => {
-    expect(at(state, 600).env).toBe(0.75);
-    const last = at(state, 510);
+  // Round 12: at rest by about 700 ms, from 510, for the anticipation beat and the bolts' settle.
+  it('darkens the stage to 0.75 and has every part at rest by 720 ms', () => {
+    expect(at(state, 800).env).toBe(0.75);
+    const last = at(state, 720);
     expect([last.boltDeg, last.leafDeg, last.fire, last.recoil]).toEqual([90, 0, 1, 0]);
     const settle = settleMsOf(state);
-    expect(settle).toBeGreaterThanOrEqual(470);
-    expect(settle).toBeLessThanOrEqual(600);
+    expect(settle).toBeGreaterThanOrEqual(620);
+    expect(settle).toBeLessThanOrEqual(720);
   });
 
   it('does not slam again, or recoil, when only the view changes', () => {

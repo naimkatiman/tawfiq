@@ -96,7 +96,24 @@ export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
  * token had left it on an ask, the open hole read as a second ring above the token (r10 S06,
  * strip food-ask). Seated, the token covers it whole, so no pose but the ask shows it.
  */
-export const TOKEN_SEAT = { x: 0, y: 2.88, radius: 0.11, segments: 28, bevel: 0.012, bevelSegments: 2, capDepth: 0.03, capTint: 0.9 } as const;
+/*
+ * Round 12, lead decision: the floor of the vacated socket is a dark recess, not a light disc (r11
+ * S06, strip food-ask: "a flat light-grey broken disc"). It lies `capDepth` 0.05 deep, from 0.03,
+ * at `capTint` 0.3, from 0.9, and its rim at `capRim`, falling to `capRimTop` under the upper lip,
+ * which shades it: an inner shadow from the top, and still a glaze, not a hole.
+ */
+export const TOKEN_SEAT = {
+  x: 0,
+  y: 2.88,
+  radius: 0.11,
+  segments: 28,
+  bevel: 0.012,
+  bevelSegments: 2,
+  capDepth: 0.05,
+  capTint: 0.3,
+  capRim: 0.3,
+  capRimTop: 0.1,
+} as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
 
@@ -145,7 +162,13 @@ export const LEAF = {
      */
     seat: 0.003,
     raise: 0.008,
-    bevel: 0.005,
+    /**
+     * Round 12: 0.008, from 0.005, a chamfer wide enough to carry a lit rim round each point, and
+     * the wall below it falls to `wallDeep` where the inlay is set into the slate, so each star
+     * reads as inlaid with a dark seam and not as a flat sticker (r11 S03, S12).
+     */
+    bevel: 0.008,
+    wallDeep: 0.4,
     bevelSegments: 1,
     miterLimit: 2.6,
   },
@@ -186,8 +209,16 @@ export const BOLT = {
   hinge: { x: 0.82, y: 1.155 },
   cornerRadius: 0.035,
   cornerSegments: 3,
-  bevel: 0.02,
+  /** Round 12: 0.032, from 0.02, so each long edge carries a rounded highlight (r11 S05, S07: "flat plastic slabs"). */
+  bevel: 0.032,
   bevelSegments: 2,
+  /**
+   * Round 12, lead decision: a pivot pin on each face near the hinge end, `along` from the hinge,
+   * `radius` across, its domed head standing `proud` of the face, its root sunk `root` into it and
+   * shaded to `rootTint`, so it reads as a pin seated through the bar. The bar is the same seen
+   * from either face, so the turned right bolt shows its own.
+   */
+  pin: { along: 0.11, radius: 0.042, proud: 0.014, root: 0.004, edge: 0.008, rootTint: 0.32, segments: 10 },
   /**
    * The lap: each bolt carries a tenon this much past the centre line and a mortise as deep
    * behind it, in the two middle quarters of its depth. Front and back quarters butt on the
@@ -211,7 +242,8 @@ export const TOKEN = {
   radius: 0.25,
   thickness: 0.06,
   holeRadius: 0.11,
-  segments: 32,
+  /** Round 12: 24, from 32: under a third of a pixel off round at 62 px, and the triangles go to the bolt pins and the dial ticks. */
+  segments: 24,
   fillet: 0.018,
   filletSegments: 2,
   holeFillet: 0.012,
@@ -255,12 +287,17 @@ export const ROUNDEL = {
   travel: 0.03,
   y: PLINTH.height / 2,
   x: { food: -0.86, prayer: 0, qibla: 0.86 } satisfies Readonly<Record<Check, number>>,
-  segments: 32,
+  /** Round 12: 24, from 32, as the token: a quarter of a pixel off round at 54 px. */
+  segments: 24,
   /** Round 9: 0.02, from 0.012, so the rim carries a small highlight of the top light and the key. */
   bevel: 0.02,
   bevelSegments: 2,
-  /** The glyph cut: a chamfer wide enough to catch the key, then a wall that falls into the Inlay floor. */
-  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.005 },
+  /**
+   * The glyph cut: a chamfer wide enough to catch the key, then a wall that falls into the Inlay
+   * floor. Round 12: a chamfer of 0.008, from 0.005, so each glyph carries a lit edge and reads as
+   * engraved, not printed (r11 S01, S05: "crude flat glyphs on white discs").
+   */
+  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.008 },
   stem: { radius: 0.09, length: 0.06, segments: 8 },
 } as const;
 
@@ -332,7 +369,8 @@ export const BEYOND = {
     alphaNear: 0.85,
     alphaMid: 0.4,
     midAt: 0.4,
-    alphaFar: 0.88,
+    /** Round 12: 0.75, from 0.88, to meet the far opening's foot at 0.82. */
+    alphaFar: 0.75,
     stone: { length: 1.1, depth: 0.95 },
     /**
      * Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view.
@@ -367,7 +405,16 @@ export const BEYOND = {
      * At 2.6 the floor beyond showed past the plinth's back corner as a glare (r07 S14); this
      * short it stays behind the door and the plinth, and the light reads as coming through.
      */
-    dial: { reach: 2.6, softEdge: 0.14, turnedReach: 0.15, alphaNear: 1, alphaFar: 0.82 },
+    /*
+     * Round 12, lead decision: seen from above through a door that faces you, the floor has the
+     * falloff of the standard view and a far light (r11 S14b: "a white wash, no far wall or floor").
+     * It is lit at the threshold (`alphaNear`), falls into shade by `midAt` of depth (`alphaMid`),
+     * comes up again toward a far light lying on the floor at `farAt` (`alphaFar`), seen just under
+     * the head of the arch, and is gone over the last `fade` of its reach, hidden behind the door.
+     * Turned away, the reach still falls to `turnedReach`, now by the cube of how nearly the door
+     * faces you, so a half-turned door shows no long path past the plinth.
+     */
+    dial: { reach: 4.6, softEdge: 0.14, turnedReach: 0.15, alphaNear: 0.85, alphaMid: 0.3, midAt: 1.4, alphaFar: 0.8, farAt: 3.6, fade: 1 },
   },
   far: {
     /** Where the floor ends, so the two meet with no seam. */
@@ -391,8 +438,9 @@ export const BEYOND = {
      * Round 11: 1 and 0.72, an opening full of light, a little less at its head; the floor comes
      * up to 0.88 to meet its foot, so where the two meet is a sill and not a horizon.
      */
-    alphaBottom: 1,
-    alphaTop: 0.72,
+    /* Round 12: 0.82 and 0.5, from 1 and 0.72: the far opening holds some value and no longer clips to a flat white (r11 strip prayer-result). */
+    alphaBottom: 0.82,
+    alphaTop: 0.5,
   },
 } as const;
 
@@ -514,7 +562,11 @@ export const GROUND = {
    * on under the larger dial ring and its notch, and is gone before the canvas foot of the round 11
    * dial view (about 1.95).
    */
-  dial: { frontFrom: 1.75, frontTo: 2.25, curveFrom: 0, bend: 0.2 },
+  /**
+   * Round 12: from 2.2 to 2.75, about 1.87 to 2.34 in the world, so the floor runs on under the
+   * ring moved out to 1.6 and its notch to about 1.85, and is gone before the canvas foot.
+   */
+  dial: { frontFrom: 2.2, frontTo: 2.75, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /**
@@ -532,20 +584,51 @@ export const GROUND = {
  * yaw of the plinth covers the notch.
  */
 export const DIAL_RING = {
-  /** Inner and outer edge of the groove. */
-  inner: 1.26,
-  outer: 1.42,
-  /** The lit bevel on the groove's inner wall, the lit lip outside its outer edge, and the soft shoulders either side, as widths. */
+  /**
+   * Inner and outer edge of the groove. Round 12, lead decision: 1.46 and 1.6, from 1.26 and 1.42,
+   * so the lit bevel inside the groove starts outside the plinth's reach (about 1.41) and no yaw of
+   * the plinth stands on the ring (r11 S14: "the door crops the dial ring").
+   */
+  inner: 1.46,
+  outer: 1.6,
+  /** The lit bevel on the groove's inner wall and the lit lip outside its outer edge, as widths. */
   bevel: 0.04,
   lip: 0.025,
-  shoulder: 0.05,
-  /** The notch: a wedge from the groove's outer edge out toward the viewer, `depth` long, `halfSteps` segments either side of its point. */
-  notch: { depth: 0.16, halfSteps: 1 },
+  /**
+   * Round 12, lead decision: hard edges, from soft shoulders 0.05 wide that read as a halo (r11
+   * S14b: "the ring is a soft halo, not a crisp dial"). The lit bevel and the lit lip rise out of
+   * the floor and fall back to it over `edge`, about half a pixel, and the groove meets each of
+   * them over `edge` too.
+   */
+  edge: 0.005,
+  /**
+   * The notch: a wedge from the groove's outer edge out toward the viewer, `depth` long, `halfSteps`
+   * segments either side of its point. Round 12: 0.22 by two steps either side (30 degrees across
+   * its base), from 0.16 by one, so it is clearly larger than any tick (r11 S14: "the notch is tiny").
+   */
+  notch: { depth: 0.22, halfSteps: 2 },
+  /**
+   * Round 12, lead decision: fine ticks engraved round the ring, outside its lip, one every
+   * `everyDeg` and all alike: no letter, no number, nothing that marks a north. None stands within
+   * `clearDeg` of the notch, which is the only mark that means anything. Each is `length` long from
+   * `gap` outside the lip and `width` across.
+   */
+  ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.055, width: 0.012 },
+  /**
+   * Round 12: the ring is drawn round the front and the sides only, out to `reachDeg` either side
+   * of the notch, and fades out from `fadeDeg`. Its far arc lies behind the plinth at every yaw but
+   * through the open doorway, where a lit arc read as a seam across the floor beyond (S14b).
+   */
+  reachDeg: 127.5,
+  fadeDeg: 105,
   /** Round 11: 48, from 64, so the lit lip's band fits the budget. */
   segments: 48,
   lift: 0.003,
-  /** Vertex values on the floor's colour: the groove, the lit bevel and the lit lip. Above 1 is lighter than the floor. */
-  tone: { groove: 0.2, bevel: 3.4, lip: 2.2 },
+  /**
+   * Vertex values on the floor's colour: the groove, the lit bevel, the lit lip and the ticks. Above
+   * 1 is lighter than the floor. Round 12: a darker groove, 0.12 from 0.2, and a brighter lip, 2.8 from 2.2.
+   */
+  tone: { groove: 0.12, bevel: 3.4, lip: 2.8, tick: 2.2 },
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
 } as const;
@@ -606,7 +689,14 @@ export const VIEWS = {
    * above (r10 S14: "make the top-down angle clearer"), and the door and plinth stay inside
    * their dial box at every yaw, about 7% smaller.
    */
-  dial: { position: [0, 7.314, 7.048], lookAt: [0, 1.4, 0] },
+  /*
+   * Round 12: distance 9.6, from 9.2, looking at a point 0.3 in front of the door's axis, from on
+   * it, the elevation kept at 40 degrees. The ring now lies outside the plinth's reach (`DIAL_RING`)
+   * with a larger notch: from the round 11 camera its point stood at the canvas foot. Here the
+   * notch stands about 45 px clear of the foot and the ring's sides about 40 px inside the canvas
+   * edges, and the door and plinth stay inside their dial box at every yaw, about 6% smaller.
+   */
+  dial: { position: [0, 7.571, 7.654], lookAt: [0, 1.4, 0.3] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

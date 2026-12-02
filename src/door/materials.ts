@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, type Rgb } from './glaze';
 import {
@@ -32,6 +32,7 @@ import {
   STEEL_FINISH,
   SUN,
   TIERS,
+  TOKEN_SHADE,
   type Finish,
   type Tier,
 } from './look';
@@ -203,9 +204,12 @@ export function firedColorOf(hue: FireHue, tone: number, chroma: number): Rgb {
  * Round 11: the part takes the colour of the glaze change `fire` of the way from its own rest
  * albedo to its fired one (glaze.ts), all over at once, and its finish follows.
  */
-function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish, chroma: number): void {
+function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish, chroma: number, sealed: boolean): void {
   const { uniforms } = target;
-  const tone = hue === null ? undefined : FIRED_PARTS[hue][part];
+  const firstTone = hue === null ? undefined : FIRED_PARTS[hue][part];
+  // Round 12: on a sealed door the inlays stand off the slate by less and the bars carry less hue.
+  const tone = firstTone !== undefined && sealed && part === 'stars' ? firstTone * SEALED_GLAZE.stars : firstTone;
+  const partChroma = sealed && part === 'bolts' ? chroma * SEALED_GLAZE.bolts : chroma;
   const t = Math.min(1, Math.max(0, fire));
   if (hue === null || tone === undefined || t <= 0) {
     uniforms.uFire.value = 0;
@@ -213,7 +217,7 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
     return;
   }
   const rest = target.material.color;
-  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, chroma), t);
+  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma), t);
   uniforms.uFire.value = 1;
   uniforms.uFireGloss.value = finishAt(t);
   uniforms.uFireColor.value.setRGB(r, g, b);
@@ -235,6 +239,8 @@ export interface FinishOptions {
   readonly chroma?: number | undefined;
   /** Round 9: the light share of the qibla roundel on the dial (look.ts `QIBLA_CUE`); 1 everywhere else. */
   readonly qiblaCue?: number | undefined;
+  /** Round 12: the light share of every roundel, below 1 toward the dial view (look.ts `DIAL_ROUNDELS`). */
+  readonly roundelLight?: number | undefined;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -244,6 +250,17 @@ const BISQUE = new Color(PALETTE.bisque);
 const STEEL = new Color(PALETTE.steel);
 const PRESSED = new Color(PALETTE.pressed);
 const BOLT_SHADE_FROM_DEG = 60;
+/** Where the offered token's centre lands, in door space: the arm hinge and its swing. */
+const TOKEN_LANDED = {
+  x: 0,
+  y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
+} as const;
+
+/** How far the offered token has landed, 0 until the last of the arm's swing and 1 on its stop. */
+export function tokenLandedOf(arm: number): number {
+  const t = Math.min(1, Math.max(0, (arm - (1 - TOKEN_SHADE.landing)) / TOKEN_SHADE.landing));
+  return t * t * (3 - 2 * t);
+}
 const BOLT_DOWN_DEG = 90;
 
 /** How much of the room light the leaves receive at this swing: occluded shut, all of it open. */
@@ -265,7 +282,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const chroma = options.chroma ?? (pose.sealed ? SEALED_GLAZE.chroma : 1);
   for (const part of DOOR_PARTS) {
     setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
-    setFire(materials[part], part, pose.hue, pose.fire, fired, chroma);
+    setFire(materials[part], part, pose.hue, pose.fire, fired, chroma, pose.sealed);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
@@ -284,11 +301,13 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // The shadow map of the High tier shades the leaves itself. The band under the bolts is on every tier.
   // Only the leaves and their stars carry the leaf mark the shade reads; the frame ignores it.
   const bolted = Math.min(1, Math.max(0, (pose.boltDeg - BOLT_SHADE_FROM_DEG) / (BOLT_DOWN_DEG - BOLT_SHADE_FROM_DEG)));
+  const offered = TOKEN_SHADE.strength * tokenLandedOf(pose.arm);
   for (const part of ['door', 'leaves', 'stars'] as const) {
     const { uniforms } = materials[part];
     uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
     uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
     uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
+    uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, TOKEN_LANDED.y - TOKEN_SHADE.drop, TOKEN_SHADE.radius);
   }
 
   for (const check of CHECKS) {
@@ -300,7 +319,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     roundel.material.roughness = rest.roughness + (FINISH.pressed.roughness - rest.roughness) * press + FINISH.grainRoughness;
     roundel.material.clearcoat = clearcoatOf(rest) + (FINISH.pressed.clearcoat - clearcoatOf(rest)) * press;
     roundel.material.clearcoatRoughness = rest.clearcoatRoughness + (FINISH.pressed.clearcoatRoughness - rest.clearcoatRoughness) * press;
-    const cue = check === 'qibla' ? (options.qiblaCue ?? 1) : 1;
+    const cue = (check === 'qibla' ? (options.qiblaCue ?? 1) : 1) * (options.roundelLight ?? 1);
     roundel.uniforms.uDoorLight.value.set(cue, cue);
   }
 

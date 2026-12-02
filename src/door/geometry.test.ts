@@ -25,7 +25,8 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { BEZEL, ROUNDEL, TOKEN_SEAT } from './dims';
+import { BEZEL, BOLT, ROUNDEL, TOKEN_SEAT } from './dims';
+import { FIRE_ATTRIBUTE, UNFIRED_MARK } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
 const close = (actual: number, expected: number, tolerance = 1e-3): void => {
@@ -134,6 +135,21 @@ describe('frame', () => {
     // The front face itself stands at half the depth.
     close(frontHeightAt(frame, 0.95, 1) ?? Number.NaN, SPEC.frame.depth / 2);
     close(extent.max[2], SPEC.frame.depth / 2 + SPEC.baseBlock.proud);
+  });
+
+  // Round 12: the threshold keeps the rest glaze on every verdict, so no hue lies on the plinth top.
+  it('marks the threshold unfired and every other part of the frame fired', () => {
+    const position = frame.getAttribute('position');
+    const fire = frame.getAttribute(FIRE_ATTRIBUTE);
+    let sill = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      // The sill's faces lie above and below the plinth top; everything else of the frame starts on it.
+      const y = position.getY(i);
+      const inSill = Math.abs(position.getX(i)) <= SPEC.doorway.halfWidth + 1e-6 && y < 0.01 && Math.abs(y) > 1e-5;
+      if (inSill) sill += 1;
+      expect(fire.getZ(i)).toBe(inSill ? UNFIRED_MARK : 0);
+    }
+    expect(sill).toBeGreaterThan(0);
   });
 
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
@@ -263,7 +279,8 @@ describe('bolt', () => {
 
   it('is 0.20 wide and 0.16 deep, and reaches 0.82 from its hinge plus the lap over the centre line', () => {
     close(extent.max[0] - extent.min[0], SPEC.bolt.width);
-    close(extent.max[2] - extent.min[2], SPEC.bolt.depth);
+    // Round 12: and the head of a pivot pin on each face (dims BOLT.pin).
+    close(extent.max[2] - extent.min[2], SPEC.bolt.depth + 2 * BOLT.pin.proud);
     close(extent.min[1], 0);
     expect(extent.max[1]).toBeGreaterThan(SPEC.bolt.length);
     expect(extent.max[1]).toBeLessThanOrEqual(SPEC.bolt.length + 0.05);

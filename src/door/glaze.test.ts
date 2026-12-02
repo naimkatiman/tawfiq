@@ -70,13 +70,23 @@ describe('the glaze change', () => {
     }
   });
 
-  it('is a light tint a third of the way: near the rest lightness, with most of its chroma already there', () => {
+  // Round 12: no pale tint on the way. Lightness only falls, from the rest value toward the fired
+  // one, and by the third step the part already carries most of the fired chroma.
+  it('goes straight from rest toward the fired colour: never lighter than rest, never a pale mid-frame', () => {
     for (const hue of ['proceed', 'stop', 'ask'] as const) {
       const rest = linear(PALETTE.glaze);
-      const fired = firedColorOf(hue, 1, 1);
-      const tint = glazeAt(rest, fired, 0.3);
-      expect(lightnessOf(tint)).toBeGreaterThan(lightnessOf(rest) - 0.05);
-      expect(chromaOf(tint)).toBeGreaterThan(0.06);
+      const fired = firedColorOf(hue, hue === 'ask' ? FIRE_TONE.askToken : 1, 1);
+      const restL = lightnessOf(rest);
+      let lightness = restL;
+      for (let i = 1; i < steps; i += 1) {
+        const L = lightnessOf(glazeAt(rest, fired, i / steps));
+        expect(L).toBeLessThanOrEqual(lightness + 1e-9);
+        lightness = L;
+      }
+      const third = glazeAt(rest, fired, 3 / steps);
+      expect(chromaOf(third)).toBeGreaterThan(0.75 * chromaOf(fired));
+      // The fall of lightness is under way with the chroma, so the third step is no pastel.
+      expect(lightnessOf(third)).toBeLessThan(restL - 0.4 * (restL - lightnessOf(fired)));
       expect(HUE_HEX[hue]).toBeGreaterThan(0);
     }
   });

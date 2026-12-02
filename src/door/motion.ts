@@ -6,6 +6,9 @@
 import type { DoorPoseName } from '../contract';
 import { QUIET_MOTION_MS } from '../contract';
 
+/** Round 12: the bolt drop's spring response, in seconds (`SPRINGS.boltDrop`). */
+const BOLT_DROP_RESPONSE = 0.26;
+
 export interface Spring {
   readonly response: number;
   readonly zeta: number;
@@ -67,6 +70,13 @@ export const SPRINGS = {
   release: { response: 0.2, zeta: 1 },
   /** The small move against the direction of travel before a verdict. */
   anticipate: { response: 0.12, zeta: 1 },
+  /**
+   * Round 12, lead decision: the bolts drop on a spring that overshoots, from a fall that struck
+   * its pins and rebounded (r11 strip food-stop: "the crossbars stop dead with no overshoot or
+   * settle"). The bars swing past level, ends dipping, come back up a touch past it and settle on
+   * the pins: an overshoot of about 10 degrees, held long enough for frames 50 ms apart to find.
+   */
+  boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.55 },
   /** The token easing out of its seat before the arm drops it out. */
   lift: { response: 0.16, zeta: 1 },
   /** The plinth tipping through the figure of eight. */
@@ -86,11 +96,17 @@ export const PHASES = {
   /** Brace back, swing from 90; the glaze takes the hue as the leaves pass about 45 degrees. */
   proceed: { pullBack: 0, swing: 90, fire: 190, light: 190 },
   /**
-   * Open, slam from 70 (the leaves land at about 150 and ring off the jambs), the bolts kick
-   * back off that impact at 120 and drop from 150, strike their pins at 258: the glaze changes
-   * on that strike and the door recoils from it.
+   * Open, slam from 70 (the leaves land at about 150 and ring off the jambs). Round 12, lead
+   * decision: one beat of anticipation before the lock, from bolts that kicked back at 120 while
+   * the leaves were still landing (r11 strip food-stop: "no anticipation before the bars move").
+   * From `pull` the leaves draw in a touch and the bolts wind up away from them, and hold; from
+   * `bolts` the bars drop on an overshooting spring and the leaves are drawn shut under them
+   * (`seat`). The bars pass level at `fire`: the glaze changes and the door recoils there. They
+   * overshoot to about 101 degrees near 440, come back a degree short of level near 570 and are
+   * at rest by about 700.
+   * `fire` is the step the bars first reach 90, pinned by `motion.test.ts`.
    */
-  stop: { open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 },
+  stop: { open: 0, slam: 70, pull: 200, brace: 200, bolts: 290, seat: 320, fire: 400, recoil: 400 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -139,8 +155,16 @@ export const MOVES = {
    * the frame at the top of the opening and the one after the slam looked alike.
    */
   openDeg: 12,
-  /** The bolts kick back this far off the slam of the leaves, then drop. */
-  boltBraceDeg: -7,
+  /**
+   * The bolts wind up this far before they drop. Round 12: -16, from a -7 kick off the slam,
+   * which no strip frame showed apart from the slam itself.
+   */
+  boltBraceDeg: -16,
+  /**
+   * Round 12, lead decision: the leaves draw in this far, away from the viewer, as the bolts wind
+   * up, and are drawn shut again under the dropping bars: the anticipation of the lock.
+   */
+  pullInDeg: 8,
   /**
    * The token tips this far out of its seat, a share of the arm's swing, before it drops out.
    * Round 5: 0.14 (22 degrees), up from 0.055 (9), which no strip frame showed.
@@ -160,12 +184,6 @@ export const MOVES = {
 export const FALLS = {
   /** The leaves slamming shut on a stop: about 75 ms for the last 32 degrees, a 3 degree rebound. */
   slam: { accel: 11_500, bounce: 0.3 },
-  /**
-   * The bolts dropping 97 degrees in about 100 ms. Round 6: a 12 degree seat bounce, from 7,
-   * which read as bars that stop dead (S05). A rebound off the pins, not an overshoot past them.
-   * Round 7: 0.45, about 20 degrees, from 12, which the critics still read as stopping dead.
-   */
-  bolt: { accel: 19_500, bounce: 0.45 },
   /**
    * The arm carrying the token over and down onto its stop, a rebound of 0.1 of its swing.
    * Round 7: accel 40, from 62, so the drop takes about 210 ms, from 165: at 62 the token was

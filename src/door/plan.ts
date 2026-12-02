@@ -136,8 +136,14 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
         springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
       ];
     case 'stop':
-      // Brace open, then slam: the leaves fall onto the jambs and ring off them.
-      return [leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate), fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg)];
+      // Brace open, then slam: the leaves fall onto the jambs and ring off them. Round 12: then
+      // they draw in a touch as the bolts wind up, and are drawn shut under the dropping bars.
+      return [
+        leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate),
+        fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg),
+        leaf(PHASES.stop.pull, target + MOVES.pullInDeg, SPRINGS.anticipate),
+        leaf(PHASES.stop.seat, target, SPRINGS.anticipate),
+      ];
     case 'ask':
       return [leaf(PHASES.ask.shut, target, SPRINGS.seat)];
     default:
@@ -211,9 +217,9 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       after.boltDeg,
       pose === 'stop'
         ? [
-            // Kicked back off the slam of the leaves, then dropped onto the stop pins.
+            // Wound up away from the leaves, then dropped past level onto the stop pins and settled.
             springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
-            fallTo(PHASES.stop.bolts, after.boltDeg, FALLS.bolt.accel, FALLS.bolt.bounce, REST.deg),
+            springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.boltDrop, REST.deg),
           ]
         : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
     ),
