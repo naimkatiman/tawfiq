@@ -9,6 +9,11 @@
  * darkens, the end door takes its place at the swap and comes up to its own value. No part
  * travels: each door stands in its own pose throughout.
  *
+ * Round 7. That dip still read as a flash through black on a sealed repeat (r06 S07), so a
+ * sealed arrival no longer swaps doors: the sealed door stands from the first frame and its
+ * glaze tints from grey to its hue at one value (`chroma`). The dip stays for a reduced-motion
+ * arrival at any other pose.
+ *
  * The sealed finish dims the door and not the room. The state table asks for the environment
  * at 0.4 and the Sun at 0.5 on a sealed repeat; applied to the scene they greyed the roundels
  * and sank the plinth into the floor, so the repeat looked disabled (r04 S07). The same
@@ -35,6 +40,11 @@ export interface Lighting {
 export interface DissolveFrame {
   readonly pose: DoorPose;
   readonly lighting: Lighting;
+  /**
+   * How much of its hue the fired glaze shows, 0 to 1. Below 1 only while a sealed door tints:
+   * at 0 the glaze is a grey of the hue's own luminance, so the value holds while the hue comes up.
+   */
+  readonly chroma: number;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -84,13 +94,23 @@ const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun:
  * the pose shown before it began, or null when nothing was.
  */
 export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFrame {
-  if (!(pose.dissolve < 1)) return { pose, lighting: lightingOf(pose) };
+  if (!(pose.dissolve < 1)) return { pose, lighting: lightingOf(pose), chroma: 1 };
   const d = clamp01(pose.dissolve);
+  const stageFrom = stageLightOf(from ?? pose);
+  const stageTo = stageLightOf(pose);
+  const stage = { env: lerp(stageFrom.env, stageTo.env, d), sun: lerp(stageFrom.sun, stageTo.sun, d) };
+  /*
+   * Round 7, the sealed repeat (S07): the earlier answer's door from the first frame, in its
+   * sealed light, and only its glaze changes: from a grey of the hue's own value up to the hue,
+   * evenly over the 150 ms. Nothing dims and nothing passes through black, which read as a
+   * loading flash, and no frame shows two doors or a door changing shape. The mixed tones are
+   * the hue at less chroma and the same value, dark, so never beige.
+   */
+  // Eased out, so the hue is most of the way up by the middle and few frames hold the greyed tones.
+  if (pose.sealed) return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: 1 - (1 - d) * (1 - d) };
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;
   const dip = doorDipAt(d, from !== null);
-  const stageFrom = stageLightOf(from ?? pose);
-  const stageTo = stageLightOf(pose);
   const drawn: DoorPose = {
     ...pose,
     leafDeg: door.leafDeg,
@@ -104,11 +124,5 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
     beyond: door.beyond * dip,
     spill: door.spill * dip,
   };
-  return {
-    pose: drawn,
-    lighting: {
-      stage: { env: lerp(stageFrom.env, stageTo.env, d), sun: lerp(stageFrom.sun, stageTo.sun, d) },
-      door: scaled(doorLightOf(door), dip),
-    },
-  };
+  return { pose: drawn, lighting: { stage, door: scaled(doorLightOf(door), dip) }, chroma: 1 };
 }

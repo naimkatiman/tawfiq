@@ -5,7 +5,7 @@
  */
 import { CHECKS, hueOf, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
 import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
-import { ENV_INTENSITY, SEALED_LIGHT, SUN } from './look';
+import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialFacingOf, dialLightOf } from './look';
 import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
 import { fallTo, planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
 
@@ -19,6 +19,8 @@ function leafOf(stance: DoorStance): number {
   switch (stance.pose) {
     case 'looking':
       return stance.read === 'first' ? LEAF_DEG.firstRead : LEAF_DEG.looking;
+    case 'dial':
+      return plain(LEAF_DEG.dial + (LEAF_DEG.dialFacing - LEAF_DEG.dial) * (dialFacingOf(stance.deltaDeg) ?? 0));
     case 'closing':
       // Each condition met, or each share of the bytes, closes the leaves by that much.
       return plain(LEAF_DEG.looking * (1 - share(stance.progress)));
@@ -38,9 +40,10 @@ function envOf(stance: DoorStance): number {
   return ENV_INTENSITY.rest;
 }
 
-/** Light through the doorway: on a proceed that asks for it, and always on the estimate. */
+/** Light through the doorway: on a proceed that asks for it, always on the estimate, and on the dial by its reading. */
 function lightOf(stance: DoorStance): number {
   if (stance.pose === 'estimate') return 1;
+  if (stance.pose === 'dial') return dialLightOf(stance.deltaDeg);
   return stance.pose === 'proceed' && stance.light ? 1 : 0;
 }
 

@@ -10,6 +10,7 @@ import {
   BEYOND,
   BLOB,
   DOOR_BASE_Y,
+  FLOOR_SPILL,
   FRAME_FRONT_Z,
   GRAIN_TILE,
   GROUND,
@@ -164,20 +165,21 @@ export function buildBeyond(): BufferGeometry {
   const { floor, far } = BEYOND;
   const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
   // The floor beyond: rows of a trapezoid, its alpha rising with depth toward the far light.
+  // Four columns, so the dial view can soften its sides (`beyondAlphaAt`).
   const positions: number[] = [];
-  const alphas: number[] = [];
   const indices: number[] = [];
   for (let row = 0; row <= floor.rows; row += 1) {
     const t = row / floor.rows;
     const z = floor.near + (floor.far - floor.near) * t;
     const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
-    positions.push(-half, floorY, z, half, floorY, z);
-    const alpha = floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t * t;
-    alphas.push(alpha, alpha);
+    for (const share of BEYOND_ACROSS) positions.push(share * half, floorY, z);
     if (row > 0) {
-      const a = (row - 1) * 2;
-      // Seen from above, with z toward the viewer, these run counter-clockwise.
-      indices.push(a, a + 1, a + 3, a, a + 3, a + 2);
+      for (let column = 0; column + 1 < BEYOND_ACROSS.length; column += 1) {
+        const a = (row - 1) * BEYOND_ACROSS.length + column;
+        const c = a + BEYOND_ACROSS.length;
+        // Seen from above, with z toward the viewer, these run counter-clockwise.
+        indices.push(a, a + 1, c + 1, a, c + 1, c);
+      }
     }
   }
   // The far light, standing on the floor where it ends: a pointed surface, so no corner of it shows past the shoulder of the frame.
@@ -190,13 +192,49 @@ export function buildBeyond(): BufferGeometry {
   const outline = archOutline(arch, far.arcSegments).map(([x, y]) => ({ x, y }));
   const base = positions.length / 3;
   positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
-  alphas.push(...outline.map((p) => far.alphaBottom + (far.alphaTop - far.alphaBottom) * (p.y / far.height)));
   indices.push(...fanIndices(outline).map((i) => i + base));
-  const geometry = flatGeometry(positions, alphas, indices, [0, 0, 1]);
+  const geometry = flatGeometry(positions, Array.from({ length: positions.length / 3 }, () => 1), indices, [0, 0, 1]);
   // The floor faces up, the far light toward the viewer.
   const normal = geometry.getAttribute('normal');
   for (let i = 0; i < base; i += 1) normal.setXYZ(i, 0, 1, 0);
+  geometry.userData.floorVertices = base;
+  setBeyondRise(geometry, 0);
   return geometry;
+}
+
+/** Across the floor beyond, as shares of its half width: an edge, a shoulder either side, an edge. */
+const BEYOND_ACROSS = [-1, -(1 - BEYOND.floor.dial.softEdge), 1 - BEYOND.floor.dial.softEdge, 1] as const;
+
+/**
+ * How opaque the light beyond is at a point, for a camera that has risen `rise` of the way to
+ * the dial view. From the standard view the floor runs on to the far light at full strength;
+ * from the dial view (round 7) the floor fades out by `dial.reach` behind the plinth with soft
+ * sides, and the far light is gone.
+ */
+export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean, rise = 0): number {
+  const { floor, far } = BEYOND;
+  const r = Math.min(1, Math.max(0, rise));
+  if (!isFloor) {
+    const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
+    return (far.alphaBottom + (far.alphaTop - far.alphaBottom) * ((y - floorY) / far.height)) * (1 - r);
+  }
+  const t = Math.min(1, Math.max(0, (z - floor.near) / (floor.far - floor.near)));
+  const standard = floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t * t;
+  const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
+  const side = Math.min(1, Math.max(0, (1 - Math.abs(x) / half) / floor.dial.softEdge));
+  const dial = standard * smoothFall(0, floor.dial.reach, floor.near - z) * side;
+  return standard + (dial - standard) * r;
+}
+
+/** Round 7: lays the alphas of the light beyond for a camera that has risen `rise` of the way to the dial view. */
+export function setBeyondRise(geometry: BufferGeometry, rise: number): void {
+  const position = geometry.getAttribute('position');
+  const color = geometry.getAttribute('color');
+  const floorVertices = Number(geometry.userData.floorVertices ?? 0);
+  for (let i = 0; i < position.count; i += 1) {
+    color.setW(i, beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise));
+  }
+  color.needsUpdate = true;
 }
 
 /** The spill: light on the threshold and on the plinth top in front of it, out to the front edge of the plinth. */
@@ -216,6 +254,44 @@ export function buildSpill(): BufferGeometry {
   const alphas = [SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaNear, SPILL.alphaFar, SPILL.alphaFar];
   // Seen from above, with z toward the viewer, these run counter-clockwise.
   return flatGeometry(positions, alphas, [0, 2, 1, 0, 3, 2, 3, 4, 2, 3, 5, 4], [0, 1, 0]);
+}
+
+/**
+ * Round 7: the light that carries on past the plinth's front edge and lies on the floor in
+ * front of it, a path that widens and fades as it leaves the door (dims `FLOOR_SPILL`).
+ */
+export function buildFloorSpill(): BufferGeometry {
+  const { gap, length, nearHalfWidth, farHalfWidth, alphaNear, alphaFar, hold, gone, rows, lift, softEdge } = FLOOR_SPILL;
+  const y = GROUND.y + lift;
+  // Across the path: nothing at each side, full from `softEdge` of the half width in.
+  const across = [-1, -(1 - softEdge), 1 - softEdge, 1] as const;
+  const sideAlpha = [0, 1, 1, 0] as const;
+  const columns = across.length;
+  const positions: number[] = [];
+  const alphas: number[] = [];
+  const indices: number[] = [];
+  for (let row = 0; row <= rows; row += 1) {
+    const t = row / rows;
+    const z = PLINTH_FRONT_Z + gap + length * t;
+    const half = nearHalfWidth + (farHalfWidth - nearHalfWidth) * t;
+    // Eased out, so the path has no edge where it ends.
+    const f = Math.min(1, Math.max(0, (t - hold) / (gone - hold)));
+    const fade = 1 - f * f * (3 - 2 * f);
+    const alpha = alphaFar + (alphaNear - alphaFar) * fade;
+    across.forEach((share, column) => {
+      positions.push(share * half, y, z);
+      alphas.push(alpha * (sideAlpha[column] ?? 0));
+    });
+    if (row > 0) {
+      for (let column = 0; column + 1 < columns; column += 1) {
+        const a = (row - 1) * columns + column;
+        const c = a + columns;
+        // Row + 1 is nearer the viewer. Seen from above these run counter-clockwise.
+        indices.push(a, c + 1, a + 1, a, c, c + 1);
+      }
+    }
+  }
+  return flatGeometry(positions, alphas, indices, [0, 1, 0]);
 }
 
 /** The Ink plane far behind everything, facing the viewer. */

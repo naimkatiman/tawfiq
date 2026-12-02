@@ -10,7 +10,8 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
-import { MOVES } from './motion';
+import { dialFacingOf, dialLightOf } from './look';
+import { LEAF_DEG, MOVES } from './motion';
 import { poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
@@ -25,11 +26,28 @@ describe('settled poses: the state table', () => {
     ['stop', STOP],
     ['ask', ASK],
     ['estimate', ESTIMATE],
-    ['dial', DIAL],
     ['sealed', SEALED_STOP],
   ] as const)('stands in the %s row from the first frame when nothing was shown before', (name, to) => {
     expect(poseAt(standing(to), 0)).toEqual(POSES[name]);
     expect(poseAt(standing(to), 5000)).toEqual(POSES[name]);
+  });
+
+  /**
+   * Round 7: the dial row departs from the contract's sample (leaves at 30, no light) by design.
+   * The doorway is lit by how nearly the door faces the viewer, and the leaves open toward 62 as
+   * it comes to face them (look.ts DIAL_LIGHT, motion.ts LEAF_DEG.dialFacing). Everything else is the row.
+   */
+  it('stands in the dial row from the first frame, lit and opened by how nearly it faces the viewer', () => {
+    const light = dialLightOf(40);
+    const leafDeg = LEAF_DEG.dial + (LEAF_DEG.dialFacing - LEAF_DEG.dial) * (dialFacingOf(40) ?? 0);
+    expect(poseAt(standing(DIAL), 0)).toEqual({ ...POSES.dial, leafDeg, beyond: light, spill: light });
+    expect(poseAt(standing(DIAL), 5000)).toEqual({ ...POSES.dial, leafDeg, beyond: light, spill: light });
+    expect(leafDeg).toBeLessThan(32);
+    const facing = poseAt(standing(setting({ pose: 'dial', deltaDeg: 3, hint: false })), 0);
+    expect([facing.leafDeg, facing.beyond, facing.spill]).toEqual([LEAF_DEG.dialFacing, 1, 1]);
+    // Before the first reading there is no direction: the door stands at 30 with no light.
+    const unread = poseAt(standing(setting({ pose: 'dial', deltaDeg: null, hint: false })), 0);
+    expect([unread.leafDeg, unread.beyond, unread.spill]).toEqual([LEAF_DEG.dial, 0, 0]);
   });
 
   it('holds the leaves at 40 degrees after a first read and shuts them for a camera that cannot start', () => {

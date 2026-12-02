@@ -106,7 +106,7 @@ export function Scene(props: SceneProps) {
       dissolvingFrom.current = shown.current ?? (source.kind !== 'pose' && source.state.from !== null ? settledPose(source.state.from) : null);
     }
     const frame = dissolveFrame(pose, dissolvingFrom.current);
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, pressed, lighting: frame.lighting });
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, pressed, lighting: frame.lighting, chroma: frame.chroma });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };

@@ -1,7 +1,8 @@
 /**
  * The cross-dissolve drawn inside the scene and the sealed door's own light (round 5, S07):
  * the stage holds still, only the door changes, and it passes through a darker value of
- * itself, never through black and never through a mix of two doors.
+ * itself, never through black and never through a mix of two doors. Round 7: a sealed arrival
+ * swaps no door at all: the sealed door stands from the first frame and its glaze tints up.
  */
 import { describe, expect, it } from 'vitest';
 import type { DoorPose } from '../contract';
@@ -9,7 +10,7 @@ import { POSES } from '../contract/samples.poses';
 import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf } from './assembly';
 import { VIEWS } from './dims';
 import { dissolveFrame, doorDipAt, lightingOf } from './dissolve';
-import { LOOKING, SEALED_STOP, dissolve } from './fixture';
+import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
 import { ENV_INTENSITY, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
@@ -32,15 +33,25 @@ describe('the sealed repeat dissolve', () => {
     expect(at(150).dissolve).toBe(1);
   });
 
-  it('shows one door at a time: the outgoing pose, then the sealed one, and no part travels', () => {
-    const before = dissolveFrame(at(70), looking).pose;
-    expect([before.leafDeg, before.boltDeg, before.hue, before.sealed]).toEqual([looking.leafDeg, looking.boltDeg, looking.hue, false]);
-    const after = dissolveFrame(at(80), looking).pose;
+  it('stands the sealed door from the first frame and only tints its glaze, from grey up to its hue (round 7)', () => {
     const end = settledPose(sealedStop);
-    expect([after.leafDeg, after.boltDeg, after.hue, after.fire, after.sealed]).toEqual([end.leafDeg, end.boltDeg, 'stop', 1, true]);
+    const chromas: number[] = [];
+    for (const t of [0, 25, 50, 67, 75, 100, 125, 149]) {
+      const { pose, lighting, chroma } = dissolveFrame(at(t), looking);
+      // No part moves and no door is swapped: the earlier answer's door is there throughout.
+      expect([pose.leafDeg, pose.boltDeg, pose.hue, pose.fire, pose.sealed]).toEqual([end.leafDeg, end.boltDeg, 'stop', 1, true]);
+      // The door keeps its sealed light: nothing dims, nothing passes through black.
+      expect(lighting.door).toEqual(lightingOf(end).door);
+      chromas.push(chroma);
+    }
+    expect(chromas[0]).toBe(0);
+    for (let i = 1; i < chromas.length; i += 1) expect(chromas[i]).toBeGreaterThan(chromas[i - 1] ?? 1);
+    // Eased out: most of the hue is up by the middle.
+    expect(dissolveFrame(at(75), looking).chroma).toBeGreaterThan(0.7);
+    expect(dissolveFrame(at(400), looking).chroma).toBe(1);
   });
 
-  it('darkens the door through a darker value of itself and never near black', () => {
+  it('darkens the door through a darker value of itself and never near black on a reduced-motion arrival', () => {
     const shares = Array.from({ length: 151 }, (_, t) => doorDipAt(t / 150, true));
     expect(Math.min(...shares)).toBeGreaterThanOrEqual(DISSOLVE.outFloor);
     expect(DISSOLVE.outFloor).toBeGreaterThan(0.05);
@@ -51,7 +62,7 @@ describe('the sealed repeat dissolve', () => {
     expect(doorDipAt(0.49, true)).toBeLessThan(doorDipAt(0.25, true));
     expect(doorDipAt(0.75, true)).toBeGreaterThan(doorDipAt(0.5, true));
     for (const t of [0, 60, 80, 120]) {
-      const { lighting } = dissolveFrame(at(t), looking);
+      const { lighting } = dissolveFrame(poseAt(dissolve(LOOKING, PROCEED), t), looking);
       expect(lighting.door.env).toBeGreaterThan(0);
       expect(lighting.door.sun).toBeGreaterThan(0);
     }

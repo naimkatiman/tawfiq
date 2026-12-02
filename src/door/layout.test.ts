@@ -7,7 +7,7 @@
  * bevel or a camera shows up as pixels. Every expected number is a target of `stage.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { PerspectiveCamera, Vector3, type Mesh } from 'three';
+import { type MeshBasicMaterial, PerspectiveCamera, Vector3, type Mesh } from 'three';
 import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../contract';
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
@@ -243,7 +243,9 @@ describe('G16: the dial view', () => {
   /** The box round the door and plinth, seen through the dial view at one reading. */
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
-    return boundsOf(camera, visibleMeshes(rig).filter((mesh) => ![rig.backdrop, rig.ground, rig.blob].includes(mesh)));
+    // Round 7: the light through the doorway and on the floor is lit on the dial; it is light, not the door or the plinth.
+    const light = [rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
+    return boundsOf(camera, visibleMeshes(rig).filter((mesh) => !light.includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);
 
@@ -291,7 +293,26 @@ describe('G16: the dial view', () => {
     expect(groundAlphaAt(0, 0.6, 1)).toBeLessThan(1);
   });
 
-  it('stays inside the canvas at every yaw', () => {
+  it('lays the path of light on the floor and fades it out inside the canvas at every reading (round 7)', { timeout: 30_000 }, () => {
+    for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 5) {
+      const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+      expect([rig.floorSpill.visible, rig.beyond.visible]).toEqual([true, true]);
+      for (const mesh of [rig.floorSpill, rig.beyond]) {
+        const position = mesh.geometry.getAttribute('position');
+        const color = mesh.geometry.getAttribute('color');
+        mesh.updateWorldMatrix(true, false);
+        const point = new Vector3();
+        for (let i = 0; i < position.count; i += 1) {
+          point.set(position.getX(i), position.getY(i), position.getZ(i)).applyMatrix4(mesh.matrixWorld);
+          const { y } = projectPoint(camera, [point.x, point.y, point.z], VIEWPORT);
+          // A lit vertex at or past the top or the foot of the canvas would show the canvas edge as a cut.
+          if (y <= 1 || y >= VIEWPORT.height - 1) expect(color.getW(i) * (mesh.material as MeshBasicMaterial).opacity).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it('stays inside the canvas at every yaw', { timeout: 30_000 }, () => {
     for (let deltaDeg = -180; deltaDeg <= 180; deltaDeg += 5) {
       const box = dialBox(deltaDeg);
       expect(box.left).toBeGreaterThanOrEqual(0);

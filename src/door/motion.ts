@@ -21,6 +21,12 @@ export const LEAF_DEG = {
   held: 24,
   shut: 0,
   dial: 30,
+  /**
+   * Round 7: on the dial the leaves open from `dial` toward this as the door comes to face the
+   * viewer (look.ts `dialFacingOf`), so the aligned door (S14b) stands open to you and the
+   * turned one (S14) stays ajar. Spec S14 holds them at 30 throughout.
+   */
+  dialFacing: 62,
   proceed: 85,
   stop: 0,
   ask: 0,
@@ -83,9 +89,9 @@ export const PHASES = {
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
-   * holds there; the arm drops it out from 420 and lands it on its stop at 584, where it fires.
+   * holds there; the arm drops it out from 420 and lands it on its stop at 634 (round 7, from 584), where it fires.
    */
-  ask: { shut: 0, lift: 200, arm: 420, fire: 584 },
+  ask: { shut: 0, lift: 200, arm: 420, fire: 634 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -150,10 +156,15 @@ export const FALLS = {
   /**
    * The bolts dropping 97 degrees in about 100 ms. Round 6: a 12 degree seat bounce, from 7,
    * which read as bars that stop dead (S05). A rebound off the pins, not an overshoot past them.
+   * Round 7: 0.45, about 20 degrees, from 12, which the critics still read as stopping dead.
    */
-  bolt: { accel: 19_500, bounce: 0.35 },
-  /** The arm carrying the token over and down onto its stop in about 175 ms, a rebound of 0.1 of its swing. */
-  arm: { accel: 62, bounce: 0.33 },
+  bolt: { accel: 19_500, bounce: 0.45 },
+  /**
+   * The arm carrying the token over and down onto its stop, a rebound of 0.1 of its swing.
+   * Round 7: accel 40, from 62, so the drop takes about 210 ms, from 165: at 62 the token was
+   * at its seat in one strip frame and on its stop in the next, and the drop read as a jump (S06).
+   */
+  arm: { accel: 40, bounce: 0.33 },
 } as const;
 
 /**

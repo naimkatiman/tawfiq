@@ -8,7 +8,15 @@ import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FIRE_MODE, FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { ENV_INTENSITY, FIRE_TONE, GLAZE, environmentOf } from './look';
-import { alongGlaze, applyFinish, createMaterials, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
+import { FIRE_ARCH, alongGlaze, applyFinish, createMaterials, leafOcclusionOf, withChroma, type DoorMaterials, type FiredMaterial } from './materials';
+
+/** Oklab lightness of a linear colour (round 7, the sealed tint). */
+function oklabL(c: Color): number {
+  const l = Math.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b);
+  const m = Math.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b);
+  const s = Math.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+  return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+}
 
 const firedOf = (materials: DoorMaterials): readonly FiredMaterial[] => [
   materials.door,
@@ -251,8 +259,10 @@ describe('applyFinish', () => {
     // One span for all, so the front leaves the bolts and crosses the door as one ring.
     expect(materials.bolts.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
     expect(materials.token.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
-    // The farthest run from the seat: out to the frame's edge, then along the glaze to the apex.
-    expect(materials.door.uniforms.uFireSpan.value).toBeCloseTo(1.1 + alongGlaze(0, 3.2) - 1.155, 4);
+    // The farthest run from the seat: out along the bolts to the frame's opening, then along the glaze to the apex.
+    // Round 7: to the opening (0.8), not the outer edge, so the edge crosses each jamb level and not as a diagonal.
+    expect(FIRE_ARCH.reach).toBeCloseTo(0.8, 9);
+    expect(materials.door.uniforms.uFireSpan.value).toBeCloseTo(0.8 + alongGlaze(0, 3.2) - 1.155, 4);
   });
 
   it('keeps the hue angle of every fired part: a tone moves the value and no channel clips', () => {
@@ -292,20 +302,37 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door matte, hue kept: roughness 0.70, clearcoat 0.06, clearcoat roughness 0.5', () => {
+  it('sets a sealed door to a satin glaze, hue kept: roughness 0.55, clearcoat 0.5, clearcoat roughness 0.22 (round 7)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
     expect(uniforms.uFire.value).toBe(1);
     expect(hex(uniforms.uFireColor.value)).toBe('d55e00');
-    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.7 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.06, 0.5]);
-    expect(material.roughness).toBeCloseTo(0.7 + 0.06, 12);
+    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.55 + 0.06, 12);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.22]);
+    expect(material.roughness).toBeCloseTo(0.55 + 0.06, 12);
     // And back to the rest finish when a live pose follows.
     applyFinish(materials, POSES.rest, mid);
     expect(material.roughness).toBeCloseTo(0.62 + 0.06, 12);
     expect(material.clearcoat).toBe(1);
     expect(uniforms.uFire.value).toBe(0);
+  });
+
+  it('tints a sealed glaze up from a grey of its own lightness, the hue kept, never paler (round 7)', () => {
+    const materials = createMaterials();
+    const full = new Color(0xd55e00);
+    for (const chroma of [0, 0.25, 0.5, 0.75]) {
+      applyFinish(materials, POSES.sealed, { ...mid, chroma });
+      const color = materials.door.uniforms.uFireColor.value;
+      expect(oklabL(color)).toBeCloseTo(oklabL(full), 2);
+      // Red leads, then green, then blue at every step: the same orange, less of it, and never a pale tan.
+      if (chroma > 0) expect(color.r > color.g && color.g > color.b).toBe(true);
+    }
+    applyFinish(materials, POSES.sealed, { ...mid, chroma: 0 });
+    const grey = materials.door.uniforms.uFireColor.value;
+    expect(Math.abs(grey.r - grey.g)).toBeLessThan(0.01);
+    expect(Math.abs(grey.g - grey.b)).toBeLessThan(0.01);
+    expect(withChroma([full.r, full.g, full.b], 1).map((v) => v.toFixed(4))).toEqual([full.r, full.g, full.b].map((v) => v.toFixed(4)));
   });
 
   it('paints the doorway shade on the tiers with no shadow map and leaves it off on High', () => {

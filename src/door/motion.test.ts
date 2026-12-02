@@ -26,7 +26,7 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
   it('lists the phase offsets of the motion table, with the fire and recoil on the bolts\' seat', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 });
     expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 90, fire: 190 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 584 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 634 });
   });
 
   it('opens up to 8 degrees first, then slams shut at full speed and rings off the jambs', () => {
@@ -152,7 +152,7 @@ describe('ask: shut, lift the token off its seat, drop it out onto its stop, fir
       expect(lifted).toBeGreaterThan(MOVES.armLift * 0.9);
       expect(lifted).toBeLessThanOrEqual(MOVES.armLift + 0.005);
     }
-    expect(at(state, 500).arm).toBeGreaterThan(0.3);
+    expect(at(state, 500).arm).toBeGreaterThan(0.25);
     expect(at(state, 500).arm).toBeLessThan(0.9);
   });
 
@@ -204,7 +204,9 @@ describe('estimate: the camera comes down while the leaves open, unfired', () =>
 
   it('turns back to face the viewer, and brings the light up only once the camera is on its way down', () => {
     expect(at(state, 0).yawRad).toBeCloseTo((-40 * Math.PI) / 180, 9);
-    expect(at(state, 100).beyond).toBe(0);
+    // Round 7: the dial's own light through the doorway (look.ts DIAL_LIGHT) holds until then.
+    expect(at(state, 100).beyond).toBe(at(state, 0).beyond);
+    expect(at(state, 199).beyond).toBe(at(state, 0).beyond);
     const end = trace(state).at(-1);
     expect([end?.yawRad, end?.beyond, end?.spill]).toEqual([0, 1, 1]);
   });

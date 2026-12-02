@@ -64,7 +64,12 @@ export const FINISH = {
   /** The slate leaves are a deep gloss even unfired: they show their glaze by what they mirror, not by their value. */
   leafRest: { roughness: 0.42, clearcoat: 1.0, clearcoatRoughness: 0.07 },
   fired: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
-  sealed: { roughness: 0.7, clearcoat: 0.06, clearcoatRoughness: 0.5 },
+  /**
+   * Round 7: a satin glaze, from the table's matte (roughness 0.70, clearcoat 0.06). Matte and
+   * dim, the sealed vermilion read as a dull rust and not the stop's orange (r06 S07): the half
+   * coat keeps a soft highlight on the edges, so it is the same glaze, set and darker.
+   */
+  sealed: { roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.22 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
@@ -106,7 +111,12 @@ export const FIRE = {
    * colour line (S06). The front is now one clean line with a soft edge.
    */
   door: { edge: 0.14, band: 0.06, ragged: 0.04 },
-  token: { edge: 0.14, band: 0.04, ragged: 0.02 },
+  /**
+   * Round 7: the token's edge 0.3, from 0.14: at 0.14 the blue crossed the ring as a hard wipe
+   * (S06). Between the pale glaze and the blue the mixed tones are cool greys, never beige, so on
+   * the token the front can be soft enough to read as the colour coming up through the glaze.
+   */
+  token: { edge: 0.3, band: 0.04, ragged: 0.02 },
   bandRoughness: 0.15,
 } as const;
 
@@ -328,11 +338,13 @@ export const ENV_INTENSITY = { rest: 1.0, proceed: 1.15, stop: 0.75, sealed: 0.4
  * about its albedo. The stop at 0.62 renders vermilion at about 85% of #D55E00 and keeps its
  * stage at 0.54 of the dimmest other verdict (G17 asks 0.6); 0.42 had made it a muddy brown.
  * The proceed at 1.35 renders green at about 94% of #009E73. The sealed repeat at 0.28 keeps
- * its door at 0.47 of the first stop (G18 asks 0.55) and its washer at 3.4:1.
+ * its door at 0.47 of the first stop (G18 asks 0.55) and its washer at 3.4:1. Round 7: 0.33,
+ * so the sealed door comes up to about 0.52 of the first stop: still under G18's 0.55, nearer
+ * the stop's orange and less of a brown (r06 S07, measured in the stills).
  */
 export const ENV_RESPONSE: readonly (readonly [level: number, intensity: number])[] = [
   [0, 0],
-  [0.4, 0.28],
+  [0.4, 0.33],
   [0.75, 0.62],
   [1, 1],
   [1.15, 1.35],
@@ -350,6 +362,34 @@ export function environmentOf(level: number): number {
     if (level <= x1) return y0 + ((y1 - y0) * (level - x0)) / (x1 - x0);
   }
   return last[1];
+}
+
+/**
+ * Round 7: light through the doorway while the qibla is being found (S14). Nothing on the
+ * screen said which way the door faced, and the dial read as unfinished. Now the doorway is lit
+ * and its light lies on the plinth and the floor in front as a path (dims `FLOOR_SPILL`) that
+ * turns with the door. It is strongest when the door faces the viewer, within the aligned band
+ * of section 6.3, and falls to `turned` by `goneByDeg`, so a door turned away shows a dim path
+ * slanting off and a door that faces you shows a bright one coming straight at you. No colour,
+ * no number. Before the first reading there is no direction, and no light.
+ */
+export const DIAL_LIGHT = { aligned: 1, turned: 0.65, fullWithinDeg: 5, goneByDeg: 45 } as const;
+
+/**
+ * How nearly a reading `deltaDeg` faces the door to the viewer: 1 inside the aligned band, 0
+ * from `goneByDeg` out, eased between. Null before the first reading, when there is no direction.
+ */
+export function dialFacingOf(deltaDeg: number | null): number | null {
+  if (deltaDeg === null || !Number.isFinite(deltaDeg)) return null;
+  const { fullWithinDeg, goneByDeg } = DIAL_LIGHT;
+  const t = Math.min(1, Math.max(0, (Math.abs(deltaDeg) - fullWithinDeg) / (goneByDeg - fullWithinDeg)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** The dial's light through the doorway for a reading `deltaDeg` off the qibla, or null before one. */
+export function dialLightOf(deltaDeg: number | null): number {
+  const facing = dialFacingOf(deltaDeg);
+  return facing === null ? 0 : DIAL_LIGHT.turned + (DIAL_LIGHT.aligned - DIAL_LIGHT.turned) * facing;
 }
 
 /** Light through the doorway on a sealed repeat: "as before at 40%". */

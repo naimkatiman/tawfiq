@@ -14,6 +14,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildFloorSpill,
   buildFrame,
   buildGround,
   buildLeaf,
@@ -26,7 +27,7 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { setGroundRise } from './geometry.stage';
+import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { SUN, TIERS, type Tier } from './look';
@@ -37,7 +38,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { backdrop: -4, ground: -3, blob: -2, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -4, ground: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -59,6 +60,8 @@ export interface DoorRig {
   readonly blob: Mesh;
   readonly beyond: Mesh;
   readonly spill: Mesh;
+  /** The light carried on past the plinth's front edge onto the floor: it turns with the plinth. */
+  readonly floorSpill: Mesh;
   readonly sun: DirectionalLight;
   readonly materials: DoorMaterials;
   /** Every mesh, for shadow flags, counting and disposal. */
@@ -151,6 +154,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 
   const plinth = part(buildPlinth(), materials.plinth, 'plinth');
   const spill = part(buildSpill(), materials.spill, 'spill');
+  const floorSpill = part(buildFloorSpill(), materials.floorSpill, 'floor-spill');
   const roundels = Object.fromEntries(
     CHECKS.map((check) => {
       const roundel = part(buildRoundel(check), materials.roundels[check].material, `roundel-${check}`, { kind: 'roundel', check });
@@ -165,7 +169,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
       return [count, stair];
     }),
   ) as Record<RakaatCount, Mesh>;
-  const turn = group('turn', 0, 0, 0, plinth, spill, ...Object.values(roundels), ...Object.values(steps), doorGroup);
+  const turn = group('turn', 0, 0, 0, plinth, spill, floorSpill, ...Object.values(roundels), ...Object.values(steps), doorGroup);
   // Turn first, then tip: the tip axes stay with the screen while the door turns under them.
   turn.rotation.order = 'YXZ';
 
@@ -178,6 +182,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
   blob.renderOrder = ORDER.blob;
   beyond.renderOrder = ORDER.beyond;
   spill.renderOrder = ORDER.spill;
+  floorSpill.renderOrder = ORDER.floorSpill;
 
   const sun = buildSun(tier);
   const root = group('door-root', 0, 0, 0, backdrop, ground, shadowTurn, turn, sun, sun.target);
@@ -202,6 +207,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     blob,
     beyond,
     spill,
+    floorSpill,
     sun,
     materials,
     meshes,
@@ -212,7 +218,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -236,6 +242,8 @@ export interface PoseOptions {
   readonly pressed: { readonly check: Check; readonly travel: number } | null;
   /** The light of the stage and of the door, when it is not the pose's own: through a dissolve. */
   readonly lighting?: Lighting | undefined;
+  /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
+  readonly chroma?: number | undefined;
 }
 
 const shareOf = (some: number, whole: number): number => (whole > 0 ? some / whole : 1);
@@ -326,18 +334,22 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Only a camera on its way to or from the dial view rewrites the floor's falloff.
   if (rig.ground.userData.rise !== rise) {
     setGroundRise(rig.ground.geometry, rise);
+    setBeyondRise(rig.beyond.geometry, rise);
     rig.ground.userData.rise = rise;
   }
   rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
   rig.backdrop.visible = rig.ground.visible;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
+  // Round 7: the path on the floor in front is the dial's (S14): from the standard view it lay under the plinth as a glow.
+  rig.materials.floorSpill.opacity = shown.spill * rise;
+  rig.floorSpill.visible = rig.materials.floorSpill.opacity > 0;
   // The Sun and the room light the stage; the door takes its own share of them (dissolve.ts).
   const { stage, door } = options.lighting ?? lightingOf(pose);
   rig.sun.intensity = stage.sun;
   rig.sun.shadow.intensity = shadowIntensityOf(pose.camera);
   const doorLight = { env: shareOf(door.env, stage.env), sun: shareOf(door.sun, stage.sun) };
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma });
   rig.root.updateMatrixWorld(true);
 }
 

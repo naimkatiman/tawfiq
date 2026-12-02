@@ -59,6 +59,8 @@ export interface DoorMaterials {
   readonly backdrop: MeshBasicMaterial;
   readonly beyond: MeshBasicMaterial;
   readonly spill: MeshBasicMaterial;
+  /** Round 7: the light on the floor in front of the plinth, seen from the dial view. Same parameters as the spill, so the same program. */
+  readonly floorSpill: MeshBasicMaterial;
   readonly blob: MeshBasicMaterial;
   readonly grain: Grain;
   readonly blobTexture: DataTexture;
@@ -67,13 +69,20 @@ export interface DoorMaterials {
 /**
  * The arch a path front follows (fire.ts): the outer order's spring line and centre, and the
  * radius of the middle of the band between its outer edge and its opening. A stop's front
- * runs out across the bolts and the jambs to `reach`, the frame's outer edge, as it climbs.
+ * runs out along the bolts to `reach`, then up and down the frame.
+ *
+ * Round 7: `reach` is the frame's opening, where the bolts meet the jambs, from the frame's
+ * outer edge. Out to the outer edge the run along the bolts went on across each jamb, so the
+ * fired glaze grew as a diamond about the bolts, a shape no part of the door has, and its
+ * edges crossed the jambs and the arch as hard diagonals: a mask wiped over the door (S05).
+ * Now the glaze runs along the bolts to the jambs and then up and down the frame with its edge
+ * square to the band it travels in, level across each jamb, as a proceed's does.
  */
 export const FIRE_ARCH = {
   spring: FRAME.arch.spring,
   radius: (FRAME.arch.radius + offsetArch(DOORWAY, REVEAL).radius) / 2,
   centre: FRAME.arch.centre,
-  reach: FRAME.arch.halfWidth,
+  reach: offsetArch(DOORWAY, REVEAL).halfWidth,
 } as const;
 
 /** Distance along the glaze from the foot, as the shader measures it: height, then arc over the head. */
@@ -212,6 +221,7 @@ export function createMaterials(): DoorMaterials {
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
     spill: unlit(),
+    floorSpill: unlit(),
     blob: new MeshBasicMaterial({ map: blobTexture, transparent: true, opacity: BLOB.opacity, toneMapped: false, depthWrite: false }),
     grain,
     blobTexture,
@@ -221,7 +231,7 @@ export function createMaterials(): DoorMaterials {
 export function disposeMaterials(materials: DoorMaterials): void {
   const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, ...Object.values(materials.roundels)];
   for (const { material } of fired) material.dispose();
-  for (const material of [materials.plinth, materials.steel, materials.ground, materials.backdrop, materials.beyond, materials.spill, materials.blob]) {
+  for (const material of [materials.plinth, materials.steel, materials.ground, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob]) {
     material.dispose();
   }
   materials.grain.roughness.dispose();
@@ -238,7 +248,7 @@ function setBase(target: FiredMaterial, finish: Finish): void {
   target.material.clearcoatRoughness = finish.clearcoatRoughness;
 }
 
-function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish): void {
+function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish, chroma: number): void {
   const { uniforms } = target;
   const tone = hue === null ? undefined : FIRED_PARTS[hue][part];
   if (hue === null || tone === undefined) {
@@ -258,9 +268,39 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
   uniforms.uFireBand.value = pattern.band;
   const color = uniforms.uFireColor.value.setHex(HUE_HEX[hue]).multiplyScalar(tone);
   color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b));
+  if (chroma < 1) {
+    const [r, g, b] = withChroma([color.r, color.g, color.b], chroma);
+    color.setRGB(r, g, b);
+  }
   uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
   uniforms.uFireClearcoat.value = clearcoatOf(finish);
   uniforms.uFireClearcoatRoughness.value = finish.clearcoatRoughness;
+}
+
+/**
+ * Round 7: a linear colour with its chroma scaled in Oklab, its lightness and hue kept: at 0 a
+ * grey of the colour's own lightness. Scaled in linear RGB toward a grey of the same luminance
+ * the stop hue swung toward pink on the way; in Oklab every step is the same orange, less of it.
+ */
+const unit = (v: number): number => Math.min(1, Math.max(0, v));
+
+export function withChroma(rgb: readonly [number, number, number], chroma: number): readonly [number, number, number] {
+  const c = Math.min(1, Math.max(0, chroma));
+  const [r, g, b] = rgb;
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = (1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s) * c;
+  const B = (0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s) * c;
+  const l2 = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m2 = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s2 = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [
+    unit(4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2),
+    unit(-1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2),
+    unit(-0.0041960863 * l2 - 0.7034186147 * m2 + 1.707614701 * s2),
+  ];
 }
 
 export interface FinishOptions {
@@ -272,6 +312,8 @@ export interface FinishOptions {
    * sealed door and through a dissolve. The plinth, the roundels and the steps never take it.
    */
   readonly doorLight?: { readonly env: number; readonly sun: number } | undefined;
+  /** How much of its hue the fired glaze shows: below 1 only while a sealed door tints (dissolve.ts). */
+  readonly chroma?: number | undefined;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -300,7 +342,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const doorLight = options.doorLight ?? FULL_LIGHT;
   for (const part of DOOR_PARTS) {
     setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
-    setFire(materials[part], part, pose.hue, pose.fire, fired);
+    setFire(materials[part], part, pose.hue, pose.fire, fired, options.chroma ?? 1);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.

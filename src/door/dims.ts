@@ -292,8 +292,16 @@ export const BEYOND = {
      */
     alphaNear: 1,
     alphaFar: 0.82,
-    /** Rows across its depth, so the ramp of its alpha is smooth. */
-    rows: 8,
+    /** Rows across its depth, so the ramp of its alpha is smooth. Round 7: 24, from 8, so the dial's short fade below is smooth too. */
+    rows: 24,
+    /**
+     * Round 7, seen from the dial view (S14): from above the door the floor beyond is not a room
+     * seen through a doorway but the far half of the path of light through the door. It fades
+     * out by `reach` behind the plinth and its sides fall off over `softEdge` of its half width,
+     * so it reads as light lying on the floor and never as a long slab or a line. The far light
+     * is not drawn there: it stood over the door's head as a pale card.
+     */
+    dial: { reach: 2.6, softEdge: 0.14 },
   },
   far: {
     /** Where the floor ends, so the two meet with no seam. */
@@ -319,6 +327,31 @@ export const BEYOND = {
  * leaves is lit too and no dark band lies across the foot of the doorway.
  */
 export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.85, alphaFar: 0, lift: 0.008 } as const;
+
+/**
+ * Round 7: the light out of the doorway does not stop at the plinth's edge. It carries on over
+ * it and lies on the floor in front, a broad path that widens and fades as it leaves the door.
+ * It turns with the plinth, so from the dial view the way the door faces is a lit path on the
+ * floor: straight down the screen toward the viewer when the door faces them, slanting off
+ * when it is turned (S14, S14b). It is drawn with the spill's material, so it compiles nothing.
+ * Distances from the plinth's front edge, half widths, in world units.
+ */
+export const FLOOR_SPILL = {
+  gap: 0.03,
+  length: 0.8,
+  nearHalfWidth: 0.82,
+  farHalfWidth: 1.05,
+  alphaNear: 0.5,
+  /** The share of the length it holds its strength before it fades. */
+  hold: 0.1,
+  /** The share of the length by which it is gone: the last rows are empty, so the tail of the fade never lies at the canvas foot. */
+  gone: 0.8,
+  alphaFar: 0,
+  rows: 10,
+  lift: 0.006,
+  /** The share of each half width over which the side falls to nothing, so the path has no hard edge. */
+  softEdge: 0.14,
+} as const;
 
 /**
  * The floor the plinth stands on. Round 3: it runs far past the plinth and fades into the Ink
