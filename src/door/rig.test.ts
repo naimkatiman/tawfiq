@@ -21,9 +21,9 @@ const SPEC_LIGHTS = {
   top: { position: [0.5, 8.4, 0.6], size: [5, 1.4], intensity: 6, tint: [1, 1, 1] },
   rim: { position: [3.4, 2.6, -4], size: [3, 3.4], intensity: 2.4, tint: COOL },
   bounce: { position: [0, -3, 1.5], size: [6, 4], intensity: 0.35, tint: WARM },
-  // Round 9: the far light behind the door, which a leaf open at 72 degrees mirrors.
-  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: [1, 1, 1] },
-  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: [1, 1, 1] },
+  // Round 9: the far light behind the door, which a leaf open at 72 degrees mirrors. Round 11: 0.8, from 1.3.
+  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 0.8, tint: [1, 1, 1] },
+  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 0.8, tint: [1, 1, 1] },
 } as const;
 
 /** The middle of the door, where the environment is captured. */

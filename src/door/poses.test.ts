@@ -10,6 +10,7 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
+import { VIEWS } from './dims';
 import { dialFacingOf, dialLightOf } from './look';
 import { LEAF_DEG, MOVES } from './motion';
 import { poseAt, settleMsOf } from './poses';
@@ -54,8 +55,9 @@ describe('settled poses: the state table', () => {
   it('stands in the dial row from the first frame, lit and opened by how nearly it faces the viewer', () => {
     const light = dialLightOf(40);
     const leafDeg = LEAF_DEG.dial + (LEAF_DEG.dialFacing - LEAF_DEG.dial) * (dialFacingOf(40) ?? 0);
-    expect(poseAt(standing(DIAL), 0)).toEqual({ ...POSES.dial, leafDeg, beyond: light, spill: light });
-    expect(poseAt(standing(DIAL), 5000)).toEqual({ ...POSES.dial, leafDeg, beyond: light, spill: light });
+    // Round 11: the dial camera is the door's own (dims VIEWS.dial), tuned from the contract's sample.
+    expect(poseAt(standing(DIAL), 0)).toEqual({ ...POSES.dial, camera: VIEWS.dial, leafDeg, beyond: light, spill: light });
+    expect(poseAt(standing(DIAL), 5000)).toEqual({ ...POSES.dial, camera: VIEWS.dial, leafDeg, beyond: light, spill: light });
     expect(leafDeg).toBeLessThan(32);
     const facing = poseAt(standing(setting({ pose: 'dial', deltaDeg: 3, hint: false })), 0);
     expect([facing.leafDeg, facing.beyond, facing.spill]).toEqual([LEAF_DEG.dialFacing, 1, 1]);

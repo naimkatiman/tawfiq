@@ -8,6 +8,7 @@ import type { DoorPose, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, STEP_MS, STOP, setting, trace, travel } from './fixture';
+import { VIEWS } from './dims';
 import { LEAF_DEG, MOVES, PROCEED_STOP_DEG, RUNS } from './motion';
 import { PHASES, poseAt, settleMsOf } from './poses';
 
@@ -61,7 +62,7 @@ describe('stop: brace, slam, bolts drop and seat, fire from the seat, recoil (ro
     expect(at(state, 380).boltDeg).toBe(90);
   });
 
-  it('runs the fire front from the seat for 160 ms, as a front and never as a jump', () => {
+  it('runs the glaze change from the seat for 160 ms, in steps and never as a jump', () => {
     expect(RUNS.fire.stop).toBe(160);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
     expect(at(state, PHASES.stop.fire + 80).fire).toBeCloseTo(0.5, 1);
@@ -122,12 +123,16 @@ describe('proceed: pull back, swing onto the stop and ring down, fire along the 
     expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
   });
 
-  it('runs the front, the Beyond plane and the spill from 190 ms for 300 ms, once the leaves are half open', () => {
+  // Round 11: the glaze change runs 160 ms from the leaves passing about 45 degrees; the light keeps its 300 ms.
+  it('changes the glaze from 190 ms for 160 ms, as the leaves pass 45 degrees, and brings the Beyond plane and the spill up over 300 ms', () => {
     const before = at(state, 189);
     expect([before.fire, before.beyond, before.spill]).toEqual([0, 0, 0]);
     expect(at(state, 190).leafDeg).toBeGreaterThan(45);
+    expect(at(state, 190 - 2 * STEP_MS).leafDeg).toBeLessThan(60);
+    expect(at(state, 270).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, 350 + STEP_MS).fire).toBe(1);
     const half = at(state, 340);
-    for (const value of [half.fire, half.beyond, half.spill]) expect(value).toBeCloseTo(0.5, 1);
+    for (const value of [half.beyond, half.spill]) expect(value).toBeCloseTo(0.5, 1);
     const after = at(state, 490 + STEP_MS);
     expect([after.fire, after.beyond, after.spill, after.env]).toEqual([1, 1, 1, 1.15]);
   });
@@ -169,10 +174,10 @@ describe('ask: shut, lift the token off its seat, drop it out onto its stop, fir
     expect(rebound).toBeGreaterThan(0.8);
   });
 
-  it('fires the token alone, from its landing for 300 ms, and leaves the door, bolts and rig at rest', () => {
+  it('fires the token alone, from its landing for 160 ms, and leaves the door, bolts and rig at rest', () => {
     expect(at(state, PHASES.ask.fire - STEP_MS).fire).toBe(0);
-    expect(at(state, PHASES.ask.fire + 150).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, PHASES.ask.fire + 300 + STEP_MS).fire).toBe(1);
+    expect(at(state, PHASES.ask.fire + 80).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, PHASES.ask.fire + 160 + STEP_MS).fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
       expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);
@@ -185,7 +190,7 @@ describe('estimate: the camera comes down while the leaves open, unfired', () =>
 
   it('travels on an arc from the dial view to the standard view', () => {
     const poses = trace(state);
-    expect(poses[0]?.camera).toEqual(POSES.dial.camera);
+    expect(poses[0]?.camera).toEqual(VIEWS.dial);
     expect(poses.at(-1)?.camera).toEqual(POSES.estimate.camera);
     const heights = poses.map((pose) => pose.camera.position[1]);
     heights.reduce((before, height) => {
@@ -244,7 +249,7 @@ describe('the smaller moves of the table', () => {
     const span = (30 * Math.PI) / 180;
     expect(Math.abs(at(turned, 150).yawRad - target)).toBeLessThan(0.02 * span);
     expect(Math.abs(at(turned, 50).yawRad - target)).toBeGreaterThan(0.02 * span);
-    expect(at(turned, 150).camera).toEqual(POSES.dial.camera);
+    expect(at(turned, 150).camera).toEqual(VIEWS.dial);
   });
 
   it('acts out "turn sideways" a quarter turn and back, at most three times, only when the hint appears', () => {
@@ -281,7 +286,7 @@ describe('the smaller moves of the table', () => {
     expect(at(state, 150).leafDeg).toBe(0);
     const poses = trace(state);
     expect(poses.at(-1)?.hue).toBeNull();
-    // The hue leaves as a front running back, and is reported until it has gone.
+    // The hue leaves along the glaze change run back, and is reported until it has gone.
     const fading = poses.filter((pose) => pose.fire > 0 && pose.fire < 1);
     expect(fading.length).toBeGreaterThan(5);
     for (const pose of fading) expect(pose.hue).toBe('stop');

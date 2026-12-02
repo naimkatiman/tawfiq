@@ -13,12 +13,12 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { ARM, BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN, archApex, offsetArch } from './dims';
-import { FIRE_MODE, FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL } from './dims';
+import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
+import { finishAt, glazeAt, withChroma, type Rgb } from './glaze';
 import {
   ENV_LIGHTS,
   FINISH,
-  FIRE,
   FIRE_TONE,
   GLAZE,
   GROUND_FINISH,
@@ -35,7 +35,7 @@ import {
   type Finish,
   type Tier,
 } from './look';
-import { GRAIN_LOWEST, buildBlob, buildGrain, type Grain } from './textures';
+import { GRAIN_LOWEST, buildBlob, buildFlags, buildGrain, type Grain } from './textures';
 
 /** A fired material together with the uniforms its patch reads. */
 export interface FiredMaterial {
@@ -68,65 +68,9 @@ export interface DoorMaterials {
   readonly blob: MeshBasicMaterial;
   readonly grain: Grain;
   readonly blobTexture: DataTexture;
+  /** Round 11: the flagstones of the floor beyond, the map of the three light surfaces. */
+  readonly flags: DataTexture;
 }
-
-/**
- * The arch a path front follows (fire.ts): the outer order's spring line and centre, and the
- * radius of the middle of the band between its outer edge and its opening. A stop's front
- * runs out along the bolts to `reach`, then up and down the frame.
- *
- * Round 7: `reach` is the frame's opening, where the bolts meet the jambs, from the frame's
- * outer edge. Out to the outer edge the run along the bolts went on across each jamb, so the
- * fired glaze grew as a diamond about the bolts, a shape no part of the door has, and its
- * edges crossed the jambs and the arch as hard diagonals: a mask wiped over the door (S05).
- * Now the glaze runs along the bolts to the jambs and then up and down the frame with its edge
- * square to the band it travels in, level across each jamb, as a proceed's does.
- */
-export const FIRE_ARCH = {
-  spring: FRAME.arch.spring,
-  radius: (FRAME.arch.radius + offsetArch(DOORWAY, REVEAL).radius) / 2,
-  centre: FRAME.arch.centre,
-  reach: offsetArch(DOORWAY, REVEAL).halfWidth,
-} as const;
-
-/** Distance along the glaze from the foot, as the shader measures it: height, then arc over the head. */
-export function alongGlaze(x: number, y: number): number {
-  if (y < FIRE_ARCH.spring) return y;
-  return FIRE_ARCH.spring + FIRE_ARCH.radius * Math.atan2(y - FIRE_ARCH.spring, Math.abs(x) + FIRE_ARCH.centre);
-}
-
-const APEX_ALONG = alongGlaze(0, archApex(FRAME.arch));
-/** Farthest the stop front runs: out along a bolt to the jamb, then up the frame to the apex. */
-const STOP_SPAN = FIRE_ARCH.reach + APEX_ALONG - BOLT.hinge.y;
-
-interface FirePattern {
-  readonly mode: number;
-  readonly origin: readonly [number, number];
-  /** The way a rising front travels through the fire coordinates. */
-  readonly axis: readonly [number, number];
-  /** Added to the part's fire coordinates to put them in door space. */
-  readonly shift: readonly [number, number];
-  /** Share of the run out along the bolts, in a path front. */
-  readonly lateral: number;
-  readonly span: number;
-  readonly edge: number;
-  readonly band: number;
-  readonly ragged: number;
-}
-
-const PLAIN = { axis: [0, 1], shift: [0, 0], lateral: 0 } as const;
-
-/**
- * Where each hue's front starts and how far it has to run (sections 3.4 and 4.2), in door
- * space. Round 4: a proceed runs up the jambs from the threshold and over the arch to the
- * apex; a stop runs out along both bolts from where they meet, then up and down the frame.
- * Neither is a straight line or a disc: the front follows the band it travels in.
- */
-export const FIRE_PATTERN: Readonly<Record<FireHue, FirePattern>> = {
-  proceed: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, 0], span: APEX_ALONG, ...FIRE.proceed },
-  stop: { ...PLAIN, mode: FIRE_MODE.path, origin: [0, BOLT.hinge.y], lateral: 1, span: STOP_SPAN, ...FIRE.door },
-  ask: { ...PLAIN, mode: FIRE_MODE.radial, origin: [0, 0], span: ARM.length + TOKEN.radius, ...FIRE.token },
-};
 
 type FiredPart = 'door' | 'leaves' | 'stars' | 'bolts' | 'token';
 const DOOR_PARTS = ['door', 'leaves', 'stars', 'bolts', 'token'] as const satisfies readonly FiredPart[];
@@ -142,20 +86,6 @@ export const FIRED_PARTS: Readonly<Record<FireHue, Readonly<Partial<Record<Fired
   stop: { door: FIRE_TONE.door, stars: FIRE_TONE.stars, bolts: FIRE_TONE.stopBolts, token: FIRE_TONE.token },
   ask: { token: FIRE_TONE.askToken },
 };
-
-/**
- * The door's front, moved into the fire coordinates of a part, so it reaches the part when it
- * reaches the place the part stands. The token's coordinates are measured from the arm hinge.
- * A bolt's are where it lies once down, the stop pose; on a proceed it stands stowed, its
- * coordinate y mirrored about the hinge, so the rising front runs down those coordinates.
- */
-function patternFor(hue: FireHue, part: FiredPart): FirePattern {
-  const pattern = FIRE_PATTERN[hue];
-  if (part === 'token' && hue !== 'ask') return { ...pattern, shift: [0, ARM.hingeY] };
-  // Stowed, a bolt stands up the jamb, so the rising front climbs it as a straight rise.
-  if (part === 'bolts' && hue === 'proceed') return { ...pattern, mode: FIRE_MODE.rise, origin: [0, 2 * BOLT.hinge.y], axis: [0, -1] };
-  return pattern;
-}
 
 function firedMaterial(grain: Grain, color: number): FiredMaterial {
   const uniforms = createFireUniforms();
@@ -179,13 +109,11 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
     shader.fragmentShader = patchFragment(shader.fragmentShader);
   };
   material.customProgramCacheKey = () => FIRE_PROGRAM_KEY;
-  uniforms.uFireBandRoughness.value = FIRE.bandRoughness;
   uniforms.uShadeArch.value.set(DOORWAY.halfWidth, DOORWAY.spring, DOORWAY.radius, DOORWAY.centre);
   uniforms.uShadeSize.value.set(SHADE.jambWidth, SHADE.headDepth, SHADE.core, 0);
   uniforms.uShadeSide.value = Math.sign(SUN.position[0]) || 1;
   uniforms.uBoltShade.value.set(0, BOLT.hinge.y - BOLT.width / 2, SHADE.bolt.full, SHADE.bolt.fade);
   uniforms.uGlazeMottle.value.set(GLAZE.mottle, GRAIN_LOWEST);
-  uniforms.uFireArch.value.set(FIRE_ARCH.spring, FIRE_ARCH.radius, FIRE_ARCH.centre, FIRE_ARCH.reach);
   uniforms.uReveal.value.set(FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL);
   uniforms.uCut.value.set(GLAZE.cut.from, GLAZE.cut.full, GLAZE.cut.roomLight);
   return { material, uniforms };
@@ -210,8 +138,11 @@ function doorPart(grain: Grain, color: number, modelled: boolean): FiredMaterial
 export function createMaterials(): DoorMaterials {
   const grain = buildGrain();
   const blobTexture = buildBlob();
+  const flags = buildFlags();
+  // Round 11: all three carry the flagstone map, so they still share one program. The spill and
+  // the far light read it at uv (0, 0), the middle of a white stone, and are as they were.
   const unlit = (): MeshBasicMaterial =>
-    new MeshBasicMaterial({ color: PALETTE.light, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+    new MeshBasicMaterial({ color: PALETTE.light, map: flags, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
   const floor = (): MeshStandardMaterial =>
     new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false });
@@ -236,6 +167,7 @@ export function createMaterials(): DoorMaterials {
     blob: new MeshBasicMaterial({ map: blobTexture, transparent: true, opacity: BLOB.opacity, toneMapped: false, depthWrite: false }),
     grain,
     blobTexture,
+    flags,
   };
 }
 
@@ -248,6 +180,7 @@ export function disposeMaterials(materials: DoorMaterials): void {
   materials.grain.roughness.dispose();
   materials.grain.normal.dispose();
   materials.blobTexture.dispose();
+  materials.flags.dispose();
 }
 
 const clearcoatOf = (finish: Finish): number => Math.max(finish.clearcoat, MIN_CLEARCOAT);
@@ -259,59 +192,34 @@ function setBase(target: FiredMaterial, finish: Finish): void {
   target.material.clearcoatRoughness = finish.clearcoatRoughness;
 }
 
-function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish, chroma: number): void {
-  const { uniforms } = target;
-  const tone = hue === null ? undefined : FIRED_PARTS[hue][part];
-  if (hue === null || tone === undefined) {
-    uniforms.uFire.value = 0;
-    return;
-  }
-  const pattern = patternFor(hue, part);
-  uniforms.uFire.value = Math.min(1, Math.max(0, fire));
-  uniforms.uFireMode.value = pattern.mode;
-  uniforms.uFireOrigin.value.set(pattern.origin[0], pattern.origin[1]);
-  uniforms.uFireAxis.value.set(pattern.axis[0], pattern.axis[1]);
-  uniforms.uFireShift.value.set(pattern.shift[0], pattern.shift[1]);
-  uniforms.uFireLateral.value = pattern.lateral;
-  uniforms.uFireRagged.value = pattern.ragged;
-  uniforms.uFireSpan.value = pattern.span;
-  uniforms.uFireEdge.value = pattern.edge;
-  uniforms.uFireBand.value = pattern.band;
-  const color = uniforms.uFireColor.value.setHex(HUE_HEX[hue]).multiplyScalar(tone);
-  color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b));
-  if (chroma < 1) {
-    const [r, g, b] = withChroma([color.r, color.g, color.b], chroma);
-    color.setRGB(r, g, b);
-  }
-  uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
-  uniforms.uFireClearcoat.value = clearcoatOf(finish);
-  uniforms.uFireClearcoatRoughness.value = finish.clearcoatRoughness;
+/** The fired albedo of a part for a hue: the hue at the part's tone, at `chroma` of its chroma. */
+export function firedColorOf(hue: FireHue, tone: number, chroma: number): Rgb {
+  const color = new Color(HUE_HEX[hue]).multiplyScalar(tone);
+  const toned: Rgb = [Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)];
+  return chroma < 1 ? withChroma(toned, chroma) : toned;
 }
 
 /**
- * Round 7: a linear colour with its chroma scaled in Oklab, its lightness and hue kept: at 0 a
- * grey of the colour's own lightness. Scaled in linear RGB toward a grey of the same luminance
- * the stop hue swung toward pink on the way; in Oklab every step is the same orange, less of it.
+ * Round 11: the part takes the colour of the glaze change `fire` of the way from its own rest
+ * albedo to its fired one (glaze.ts), all over at once, and its finish follows.
  */
-const unit = (v: number): number => Math.min(1, Math.max(0, v));
-
-export function withChroma(rgb: readonly [number, number, number], chroma: number): readonly [number, number, number] {
-  const c = Math.min(1, Math.max(0, chroma));
-  const [r, g, b] = rgb;
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-  const A = (1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s) * c;
-  const B = (0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s) * c;
-  const l2 = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m2 = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s2 = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
-  return [
-    unit(4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2),
-    unit(-1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2),
-    unit(-0.0041960863 * l2 - 0.7034186147 * m2 + 1.707614701 * s2),
-  ];
+function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fire: number, finish: Finish, chroma: number): void {
+  const { uniforms } = target;
+  const tone = hue === null ? undefined : FIRED_PARTS[hue][part];
+  const t = Math.min(1, Math.max(0, fire));
+  if (hue === null || tone === undefined || t <= 0) {
+    uniforms.uFire.value = 0;
+    uniforms.uFireGloss.value = 0;
+    return;
+  }
+  const rest = target.material.color;
+  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, chroma), t);
+  uniforms.uFire.value = 1;
+  uniforms.uFireGloss.value = finishAt(t);
+  uniforms.uFireColor.value.setRGB(r, g, b);
+  uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
+  uniforms.uFireClearcoat.value = clearcoatOf(finish);
+  uniforms.uFireClearcoatRoughness.value = finish.clearcoatRoughness;
 }
 
 export interface FinishOptions {
@@ -360,12 +268,14 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     setFire(materials[part], part, pose.hue, pose.fire, fired, chroma);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
   }
-  // Only the frame carries the fired fall of value; it is gentler on a sealed door.
+  // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
+  // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
   const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
-  materials.door.uniforms.uFiredShade.value.set(fall.foot, fall.edges, fall.returns, fall.saturate);
+  const k = finishAt(pose.fire);
+  materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
-  materials.door.uniforms.uFiredParts.value.set(parts.inner, parts.bevel, 0, 0);
+  materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, 0, 0);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.

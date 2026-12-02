@@ -12,7 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
-import { DIAL_RING, GROUND } from './dims';
+import { DIAL_RING, GROUND, PLINTH } from './dims';
 import { groundAlphaAt } from './geometry.stage';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
 import { poseAt } from './poses';
@@ -291,9 +291,35 @@ describe('G16: the dial view', () => {
     }
     // The fall toward the viewer bends: beside the plinth it is further on than on the centre line, so its edge is no straight line.
     // Round 10: the floor reaches on past the dial ring before it falls, so the ring is cut in a floor.
-    expect(groundAlphaAt(2, 1.4, 1)).toBeLessThan(groundAlphaAt(0, 1.4, 1));
-    expect(groundAlphaAt(0, 1.4, 1)).toBeLessThan(1);
+    // Round 11: the ring and its notch lie further out (dims DIAL_RING), and the floor with them.
+    const falling = (GROUND.dial.frontFrom + GROUND.dial.frontTo) / 2;
+    expect(groundAlphaAt(2, falling, 1)).toBeLessThan(groundAlphaAt(0, falling, 1));
+    expect(groundAlphaAt(0, falling, 1)).toBeLessThan(1);
     expect(groundAlphaAt(0, DIAL_RING.inner / GROUND.rise.squash, 1)).toBeGreaterThan(0.5);
+    expect(groundAlphaAt(0, (DIAL_RING.outer + DIAL_RING.notch.depth) / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
+  });
+
+  it('keeps the notch of the dial ring clear of the plinth at every yaw, and above the canvas foot (round 11)', () => {
+    const step = (2 * Math.PI) / DIAL_RING.segments;
+    // The notch's point and the two ends of its base, on the groove's outer edge, flat on the floor.
+    const notch: readonly (readonly [number, number])[] = [
+      [0, DIAL_RING.outer + DIAL_RING.notch.depth],
+      [DIAL_RING.outer * Math.sin(step), DIAL_RING.outer * Math.cos(step)],
+      [-DIAL_RING.outer * Math.sin(step), DIAL_RING.outer * Math.cos(step)],
+    ];
+    const reach = Math.hypot(PLINTH.width / 2 - PLINTH.cornerRadius, PLINTH.depth / 2 - PLINTH.cornerRadius) + PLINTH.cornerRadius;
+    for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 1) {
+      const yaw = (-deltaDeg * Math.PI) / 180;
+      for (const [x, z] of notch) {
+        // Into the plinth's own frame, turned with the door.
+        const px = x * Math.cos(yaw) - z * Math.sin(yaw);
+        const pz = x * Math.sin(yaw) + z * Math.cos(yaw);
+        const outside = Math.abs(px) > PLINTH.width / 2 || Math.abs(pz) > PLINTH.depth / 2;
+        expect(outside || Math.hypot(px, pz) > reach).toBe(true);
+      }
+    }
+    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
+    expect(projectPoint(camera, [0, 0, DIAL_RING.outer + DIAL_RING.notch.depth], VIEWPORT).y).toBeLessThan(VIEWPORT.height - 24);
   });
 
   it('lays the path of light on the floor and fades it out inside the canvas at every reading (round 7)', { timeout: 30_000 }, () => {

@@ -1,6 +1,6 @@
 /**
  * Every value that decides how the door looks and not where it is: palette, finishes, the
- * fire front, the baked shade, the light rig and the quality tiers (spec sections 3.1, 3.3,
+ * glaze change, the baked shade, the light rig and the quality tiers (spec sections 3.1, 3.3,
  * 3.4, 4.2 and 4.3). They are starting values to tune from stills, kept in one file.
  */
 import { Color } from 'three';
@@ -105,38 +105,14 @@ export const STEEL_FINISH = { roughness: 0.42, metalness: 1 } as const;
 export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
 
 /**
- * The fire front (section 3.4): a soft edge that travels across a part, with a narrow wet
- * band riding on it. Widths are in world units. The token is a quarter the size of the
- * door, so its edge and band are scaled to it.
+ * Round 11, lead decision: the glaze change (glaze.ts), in place of the travelling front of
+ * section 3.4. Four rounds of tuning a front (its edge, band and ragged grain) were still read
+ * as a hard wipe band, a scan line or a progress bar. Each fired part now changes as a whole
+ * along a high-chroma path. `tintAt`: the share of the change by which the light tint is
+ * reached, struck fast and slowing; `lightDrop`: how far toward the fired lightness the tint has moved, so it is a light
+ * colour; `tintChroma`: the tint's chroma as a share of the fired chroma, held inside sRGB.
  */
-export const FIRE = {
-  /**
-   * Round 4: `ragged`, the grain's push on the front either way, so its edge is the glaze's
-   * own; and an edge of 0.14, down from the table's 0.25. Where the front first reaches a
-   * narrow part, the end of a jamb beside a bolt, a 0.25 edge read as a soft glowing blob; a
-   * tighter edge reads as glaze changing, and holds the mixed tones of the edge on fewer pixels.
-   *
-   * Round 6: ragged 0.04, from 0.12, on the door; 0.02 on the token, whose edge is 0.14, from
-   * 0.1. At 0.12 the grain broke the front into islands of white left behind it, read as a
-   * blotchy mask wipe on stop and proceed (S05, S13); on the token the 0.1 edge read as a hard
-   * colour line (S06). The front is now one clean line with a soft edge.
-   */
-  door: { edge: 0.14, band: 0.06, ragged: 0.04 },
-  /**
-   * Round 9: a proceed's front climbs with a soft edge of 0.4. At 0.14 the green rose up the
-   * arch as a hard straight edge that split it in two colours (r08 strip prayer-result). Between
-   * the porcelain and the green every mixed tone is a pale grey green, never a beige, so this
-   * front can be soft. The stop keeps the tight edge: its mixed tones are tans (section 3.4).
-   */
-  proceed: { edge: 0.4, band: 0.06, ragged: 0.04 },
-  /**
-   * Round 7: the token's edge 0.3, from 0.14: at 0.14 the blue crossed the ring as a hard wipe
-   * (S06). Between the pale glaze and the blue the mixed tones are cool greys, never beige, so on
-   * the token the front can be soft enough to read as the colour coming up through the glaze.
-   */
-  token: { edge: 0.3, band: 0.04, ragged: 0.02 },
-  bandRoughness: 0.15,
-} as const;
+export const GLAZE_CHANGE = { tintAt: 0.3, lightDrop: 0.1, tintChroma: 0.7 } as const;
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -242,11 +218,13 @@ export const GLAZE = {
 
 /**
  * Round 10, lead decision: the sealed glaze at rest, the same verdict calmer. Its chroma, in
- * Oklab with lightness and hue kept (materials.ts `withChroma`): lower than the first stop, never
+ * Oklab with lightness and hue kept (glaze.ts `withChroma`): lower than the first stop, never
  * so low that the dark orange turns brown. `tintFrom`: the chroma its 150 ms tint starts from, as
  * a share of that, so the first frame is already the set orange and not a grey (r09 strip sealed).
+ * Round 11: 0.85, from 0.55. At 0.55 the first frame was still a dull brown that read as a brief
+ * unlit flash (r10 strip sealed); the door now arrives at nearly its set orange and settles.
  */
-export const SEALED_GLAZE = { chroma: 0.84, tintFrom: 0.55 } as const;
+export const SEALED_GLAZE = { chroma: 0.84, tintFrom: 0.85 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
@@ -349,9 +327,14 @@ export const ENV_LIGHTS = {
    * from the standard view it reflects about 37 degrees right of straight back and 16 below),
    * and its face and stars read lit by the light coming through. Shut, ajar or held, a leaf
    * faces the viewer and mirrors the room in front, so these are seen on no other pose.
+   *
+   * Round 11, lead decision: 0.8, from 1.3, and a foot of 0.2, from 0.5. At 1.3 the open face
+   * mirrored the light whole and read as a pale card with washed stars (r10 S13, S15, S04). The
+   * face keeps a lit sheen at its head that falls toward its foot, darker than the light stars
+   * on it, and the taller rail round it (dims LEAF.border) carries the edge.
    */
-  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: WHITE, core: [0.3, 0.3], foot: 0.5 },
-  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 1.3, tint: WHITE, core: [0.3, 0.3], foot: 0.5 },
+  throughLeft: { position: [-3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 0.8, tint: WHITE, core: [0.3, 0.3], foot: 0.2 },
+  throughRight: { position: [3.6, 0.1, -4.5], size: [2.4, 3.6], intensity: 0.8, tint: WHITE, core: [0.3, 0.3], foot: 0.2 },
 } as const satisfies Readonly<Record<string, EnvLight>>;
 
 export const ENV = {

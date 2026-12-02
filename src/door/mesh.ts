@@ -140,7 +140,7 @@ export const translateMesh = (mesh: MeshData, x: number, y: number, z: number): 
   transformMesh(mesh, new Matrix4().makeTranslation(x, y, z));
 
 /**
- * Where a vertex sits in the space the fire front travels through, and whether the baked
+ * Where a vertex sits in door space, for the glaze ramp and the fired fall of value, and whether the baked
  * shade of the doorway may fall on it (1 on a leaf, 0 elsewhere). See `fire.ts`.
  */
 export type FireCoordinate = (x: number, y: number, z: number) => readonly [x: number, y: number, shade: number];

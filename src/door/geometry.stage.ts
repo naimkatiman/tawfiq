@@ -206,9 +206,15 @@ export function buildBeyond(): BufferGeometry {
   positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
   indices.push(...fanIndices(outline).map((i) => i + base));
   const geometry = flatGeometry(positions, Array.from({ length: positions.length / 3 }, () => 1), indices, [0, 0, 1]);
-  // The floor faces up, the far light toward the viewer.
+  // The floor faces up, the far light toward the viewer. Round 11: the floor carries the
+  // flagstones (textures.ts FLAGS), two stones by two courses to a tile; the far light reads the
+  // tile's white origin.
   const normal = geometry.getAttribute('normal');
-  for (let i = 0; i < base; i += 1) normal.setXYZ(i, 0, 1, 0);
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < base; i += 1) {
+    normal.setXYZ(i, 0, 1, 0);
+    uv.setXY(i, (positions[i * 3] ?? 0) / (2 * floor.stone.length), (positions[i * 3 + 2] ?? 0) / (2 * floor.stone.depth));
+  }
   geometry.userData.floorVertices = base;
   setBeyondRise(geometry, 0);
   return geometry;
@@ -241,7 +247,10 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
   }
   const t = Math.min(1, Math.max(0, (z - floor.near) / (floor.far - floor.near)));
   const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
-  const standard = (floor.alphaNear + (floor.alphaFar - floor.alphaNear) * t) * (floor.besides + (1 - floor.besides) * sideOf(x, half, floor.softEdge));
+  // Round 11: lit at the threshold, into shade, then lit again by the far opening; and none beside the path at the far end.
+  const depth = t < floor.midAt ? floor.alphaNear + (floor.alphaMid - floor.alphaNear) * smoothStep(t / floor.midAt) : floor.alphaMid + (floor.alphaFar - floor.alphaMid) * smoothStep((t - floor.midAt) / (1 - floor.midAt));
+  const besides = floor.besides * (1 - t);
+  const standard = depth * (besides + (1 - besides) * sideOf(x, half, floor.softEdge));
   const f = Math.min(1, Math.max(0, facing));
   const reach = floor.dial.turnedReach + (floor.dial.reach - floor.dial.turnedReach) * f;
   const dialRamp = floor.dial.alphaNear + (floor.dial.alphaFar - floor.dial.alphaNear) * t * t;
@@ -350,6 +359,11 @@ export function buildBackdrop(): BufferGeometry {
   return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
 }
 
+const smoothStep = (t: number): number => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
 const smoothFall = (from: number, to: number, value: number): number => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return 1 - t * t * (3 - 2 * t);
@@ -417,32 +431,34 @@ export function buildGround(): BufferGeometry {
 /**
  * Round 10: the dial ring engraved in the floor (dims `DIAL_RING`), flat on the ground about
  * the plinth's centre, with its notch toward the viewer (+z). Bands from the centre out: the
- * floor's shoulder fading in, the lit bevel of the groove's inner wall, the groove, and the
- * shoulder fading out past its far edge. Its vertex colour is a value on the floor's colour; its
- * alpha is the engraving's. Near the notch the inner edge runs in to the notch's point in two
- * straight lines, so the notch is a wedge with the bevel along both its sides.
+ * floor's shoulder fading in, the lit bevel of the groove's inner wall, the groove, the lit lip
+ * of its outer edge (round 11), and the shoulder fading out. Its vertex colour is a value on the
+ * floor's colour; its alpha is the engraving's. Round 11: at the notch the outer edge runs out
+ * to the notch's point in two straight lines, so the notch is a wedge of groove pointing at the
+ * viewer with the lit lip along both its sides, outside the plinth's reach at every yaw.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, bevel, shoulder, notch, segments, lift, tone } = DIAL_RING;
+  const { inner, outer, bevel, lip, shoulder, notch, segments, lift, tone } = DIAL_RING;
   const y = GROUND.y + lift;
   const step = (2 * Math.PI) / segments;
-  // Radii and values across the ring, as a function of where its inner edge lies.
+  // Radii, values and alphas across the ring, as a function of where its outer edge lies.
   const bands = (edge: number): readonly (readonly [number, number, number])[] => [
-    [edge - bevel - shoulder, 1, 0],
-    [edge - bevel, 1, 1],
-    [edge, tone.bevel, 1],
-    [edge + 0.012, tone.groove, 1],
-    [outer, tone.groove, 1],
-    [outer + shoulder, 1, 0],
+    [inner - bevel - shoulder, 1, 0],
+    [inner - bevel, 1, 1],
+    [inner, tone.bevel, 1],
+    [inner + 0.014, tone.groove, 1],
+    [edge, tone.groove, 1],
+    [edge + lip, tone.lip, 1],
+    [edge + lip + shoulder, 1, 0],
   ];
   const positions: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  const across = bands(inner).length;
+  const across = bands(outer).length;
   for (let i = 0; i <= segments; i += 1) {
     // Segment 0 is the notch's point, at +z, nearest the viewer.
     const fromPoint = Math.min(i, segments - i);
-    const edge = inner - notch.depth * Math.max(0, 1 - fromPoint / notch.halfSteps);
+    const edge = outer + notch.depth * Math.max(0, 1 - fromPoint / notch.halfSteps);
     const angle = i * step;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
     for (const [radius, value, alpha] of bands(edge)) {

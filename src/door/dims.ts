@@ -90,8 +90,13 @@ export const INNER_ORDER = {
 
 export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
 
-/** The hole in the frame head that the token covers, and that a hollow token shows the stage through. */
-export const TOKEN_SEAT = { x: 0, y: 2.88, radius: 0.11, segments: 28, bevel: 0.012, bevelSegments: 2 } as const;
+/**
+ * The hole in the frame head that the token covers. Round 11, lead decision: it is a shallow
+ * socket, capped `capDepth` behind the frame face by a floor of the glaze at `capTint`. Once the
+ * token had left it on an ask, the open hole read as a second ring above the token (r10 S06,
+ * strip food-ask). Seated, the token covers it whole, so no pose but the ask shows it.
+ */
+export const TOKEN_SEAT = { x: 0, y: 2.88, radius: 0.11, segments: 28, bevel: 0.012, bevelSegments: 2, capDepth: 0.03, capTint: 0.9 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
 
@@ -109,7 +114,13 @@ export const LEAF = {
   thickness: 0.08,
   bevel: 0.012,
   arcSegments: 14,
-  border: { width: 0.05, proud: 0.012, bevel: 0.005, bevelSegments: 2 },
+  /**
+   * Round 11, lead decision: a rail 0.024 proud and 0.06 wide, with a rounded inner edge, from 0.012
+   * and 0.05. Opened to 72 degrees a leaf is seen nearly edge on, and its flat face read as a pale
+   * card with no thickness (r10 S13, S15, S04). The taller rail stands up round the face: its lit
+   * rounded edge and the wall it drops into the star field give the leaf an edge with depth.
+   */
+  border: { width: 0.06, proud: 0.024, bevel: 0.012, bevelSegments: 2 },
   /** The star field between the rails sits this far below the leaf face. */
   fieldSunk: 0.012,
   /** Edge finish of the step from the rails down to the field. */
@@ -296,7 +307,8 @@ export const BEYOND = {
      * and the dark floor of the stage shows either side of it.
      */
     nearHalfWidth: 0.95,
-    farHalfWidth: 0.85,
+    /** Round 11: 0.75, from 0.85, the half width of the far opening, so the path ends at it and nowhere else. */
+    farHalfWidth: 0.75,
     /**
      * Round 4: 0.55, up from 0.15. Round 5: full at the threshold, falling to 0.82 into the
      * depth. Seen through the doorway at under full alpha, the light over the Ink stage was a
@@ -310,11 +322,23 @@ export const BEYOND = {
      * 0.3 across the doorway that both critics read as a rendering seam between a back wall and a
      * floor (r09 S13, S15). The floor still dims into the depth and meets a brighter horizon, now
      * by a step the eye reads as distance and not as a cut.
+     *
+     * Round 11, lead decision: a space, not a gradient card (r10 S13, S15, S21: "a flat gradient
+     * with a hard horizon reads as a placeholder"). The floor is lit at the threshold by the light
+     * coming out (it meets the spill there), falls into shade over `midAt` of its depth to
+     * `alphaMid`, and brightens again toward the far opening, whose light lies on it. It is laid
+     * with flagstones (textures.ts `FLAGS`), `stone` long across and deep, in world units.
      */
-    alphaNear: 0.95,
-    alphaFar: 0.82,
-    /** Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view. */
-    softEdge: 0.35,
+    alphaNear: 0.85,
+    alphaMid: 0.4,
+    midAt: 0.4,
+    alphaFar: 0.88,
+    stone: { length: 1.1, depth: 0.95 },
+    /**
+     * Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view.
+     * Round 11: 0.55, from 0.35, so the sides fall away into shade.
+     */
+    softEdge: 0.55,
     /**
      * Round 9: the floor runs on either side of the path, out to these half widths, wider than
      * the doorway's view of it, at `besides` of the path's light. Beside a path over black the
@@ -323,7 +347,8 @@ export const BEYOND = {
      */
     wideNear: 1.0,
     wideFar: 2.0,
-    besides: 0.32,
+    /** Round 11: 0.14 at the door, from 0.32, and none at the far end, so the floor beside the path goes into shade and its far edge is never a horizon. */
+    besides: 0.14,
     /**
      * Rows across its depth, so the ramp of its alpha is smooth. Round 7: 24, from 8, so the dial's
      * short fade below is smooth too. Round 9: 14, spaced by `rowPower`, closer near the door: as
@@ -347,8 +372,13 @@ export const BEYOND = {
   far: {
     /** Where the floor ends, so the two meet with no seam. */
     z: -9,
-    width: 4.2,
-    height: 2.9,
+    /**
+     * Round 11, lead decision: the far opening, 1.5 wide and 1.7 tall, from a far light 4.2 by 2.9
+     * that filled the doorway's whole view as a lit back wall. A pointed opening in the dark at the
+     * end of the floor, the door's own shape far off: the space has an end and the light a source.
+     */
+    width: 1.5,
+    height: 1.7,
     /** Where its sides end and its pointed head begins, as a share of the height. */
     springShare: 0.55,
     arcSegments: 12,
@@ -358,9 +388,11 @@ export const BEYOND = {
      * Round 9: 1 and 0.42, so the brightest light in the doorway is far off at the
      * horizon and the space above it falls away softly: depth, not a gradient card.
      * Round 10: 0.93 at its foot, so it meets the floor's far end by a soft step (`floor.alphaFar`).
+     * Round 11: 1 and 0.72, an opening full of light, a little less at its head; the floor comes
+     * up to 0.88 to meet its foot, so where the two meet is a sill and not a horizon.
      */
-    alphaBottom: 0.93,
-    alphaTop: 0.42,
+    alphaBottom: 1,
+    alphaTop: 0.72,
   },
 } as const;
 
@@ -477,32 +509,45 @@ export const GROUND = {
    * In floor units: the squash makes 1.12 to 1.7 about 0.95 to 1.45 in the world, gone before the
    * canvas foot at about 1.52.
    */
-  dial: { frontFrom: 1.12, frontTo: 1.7, curveFrom: 0, bend: 0.2 },
+  /**
+   * Round 11: from 1.12 to 1.75 and 1.7 to 2.25, about 1.49 to 1.91 in the world, so the floor runs
+   * on under the larger dial ring and its notch, and is gone before the canvas foot of the round 11
+   * dial view (about 1.95).
+   */
+  dial: { frontFrom: 1.75, frontTo: 2.25, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /**
  * Round 10, lead decision: the dial (S14, S14b). A ring engraved in the floor round the plinth's
- * foot, fixed to the world, with one wedge notch cut toward the centre on the side nearest the
- * viewer: the qibla. The door turns over it and is the needle: aligned, the doorway faces the
- * notch. Value only, no colour, no mark, one notch. The ring is a groove with real width; the
- * wall toward the viewer is its lit bevel. It lies under the plinth, so the plinth covers its
- * far side; the notch and the arc in front stay in view at every reading. World units.
+ * foot, fixed to the world, with one wedge notch on the side nearest the viewer: the qibla. The
+ * door turns over it and is the needle: aligned, the doorway faces the notch. Value only, no
+ * colour, no mark, one notch. The ring is a groove with real width; the wall toward the viewer
+ * is its lit bevel and its outer lip catches the key. World units.
+ *
+ * Round 11, lead decision: an instrument part, not a faint line (r10 S14, S14b: "faint, and its
+ * notch hides under the base"). The groove is 0.16 wide, from 0.12, darker, with a brighter
+ * bevel and a lit outer lip, at full strength. It lies outside the plinth's reach: the plinth's
+ * rounded corner sweeps out to about 1.41 from its centre as the door turns, so the groove's
+ * outer edge stands at 1.42 and the notch points out from it, toward the viewer, to 1.58. No
+ * yaw of the plinth covers the notch.
  */
 export const DIAL_RING = {
   /** Inner and outer edge of the groove. */
-  inner: 1.15,
-  outer: 1.27,
-  /** The lit bevel on the groove's inner wall, and the soft shoulders either side, as widths. */
-  bevel: 0.026,
+  inner: 1.26,
+  outer: 1.42,
+  /** The lit bevel on the groove's inner wall, the lit lip outside its outer edge, and the soft shoulders either side, as widths. */
+  bevel: 0.04,
+  lip: 0.025,
   shoulder: 0.05,
-  /** The notch: a wedge from the groove's inner edge toward the centre, `depth` deep, `halfSteps` segments either side of its point. */
-  notch: { depth: 0.19, halfSteps: 1 },
-  segments: 64,
+  /** The notch: a wedge from the groove's outer edge out toward the viewer, `depth` long, `halfSteps` segments either side of its point. */
+  notch: { depth: 0.16, halfSteps: 1 },
+  /** Round 11: 48, from 64, so the lit lip's band fits the budget. */
+  segments: 48,
   lift: 0.003,
-  /** Vertex values on the floor's colour: the groove and the lit bevel. Above 1 is lighter than the floor. */
-  tone: { groove: 0.42, bevel: 2.1 },
+  /** Vertex values on the floor's colour: the groove, the lit bevel and the lit lip. Above 1 is lighter than the floor. */
+  tone: { groove: 0.2, bevel: 3.4, lip: 2.2 },
   /** Its strength on the dial once there is a reading. */
-  opacity: 0.85,
+  opacity: 1,
 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
@@ -553,7 +598,15 @@ export const VIEWS = {
    * else and the plinth top still reads as the dial (59% of a yaw in the screen plane, from
    * 77%). Nearer, the object fills the canvas: at yaw 0 it reaches y 622, from 567.
    */
-  dial: { position: [0, 6.66, 6.96], lookAt: [0, 1.6, 0] },
+  /**
+   * Round 11: elevation 40 degrees at distance 9.2, looking at local 1.4, from 36 at 8.6 looking
+   * at 1.6. The dial ring now lies outside the plinth's reach (`DIAL_RING`), and from the round 6
+   * camera its notch stood at the canvas foot, under the caption. A little higher and further
+   * back, the notch stands about 35 px clear of the foot, the plinth top reads more as seen from
+   * above (r10 S14: "make the top-down angle clearer"), and the door and plinth stay inside
+   * their dial box at every yaw, about 7% smaller.
+   */
+  dial: { position: [0, 7.314, 7.048], lookAt: [0, 1.4, 0] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

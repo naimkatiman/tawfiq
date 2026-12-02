@@ -1,6 +1,6 @@
 /**
- * The two textures of the door, both computed at startup: the glaze grain and the contact
- * shadow. No image file is loaded anywhere (spec sections 3.3 and 4.1).
+ * The textures of the door, all computed at startup: the glaze grain, the contact shadow and
+ * (round 11) the flagstones beyond. No image file is loaded anywhere (spec sections 3.3 and 4.1).
  */
 import {
   DataTexture,
@@ -123,6 +123,60 @@ export function buildGrain(): Grain {
     }
   }
   return { roughness: tile(roughness, size), normal: tile(normal, size) };
+}
+
+/**
+ * Round 11: the flagstones of the floor beyond the door (dims `BEYOND.floor.stone`). One tile
+ * is two courses of two stones, the second course laid half a stone over. Each stone is one
+ * value, a little off its neighbours, and the joints between them are soft and shallow, so
+ * the floor reads as a laid floor going away and not as a pattern. The stone at the tile's
+ * origin is exactly white: the spill and the far light sample it at uv (0, 0) and stay as
+ * they were. Linear values, read as a map by the unlit light surfaces.
+ */
+export const FLAGS = {
+  size: 128,
+  seed: 0x51a7,
+  /** Half the width of a joint, as a share of a stone's length, and its value at its middle. */
+  joint: 0.045,
+  jointValue: 0.78,
+  /** The lowest value of a stone: each lies between this and 1. */
+  stoneLowest: 0.88,
+} as const;
+
+/** Which stone of the tile a point lies in, and how far it is from that stone's nearest joint, in stone lengths. */
+function stoneAt(u: number, v: number): { readonly index: number; readonly toJoint: number } {
+  // Course A holds v in [-0.25, 0.25), course B [0.25, 0.75); each course is two stones long.
+  const vv = (((v + 0.25) % 1) + 1) % 1;
+  const course = vv < 0.5 ? 0 : 1;
+  const across = (vv % 0.5) / 0.5;
+  // Course A has its joints at u 0.25 and 0.75, course B at 0 and 0.5.
+  const uu = (((u + (course === 0 ? 0.25 : 0)) % 1) + 1) % 1;
+  const stone = uu < 0.5 ? 0 : 1;
+  const along = (uu % 0.5) / 0.5;
+  const toJoint = Math.min(along, 1 - along, across, 1 - across);
+  return { index: course * 2 + stone, toJoint };
+}
+
+export function buildFlags(): DataTexture {
+  const { size, joint, jointValue, stoneLowest } = FLAGS;
+  const random = seeded(FLAGS.seed);
+  // The origin's stone, course A's first, is white; the other three are a little darker.
+  const values = [1, ...Array.from({ length: 3 }, () => stoneLowest + (1 - stoneLowest) * random())];
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const { index, toJoint } = stoneAt((x + 0.5) / size, (y + 0.5) / size);
+      const groove = 1 - smooth(Math.min(1, toJoint / joint));
+      const value = (values[index] ?? 1) * (1 - (1 - jointValue) * groove);
+      const i = (y * size + x) * 4;
+      const byte = Math.round(value * BYTE);
+      data[i] = byte;
+      data[i + 1] = byte;
+      data[i + 2] = byte;
+      data[i + 3] = BYTE;
+    }
+  }
+  return tile(data, size);
 }
 
 /** How the contact shadow falls off outside the plinth footprint. */

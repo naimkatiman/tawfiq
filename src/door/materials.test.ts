@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
-import { FIRE_MODE, FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
+import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
+import { withChroma } from './glaze';
 import { ENV_INTENSITY, FIRE_TONE, GLAZE, SEALED_GLAZE, environmentOf } from './look';
-import { FIRE_ARCH, alongGlaze, applyFinish, createMaterials, leafOcclusionOf, withChroma, type DoorMaterials, type FiredMaterial } from './materials';
+import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
 function oklabL(c: Color): number {
@@ -51,12 +52,12 @@ describe('the fire patch on the r187 physical shader', () => {
     for (const anchor of FRAGMENT_ANCHORS) expect(fragmentShader.split(anchor).length - 1).toBe(1);
   });
 
-  it('adds the travelling front and leaves the rest of the shader as it was', () => {
+  it('adds the glaze change and leaves the rest of the shader as it was', () => {
     const vertex = patchVertex(vertexShader);
     const fragment = patchFragment(fragmentShader);
     expect(vertex).toContain('attribute vec3 firePos;');
     expect(vertex).toContain('vFirePos = firePos;');
-    for (const name of ['uFire', 'uFireColor', 'uFireAxis', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uBoltShade', 'uLeafOcclusion', 'uGlazeRamp', 'uGlazeMottle', 'uCut']) {
+    for (const name of ['uFire', 'uFireColor', 'uFireGloss', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uBoltShade', 'uLeafOcclusion', 'uGlazeRamp', 'uGlazeMottle', 'uCut']) {
       expect(fragment).toContain(`uniform`);
       expect(fragment).toContain(name);
     }
@@ -74,7 +75,7 @@ describe('the fire patch on the r187 physical shader', () => {
     expect(kept(fragment, fragmentShader)).toBe(true);
   });
 
-  it('writes the front after the vertex color, the roughness after its map and the clearcoat after the material is set up', () => {
+  it('writes the glaze change after the vertex color, the roughness after its map and the clearcoat after the material is set up', () => {
     const fragment = patchFragment(fragmentShader);
     const order = [
       '#include <color_fragment>',
@@ -213,19 +214,11 @@ describe('applyFinish', () => {
     expect(allOf(materials).map((material) => material.version)).toEqual(versions);
   });
 
-  it('fires the whole door on a proceed, bolts and token too, along the glaze from the threshold to the apex', () => {
+  it('fires the whole door on a proceed, bolts and token too, each part as a whole', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.proceed, mid);
     const { uniforms } = materials.door;
-    expect(uniforms.uFire.value).toBe(1);
-    // Round 4: up each jamb and over the arch by its length of arc, not a horizontal line.
-    expect(uniforms.uFireMode.value).toBe(FIRE_MODE.path);
-    expect([uniforms.uFireOrigin.value.x, uniforms.uFireOrigin.value.y]).toEqual([0, 0]);
-    expect(uniforms.uFireLateral.value).toBe(0);
-    expect(uniforms.uFireSpan.value).toBeCloseTo(alongGlaze(0, 3.2), 4);
-    expect(uniforms.uFireSpan.value).toBeGreaterThan(3.2);
-    // The grain moves the front either way, so its edge is never a ruled line.
-    expect(uniforms.uFireRagged.value).toBeGreaterThan(0);
+    expect([uniforms.uFire.value, uniforms.uFireGloss.value]).toEqual([1, 1]);
     expect(hex(uniforms.uFireColor.value)).toBe('009e73');
     expect([materials.bolts.uniforms.uFire.value, materials.token.uniforms.uFire.value, materials.stars.uniforms.uFire.value]).toEqual([1, 1, 1]);
     // The slate leaves stay slate.
@@ -234,25 +227,22 @@ describe('applyFinish', () => {
     // A step off the door either way, so each part still parts from the face behind it.
     expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.bolts));
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.token));
-    // The token's coordinates start at the arm hinge, 2.61 up: shifted into door space.
-    expect(materials.token.uniforms.uFireShift.value.y).toBeCloseTo(2.61, 9);
-    // A stowed bolt's coordinates are those of the dropped bolt, mirrored about its hinge at 1.155.
-    expect(materials.bolts.uniforms.uFireOrigin.value.y).toBeCloseTo(2.31, 9);
-    expect(materials.bolts.uniforms.uFireAxis.value.y).toBe(-1);
   });
 
-  it('fires the frame, the stars, both bolts and the token on a stop, outward from where the bolts meet', () => {
+  it('fires the frame, the stars, both bolts and the token on a stop, all at once and part way along the glaze change', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES_IN_MOTION.stopFiring, mid);
     expect(materials.leaves.uniforms.uFire.value).toBe(0);
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
-      expect(part.uniforms.uFire.value).toBe(0.5);
-      // Round 4: out along the bolts, then up and down the frame. Not a disc.
-      expect(part.uniforms.uFireMode.value).toBe(FIRE_MODE.path);
-      expect(part.uniforms.uFireLateral.value).toBe(1);
-      expect([part.uniforms.uFireOrigin.value.x, part.uniforms.uFireOrigin.value.y]).toEqual([0, 1.155]);
+      // Round 11: no front. The part is one colour of the change all over, and its finish is part way.
+      expect(part.uniforms.uFire.value).toBe(1);
+      expect(part.uniforms.uFireGloss.value).toBeCloseTo(0.5, 9);
     }
-    expect(materials.token.uniforms.uFireShift.value.y).toBeCloseTo(2.61, 9);
+    // Half way the frame is a light orange: lighter than the fired glaze and red well ahead of blue.
+    const half = materials.door.uniforms.uFireColor.value;
+    expect(oklabL(half)).toBeGreaterThan(oklabL(new Color(0xd55e00)));
+    expect(half.r > half.g && half.g > half.b).toBe(true);
+    applyFinish(materials, POSES.stop, mid);
     expect(hex(materials.door.uniforms.uFireColor.value)).toBe('d55e00');
     // Round 10: the stop's bars a touch deeper than a proceed's, so they part from the frame.
     expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.stopBolts));
@@ -260,13 +250,19 @@ describe('applyFinish', () => {
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.token));
     // The parts of the frame part by value on a stop.
     expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, 0, 0]);
-    // One span for all, so the front leaves the bolts and crosses the door as one ring.
-    expect(materials.bolts.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
-    expect(materials.token.uniforms.uFireSpan.value).toBe(materials.door.uniforms.uFireSpan.value);
-    // The farthest run from the seat: out along the bolts to the frame's opening, then along the glaze to the apex.
-    // Round 7: to the opening (0.8), not the outer edge, so the edge crosses each jamb level and not as a diagonal.
-    expect(FIRE_ARCH.reach).toBeCloseTo(0.8, 9);
-    expect(materials.door.uniforms.uFireSpan.value).toBeCloseTo(0.8 + alongGlaze(0, 3.2) - 1.155, 4);
+  });
+
+  it('starts the glaze change from the rest albedo of each part, so the first fired frame matches the last unfired one', () => {
+    const materials = createMaterials();
+    applyFinish(materials, { ...POSES_IN_MOTION.stopFiring, fire: 0.001 }, mid);
+    for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
+      const color = part.uniforms.uFireColor.value;
+      const rest = part.material.color;
+      expect(Math.max(Math.abs(color.r - rest.r), Math.abs(color.g - rest.g), Math.abs(color.b - rest.b))).toBeLessThan(0.01);
+    }
+    // The fired fall of value comes in with the change: none of it on the first frame.
+    expect(materials.door.uniforms.uFiredShade.value.x).toBeGreaterThan(0.999);
+    expect(materials.door.uniforms.uFiredParts.value.x).toBeLessThan(0.001);
   });
 
   it('keeps the hue angle of every fired part: a tone moves the value and no channel clips', () => {
@@ -278,7 +274,7 @@ describe('applyFinish', () => {
     }
   });
 
-  it('fires the token alone on an ask, from its hinge, and leaves the door at rest', () => {
+  it('fires the token alone on an ask and leaves the door at rest', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.ask, mid);
     const { uniforms } = materials.token;
@@ -286,25 +282,11 @@ describe('applyFinish', () => {
     // The offered token faces up into more light than a face turned to the viewer, so it carries
     // the hue at a lower albedo and renders at #0072B2 (round 3, measured on S06).
     expect(hex(uniforms.uFireColor.value)).toBe(toned(0x0072b2, FIRE_TONE.askToken));
-    // From the hinge to the far rim: the 0.27 arm and the 0.25 radius.
-    expect(uniforms.uFireSpan.value).toBeCloseTo(0.52, 9);
+    expect(hex(uniforms.uFireColor.value)).toBe(hex(new Color(...firedColorOf('ask', FIRE_TONE.askToken, 1))));
     for (const part of [materials.door, materials.leaves, materials.stars, materials.bolts]) expect(part.uniforms.uFire.value).toBe(0);
   });
 
-  it('uses a soft edge of 0.14 with a 0.06 band at roughness 0.15 on the door (round 4, down from 0.25 and 0.08)', () => {
-    const materials = createMaterials();
-    applyFinish(materials, POSES.stop, mid);
-    const { uniforms } = materials.door;
-    expect([uniforms.uFireEdge.value, uniforms.uFireBand.value, uniforms.uFireBandRoughness.value]).toEqual([0.14, 0.06, 0.15]);
-  });
-
-  it('feathers the proceed front to a soft edge of 0.4 (round 9): its mixed tones are pale greens, never tans', () => {
-    const materials = createMaterials();
-    applyFinish(materials, POSES.proceed, mid);
-    expect([materials.door.uniforms.uFireEdge.value, materials.door.uniforms.uFireBand.value]).toEqual([0.4, 0.06]);
-  });
-
-  it('glazes what the front has passed: roughness 0.38, clearcoat 1.0, clearcoat roughness 0.08', () => {
+  it('gives a fired part the fired finish: roughness 0.38, clearcoat 1.0, clearcoat roughness 0.08', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.proceed, mid);
     const { uniforms } = materials.door;

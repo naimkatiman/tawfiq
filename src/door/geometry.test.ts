@@ -25,7 +25,7 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { BEZEL, ROUNDEL } from './dims';
+import { BEZEL, ROUNDEL, TOKEN_SEAT } from './dims';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
 const close = (actual: number, expected: number, tolerance = 1e-3): void => {
@@ -37,7 +37,7 @@ const SPEC = {
   frame: { halfWidth: 1.1, apex: 3.2, depth: 0.35, seat: { y: 2.88, radius: 0.11 } },
   doorway: { halfWidth: 0.7 },
   baseBlock: { height: 0.12, proud: 0.02 },
-  leaf: { width: 0.7, height: 2.5, thickness: 0.08, railProud: 0.012, fieldSunk: 0.012, inset: 0.01 },
+  leaf: { width: 0.7, height: 2.5, thickness: 0.08, railProud: 0.024, fieldSunk: 0.012, inset: 0.01 },
   stars: { columns: [0.2, 0.5], rows: [0.22, 0.52, 0.82, 1.42, 1.72], outer: 0.11, ligament: 0.08 },
   lockRail: { from: 0.93, to: 1.31 },
   bolt: { length: 0.82, width: 0.2, depth: 0.16 },
@@ -138,8 +138,9 @@ describe('frame', () => {
 
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
     expect(frontHeightAt(frame, 0, 1)).toBeNull();
-    expect(frontHeightAt(frame, 0, SPEC.frame.seat.y)).toBeNull();
-    expect(frontHeightAt(frame, SPEC.frame.seat.radius - 0.02, SPEC.frame.seat.y)).toBeNull();
+    // Round 11: the seat is a shallow socket, its floor a little behind the face, not a hole through the frame.
+    close(frontHeightAt(frame, 0, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
+    close(frontHeightAt(frame, SPEC.frame.seat.radius - 0.02, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
     expect(frontHeightAt(frame, SPEC.frame.seat.radius + 0.06, SPEC.frame.seat.y)).not.toBeNull();
     // Counted above the base blocks: the face itself, which is one loop round the open doorway, and the seat.
     expect(outlineLoopsAt(frame, SPEC.frame.depth / 2, SPEC.baseBlock.height)).toBe(2);
@@ -180,7 +181,7 @@ describe('leaf', () => {
   /** Height of the front surface above the back of the leaf. */
   const above = (x: number, y: number): number => (frontHeightAt(leaf, x, y) ?? Number.NaN) - extent.min[2];
 
-  it('is 0.08 thick at its face, with the border rail 0.012 proud and the star field 0.012 sunk', () => {
+  it('is 0.08 thick at its face, with the border rail 0.024 proud (round 11) and the star field 0.012 sunk', () => {
     close(above(fromCentre(0.35), 1.12), SPEC.leaf.thickness);
     close(above(0.025, 0.5), SPEC.leaf.thickness + SPEC.leaf.railProud);
     close(above(fromCentre(0.35), 0.37), SPEC.leaf.thickness - SPEC.leaf.fieldSunk);

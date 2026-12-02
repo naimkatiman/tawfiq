@@ -75,7 +75,7 @@ export const SPRINGS = {
 
 /**
  * Phase start offsets in milliseconds: the only times in the motion table. Everything else
- * is a spring or a fall, or a front with a stated run.
+ * is a spring or a fall, or a change with a stated run.
  *
  * Round 4, hinge and seat made physical. Each verdict is anticipation, travel, impact,
  * settle, and its fire starts on the physical event: the leaves well open on a proceed, the
@@ -83,12 +83,12 @@ export const SPRINGS = {
  * step on which the fall lands, computed from `FALLS` and pinned by `motion.test.ts`.
  */
 export const PHASES = {
-  /** Brace back, swing from 90; the glaze takes the hue once the leaves are half open. */
+  /** Brace back, swing from 90; the glaze takes the hue as the leaves pass about 45 degrees. */
   proceed: { pullBack: 0, swing: 90, fire: 190, light: 190 },
   /**
    * Open, slam from 70 (the leaves land at about 150 and ring off the jambs), the bolts kick
-   * back off that impact at 120 and drop from 150, strike their pins at 258: the fire runs
-   * outward from that seat and the door recoils from it.
+   * back off that impact at 120 and drop from 150, strike their pins at 258: the glaze changes
+   * on that strike and the door recoils from it.
    */
   stop: { open: 0, slam: 70, brace: 120, bolts: 150, fire: 258, recoil: 258 },
   /**
@@ -105,19 +105,16 @@ export const PHASES = {
   unbolt: { bolts: 0, leaves: 200 },
 } as const;
 
-/** How long each front or ramp runs, in milliseconds. */
+/** How long each change or ramp runs, in milliseconds. */
 export const RUNS = {
   /**
-   * Round 4: each front runs a path along the glaze (fire.ts), longer than the straight line
-   * of the table, so each run grows to keep its speed: proceed 300, stop 220, ask 300.
-   *
-   * Round 8: stop 160, the table's own run, from 220. Both critics read the stop's orange as a
-   * wipe with a hard edge, half white and half orange across a strip frame (r07 strip
-   * food-stop): at 220 the front was still crossing the arch 110 ms after the strike. Faster, the
-   * colour goes through the frame on the strike, from the bars out, and is on the arch by 418.
+   * Round 11, lead decision: the glaze change (glaze.ts) runs 160 ms on every verdict, from
+   * proceed 300, stop 160 and ask 300. The travelling front it replaces needed time to cross the
+   * door; a whole-part change timed to the physical event reads as struck by it, and a longer run
+   * left a strip frame half way through the change.
    */
-  fire: { proceed: 300, stop: 160, ask: 300 },
-  /** A hue leaving the door when it returns to rest: the front runs back. */
+  fire: { proceed: 160, stop: 160, ask: 160 },
+  /** A hue leaving the door when it returns to rest: the glaze change run back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */
   light: 300,
@@ -173,8 +170,11 @@ export const FALLS = {
    * The arm carrying the token over and down onto its stop, a rebound of 0.1 of its swing.
    * Round 7: accel 40, from 62, so the drop takes about 210 ms, from 165: at 62 the token was
    * at its seat in one strip frame and on its stop in the next, and the drop read as a jump (S06).
+   * Round 11: bounce 0.45, from 0.33, so the token comes visibly off its stop once before it
+   * settles (r10 strip food-ask: "lands without a bounce, so it has no weight"). The arm bounces;
+   * the token never scales.
    */
-  arm: { accel: 40, bounce: 0.33 },
+  arm: { accel: 40, bounce: 0.45 },
 } as const;
 
 /**

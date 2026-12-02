@@ -1,6 +1,6 @@
 /**
- * The firing of the glaze (spec section 3.4): a front that travels across a part, added to
- * three's physical shader through `onBeforeCompile`.
+ * The firing of the glaze (spec section 3.4, round 11): the whole part takes the colour of the
+ * glaze change (glaze.ts) at once, added to three's physical shader through `onBeforeCompile`.
  *
  * The patch is on the material from its first frame. Firing, sealing and the baked shade
  * only ever change uniform values, so no program is compiled after startup (G15). Every
@@ -12,44 +12,16 @@
 import { Color, Vector2, Vector3, Vector4 } from 'three';
 import { FIRE_ATTRIBUTE } from './mesh';
 
-/** How the distance behind the front is measured. */
-export const FIRE_MODE = {
-  /** Up from a base line: the door on a proceed, from the threshold to the apex. */
-  rise: 0,
-  /** Outward from a point: the token on an ask. */
-  radial: 1,
-  /**
-   * Along the glaze (round 4): up each jamb by height and over the arch by the length of arc,
-   * so the front stays square to the band it travels in and meets itself at the apex. With a
-   * lateral share it first runs out along the bolts from where they meet: the stop.
-   */
-  path: 2,
-} as const;
-
 export interface FireUniforms {
-  /** The front, from 0 unfired to 1 across the whole part. */
+  /** 1 while the part carries a verdict's glaze, its colour `uFireColor`; 0 unfired. */
   readonly uFire: { value: number };
-  readonly uFireMode: { value: number };
-  readonly uFireOrigin: { value: Vector2 };
-  /** The direction a rising front travels, in fire coordinates: up the door, or down a stowed bolt's coordinates. */
-  readonly uFireAxis: { value: Vector2 };
-  /** Added to the fire coordinates first: the token's are measured from the arm hinge, this puts them in door space. */
-  readonly uFireShift: { value: Vector2 };
-  /** The arch a path front follows: spring line, radius of the band's middle, centre offset, and how far out the bolts reach. */
-  readonly uFireArch: { value: Vector4 };
-  /** Share of the distance out along the bolts in a path front: 1 on a stop, 0 on a proceed. */
-  readonly uFireLateral: { value: number };
-  /** How far the grain pushes the front either way, so its edge is the glaze's and not a ruled line. */
-  readonly uFireRagged: { value: number };
-  /** The farthest distance on the part, so that 1 always means "all of it". */
-  readonly uFireSpan: { value: number };
-  readonly uFireEdge: { value: number };
-  readonly uFireBand: { value: number };
+  /** How far the fired finish has come, 0 the rest finish and 1 the fired one. */
+  readonly uFireGloss: { value: number };
+  /** The colour of the glaze change at this moment (glaze.ts `glazeAt`). */
   readonly uFireColor: { value: Color };
   readonly uFireRoughness: { value: number };
   readonly uFireClearcoat: { value: number };
   readonly uFireClearcoatRoughness: { value: number };
-  readonly uFireBandRoughness: { value: number };
   /** Strength of the baked doorway shade: 0 where a shadow map does the work. */
   readonly uShade: { value: number };
   /** +1 when the Sun stands to the right, so the right jamb shades the right leaf. */
@@ -121,21 +93,11 @@ export interface FireUniforms {
 export function createFireUniforms(): FireUniforms {
   return {
     uFire: { value: 0 },
-    uFireMode: { value: FIRE_MODE.rise },
-    uFireOrigin: { value: new Vector2(0, 0) },
-    uFireAxis: { value: new Vector2(0, 1) },
-    uFireShift: { value: new Vector2(0, 0) },
-    uFireArch: { value: new Vector4(1, 1, 0, 0) },
-    uFireLateral: { value: 0 },
-    uFireRagged: { value: 0 },
-    uFireSpan: { value: 1 },
-    uFireEdge: { value: 0.25 },
-    uFireBand: { value: 0.08 },
+    uFireGloss: { value: 0 },
     uFireColor: { value: new Color(1, 1, 1) },
     uFireRoughness: { value: 0.5 },
     uFireClearcoat: { value: 0.5 },
     uFireClearcoatRoughness: { value: 0.5 },
-    uFireBandRoughness: { value: 0.15 },
     uShade: { value: 0 },
     uShadeSide: { value: 1 },
     uShadeArch: { value: new Vector4(1, 1, 1, 0) },
@@ -157,7 +119,7 @@ export function createFireUniforms(): FireUniforms {
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-8';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-9';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -179,21 +141,11 @@ vKeyFacing = normalMatrix * objectNormal;
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform float uFire;
-uniform float uFireMode;
-uniform vec2 uFireOrigin;
-uniform vec2 uFireAxis;
-uniform vec2 uFireShift;
-uniform vec4 uFireArch;
-uniform float uFireLateral;
-uniform float uFireRagged;
-uniform float uFireSpan;
-uniform float uFireEdge;
-uniform float uFireBand;
+uniform float uFireGloss;
 uniform vec3 uFireColor;
 uniform float uFireRoughness;
 uniform float uFireClearcoat;
 uniform float uFireClearcoatRoughness;
-uniform float uFireBandRoughness;
 uniform float uShade;
 uniform float uShadeSide;
 uniform vec4 uShadeArch;
@@ -219,30 +171,16 @@ varying vec3 vKeyFacing;
 `;
 
 /**
- * After the vertex color: where the front has passed the albedo is the verdict hue, and on a
- * leaf the baked shade darkens it. `fireMix` and `fireBand` are read again further down.
+ * After the vertex color: a fired part is the colour of the glaze change all over, and on a
+ * leaf the baked shade darkens it. `fireMix` is read again further down.
  */
 const FRAGMENT_COLOR = /* glsl */ `
 #ifdef USE_ROUGHNESSMAP
 	float glazeHeight = ( texture2D( roughnessMap, vRoughnessMapUv ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
-	// The same field read at a third of the scale: broad pools for the front to wander by, not speckle.
-	float firePool = ( texture2D( roughnessMap, vRoughnessMapUv * 0.3 ).g - uGlazeMottle.y ) / max( 1.0 - uGlazeMottle.y, 0.0001 );
 #else
 	float glazeHeight = 0.5;
-	float firePool = 0.5;
 #endif
-vec2 firePos = vFirePos.xy + uFireShift;
-// Along the glaze: height up a jamb, then the length of arc over the head at the band's middle.
-float fireAngle = atan( max( firePos.y - uFireArch.x, 0.0 ), abs( firePos.x ) + uFireArch.z );
-float fireAlong = firePos.y < uFireArch.x ? firePos.y : uFireArch.x + uFireArch.y * fireAngle;
-float firePath = uFireLateral * min( abs( firePos.x ), uFireArch.w ) + abs( fireAlong - uFireOrigin.y );
-float fireLine = uFireMode < 0.5 ? dot( firePos - uFireOrigin, uFireAxis ) : ( uFireMode < 1.5 ? distance( firePos, uFireOrigin ) : firePath );
-// Distance of this pixel from where the front starts, pushed either way by the grain. Never
-// negative, so nothing is fired at uFire 0; the span takes in the push, so all of it is at 1.
-float fireDistance = max( fireLine + uFireRagged * ( 2.0 * firePool - 1.0 ), 0.0 );
-float fireFront = uFire * ( uFireSpan + uFireRagged + uFireEdge );
-float fireMix = 1.0 - smoothstep( fireFront - uFireEdge, fireFront, fireDistance );
-float fireBand = 1.0 - smoothstep( 0.0, uFireBand * 0.5, abs( fireDistance - ( fireFront - uFireEdge * 0.5 ) ) );
+float fireMix = uFire;
 #ifdef USE_COLOR
 	vec3 fireTint = uFireColor * vColor.rgb;
 #else
@@ -327,19 +265,19 @@ normal = normalize( normal + cushionTilt );
 nonPerturbedNormal = normalize( nonPerturbedNormal + cushionTilt );
 `;
 
-/** After the roughness map: the fired glaze keeps the grain, and the band at the front is wet. */
+/** After the roughness map: the fired glaze keeps the grain. */
 const FRAGMENT_ROUGHNESS = /* glsl */ `
 float fireGrain = roughnessFactor / max( roughness, 0.0001 );
-roughnessFactor = mix( roughnessFactor, uFireRoughness * fireGrain, fireMix );
-roughnessFactor = mix( roughnessFactor, uFireBandRoughness, fireBand );
+float fireGloss = fireMix * uFireGloss;
+roughnessFactor = mix( roughnessFactor, uFireRoughness * fireGrain, fireGloss );
 roughnessFactor = mix( roughnessFactor, 1.0, cutMatte );
 `;
 
-/** After the material is set up: the clearcoat follows the front. It never reaches zero. */
+/** After the material is set up: the clearcoat follows the glaze change. It never reaches zero. */
 const FRAGMENT_CLEARCOAT = /* glsl */ `
 #ifdef USE_CLEARCOAT
-	material.clearcoat = saturate( mix( clearcoat, uFireClearcoat, fireMix ) );
-	float fireCoatRoughness = mix( mix( clearcoatRoughness, uFireClearcoatRoughness, fireMix ), uFireBandRoughness, fireBand );
+	material.clearcoat = saturate( mix( clearcoat, uFireClearcoat, fireGloss ) );
+	float fireCoatRoughness = mix( clearcoatRoughness, uFireClearcoatRoughness, fireGloss );
 	material.clearcoatRoughness = min( max( fireCoatRoughness, 0.045 ) + geometryRoughness, 1.0 );
 	material.clearcoat *= 1.0 - cutMatte;
 #endif

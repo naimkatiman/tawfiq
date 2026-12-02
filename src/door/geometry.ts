@@ -110,7 +110,22 @@ function frameMesh(): MeshData {
     }),
     STAND_UP,
   );
-  return mergeMeshes([outer, inner, bead, block(-1), block(1), threshold]);
+  return mergeMeshes([outer, inner, bead, block(-1), block(1), threshold, seatCap()]);
+}
+
+/** Round 11: the floor of the token's seat, a disc of glaze a little behind the frame face. */
+function seatCap(): MeshData {
+  const mesh = collectMesh();
+  const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
+  const tint = grey(TOKEN_SEAT.capTint);
+  const vertex = (x: number, y: number): number => mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: tint });
+  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y);
+  const rim = Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
+    return vertex(TOKEN_SEAT.x + TOKEN_SEAT.radius * Math.cos(angle), TOKEN_SEAT.y + TOKEN_SEAT.radius * Math.sin(angle));
+  });
+  rim.forEach((point, i) => mesh.triangle(centre, point, rim[(i + 1) % rim.length] ?? point));
+  return mesh.finish();
 }
 
 /** Outer order, inner order, base blocks and threshold as one mesh, in door space. */
@@ -267,7 +282,7 @@ function boltMesh(): MeshData {
 /**
  * One bolt about its hinge, stowed: it stands up the y axis and its back lies on the frame
  * face. The fire coordinate is where each point lands in door space once the bolt is down,
- * so the front runs along both bolts outward from where they meet. The bolt is the same seen
+ * for the baked shade and the glaze ramp. The bolt is the same seen
  * from the front and from the back but for its middle quarters, so the right bolt, the same
  * triangles turned about the long axis, looks like the left one at rest.
  */
@@ -278,7 +293,7 @@ export function buildBolt(): BufferGeometry {
 /**
  * The token about its own centre, face toward the viewer. A draft is a washer, its bore
  * closed at mid-depth by a dark Inlay web, and a signed token is solid. The fire coordinate
- * is measured from the arm hinge, where its front starts.
+ * is measured from the arm hinge.
  */
 export function buildToken(hollow: boolean): BufferGeometry {
   const profile = discProfile({
