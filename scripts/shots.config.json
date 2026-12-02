@@ -1,5 +1,5 @@
 {
-  "$comment": "Shot list of spec section 5, read by scripts/shots.mjs and scripts/value-check.mjs. t is the door time in ms (poseAt). A settled t is past the longest settle of its pose: ask settles at 934 ms; prayer-framing and qibla-find act their hint up to three times and settle near 5.2 s. poseAt steps at 1/120 s and floors t, so each time below is the first whole ms of the step it names. Mid-fire frames are the step where the fire channel reads 0.5 on the src/door/motion.ts timeline (PHASES, RUNS.fire): stop 366.7, proceed 341.7, ask 783.3 ms. Strip frames, one per beat: proceed start, pull-back low, mid swing, leaves on the 88 stop, fire half, ring-down low, fired, settled at 85; stop start, open peak, slam landed, bolts mid-drop, bolt strike, bolt rebound low and recoil peak, fire half, fired and seated; ask start, leaves shutting, token lifted and holding, arm mid-drop with the token edge-on, token strike and fire start, arm rebound low, fire half and seated, fired and settled; look-to-lock even steps of the one lock spring to rest; sealed steps across the 150 ms chroma tint of the sealed door (no swap since round 7; 67 and 75 kept for comparison with earlier rounds).",
+  "$comment": "Shot list of spec section 5, read by scripts/shots.mjs and scripts/value-check.mjs. t is the door time in ms (poseAt). A settled t is past the longest settle of its pose: ask settles at 934 ms; prayer-framing and qibla-find act their hint up to three times and settle near 5.2 s. poseAt steps at 1/120 s and floors t, so each time below is the first whole ms of the step it names. Mid-fire frames are the step where the fire channel reads 0.5 on the src/door/motion.ts timeline (PHASES, RUNS.fire): stop 333.3 (round 8: the stop run is 160 ms, fire 0.47 there and 0.53 a step later), proceed 341.7, ask 783.3 ms. Strip frames, one per beat: proceed start, pull-back low, mid swing, leaves on the 88 stop, fire half, ring-down low, fired, settled at 85; stop start, open peak, slam landed, bolts mid-drop, bolt strike, bolt rebound low and recoil peak, fire half, fired and seated (the first step at fire 1, 416.7); ask start, leaves shutting, token lifted and holding, arm mid-drop with the token edge-on, token strike and fire start, arm rebound low, fire half and seated, fired and settled; look-to-lock even steps of the one lock spring to rest; sealed steps across the 150 ms chroma tint of the sealed door (no swap since round 7; 67 and 75 kept for comparison with earlier rounds).",
   "viewport": { "width": 390, "height": 844 },
   "deviceScaleFactor": 3,
   "geolocation": { "latitude": 3.0661, "longitude": 101.602 },
@@ -37,7 +37,7 @@
     { "id": "S06b", "slug": "food-ask-pending", "t": 1200, "kind": "variant", "compare": false },
     { "id": "S12b", "slug": "prayer-sure", "t": 1200, "kind": "variant", "compare": false },
     { "id": "S14b", "slug": "qibla-aligned", "t": 1200, "kind": "variant", "compare": true },
-    { "id": "F01", "slug": "food-stop", "t": 367, "kind": "midfire", "compare": false },
+    { "id": "F01", "slug": "food-stop", "t": 334, "kind": "midfire", "compare": false },
     { "id": "F02", "slug": "prayer-result", "t": 342, "kind": "midfire", "compare": false },
     { "id": "F03", "slug": "food-ask", "t": 784, "kind": "midfire", "compare": false },
     { "id": "S05-ms", "slug": "food-stop-ms", "t": 1200, "kind": "malay", "lang": "ms", "compare": false },
@@ -50,7 +50,7 @@
   },
   "strips": [
     { "name": "proceed", "slug": "prayer-result", "t": [0, 92, 175, 292, 342, 442, 492, 584] },
-    { "name": "stop", "slug": "food-stop", "t": [0, 67, 142, 225, 250, 292, 367, 475] },
+    { "name": "stop", "slug": "food-stop", "t": [0, 67, 142, 225, 250, 292, 334, 417] },
     { "name": "ask", "slug": "food-ask", "t": [0, 100, 300, 534, 634, 692, 784, 934] },
     { "name": "look-to-lock", "slug": "food-lookup", "t": [0, 25, 50, 84, 125, 167, 209, 250] },
     { "name": "sealed", "slug": "sealed", "t": [0, 25, 50, 67, 75, 100, 125, 150] }
