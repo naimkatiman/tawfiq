@@ -1,9 +1,11 @@
 // One Worker: static assets from ./dist plus GET /api/food/:digits (spec 9.6).
-// No route is set here. The tawfiq.io custom domain is added at deploy time, which needs the owner's yes.
+// tawfiq.io is attached as a Workers custom domain (owner approved 2 Dec 2026). The workers.dev URL stays on.
 {
   "name": "tawfiq",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-11-30",
+  "workers_dev": true,
+  "routes": [{ "pattern": "tawfiq.io", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
