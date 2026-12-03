@@ -47,6 +47,11 @@ const SOCKET_ROOT = 0.01;
 /** The top of a glyph's wall, where the chamfer meets it: a little under the face, as a side face reads. */
 /* Round 21: 0.96, from 0.8, so the wider rounded chamfer reads as the face's own lit lip falling into the cut, not a grey outline. */
 const INLAY_WALL_TOP = [0.96, 0.96, 0.96] as const;
+/**
+ * Round 40: a glyph corner is cut once (glyphs.ts `GLYPH.corner`), a turn of 45 degrees on a square corner; the cut
+ * is shaded as part of a curve, so the chamfer wraps each corner as a rounded one and not as two facets.
+ */
+const GLYPH_CREASE_DEG = 50;
 
 /** The plinth standing on the ground, with a socket boss for each roundel on its front. */
 export function buildPlinth(): BufferGeometry {
@@ -117,6 +122,8 @@ export function buildRoundel(check: Check): BufferGeometry {
     outline: disc,
     back: 0,
     front: floor,
+    // Round 40: no back cap. It faces the plinth inside the bezel and no camera sees it (dims `ROUNDEL.stem`).
+    capBack: false,
     tints: { front: INLAY_TINT },
     uvTile: GRAIN_TILE,
   });
@@ -127,6 +134,7 @@ export function buildRoundel(check: Check): BufferGeometry {
     front: ROUNDEL.thickness,
     frontEdge: { bevel: ROUNDEL.bevel, segments: ROUNDEL.bevelSegments },
     holeFrontEdge: { bevel: ROUNDEL.inlay.bevel, segments: ROUNDEL.inlay.bevelSegments },
+    creaseDeg: GLYPH_CREASE_DEG,
     capBack: false,
     // The chamfer keeps the glaze and the wall falls into the Inlay of the floor, so the
     // glyph reads as cut 0.03 into the face and not printed on it.

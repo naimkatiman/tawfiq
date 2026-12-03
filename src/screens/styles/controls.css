@@ -415,9 +415,11 @@
  * Cook round 29 (lead decision): a pose's box holds about 7 px of air over the head and the label's row about 3 under
  * its words, so a centred pair sat low and set the label 7 px over the tile's foot. The pose gives the group 4 px of
  * that air, the pair rises 2, and the head and the words stand about 13 px from the tile's edges in a 112 px tile.
+ * Cook round 40: the tile is 108 tall (the draft line stands over it), and the pose gives 6 px, so the words keep about
+ * 10 px over the tile's foot.
  */
 .tq-well:has(> .is-pose) {
-  margin-top: calc(-4 * var(--u));
+  margin-top: calc(-6 * var(--u));
 }
 
 /* Once one is released, the other steps back. The answer cannot be changed. */
@@ -558,6 +560,17 @@
   /* Centred, as the key phrase and the draft line above the door are: one axis for every line of a verdict (cook round 11). */
   text-align: center;
   text-wrap: balance;
+}
+
+/*
+ * Cook round 40 (lead decision): over a dock line the draft line is the caption's first row, `--gap`
+ * over the line, and both stand on the band's foot, so a second row of the line lifts the draft line.
+ */
+.tq-caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: calc(var(--gap) * var(--u));
 }
 
 .tq-dimmable {
