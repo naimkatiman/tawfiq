@@ -217,13 +217,9 @@
  * headline, its source row one short step under it (cook round 15). Departure (cook round 22,
  * lead decision): 24 px over the quote (round 15: 14), so the verse no longer starts at the
  * sheet's lit edge.
- * Departure (cook round 31, lead decision): the sheet starts 26 px lower, 32 px clear of the
- * plinth's floor shadow (`SOURCE_CLEAR`), and the space comes from this pad first, as the lead
- * ordered, never from the text: 3 px, so the verse, its source row and the caption still stand
- * whole above the foot with 1 px to spare (at 4 the row fell to the cut on phones whose --u is not 1).
  */
 .tq-slab[data-source] > .tq-slab-pane {
-  padding-top: calc(3 * var(--u));
+  padding-top: calc(24 * var(--u));
 }
 
 .tq-slab[data-source] .tq-governing + .tq-rows {
