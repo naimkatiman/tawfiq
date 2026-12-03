@@ -13,6 +13,7 @@ import { SHOT_SLUGS, longestFoodFixture, stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
 import { DIGITS_INPUT_ID, Screen } from './Screen';
 import { Hyphened } from './parts/text';
+import { FOOT_OUT } from './targets';
 import { BOTH, everyState, finished } from './support';
 
 const EM_DASH = String.fromCharCode(0x2014);
@@ -169,6 +170,14 @@ describe('the document', () => {
       expect(markup, label).toContain('class="tq-at tq-pill tq-body tq-foot is-primary"');
       expect(markup, label).not.toContain('tq-dock"');
       if (model.dock !== null) expect(markup, label).toContain('class="tq-at tq-dockline tq-body is-hush tq-dimmable"');
+    }
+  });
+
+  it('runs the way out of every verdict and sealed screen gutter to gutter on its row (cook round 25, round 22 restored)', () => {
+    const style = `style="--t:${FOOT_OUT.top};--h:${FOOT_OUT.bottom - FOOT_OUT.top};--l:${FOOT_OUT.left};--w:${FOOT_OUT.right - FOOT_OUT.left}"`;
+    for (const { model, markup, label } of ALL) {
+      if (model.layout !== 'verdict' && model.layout !== 'sealed') continue;
+      expect(markup, label).toContain(`class="tq-at tq-pill tq-body tq-foot is-primary" ${style}`);
     }
   });
 

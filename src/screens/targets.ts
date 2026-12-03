@@ -82,14 +82,11 @@ const FOOT_CHIP_DRAWN = 36;
 export const FOOT_CHIP_HIT = LIMITS.minTouch;
 export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_PAD - FOOT_ROW, bottom: ZONES.dock.bottom - FOOT_PAD };
 export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_CHIP_DRAWN, bottom: FOOT_OUT.top - FOOT_STEP };
-/**
- * Departure (cook round 23, lead decision): the way out of a verdict and a sealed repeat (Done,
- * Walk away) stands `WAY_OUT_INSET` in from each gutter on the way out's row, 310 px wide where
- * rounds 15 to 22 ran it gutter to gutter (342), so beside a fired door it is a narrower mass.
- * Same 44 px height and 22 px corners. The gates' Back keeps the row's slots (`DONE`).
+/*
+ * Departure (cook round 25, lead decision): round 23 stood the way out 16 px in from each gutter
+ * (310 px wide); a paired check lost every verdict screen and both strips to round 22, whose way
+ * out runs gutter to gutter, so the way out is `FOOT_OUT` again (342 px).
  */
-export const WAY_OUT_INSET = 16;
-export const WAY_OUT: Box = { ...FOOT_OUT, left: FOOT_OUT.left + WAY_OUT_INSET, right: FOOT_OUT.right - WAY_OUT_INSET };
 
 /** The right half of the way out's row (the slot of Back), and that whole row. */
 export const DONE: Box = { ...FOOT_OUT, left: RIGHT_EDGE - DOCK_HALF };

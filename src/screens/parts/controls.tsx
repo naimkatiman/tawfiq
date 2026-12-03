@@ -5,7 +5,7 @@
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
 import { height } from '../../contract/stage';
 import { at, reach, type Style } from '../place';
-import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, WAY_OUT, dockLineBand } from '../targets';
+import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, dockLineBand } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -82,8 +82,8 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
 const DOCK_LINE_AT = { chip: at(dockLineBand(true)), bare: at(dockLineBand(false)) } as const;
 /** The chip of a verdict's foot is drawn 36 px tall and takes a press over 44 (cook round 21). */
 const CHIP_AT: Style = { ...at(FOOT_CHIP), ...reach(FOOT_CHIP_HIT, FOOT_CHIP) };
-/** The way out, inset from the gutters on its row (cook round 23). */
-const OUT_AT: Style = at(WAY_OUT);
+/** The way out, gutter to gutter on its row (cook round 25 restores round 22; round 23 inset it 16 px). */
+const OUT_AT: Style = at(FOOT_OUT);
 
 interface DockProps {
   readonly line: DockLine | null;

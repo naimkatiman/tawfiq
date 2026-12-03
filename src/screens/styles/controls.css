@@ -265,9 +265,9 @@
  * outline.
  */
 /*
- * Departure (cook round 23, lead decision): the pill is inset from the gutters (`WAY_OUT`) so it
- * is a narrower mass beside a fired door. A mid grey fill (L* 70) was tried in round 23 and lost
- * every verdict screen with both critics (read as disabled), so the fill stays Porcelain.
+ * Cook round 23 tried a mid grey fill (L* 70), which lost every verdict screen with both critics
+ * (read as disabled), so the fill stays Porcelain. Round 23 also inset the pill 16 px from the
+ * gutters; round 25 runs it gutter to gutter again (`FOOT_OUT`), as round 22 did.
  */
 .tq-pill.tq-foot.is-primary {
   border-color: transparent;

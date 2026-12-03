@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, WAY_OUT, WAY_OUT_INSET, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -297,11 +297,9 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
     expect(FRAME.height - FOOT_OUT.bottom).toBeGreaterThanOrEqual(FRAME.safeBottom);
   });
 
-  it('draws the way out 16 px in from each gutter on its row, on the axis, at the same height (cook round 23)', () => {
-    expect(WAY_OUT_INSET).toBe(16);
-    expect([WAY_OUT.top, WAY_OUT.bottom]).toEqual([FOOT_OUT.top, FOOT_OUT.bottom]);
-    expect([WAY_OUT.left, WAY_OUT.right]).toEqual([FRAME.gutter + 16, FRAME.width - FRAME.gutter - 16]);
-    expect(WAY_OUT.left + WAY_OUT.right).toBe(FRAME.width);
+  it('runs the way out gutter to gutter on its row, on the axis (cook round 25, round 22 restored)', () => {
+    expect([FOOT_OUT.left, FOOT_OUT.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
+    expect(FOOT_OUT.left + FOOT_OUT.right).toBe(FRAME.width);
   });
 
   it('stands the dock line on the foot of the band between the plinth and the top row of the foot, its capitals 16 px under the floor shadow, with room for two rows', () => {
