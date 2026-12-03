@@ -144,3 +144,35 @@ describe('driver', () => {
     expect(tick(back, 20).pose).toEqual(poseAt(standing(STOP), 0));
   });
 });
+
+// Round 26, lead decision: the token stands proud while a question is open, eased in and out, and the door then rests (G13).
+describe('driver: a question opening and closing', () => {
+  const asked = (asking: boolean): StageSource => ({ kind: 'live', state: standing(HELD), asking });
+
+  it('eases the token out when a question opens on the same held door, then asks for no frame', () => {
+    const before = drain(startDriver(asked(false), options));
+    const opened = drive(before.driver, asked(true), options);
+    expect(opened).not.toBe(before.driver);
+    const first = tick(opened, 10_000);
+    expect(first.again).toBe(true);
+    const run = drain(first.driver, 10_000 + 1000 / 60);
+    expect(run.frames).toBeGreaterThan(5);
+    expect(run.frames).toBeLessThan(60);
+    const rested = tick(run.driver, 20_000);
+    expect(rested.proud).toBe(1);
+    expect(rested.again).toBe(false);
+  });
+
+  it('eases it back into its seat when the question closes', () => {
+    const open = drain(startDriver(asked(true), options));
+    expect(tick(open.driver, 9000).proud).toBe(1);
+    const closed = drain(drive(open.driver, asked(false), options), 10_000);
+    expect(closed.frames).toBeGreaterThan(5);
+    expect(tick(closed.driver, 20_000).proud).toBe(0);
+  });
+
+  it('freezes a shot of a question with its token proud, and of anything else seated', () => {
+    expect(tick(startDriver({ kind: 'frozen', state: travel(HELD, HELD), timeMs: 1200, asking: true }, options), 0).proud).toBe(1);
+    expect(tick(startDriver({ kind: 'frozen', state: travel(HELD, HELD), timeMs: 1200 }, options), 0).proud).toBe(0);
+  });
+});

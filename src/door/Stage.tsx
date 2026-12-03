@@ -23,6 +23,16 @@ import { Scene, type FrameSample, type StageReport } from './Scene';
 
 export type { FrameSample, StageReport } from './Scene';
 
+/**
+ * Round 16: what the screen tells the door that its state cannot: the check the screen belongs to, whose roundel
+ * stands raised and leads the other two by value. Round 26: and whether a question is open, when the token stands
+ * proud of its seat, as if ready to be held out (poses.ts `proudOf`).
+ */
+export interface StageMode {
+  readonly check: Check | null;
+  readonly asking: boolean;
+}
+
 /** What to show: a pose as it is, or a state. A state with `timeMs` is frozen at that time. */
 type StageWhat =
   | { readonly pose: DoorPose; readonly state?: undefined; readonly timeMs?: undefined }
@@ -41,7 +51,7 @@ export type StageProps = StageWhat & {
    * Round 15: the screen's active mode, whose roundel stands raised and leads the other two by
    * value. Left out, the door reads it from the state where the state says it (plan.ts `modeOf`).
    */
-  readonly mode?: Check | null | undefined;
+  readonly mode?: StageMode | null | undefined;
   /** Perf mode only: where the stage zone sits inside a full-bleed canvas. */
   readonly stageBox?: Box | undefined;
   readonly onPress?: ((check: Check) => void) | undefined;
@@ -93,12 +103,13 @@ export function Stage(props: StageProps) {
   const dpr = shot ? shotDpr(devicePixelRatio()) : (stepped ?? startDpr(tier, devicePixelRatio()));
 
   const { pose, state, timeMs } = props;
-  const mode = props.mode ?? (state === undefined ? null : modeOf(state));
+  const mode = props.mode?.check ?? (state === undefined ? null : modeOf(state));
+  const asking = props.mode?.asking ?? false;
   const source = useMemo<StageSource | null>(() => {
     if (pose !== undefined) return { kind: 'pose', pose };
     if (state === undefined) return null;
-    return timeMs === undefined ? { kind: 'live', state } : { kind: 'frozen', state, timeMs };
-  }, [pose, state, timeMs]);
+    return timeMs === undefined ? { kind: 'live', state, asking } : { kind: 'frozen', state, timeMs, asking };
+  }, [pose, state, timeMs, asking]);
 
   const handleReady = useCallback(
     (report: StageReport): void => {

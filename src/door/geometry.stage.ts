@@ -791,9 +791,7 @@ export function buildDialRing(): BufferGeometry {
     if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
     tick(deg, foot + gap, length, width, level.tick);
   }
-  // Round 23: the tick at the notch, from under it on past its tip, longer and heavier than the rest (dims `DIAL_RING.qiblaTick`).
-  const qibla = DIAL_RING.qiblaTick;
-  tick(0, foot + gap, tip + qibla.reach - (foot + gap), qibla.width, level.lip);
+  // Round 23 to 25: a long tick at the notch here. Round 26, lead decision: gone; the notch alone is the mark.
 
   // The notch: a porcelain wedge on the bezel, its ridge down the centre line, its side walls down to the floor.
   const top = height + mark.height;

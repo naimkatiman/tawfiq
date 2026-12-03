@@ -125,6 +125,8 @@ export function valuesOfPose(pose: DoorPose): Values {
     prayer: pose.roundels.prayer,
     qibla: pose.roundels.qibla,
     dissolve: pose.dissolve,
+    // Round 26: the contract's pose has no question; the token stands seated unless poses.ts says a question is open.
+    proud: 0,
   };
 }
 

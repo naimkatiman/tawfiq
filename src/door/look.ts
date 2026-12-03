@@ -35,6 +35,8 @@ export const PALETTE = {
   /** Round 3: under the larger key the spec's #C9CED3 hinge barrels read as white bars; a darker steel stays hardware. */
   steel: 0x8f989e,
   pressed: 0xeef1f1,
+  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all, at about the roundels' value. */
+  pin: 0xa8a8a8,
 } as const;
 
 /** Green and vermilion mean a ruling was applied. Blue means the app declined (L21). */
@@ -428,6 +430,19 @@ export const PULSE = { lift: 0.25 } as const;
  * overshoot frame shows no dark blob above the token (r19 strip food-ask).
  */
 export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
+
+/**
+ * Round 26, lead decision: the shade the proud token (dims `TOKEN_PROUD`) lays on the crown round its rim, the same ring
+ * as `TOKEN_SHADE` but lighter and tighter, `drop` under its seat and `aside` away from the soft key, so the token reads
+ * as standing off the face. It comes in with the token's stand.
+ */
+export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, drop: 0.035, aside: 0.03 } as const;
+
+/**
+ * Round 26, lead decision: the contact shade of the sealed pin (dims `SEAL_PIN`) on the two bars round it, the same
+ * ring on the bars' glaze (fire.ts `uTokenShade`), a little under the pin. The bars' hue is untouched elsewhere.
+ */
+export const SEAL_PIN_SHADE = { strength: 0.8, radius: 0.1, core: 0.6, drop: 0.012 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the

@@ -5,11 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Mesh } from 'three';
 import { STANCES } from '../contract/samples';
-import { HELD, LOOKING, STOP, travel } from './fixture';
+import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './fixture';
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
-import { DOORWAY, FEED_SHADE, GROUND } from './dims';
+import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
 import { feedShadeOutlines, groundAlphaAt } from './geometry.stage';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
@@ -203,5 +203,61 @@ describe('what a pointer can hit', () => {
     expect([frame.castShadow, frame.receiveShadow, high.ground.receiveShadow, high.ground.castShadow]).toEqual([true, true, true, false]);
     expect([high.beyond.castShadow, high.spill.receiveShadow, high.blob.castShadow]).toEqual([false, false, false]);
     for (const mesh of buildDoorRig('mid').meshes) expect([mesh.castShadow, mesh.receiveShadow]).toEqual([false, false]);
+  });
+});
+
+// Round 26, lead decision: the sealed repeat carries one static porcelain pin through the meeting bars.
+describe('the sealed pin', () => {
+  const shown = (state: Parameters<typeof poseAt>[0], tMs: number): DoorRig => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(state, tMs), mid);
+    return rig;
+  };
+  const sealed = dissolve(STOP, SEALED_STOP);
+
+  it('stands on a sealed stop from the first frame of its dissolve to rest, and nowhere else', () => {
+    for (const t of [0, 25, 75, 150, 1200]) expect(shown(sealed, t).sealPin.visible).toBe(true);
+    for (const t of [0, 500, 1200]) expect(shown(travel(HELD, STOP), t).sealPin.visible).toBe(false);
+    expect(shown(setting(STANCES.rest), 0).sealPin.visible).toBe(false);
+    expect(shown(dissolve(PROCEED, settingOf(STANCES.proceed, { form: 'sealed' })), 1200).sealPin.visible).toBe(false);
+  });
+
+  it('sits on the bars where they meet, never moves, and is porcelain with no hue', () => {
+    const rig = shown(sealed, 1200);
+    expect(rig.sealPin.position.toArray()).toEqual([0, BOLT.hinge.y, FRAME_FRONT_Z + BOLT.depth]);
+    expect(rig.sealPin.parent).toBe(rig.door);
+    const material = rig.materials.pin;
+    expect(material.uniforms.uFire.value).toBe(0);
+    expect(material.material.color.r).toBeCloseTo(material.material.color.g, 6);
+    expect(material.material.color.g).toBeCloseTo(material.material.color.b, 6);
+    // Its contact shade lies on the bars; a live stop's bars carry none.
+    expect(rig.materials.bolts.uniforms.uTokenShade.value.x).toBeGreaterThan(0);
+    expect(shown(travel(HELD, STOP), 1200).materials.bolts.uniforms.uTokenShade.value.x).toBe(0);
+  });
+
+  it('costs one draw call and no program of its own', () => {
+    const live = shown(travel(settingOf(STANCES.held), settingOf(STANCES.stop)), 1200);
+    const rig = shown(sealed, 1200);
+    expect(visibleMeshes(rig).length).toBe(visibleMeshes(live).length + 1);
+    expect(trianglesDrawn(rig)).toBeLessThanOrEqual(10_500 * 1.15);
+    expect(rig.materials.pin.material.customProgramCacheKey()).toBe(rig.materials.bolts.material.customProgramCacheKey());
+  });
+});
+
+// Round 26, lead decision: on a question the token stands proud along the door's facing, and nothing else of it changes.
+describe('the proud token', () => {
+  it('moves only along the facing, and lays its shade on the crown', () => {
+    const rig = buildDoorRig('mid');
+    const pose = poseAt(setting(STANCES.held), 0);
+    applyPose(rig, pose, mid);
+    const seated = { position: rig.tokens.hollow.position.toArray(), rotation: rig.tokens.hollow.rotation.toArray(), scale: rig.tokens.hollow.scale.toArray() };
+    const crown = rig.materials.door.uniforms.uTokenShade.value.x;
+    applyPose(rig, pose, { ...mid, tokenProud: 1 });
+    expect(rig.tokens.hollow.position.toArray()).toEqual([seated.position[0], seated.position[1], (seated.position[2] ?? 0) + TOKEN_PROUD.forward]);
+    expect(rig.tokens.hollow.rotation.toArray()).toEqual(seated.rotation);
+    expect(rig.tokens.hollow.scale.toArray()).toEqual(seated.scale);
+    expect(crown).toBe(0);
+    expect(rig.materials.door.uniforms.uTokenShade.value.x).toBeGreaterThan(0);
+    expect(rig.materials.token.uniforms.uFire.value).toBe(0);
   });
 });

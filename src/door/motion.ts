@@ -163,6 +163,11 @@ export const SPRINGS = {
   /* Round 13 to 18: `light`, the spring the proceed light eased in on. Round 19: a straight run (`RUNS.lightUp`). */
   /** The plinth tipping through the figure of eight. */
   tip: { response: 0.3, zeta: 1 },
+  /**
+   * Round 26, lead decision: the token easing out to stand proud of its seat when a question opens, and back into it
+   * when the question closes, in about 200 ms with no overshoot (dims `TOKEN_PROUD`).
+   */
+  proud: { response: 0.24, zeta: 1 },
 } as const satisfies Readonly<Record<string, Spring>>;
 
 /**
@@ -453,7 +458,12 @@ export const MOVES = {
    * The bolts wind up this far before they drop. Round 12: -16, from a -7 kick off the slam,
    * which no strip frame showed apart from the slam itself.
    */
-  boltBraceDeg: -16,
+  /*
+   * Round 26, lead decision (the bars stay inside the arch's silhouette at every step of the drop): -9, from -16. Wound to
+   * -15, the outer top corner of the 15% wider bar stood about 7.5 px outside the frame's outline as seen (r25 strip
+   * food-stop: "they clip the frame"). At -9 its tip still moves about 15 px outward, and it stays inside (bars.test.ts).
+   */
+  boltBraceDeg: -9,
   /**
    * The token tips this far out of its seat, a share of the arm's swing, before it drops out.
    * Round 5: 0.14 (22 degrees), up from 0.055 (9), which no strip frame showed.

@@ -8,11 +8,11 @@
  * only agree. The live door can also be redirected in mid-flight, which `poseAt`, starting
  * from a settled pose, never needs.
  */
-import type { DoorPose, DoorSetting, DoorState, FireHue, PoseAt, Vec3 } from '../contract';
+import { hueOf, type DoorPose, type DoorSetting, type DoorState, type FireHue, type PoseAt, type Vec3 } from '../contract';
 import type { View } from './dims';
-import { PHASES, RUNS } from './motion';
+import { PHASES, REST, RUNS, SPRINGS } from './motion';
 import { planTravel, sameView, settledPose, valuesOfPose } from './plan';
-import { advanceTracks, delayPlan, emptyPlan, overlay, planOf, rampTo, tracksAt, tracksSettled, trackAt, valuesOf, type Plan, type Tracks } from './sim';
+import { advanceTracks, delayPlan, emptyPlan, overlay, planOf, rampTo, springTo, tracksAt, tracksSettled, trackAt, valuesOf, type Plan, type Tracks } from './sim';
 import { msOfSteps, stepsAt, takeSteps } from './spring';
 
 export { PHASES };
@@ -80,10 +80,18 @@ function stillOf(setting: DoorSetting, end: DoorPose, hue: FireHue | null, viewF
   };
 }
 
+/**
+ * Round 26, lead decision: while a question is open the token stands proud of its seat, as if ready to be held out.
+ * The contract's setting cannot say so (a question holds the door as a lookup does), so the screen tells the stage
+ * (Stage `mode.asking`) and the stage tells the simulation. Only an unfired door with its token seated can ask.
+ */
+const proudOf = (setting: DoorSetting, asking: boolean): number => (asking && hueOf(setting.stance) === null && settledPose(setting).arm === 0 ? 1 : 0);
+
 /** A door standing in a setting, with nothing in motion. */
-function standing(setting: DoorSetting): Sim {
+function standing(setting: DoorSetting, asking = false): Sim {
   const end = settledPose(setting);
-  return { step: 0, tracks: tracksAt(valuesOfPose(end)), plan: emptyPlan(), still: stillOf(setting, end, end.hue, end.camera) };
+  const tracks = { ...tracksAt(valuesOfPose(end)), proud: trackAt(proudOf(setting, asking)) };
+  return { step: 0, tracks, plan: emptyPlan(), still: stillOf(setting, end, end.hue, end.camera) };
 }
 
 /** No part moves into a sealed door: only its camera may travel (contract `DoorSetting.form`). */
@@ -98,19 +106,26 @@ function dissolves(from: DoorSetting, to: DoorState): boolean {
   return to.form === 'sealed' && partsDiffer(settledPose(from), settledPose(to));
 }
 
-/** The end pose from the first step, under a cross-dissolve that runs for 150 ms. */
-function dissolving(to: DoorState, step: number): Sim {
+/** The end pose from the first step, under a cross-dissolve that runs for 150 ms. Nothing travels, the token's stand included. */
+function dissolving(to: DoorState, step: number, asking: boolean): Sim {
   const end = settledPose(to);
-  const tracks = { ...tracksAt(valuesOfPose(end)), dissolve: trackAt(0) };
+  const tracks = { ...tracksAt(valuesOfPose(end)), dissolve: trackAt(0), proud: trackAt(proudOf(to, asking)) };
   const plan = delayPlan(planOf({ dissolve: [rampTo(0, 1, RUNS.dissolve)] }), step);
   return { step, tracks, plan, still: stillOf(to, end, end.hue, end.camera) };
 }
 
+/** The token's stand: eased out or back on its own spring, or nothing when it is already where the state puts it. */
+function proudPlan(now: number, to: DoorSetting, asking: boolean): Plan {
+  const target = proudOf(to, asking);
+  return planOf({ proud: now === target ? [] : [springTo(0, target, SPRINGS.proud, REST.unit)] });
+}
+
 /** Redirects a simulation toward a new state, from wherever its channels are now. */
-function redirect(sim: Sim, from: DoorSetting, to: DoorState): Sim {
-  if (dissolves(from, to)) return dissolving(to, sim.step);
+function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean): Sim {
+  if (dissolves(from, to)) return dissolving(to, sim.step, asking);
   const end = settledPose(to);
-  const next = delayPlan(planTravel(valuesOf(sim.tracks), from, to), sim.step);
+  const travel = planTravel(valuesOf(sim.tracks), from, to);
+  const next = delayPlan({ ...travel, proud: proudPlan(sim.tracks.proud.x, to, asking).proud }, sim.step);
   const laid = overlay(sim.tracks, sim.plan, next);
   const cameraMoves = next.view.length > 0;
   const tracks = cameraMoves ? { ...laid.tracks, view: trackAt(0) } : laid.tracks;
@@ -120,9 +135,12 @@ function redirect(sim: Sim, from: DoorSetting, to: DoorState): Sim {
   return { step: sim.step, tracks, plan: laid.plan, still: { ...stillOf(to, end, hue, viewFrom), viewTo: cameraMoves ? end.camera : sim.still.viewTo } };
 }
 
-/** The simulation of a state at its first instant: standing in the setting it comes from. */
-export function startSim(state: DoorState): Sim {
-  return state.from === null ? standing(state) : redirect(standing(state.from), state.from, state);
+/**
+ * The simulation of a state at its first instant: standing in the setting it comes from. `asking` is true while a
+ * question is open (Stage `mode.asking`); the setting a state comes from is never one, so its token starts seated.
+ */
+export function startSim(state: DoorState, asking = false): Sim {
+  return state.from === null ? standing(state, asking) : redirect(standing(state.from), state.from, state, asking);
 }
 
 export function advance(sim: Sim): Sim {
@@ -176,13 +194,15 @@ const LONGEST_MOTION_MS = 20_000;
 export interface DoorFrame {
   readonly pose: DoorPose;
   readonly trailDeg: number;
+  /** Round 26: how far the token stands proud of its seat while a question is open, 0 seated to 1 (dims `TOKEN_PROUD`). */
+  readonly proud: number;
 }
 
-export const frameOf = (sim: Sim): DoorFrame => ({ pose: poseOf(sim), trailDeg: sim.tracks.boltTrail.x });
+export const frameOf = (sim: Sim): DoorFrame => ({ pose: poseOf(sim), trailDeg: sim.tracks.boltTrail.x, proud: sim.tracks.proud.x });
 
-/** The door and its trailing bar `tMs` milliseconds after `doorState` was asked for. */
-export const frameAt = (doorState: DoorState, tMs: number): DoorFrame =>
-  frameOf(run(startSim(doorState), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
+/** The door, its trailing bar and its token's stand `tMs` milliseconds after `doorState` was asked for. */
+export const frameAt = (doorState: DoorState, tMs: number, asking = false): DoorFrame =>
+  frameOf(run(startSim(doorState, asking), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
 
 /**
  * The door `tMs` milliseconds after `doorState` was asked for. Pure. A time that is negative
@@ -203,13 +223,13 @@ export interface Live {
   readonly target: DoorState;
 }
 
-export function startLive(state: DoorState): Live {
-  return { sim: startSim(state), remainderS: 0, target: state };
+export function startLive(state: DoorState, asking = false): Live {
+  return { sim: startSim(state, asking), remainderS: 0, target: state };
 }
 
 /** Sends a live door toward a new state. Its moving parts carry on from where they are. */
-export function retarget(live: Live, state: DoorState): Live {
-  return { sim: redirect(live.sim, live.target, state), remainderS: 0, target: state };
+export function retarget(live: Live, state: DoorState, asking = false): Live {
+  return { sim: redirect(live.sim, live.target, state, asking), remainderS: 0, target: state };
 }
 
 /** Advances a live door by one frame of `frameS` seconds, in whole fixed steps. */

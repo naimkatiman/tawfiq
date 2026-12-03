@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, Color, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -15,6 +15,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildSealPin,
   buildFeedShade,
   buildDialRing,
   buildFloorSpill,
@@ -37,7 +38,10 @@ import { finishAt } from './glaze';
 import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 
 const GROUND_COLOR = new Color(PALETTE.ground);
-import { MOVES } from './motion';
+import { BOLT_DOWN_DEG, MOVES } from './motion';
+
+/** Round 26: the sealed pin stands only through bars that are down on their pins, to within this. */
+const SEAL_PIN_SEATED_DEG = 0.5;
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
 import { buildSun, configureSun } from './rig';
 
@@ -58,6 +62,8 @@ export interface DoorRig {
   readonly bolts: { readonly left: Group; readonly right: Group };
   readonly armPivot: Group;
   readonly tokens: { readonly hollow: Mesh; readonly solid: Mesh };
+  /** Round 26: the porcelain pin through the meeting bars of a sealed stop (dims `SEAL_PIN`). */
+  readonly sealPin: Mesh;
   readonly roundels: Readonly<Record<Check, Mesh>>;
   readonly steps: Readonly<Record<RakaatCount, Mesh>>;
   /** Flat Ink behind everything on the Ink stage, so the floor fades into the stage colour. */
@@ -162,13 +168,18 @@ export function buildDoorRig(tier: Tier): DoorRig {
   solid.position.y = ARM.length;
   const armPivot = group('arm', 0, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud, part(buildArm(), materials.steel, 'arm-mesh'), hollow, solid);
 
+  // Round 26: in door space, on the bars' front face where they meet; shown only on a sealed stop.
+  const sealPin = part(buildSealPin(), materials.pin.material, 'seal-pin');
+  sealPin.position.set(0, BOLT.hinge.y, FRAME_FRONT_Z + BOLT.depth);
+  sealPin.visible = false;
+
   // Round 14: drawn with the backdrop's own material, so it compiles nothing.
   const backing = part(buildBacking(), materials.backdrop, 'backing');
   backing.visible = false;
   const feedShade = part(buildFeedShade(), materials.feedShade, 'feed-shade');
   feedShade.visible = false;
   feedShade.renderOrder = ORDER.feedShade;
-  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, backing, feedShade, left, right, boltLeft, boltRight, armPivot);
+  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, backing, feedShade, left, right, boltLeft, boltRight, sealPin, armPivot);
 
   const plinth = part(buildPlinth(), materials.plinth, 'plinth');
   const spill = part(buildSpill(), materials.spill, 'spill');
@@ -223,6 +234,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     bolts: { left: boltLeft, right: boltRight },
     armPivot,
     tokens: { hollow, solid },
+    sealPin,
     roundels,
     steps,
     backdrop,
@@ -276,6 +288,8 @@ export interface PoseOptions {
   readonly mode?: Check | null | undefined;
   /** Round 19: the angle of the trailing (left) bar on a stop (poses.ts `DoorFrame`); the pose's own when absent. */
   readonly trailBoltDeg?: number | undefined;
+  /** Round 26: the token's stand while a question is open (poses.ts `DoorFrame.proud`); 0 when absent. */
+  readonly tokenProud?: number | undefined;
 }
 
 const shareOf = (some: number, whole: number): number => (whole > 0 ? some / whole : 1);
@@ -372,6 +386,13 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const tokenRoll = (tokenTiltOf(pose.arm) - pose.arm * ARM_SWING_DEG) * DEG_TO_RAD;
   rig.tokens.hollow.rotation.x = tokenRoll;
   rig.tokens.solid.rotation.x = tokenRoll;
+  // Round 26, lead decision: on a question the token stands proud of its seat, out along the door's facing, and nothing else moves.
+  const tokenProud = Math.min(1, Math.max(0, options.tokenProud ?? 0));
+  rig.tokens.hollow.position.z = TOKEN_PROUD.forward * tokenProud;
+  rig.tokens.solid.position.z = TOKEN_PROUD.forward * tokenProud;
+  // Round 26, lead decision: a sealed stop carries its pin from the first frame; nothing about it moves.
+  const sealPin = pose.sealed && pose.hue === 'stop' && pose.boltDeg >= BOLT_DOWN_DEG - SEAL_PIN_SEATED_DEG;
+  rig.sealPin.visible = sealPin;
   // Round 23, lead decision: the recoil is the door dipping in y as the bars lock, weight landing; the plinth stays.
   rig.door.position.y = DOOR_BASE_Y + pose.recoil;
   rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
@@ -447,7 +468,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY, tokenProud, sealPin });
   rig.root.updateMatrixWorld(true);
 }
 

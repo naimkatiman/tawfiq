@@ -11,6 +11,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildSealPin,
   buildDialRing,
   buildFrame,
   buildGrain,
@@ -460,6 +461,8 @@ describe('budget', () => {
       buildAstragal(),
       buildBolt(),
       buildBolt(),
+      // Round 26: the sealed pin through the meeting bars.
+      buildSealPin(),
       buildSteel(),
       buildArm(),
       buildToken(true),

@@ -17,7 +17,7 @@ import { dissolveFrame } from './dissolve';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
-import { VERDICT_POSES } from './motion';
+import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
@@ -101,7 +101,7 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number): void => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
@@ -110,7 +110,10 @@ export function Scene(props: SceneProps) {
     const frame = dissolveFrame(pose, dissolvingFrom.current);
     // Round 19: the trailing bar keeps its own angle only on the door the sim is moving, never on an outgoing one.
     const trailBoltDeg = frame.pose.boltDeg === pose.boltDeg ? trailDeg : frame.pose.boltDeg;
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg });
+    // Round 26: the token's stand belongs to the door the sim is moving, never to an outgoing one (dissolve.ts `dissolveFrame`).
+    const outgoing = pose.dissolve < DISSOLVE.swap && dissolvingFrom.current !== null && !pose.sealed;
+    const tokenProud = outgoing ? 0 : proud;
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
@@ -124,7 +127,7 @@ export function Scene(props: SceneProps) {
     frameCamera(camera, { width: size.width, height: size.height }, latest.current.stageBox);
     driver.current ??= startDriver(latest.current.source, { reducedMotion: latest.current.reducedMotion });
     const first = tick(driver.current, performance.now());
-    show(first.pose, null, first.trailDeg);
+    show(first.pose, null, first.trailDeg, first.proud);
 
     const compiling = performance.now();
     // r187 compiles for invisible meshes too, and gathers only visible lights: the Sun is on.
@@ -228,7 +231,7 @@ export function Scene(props: SceneProps) {
     }
     const pressing = press.current !== null && !press.current.press.settled;
 
-    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg);
+    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg, ticked.proud);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;

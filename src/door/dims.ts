@@ -297,6 +297,22 @@ export const TOKEN = {
   web: 0.006,
 } as const;
 
+/**
+ * Round 26, lead decision: while a question is open (S03, S12, S12b, S19) the token stands proud of its seat, as if
+ * ready to be held out: it slides `forward` along the door's facing, out from the frame face, and nothing else changes
+ * (no lift, no tilt, no colour, no scale, no glow). Seen from the standard view, about level with the crown, the move
+ * reads by its contact shade on the crown (look.ts `TOKEN_PROUD_SHADE`) and by the key on its rim.
+ */
+export const TOKEN_PROUD = { forward: 0.09 } as const;
+
+/**
+ * Round 26, lead decision: the sealed repeat (S07 and every sealed stop) carries one static porcelain pin through the
+ * meeting point of the two bars, so a repeat reads as already locked at a glance. A short peg head `radius` across,
+ * standing `proud` of the bars' front face with a rounded edge `edge` deep (the lit edge) and a low dome, its root sunk
+ * `root` into the bars and shaded to `rootTint`. Porcelain with no hue; the bars keep the exact stop colour.
+ */
+export const SEAL_PIN = { radius: 0.054, proud: 0.042, edge: 0.018, edgeSegments: 2, dome: 0.008, root: 0.006, rootTint: 0.35, segments: 16 } as const;
+
 export const ARM = {
   /** Hinge to token centre. If people cannot name the ask pose this grows to 0.45 before anything else changes (G19). */
   length: 0.27,
@@ -757,7 +773,8 @@ export const GROUND = {
    * ring moved out to 1.6 and its notch to about 1.85, and is gone before the canvas foot.
    */
   /* Round 23: 2.15 to 2.55, from 2.2 to 2.75, about 1.83 to 2.17 in the world, so the floor is still gone before the canvas foot of the nearer, lower round 23 dial view. */
-  dial: { frontFrom: 2.15, frontTo: 2.55, curveFrom: 0, bend: 0.2 },
+  /* Round 26: 1.85 to 2.2, from 2.15 to 2.55, about 1.57 to 1.87 in the world, so the floor is still gone before the canvas foot of the lower round 26 dial view. */
+  dial: { frontFrom: 1.85, frontTo: 2.2, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /**
@@ -799,7 +816,8 @@ export const DIAL_RING = {
    */
   /* Round 19: the notch is the porcelain wedge (`notchMark`); `depth` is how far its tip stands outside the bezel. The outline no longer runs out into it. */
   /* Round 23, lead decision: 0.32, from 0.26, the one mark the door lines up with (r22 S14, S14b: "no single mark the door visibly lines up with"). */
-  notch: { depth: 0.3 },
+  /* Round 26, lead decision: 0.08, from 0.3, so the notch is seated on the bezel with its tip on the ring, at the bezel's foot, and no longer pokes out under it as a funnel (r25 S14: "pokes below the ring"). */
+  notch: { depth: 0.08 },
   /**
    * Round 12, lead decision: fine ticks engraved round the ring, outside its lip, one every
    * `everyDeg` and all alike: no letter, no number, nothing that marks a north. None stands within
@@ -809,13 +827,7 @@ export const DIAL_RING = {
   /* Round 15: 0.075 long and 0.016 wide, from 0.055 and 0.012, at level 0.22 (`level.tick`), so they are just visible at phone size (r14 S14). */
   /* Round 18, lead decision: bolder and shorter, 0.05 long and 0.034 wide at level 0.28 (r17 S14: "thin, sparse hairlines"), still one every 10 degrees, no letter, no number, no north. */
   ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034 },
-  /**
-   * Round 23, lead decision: the tick at the notch, the one heavier and longer than the rest, so the door, the notch and
-   * this tick stand on one line toward the viewer. It starts where every tick starts, under the notch, and runs on
-   * `reach` past the notch's tip, unbroken (a gap left it a detached dot), `width` across (about 1.5 times a tick), at
-   * the lit lip's value (`level.lip`): value only, no colour, no letter, no cardinal mark.
-   */
-  qiblaTick: { reach: 0.135, width: 0.05 },
+  /* Round 23 to 25: `qiblaTick`, a long tick from under the notch on past its tip. Round 26, lead decision: gone (r25 S14, S14b: "the white stem dangles under the ring like a modelling artifact"); the notch alone is the mark. */
   /**
    * Round 18, lead decision: a tight dark contact shadow round the outside of the ring, where the lit
    * lip meets the floor (r17 S14, S14b: "replace the halo with a tight dark contact shadow under the
@@ -885,8 +897,9 @@ export const DIAL_RING = {
    * and `dz` away from the key and toward the viewer.
    */
   /* Round 23, lead decision: larger and taller (r22 S14b: "make the pointer larger"): half base 0.19 from 0.14, 0.075 over the bezel from 0.04, its ridge 0.03 from 0.018. */
+  /* Round 26: its base 0.16 inside the bezel's outer edge, from 0.12, on the bezel's inner edge, so the shorter wedge keeps its length across the bezel. */
   notchMark: {
-    baseInset: 0.12,
+    baseInset: 0.16,
     baseHalf: 0.19,
     height: 0.075,
     ridge: 0.03,
@@ -1030,7 +1043,13 @@ export const VIEWS = {
    * the plinth's foot about 27 px lower and the dial about 42 px lower, its qibla tick ending about 10 px above the canvas
    * foot (y 694 on the reference frame), the apex about where it was (y 195).
    */
-  dial: { position: [0, 4.988, 8.784], lookAt: [0, 1.56, 0.3] },
+  /*
+   * Round 26, lead decision: the whole camera 0.2 higher, its elevation and distance kept, so the dial sits about 20 px
+   * lower in the canvas: with the qibla tick gone (`DIAL_RING.qiblaTick`) the ring's own foot, its contact shadow, is
+   * the lowest mark and lands where the tick ended (y 694), and the apex stands at about 217. One camera for S14 and
+   * S14b, as before: the two differ only by the reading's yaw.
+   */
+  dial: { position: [0, 5.188, 8.784], lookAt: [0, 1.76, 0.3] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

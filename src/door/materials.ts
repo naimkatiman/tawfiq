@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
@@ -37,6 +37,8 @@ import {
   STEEL_FINISH,
   SUN,
   TIERS,
+  SEAL_PIN_SHADE,
+  TOKEN_PROUD_SHADE,
   TOKEN_SHADE,
   type Finish,
   type Tier,
@@ -61,6 +63,8 @@ export interface DoorMaterials {
   /** One each, so a pressed roundel can take its own finish. They never fire. */
   readonly roundels: Readonly<Record<Check, FiredMaterial>>;
   readonly steps: FiredMaterial;
+  /** Round 26: the porcelain pin of a sealed stop (dims `SEAL_PIN`): a neutral porcelain, the fired program of the roundels. */
+  readonly pin: FiredMaterial;
   readonly plinth: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
   readonly ground: MeshStandardMaterial;
@@ -167,6 +171,7 @@ export function createMaterials(): DoorMaterials {
     bolts: firedMaterial(grain, PALETTE.glaze),
     roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
     steps: bisque(),
+    pin: firedMaterial(grain, PALETTE.pin),
     // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.
     plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH, vertexColors: true }),
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
@@ -193,7 +198,7 @@ export function createMaterials(): DoorMaterials {
 }
 
 export function disposeMaterials(materials: DoorMaterials): void {
-  const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, ...Object.values(materials.roundels)];
+  const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, materials.pin, ...Object.values(materials.roundels)];
   for (const { material } of fired) material.dispose();
   for (const material of [materials.plinth, materials.steel, materials.ground, materials.dialRing, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob, materials.feedShade]) {
     material.dispose();
@@ -275,6 +280,10 @@ export interface FinishOptions {
   readonly pulse?: Pulse | undefined;
   /** Round 20: the offered token's centre height in door space (assembly.ts), so its contact shade stays under it; its landed height when absent. */
   readonly tokenY?: number | undefined;
+  /** Round 26: the token's stand while a question is open, 0 to 1 (dims `TOKEN_PROUD`); 0 when absent. */
+  readonly tokenProud?: number | undefined;
+  /** Round 26: the sealed pin is in (dims `SEAL_PIN`), and shades the bars round it. */
+  readonly sealPin?: boolean | undefined;
 }
 
 /** Round 17: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
@@ -357,14 +366,28 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_SHADE.overshoot.arm));
   const offered = TOKEN_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_SHADE.overshoot.soften * runOn);
   const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_SHADE.drop;
+  // Round 26, lead decision: the token standing proud on a question lays a lighter ring on the crown round its seat.
+  // The two never meet: a token stands proud only while it is seated (poses.ts `proudOf`), and offered only once it has left.
+  const proud = Math.min(1, Math.max(0, options.tokenProud ?? 0));
   for (const part of ['door', 'leaves', 'stars'] as const) {
     const { uniforms } = materials[part];
     uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
     uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
     uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
-    uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, shadeY, TOKEN_SHADE.radius);
+    if (proud > 0 && offered === 0) {
+      uniforms.uTokenShade.value.set(TOKEN_PROUD_SHADE.strength * proud, TOKEN_SEAT.x + TOKEN_PROUD_SHADE.aside, TOKEN_SEAT.y - TOKEN_PROUD_SHADE.drop, TOKEN_PROUD_SHADE.radius);
+    } else {
+      uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, shadeY, TOKEN_SHADE.radius);
+    }
     uniforms.uTokenCore.value = TOKEN_SHADE.core;
   }
+  // Round 26, lead decision: the sealed pin's contact shade on the bars round it, by the same ring. Both bars carry the
+  // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.
+  materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? SEAL_PIN_SHADE.strength : 0, 0, BOLT.hinge.y - SEAL_PIN_SHADE.drop, SEAL_PIN_SHADE.radius);
+  materials.bolts.uniforms.uTokenCore.value = SEAL_PIN_SHADE.core;
+  // The pin stands in the door and takes the door's light, so on the dimmed sealed rig it is lit porcelain, not a lamp.
+  setBase(materials.pin, FINISH.rest);
+  materials.pin.uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
 
   for (const check of CHECKS) {
     const roundel = materials.roundels[check];

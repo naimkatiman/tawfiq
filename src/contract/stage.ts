@@ -160,11 +160,16 @@ export const DOOR = {
    * S14b: "the empty lower fifth"). With the round 23 dial camera (elevation 22 degrees, distance 9.15) the door and
    * plinth run from the apex at 195 to the plinth corner at 607 at yaw 0 and 646 turned 85 degrees, x 55 to 335.
    */
-  dial: { left: 55, right: 335, top: 195, bottom: 646 },
+  /*
+   * Cook round 26, lead decision: the qibla tick under the notch is gone, and the dial camera stands 0.2 higher, its
+   * elevation and distance kept, so the dial sits about 20 px lower: the apex at 217 and the plinth corner at 624 at yaw 0
+   * and 665 turned 85 degrees, x 60 to 333. One camera for S14 and S14b.
+   */
+  dial: { left: 57, right: 335, top: 217, bottom: 665 },
   /**
-   * Cook round 23, derived: the lowest mark the dial draws at any reading, the end of the tick at its qibla notch on the
-   * centre line (the ring's own foot, with its contact shadow, ends at the same y). Words placed under the dial hang
-   * from here.
+   * Cook round 23, derived: the lowest mark the dial draws at any reading. Round 26: the ring's own foot, its contact
+   * shadow, on the centre line (the round 23 tick past the notch is gone), at the y the tick ended. Words placed under
+   * the dial hang from here.
    */
   dialFoot: 694,
 } as const;

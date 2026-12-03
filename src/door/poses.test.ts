@@ -13,7 +13,7 @@ import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMER
 import { VIEWS } from './dims';
 import { dialFacingOf, dialLightOf } from './look';
 import { LEAF_DEG, MOVES } from './motion';
-import { poseAt, settleMsOf } from './poses';
+import { frameAt, poseAt, settleMsOf } from './poses';
 
 const overCamera = OVER_CAMERA;
 const at = (state: DoorState, tMs: number): DoorPose => poseAt(state, tMs);
@@ -235,5 +235,36 @@ describe('dissolve: the sealed repeat and reduced motion', () => {
     expect(away.length).toBeGreaterThan(10);
     for (const pose of away) expect([pose.leafDeg, pose.boltDeg, pose.fire, pose.dissolve]).toEqual([0, 90, 1, 1]);
     expect(away.at(-1)?.camera.position[2]).toBeGreaterThan(POSES.rest.camera.position[2] * 1.5);
+  });
+});
+
+// Round 26, lead decision: while a question is open the token stands proud of its seat, eased there in about 200 ms.
+describe('the token standing proud on a question', () => {
+  const question = travel(HELD_ON_INK, HELD_ON_INK);
+
+  it('eases out over about 200 ms with no overshoot, then rests, and the pose is the held row throughout', () => {
+    const shares = [0, 25, 50, 100, 150, 200, 300].map((t) => frameAt(question, t, true).proud);
+    expect(shares[0]).toBe(0);
+    shares.slice(1).forEach((share, i) => expect(share).toBeGreaterThan(shares[i] ?? 0));
+    expect(frameAt(question, 100, true).proud).toBeLessThan(0.9);
+    expect(frameAt(question, 200, true).proud).toBeGreaterThan(0.93);
+    expect(Math.max(...[0, 100, 200, 300, 400, 600].map((t) => frameAt(question, t, true).proud))).toBeLessThanOrEqual(1);
+    const rested = frameAt(question, 1200, true);
+    expect(rested.proud).toBe(1);
+    expect(rested.pose).toEqual(at(question, 1200));
+    expect(rested.pose.settled).toBe(true);
+  });
+
+  it('stands proud from the first frame of a still and of a question met again, where nothing travels', () => {
+    expect(frameAt(standing(HELD_ON_INK), 0, true).proud).toBe(1);
+    expect(frameAt(dissolve(LOOKING, HELD), 0, true).proud).toBe(1);
+  });
+
+  it('stays seated when no question is open, and on a fired or offered door even when one is', () => {
+    expect(frameAt(question, 1200).proud).toBe(0);
+    expect(frameAt(standing(REST), 0).proud).toBe(0);
+    expect(frameAt(travel(HELD, STOP), 1200, true).proud).toBe(0);
+    expect(frameAt(travel(HELD_ON_INK, ASK), 1200, true).proud).toBe(0);
+    expect(frameAt(standing(setting({ pose: 'ask', fired: false })), 0, true).proud).toBe(0);
   });
 });

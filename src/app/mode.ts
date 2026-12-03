@@ -3,10 +3,14 @@
  * that check stands raised and leads the other two by value. The door alone cannot tell a food
  * stop from a prayer stop, so the screen says which: every phase that belongs to one check names
  * it, and home names none.
+ *
+ * Round 26: and whether a question is open. A question holds the door as a lookup does, so only
+ * the screen knows; while one is open the token stands proud of its seat (door poses.ts).
  */
 import { assertNever, type Check, type Phase } from '../contract';
+import type { StageMode } from '../door/Stage';
 
-export function modeOfPhase(phase: Phase): Check | null {
+export function checkOfPhase(phase: Phase): Check | null {
   switch (phase.at) {
     case 'home':
       return null;
@@ -32,8 +36,11 @@ export function modeOfPhase(phase: Phase): Check | null {
     case 'handover':
       return phase.check;
     case 'source':
-      return modeOfPhase(phase.under);
+      return checkOfPhase(phase.under);
     default:
       return assertNever(phase);
   }
 }
+
+/** What a screen tells the door: its check, and whether it asks a question (a source view over one does not). */
+export const modeOfPhase = (phase: Phase): StageMode => ({ check: checkOfPhase(phase), asking: phase.at === 'question' });
