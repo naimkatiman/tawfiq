@@ -18,6 +18,7 @@ import {
   QUESTION,
   SEALED,
   SOURCE,
+  STANDARD_DROP,
   TOP_BAR,
   TYPE,
   VERDICT,
@@ -89,7 +90,14 @@ export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOO
  * (`FLOOR_SHADOW_FOOT`) and the way out, which keeps its row: about 25 px of Ink over the chip
  * and 25 under it. A captioned verdict keeps `FOOT_CHIP`.
  */
-export const FLOOR_SHADOW_FOOT = 680;
+/*
+ * Cook round 28 (lead decision): the end of the floor shadow is placed from the plinth, `FLOOR_SHADOW_REACH` under its
+ * foot, the reach measured on the round 27 stills (the shadow returns to the floor value at 672 under a plinth ending at
+ * 662) and on round 28's (680 under 670). Its value is unchanged, so the bare chip keeps its row (705): the verdict's
+ * foot is anchored to the safe area and does not follow the plinth down, 25 px of Ink clear of the shadow.
+ */
+const FLOOR_SHADOW_REACH = 10;
+export const FLOOR_SHADOW_FOOT = DOOR.plinthFront.bottom + FLOOR_SHADOW_REACH;
 const BARE_CHIP_TOP = Math.round((FLOOR_SHADOW_FOOT + FOOT_OUT.top - FOOT_CHIP_DRAWN) / 2);
 export const FOOT_CHIP_BARE: Box = { ...FOOT_CHIP, top: BARE_CHIP_TOP, bottom: BARE_CHIP_TOP + FOOT_CHIP_DRAWN };
 /*
@@ -140,7 +148,13 @@ export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront
 const DRAFT_AIR = 11;
 const HEAD_DROP = 8;
 export const DRAFT_STEP = 3;
-const DRAFT_BOTTOM = DOOR.frame.top - DRAFT_AIR;
+/*
+ * Departure (cook round 28, lead decision): the door and plinth stand `STANDARD_DROP` (8) lower (src/contract/stage.ts)
+ * and the header does not follow them. The draft row keeps round 27's place, `DRAFT_AIR` over section 5's apex (200),
+ * so every headline group keeps its y and the air between the draft line and the arch grows by 8 (19 px of box).
+ */
+const SECTION_5_APEX = DOOR.frame.top - STANDARD_DROP;
+const DRAFT_BOTTOM = SECTION_5_APEX - DRAFT_AIR;
 export const DRAFT_ROW: Span = { top: DRAFT_BOTTOM - TYPE_SET.small.size, bottom: DRAFT_BOTTOM };
 /*
  * Departure (cook round 23, lead decision): a critic read a verdict's draft line as 4 px under the
@@ -210,8 +224,12 @@ export const TOP = {
  * Cook round 21: the verdicts' foot moved for its own rhythm (a 36 px chip at 720); S01 keeps
  * round 18's row, 706 to 750, the 44 px pill of section 5's home, so the home does not move.
  */
+/*
+ * Cook round 28 (lead decision): the plinth stands `STANDARD_DROP` lower and the labels and the pill follow it, 714 to
+ * 758, so every gap under the plinth is round 27's.
+ */
 const HOME_LABEL_STEP = 4;
-const HOME_PILL_TOP = 706;
+const HOME_PILL_TOP = 706 + STANDARD_DROP;
 export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIMITS.minTouch };
 const HOME_LABEL_MID = HOME_PILL.top - HOME_LABEL_STEP - LIMITS.minTouch / 2;
 const HOME_LABEL_ROW = rows(HOME_LABEL_MID - TYPE_SET.lead.line / 2, 'lead');
@@ -394,6 +412,10 @@ export const ASKED = {
  * foot, 114 tall, 164 wide), so the plinth gap does not change and the label takes the air the
  * picture had round it (`.tq-socket`). The pictures keep their round 18 and 20 sizes.
  */
+/*
+ * Cook round 28 (lead decision): the plinth stands 8 lower (it ends at 670). The tiles keep their 34 px under it and their
+ * foot on the dock zone's foot, which cannot move into the safe area, so each tile is 106 tall, 8 shorter.
+ */
 const ANSWER_AIR = 34;
 const ANSWER_GAP = 14;
 const ANSWER_TALL = ZONES.dock.bottom - (DOOR.plinthFront.bottom + ANSWER_AIR);
@@ -456,6 +478,10 @@ export const NUMBER = {
  *
  * Cook round 27 keeps these numbers: round 26's larger stacks in shorter tiles from the floor
  * shadow, with 24 px over "Already prayed", lost S09 to them side by side.
+ */
+/*
+ * Cook round 28 (lead decision): the plinth stands 8 lower. The tiles keep their 26 px under it and their 12 px over
+ * "Already prayed", which keeps its row on the dock zone's foot, so each tile is 58 tall, 8 shorter.
  */
 const STAIRS_AIR = 26;
 const STAIR_GAP = 14;

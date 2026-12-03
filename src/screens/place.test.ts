@@ -3,7 +3,7 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
+import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
 import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
@@ -131,31 +131,36 @@ describe('the camera image behind the food door (cook round 15)', () => {
 describe('the doorway window of the scrim', () => {
   const points = doorwayPoints();
 
+  // Cook round 28: section 5's doorway box (288 to 572, spring 400) stands STANDARD_DROP lower.
+  const apexY = 288 + STANDARD_DROP;
+  const springY = 400 + STANDARD_DROP;
+  const footY = 572 + STANDARD_DROP;
+
   it('stands on the doorway box of section 5 and rises to one point on the axis', () => {
     const xs = points.map((point) => point.x);
     const ys = points.map((point) => point.y);
     expect(Math.min(...xs)).toBe(116);
     expect(Math.max(...xs)).toBe(274);
-    expect(Math.max(...ys)).toBe(572);
-    expect(Math.min(...ys)).toBeCloseTo(288, 6);
-    const apex = points.filter((point) => Math.abs(point.y - 288) < 1e-6);
+    expect(Math.max(...ys)).toBe(footY);
+    expect(Math.min(...ys)).toBeCloseTo(apexY, 6);
+    const apex = points.filter((point) => Math.abs(point.y - apexY) < 1e-6);
     expect(apex).toHaveLength(1);
     expect(apex[0]?.x).toBeCloseTo(195, 6);
   });
 
   it('is straight up to the spring line and symmetric about the axis', () => {
-    // The spring line of the doorway is at y 400 by the same projection (stage.ts, derived).
-    for (const point of points.filter((candidate) => candidate.y >= 400)) expect([116, 274]).toContain(point.x);
+    // The spring line of the doorway is at y 400 (408 from cook round 28) by the same projection (stage.ts, derived).
+    for (const point of points.filter((candidate) => candidate.y >= springY)) expect([116, 274]).toContain(point.x);
     for (const point of points) {
       expect(points.some((other) => Math.abs(other.x - (390 - point.x)) < 1e-6 && Math.abs(other.y - point.y) < 1e-6)).toBe(true);
     }
   });
 
   it('is a pointed arch: each haunch bulges outside the straight line from jamb to apex', () => {
-    const right = points.filter((point) => point.x > 195 && point.y < 400 && point.y > 288);
+    const right = points.filter((point) => point.x > 195 && point.y < springY && point.y > apexY);
     expect(right.length).toBeGreaterThanOrEqual(6);
     for (const point of right) {
-      const chordX = 195 + ((274 - 195) * (point.y - 288)) / (400 - 288);
+      const chordX = 195 + ((274 - 195) * (point.y - apexY)) / (springY - apexY);
       expect(point.x).toBeGreaterThan(chordX);
       expect(point.x).toBeLessThanOrEqual(274);
     }
@@ -164,8 +169,8 @@ describe('the doorway window of the scrim', () => {
   it('is written as a clip path in frame units, cut out of the whole screen', () => {
     const path = doorwayWindow();
     expect(path.startsWith('polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ')).toBe(true);
-    expect(path).toContain('calc(var(--ox) + 116 * var(--u)) calc(var(--oy) + 572 * var(--u))');
-    expect(path).toContain('calc(var(--ox) + 274 * var(--u)) calc(var(--oy) + 572 * var(--u))');
+    expect(path).toContain(`calc(var(--ox) + 116 * var(--u)) calc(var(--oy) + ${footY} * var(--u))`);
+    expect(path).toContain(`calc(var(--ox) + 274 * var(--u)) calc(var(--oy) + ${footY} * var(--u))`);
   });
 });
 
@@ -199,11 +204,14 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(ASKED.withSubject.subject.top).toBeGreaterThan(ASKED.withSubject.question.top);
   });
 
-  it('keeps 10 to 12 px of box air between the draft row and the door, in a box as tall as its words (cook round 18)', () => {
+  it('keeps 10 to 12 px of box air between the draft row and section 5\'s apex, in a box as tall as its words, and the header still when the door stands lower (cook rounds 18 and 28)', () => {
     for (const rows of [ASKED.withSubject, ASKED.alone]) expect(rows.draft.bottom - rows.draft.top).toBe(TYPE_SET.small.size);
-    const air = DOOR.frame.top - ASKED.withSubject.draft.bottom;
+    const air = DOOR.frame.top - STANDARD_DROP - ASKED.withSubject.draft.bottom;
     expect(air).toBeGreaterThanOrEqual(10);
     expect(air).toBeLessThanOrEqual(12);
+    // Cook round 28: the header keeps round 27's rows (draft line 175 to 189) and the air over the arch grows by the drop.
+    expect([DRAFT_ROW.top, DRAFT_ROW.bottom]).toEqual([175, 189]);
+    expect(DOOR.frame.top - DRAFT_ROW.bottom).toBe(air + STANDARD_DROP);
   });
 
   it('binds the product name to the question, closer than the draft line stands to the name (cook round 18)', () => {
@@ -229,7 +237,8 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
   it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, each label inside its tile, the tiles on the dock zone foot (cook rounds 17 to 22)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
     // Round 21's tile, its 4 px step and its 20 px label row in one tile (cook round 22), 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680).
-    expect(ANSWER_TILE.height).toBe(90 + 4 + TYPE.body.line);
+    // Cook round 28: the tile follows the plinth down 8 and keeps its foot on the dock zone foot, so it is 8 shorter (106).
+    expect(ANSWER_TILE.height).toBe(90 + 4 + TYPE.body.line - STANDARD_DROP);
     for (const box of boxes) {
       expect(box.top - 680).toBeGreaterThanOrEqual(14);
       expect(box.top - DOOR.plinthFront.bottom).toBe(34);
@@ -251,8 +260,9 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
 
   it('keeps a margin of the tile round each picture and its label, the poses of S12 about 15% over round 18 (cook rounds 17 to 22)', () => {
     // The picture, the label's 4 px step (2 px into a pose's own air) and its row, centred in the tile with room over and under.
-    expect((ANSWER_TILE.height - ANSWER_GLYPH - 4 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(12);
-    expect((ANSWER_TILE.height - ANSWER_POSE + 2 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(8);
+    // Cook round 28: the tile is 8 shorter, so each margin is 4 less (11 and 4.5; the pose's box carries its own air).
+    expect((ANSWER_TILE.height - ANSWER_GLYPH - 4 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(11);
+    expect((ANSWER_TILE.height - ANSWER_POSE + 2 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(4);
     expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
     // Round 18's 69, about 15% larger.
     expect(ANSWER_POSE / 69).toBeCloseTo(1.15, 1);
@@ -266,7 +276,8 @@ describe('the draft line of a verdict (cook rounds 18 and 19)', () => {
     expect(VERDICT_AIR).toBe(3);
     expect(VERDICT_DRAFT.top - VERDICT_HEAD.rest.bottom).toBe(VERDICT_AIR);
     expect(VERDICT_DRAFT.top - SEALED_HEAD.time.bottom).toBe(DRAFT_STEP);
-    expect(DOOR.frame.top - VERDICT_DRAFT.bottom).toBe(11);
+    // Cook round 28: 11 px over section 5's apex, 19 over the door, which stands 8 lower.
+    expect(DOOR.frame.top - STANDARD_DROP - VERDICT_DRAFT.bottom).toBe(11);
     expect(VERDICT_DRAFT.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
   });
 
@@ -343,7 +354,8 @@ describe('S09 as drawn (cook round 23)', () => {
     expect([stairs.left, stairs.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
     expect(gap).toBe(14);
     expect((stairs.right - stairs.left - 2 * gap) / 3).toBeGreaterThanOrEqual(100);
-    expect(stairs.bottom - stairs.top).toBe(66);
+    // Cook round 28: the tiles follow the plinth down 8 over "Already prayed", which keeps its row, so they are 8 shorter.
+    expect(stairs.bottom - stairs.top).toBe(66 - STANDARD_DROP);
     // The plinth's floor shadow ends near 682.
     expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 26);
   });
@@ -363,7 +375,8 @@ describe('S09 as drawn (cook round 23)', () => {
     expect(base).toBe(60);
     expect(bar).toBe(11);
     for (const n of [2, 3, 4]) expect(Number.isInteger(base / n)).toBe(true);
-    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(20);
+    // Cook round 28: 14 (22 before the tiles lost 8 to the plinth's drop), 7 px over and under the stack of four.
+    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(14);
   });
 });
 
@@ -408,7 +421,8 @@ describe('home as drawn', () => {
   it('sets the way to the sources one step under the labels, at the chip height, with targets that do not overlap', () => {
     expect(HOME_PILL.bottom - HOME_PILL.top).toBe(DOCK_ROW.bottom - DOCK_ROW.top);
     // Round 18's chip row, 706 to 750; the verdicts' foot moved for its own rhythm in cook round 21 and the home stays.
-    expect([HOME_PILL.top, HOME_PILL.bottom]).toEqual([706, 750]);
+    // Cook round 28: the plinth stands 8 lower and the home group follows it, 714 to 758.
+    expect([HOME_PILL.top, HOME_PILL.bottom]).toEqual([706 + STANDARD_DROP, 750 + STANDARD_DROP]);
     const pillHit = HOME_PILL;
     expect(pillHit.top).toBeGreaterThanOrEqual(HOME_LABEL.hit.bottom);
     expect(HOME_PILL.top - HOME_LABEL.hit.bottom).toBeLessThanOrEqual(8);
