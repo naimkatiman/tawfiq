@@ -460,13 +460,14 @@
  * citation chip of a verdict's foot is, a quiet outline on the Line edge over the Ink with its
  * words in Mist at the Body weight, as wide as its words, 36 px tall with a 44 px target. Rounds
  * 18 to 22 set the words alone, and both critics could not tell they were a button.
+ *
+ * Departure (cook round 41, lead decision): critics read that outline as secondary text, not a
+ * control. It takes the filled secondary pill of home's way to the sources (`is-secondary`): the
+ * Slate fill, the Mist edge and Porcelain words at the strong Body weight, at the same 36 px
+ * height and place. Only its padding is its own, even on both sides as it has no chevron.
  */
 .tq-chip.is-lesser {
   padding: 0 calc(18 * var(--u));
-  border-color: var(--line);
-  background: none;
-  color: var(--mist);
-  font-weight: var(--body-weight);
 }
 
 /* The three tiles of S09 (cook round 23): one row across the column, `START.gap` apart. */

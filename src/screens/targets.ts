@@ -507,7 +507,8 @@ export const NUMBER = {
  * "Already prayed" is still the lesser action, on the axis on the dock zone's foot: its words in
  * Mist, now in a quiet outline on the Line edge drawn `PRAYED_DRAWN` tall and as wide as its
  * words, the citation chip's look, with a 44 px target (rounds 18 to 22 drew the words alone
- * and both critics could not tell they were pressable).
+ * and both critics could not tell they were pressable). Cook round 41 fills it as home's way to
+ * the sources is filled (Slate, the Mist edge, Porcelain words), at the same height and place.
  *
  * Cook round 27 keeps these numbers: round 26's larger stacks in shorter tiles from the floor
  * shadow, with 24 px over "Already prayed", lost S09 to them side by side.

@@ -224,9 +224,9 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
           </button>
         ))}
       </div>
-      {/* The other way on, and the lesser action: a quiet outline as wide as its words, on the axis on the dock zone foot (cook round 23). */}
+      {/* The other way on, and the lesser action: home's filled secondary pill as wide as its words, on the axis on the dock zone foot (cook rounds 23 and 41). */}
       <div className="tq-at tq-row-centre" style={at(START.prayed)}>
-        <button type="button" className="tq-chip tq-body is-lesser" style={PRAYED_REACH} onClick={() => send({ type: 'alreadyPrayed' })}>
+        <button type="button" className="tq-chip tq-body is-strong is-secondary is-lesser" style={PRAYED_REACH} onClick={() => send({ type: 'alreadyPrayed' })}>
           {model.prayed}
         </button>
       </div>
