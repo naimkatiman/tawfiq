@@ -7,7 +7,7 @@ import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
 import { ASKED, EAR, answerBox } from '../targets';
-import { AnswerGlyph } from './answerGlyphs';
+import { AnswerMark } from './answerGlyphs';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -17,7 +17,6 @@ const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
 
 interface SocketProps {
-  readonly questionId: QuestionId;
   readonly answer: Answer;
   readonly label: string;
   readonly box: Box;
@@ -27,11 +26,12 @@ interface SocketProps {
 }
 
 /**
- * A socket and its label: one control. The socket shows the answer as a picture (`AnswerGlyph`),
- * and the two sockets share one footprint and one weight so neither draws the eye. The answer
- * commits on `click`, which a finger that slid off never sends (L16).
+ * A socket and its label: one control. A hollow ring is "not there, not yet, only in the
+ * mind", a solid disc is "something real in hand" (`AnswerMark`), and the two share one
+ * footprint so neither draws the eye. The answer commits on `click`, which a finger that slid
+ * off never sends (L16).
  */
-function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
+function Socket({ answer, label, box, picked, onAnswer }: SocketProps) {
   return (
     <button
       type="button"
@@ -42,7 +42,7 @@ function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProp
       onClick={() => onAnswer(answer)}
     >
       <span className="tq-well">
-        <AnswerGlyph questionId={questionId} answer={answer} />
+        <AnswerMark answer={answer} />
       </span>
       <span className="tq-socket-label tq-body is-strong">{label}</span>
     </button>
@@ -96,8 +96,8 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
           </span>
         </button>
       )}
-      <Socket questionId={model.questionId} answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
-      <Socket questionId={model.questionId} answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>
   );
 }

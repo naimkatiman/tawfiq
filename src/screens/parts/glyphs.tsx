@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 
-export function Glyph({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+function Glyph({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return (
     <svg
       className={className === undefined ? 'tq-glyph' : `tq-glyph ${className}`}

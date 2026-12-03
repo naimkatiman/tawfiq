@@ -3,9 +3,8 @@
  * of a verdict, a sealed repeat and a handover, which is the same three things each time.
  */
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
-import { height } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { DOCK_HALF, DOCK_LINE_AT, DRAFT_ROW, FOOT_CHIP, FOOT_OUT } from '../targets';
+import { DOCK_GAP, DOCK_HALF, DOCK_LINE_AT, DOCK_ROW, DRAFT_ROW, FOOT_MIN } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -34,31 +33,43 @@ export function Pill({ label, style, onPress, hug = false, submit = false, prima
 /** The middle dot of `short · status` (L12). The chip is split there so the status never gives way to a long name. */
 const CHIP_JOIN = ' · ';
 
-/** Every footer pill is 44 px high, and a chip in a slab's foot is never narrower than half its row (`DOCK_HALF`). */
-const FOOT_PILL: Style = { '--h': height(FOOT_OUT) };
+/** Every footer pill is at least 44 px high, and a chip in a slab's foot is never narrower than half its row (`DOCK_HALF`). */
+const FOOT_PILL: Style = { '--h': FOOT_MIN };
 const CITE: Style = { ...FOOT_PILL, '--half': DOCK_HALF };
 
 /**
  * The citation chip: one tappable line whose status after the dot is never cut, because that
- * is where the word draft is. In a verdict's foot it is a full row of its own (`FOOT_CHIP`),
- * as wide as the way out under it, its words at the Body size (cook round 15). In the foot of
- * a slab (S16) it is as wide as its words at the Small size, never narrower than half its row,
- * and Close takes what it leaves.
+ * is where the word draft is. In the foot of a slab (S16) it is as wide as its words at the
+ * Small size, never narrower than half its row, and Close takes what it leaves. In a verdict's
+ * foot (`foot`) it is the left half of the row (cook round 16): its words stay at 14 px and,
+ * when they do not fit the half on one line, break onto two at the most even break (the name
+ * over its status, or inside a name too long for one line), the status and the chevron kept
+ * together, so nothing is ever set smaller or cut.
  */
 export function Chip({ chip, send, foot = false }: { readonly chip: ChipModel; readonly send: Send; readonly foot?: boolean }) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
-  const ref = useFitChip<HTMLButtonElement>(chip.text);
-  // The citation is the way to the sources, not the way out: its edge is the Line and its words a weight under the way out's (`.tq-cite`).
+  const ref = useFitChip<HTMLButtonElement>(foot ? '' : chip.text);
+  const open = () => send({ type: 'openSource', focus: chip.opens });
+  // The citation is the way to the sources, not the way out: its edge is the Line and its words a size and a weight under the way out's (`.tq-cite`).
+  if (foot) {
+    return (
+      <button type="button" className="tq-chip tq-cite tq-foot" onClick={open}>
+        {/* The space before the dot is an ordinary one, so a name that fills the line keeps it whole and the status goes under it. */}
+        <span className="tq-chip-words">
+          <Hyphened text={name} />
+          {status === '' ? null : ' '}
+          <span className="tq-chip-tail">
+            <span className="tq-chip-status">{status.trimStart()}</span>
+            <ChevronGlyph />
+          </span>
+        </span>
+      </button>
+    );
+  }
   return (
-    <button
-      ref={ref}
-      type="button"
-      className={cx('tq-chip tq-cite', foot ? 'tq-at tq-foot tq-body' : 'tq-small')}
-      style={foot ? CHIP_AT : CITE}
-      onClick={() => send({ type: 'openSource', focus: chip.opens })}
-    >
+    <button ref={ref} type="button" className="tq-chip tq-cite tq-small" style={CITE} onClick={open}>
       <span className="tq-chip-name">
         <Hyphened text={name} />
       </span>
@@ -77,10 +88,9 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
   );
 }
 
-/** The dock line stands on its bottom edge, so a line that needs two rows grows upward and the rows under it stay put. */
+/** The dock line stands on its bottom edge, so a line that needs two rows grows upward and the row under it stays put. */
 const DOCK_LINE_FOOT: Style = { '--b': DOCK_LINE_AT.bottom };
-const CHIP_AT: Style = at(FOOT_CHIP);
-const OUT_AT: Style = at(FOOT_OUT);
+const ROW: Style = { ...at(DOCK_ROW), '--gap': DOCK_GAP };
 
 interface DockProps {
   readonly line: DockLine | null;
@@ -91,9 +101,11 @@ interface DockProps {
 }
 
 /**
- * One line, then two rows on one grid: the chip over the way out, both gutter to gutter, one
- * height and one fill, on every verdict and sealed screen. The way out is told apart by its
- * Porcelain edge and the heavier weight of its word; with no chip it keeps its own row.
+ * One line, then one row on every verdict and sealed screen (cook round 16): the chip in the
+ * left half and the way out in the right, two equal halves of one Slate fill and one height.
+ * The row stands on its top edge, so a chip of two lines grows it downward and the way out
+ * grows with it. The way out is told apart by its Porcelain edge at full weight and its word
+ * a size and a weight over the chip's; with no chip it keeps the right half.
  */
 export function Dock({ line, chip, out, send }: DockProps) {
   return (
@@ -103,21 +115,28 @@ export function Dock({ line, chip, out, send }: DockProps) {
           {line.text}
         </p>
       )}
-      {chip === null ? null : <Chip chip={chip} send={send} foot />}
-      <button type="button" className="tq-at tq-pill tq-body tq-foot is-primary" style={OUT_AT} onClick={() => send({ type: 'leave' })}>
-        {out}
-      </button>
+      <div className="tq-at tq-dock" style={ROW}>
+        {chip === null ? null : <Chip chip={chip} send={send} foot />}
+        <button type="button" className="tq-pill tq-body tq-foot is-primary" onClick={() => send({ type: 'leave' })}>
+          {out}
+        </button>
+      </div>
     </>
   );
 }
 
-/** The draft line of a verdict and a sealed repeat, on the draft row of frame Q (`DRAFT_ROW`), in a box only as tall as its words. */
+/**
+ * The draft line of a verdict and a sealed repeat, on the draft row (`DRAFT_ROW`), in a box only
+ * as tall as its words. Cook round 16 (lead decision): it takes the quiet line's `--hush`
+ * (8.72:1 on Ink), a step under the Mist of the rest line, so every verdict reads key phrase,
+ * then the line under it, then the note.
+ */
 const DRAFT_AT: Style = at(DRAFT_ROW);
 
 export function DraftLine({ text }: { readonly text: string | null }) {
   if (text === null) return null;
   return (
-    <p className="tq-at tq-small is-mist is-note is-snug tq-centre" style={DRAFT_AT}>
+    <p className="tq-at tq-small is-hush is-note is-snug tq-centre" style={DRAFT_AT}>
       {text}
     </p>
   );

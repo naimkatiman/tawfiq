@@ -114,7 +114,8 @@
  */
 .tq-slab[data-source] > .tq-slab-foot {
   align-items: flex-start;
-  padding-top: calc(2 * var(--u));
+  /* Cook round 16: 10 px over the status (2 in round 15), so it no longer sits tight under the source row. */
+  padding-top: calc(10 * var(--u));
   transform: translateY(calc(-1 * var(--cut, 0px)));
 }
 
@@ -137,6 +138,17 @@
   flex: 1;
   width: auto;
   min-width: 0;
+}
+
+/*
+ * Cook round 16: the sound toggle beside the first source row is as tall as that row, its
+ * corners the row's 16 px, so the two read as one pair of one height (round 15's 44 px disc
+ * beside a 58 px row read as a smaller, fainter control). Its target stays 44 px wide.
+ */
+.tq-cites > li > .tq-slab-sound {
+  align-self: stretch;
+  height: auto;
+  border-radius: calc(16 * var(--u));
 }
 
 .tq-cites > li + li {

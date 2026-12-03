@@ -194,25 +194,74 @@
 }
 
 /*
- * The foot of a verdict (cook round 15, lead decision): the chip over the way out, two rows of
- * one width, one height and one Slate fill on one grid (`FOOT_CHIP`, `FOOT_OUT`), their words
- * centred at the Body size. The chip keeps the Line edge and the Body weight; the way out has
- * the Porcelain edge at full weight and its word at the strong weight, so it leads the foot.
+ * The foot of a verdict (cook round 16, lead decision): one row, the chip and the way out as two
+ * equal halves `--gap` apart on one grid, one Slate fill, one height. The row stands on its top
+ * (`DOCK_ROW`) and is at least 44 px tall; a chip of two lines makes it taller and the way out
+ * stretches to match, so the row is never stacked.
  */
-.tq-chip.tq-cite.tq-foot {
-  justify-content: center;
-  width: calc(var(--w) * var(--u));
-  min-width: 0;
-  padding: 0 calc(16 * var(--u));
-  border-color: var(--line);
+.tq-at.tq-dock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: calc(var(--gap) * var(--u));
+  height: auto;
+  min-height: calc(var(--h) * var(--u));
 }
 
-.tq-foot.tq-cite > .tq-chevron {
-  width: calc(16 * var(--u));
-  height: calc(16 * var(--u));
+/* With no chip the way out keeps the right half. */
+.tq-dock > .tq-foot.is-primary:only-child {
+  grid-column: 2;
+}
+
+.tq-foot {
+  min-width: 0;
+  min-height: calc(var(--h) * var(--u));
+}
+
+/*
+ * The chip of the foot: its words at the Small size (14 px) and the Body weight, centred, on one
+ * line or two at an 18 px leading; never set smaller, never cut. The chip keeps the Line edge;
+ * the way out has the Porcelain edge at full weight and its word at the Body size and the strong
+ * weight, so it leads the row.
+ */
+.tq-chip.tq-cite.tq-foot {
+  width: auto;
+  height: auto;
+  max-width: none;
+  padding: calc(7 * var(--u)) calc(10 * var(--u));
+  border-color: var(--line);
+  font-size: calc(var(--small-size) * var(--u));
+  font-weight: var(--body-weight);
+  line-height: calc(18 * var(--u));
+  white-space: normal;
+}
+
+.tq-chip-words {
+  min-width: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The status and the chevron stay with the last word of the name. */
+.tq-chip-tail {
+  white-space: nowrap;
+}
+
+.tq-chip-tail > .tq-chip-status {
+  margin-right: 0;
+}
+
+.tq-chip-tail > .tq-chevron {
+  display: inline-block;
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  margin-right: calc(-3 * var(--u));
+  color: inherit;
+  vertical-align: calc(-2 * var(--u));
 }
 
 .tq-pill.tq-foot {
+  min-width: 0;
+  padding: 0 calc(10 * var(--u));
   font-weight: var(--body-strong);
 }
 
@@ -282,7 +331,7 @@
   transition: opacity var(--out-ms) linear;
 }
 
-/* The socket: the answer's seat. Both answers' pictures sit in the same footprint. */
+/* The socket: the answer's seat. Ring and disc sit in the same footprint. */
 .tq-well {
   display: grid;
   flex: none;
@@ -292,15 +341,25 @@
   border: 1px solid var(--line);
   border-radius: calc(24 * var(--u));
   background: var(--slate);
-  color: var(--porcelain);
 }
 
-/* The answer's picture, drawn in the 2 px line of the 24 px glyphs at twice their size (cook round 15). */
-.tq-well > .tq-answer {
-  width: calc(48 * var(--u));
-  height: calc(48 * var(--u));
+/* The answer's mark, at `ANSWER_MARK` (cook round 16): a margin of Slate stands round it inside the socket. */
+.tq-ring,
+.tq-disc {
+  display: block;
+  width: calc(var(--mark) * var(--u));
+  height: calc(var(--mark) * var(--u));
+  border-radius: 50%;
   /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
+}
+
+.tq-ring {
+  border: calc(var(--stroke) * var(--u)) solid var(--porcelain);
+}
+
+.tq-disc {
+  background: var(--porcelain);
 }
 
 /* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */
@@ -394,12 +453,12 @@
   border-radius: calc(var(--seat-r) * var(--u));
 }
 
-/* A stack of n steps: n bars of one height, a gap apart, each a step narrower than the one under it, left aligned. */
+/* A stack of n steps: n bars of one height with no gap, each a tread narrower than the one under it, left aligned on one base (cook round 16). */
 .tq-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: calc(var(--gap) * var(--u));
+  width: calc(var(--stack) * var(--u));
   /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
 }

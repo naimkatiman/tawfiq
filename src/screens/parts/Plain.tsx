@@ -111,16 +111,16 @@ const COUNTS: readonly RakaatCount[] = [2, 3, 4];
 
 const { seat } = START;
 const SEAT = vars({ '--seat-r': seat.radius });
-const TALLEST = Math.max(...COUNTS) * (seat.bar + seat.gap) - seat.gap;
+const TALLEST = Math.max(...COUNTS) * seat.bar;
 /** Each stack's foot stands this far over the seat's inner foot, so the tallest is centred and the three share one baseline. */
 const SEAT_EDGE = 1.5;
 const STAIR = vars({ '--foot': (height(START.stairs) - 2 * SEAT_EDGE - TALLEST) / 2 });
-const STACK = vars({ '--bar': seat.bar, '--gap': seat.gap });
+const STACK = vars({ '--bar': seat.bar, '--stack': seat.base });
 
-/** A stair stack drawn like the prayer roundel's glyph: n steps of one size, left aligned, the widest at the bottom. */
+/** A stair stack drawn like the prayer roundel's glyph: one solid staircase of n even treads on the same bottom tread, stepping down to the right. */
 function Stack({ count }: { readonly count: RakaatCount }) {
-  // Drawn top down: the top step is one step wide, the bottom one n steps.
-  const widths = Array.from({ length: count }, (_, i) => (i + 1) * seat.step);
+  // Drawn top down: the top bar is one tread wide, the bottom one the whole base.
+  const widths = Array.from({ length: count }, (_, i) => ((i + 1) * seat.base) / count);
   return (
     <span className="tq-stack" style={STACK}>
       {widths.map((barWidth) => (

@@ -68,24 +68,20 @@ export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
 export const DOCK_LINE_AT: Span = lift(DOCK_LINE);
 
 /**
- * Departure (cook round 15, lead decision): the foot of every verdict and sealed repeat is two
- * full-width rows on one grid, gutter to gutter, 44 px each and `FOOT_STEP` apart: the citation
- * chip over the way out (Done, Walk away). The gates' row (Back) and S09's stand on the same
- * foot row as the way out. Round 14 set the chip as wide as its words
- * beside Done, so the two differed in width; equal halves (round 12) cannot hold the longest
- * citations on one row at 14 px ("Mukhtasar Tuhfat al-Muhtaj · draft" is about 260 px with its
- * chevron, the half is 166), so the chip stands over Done on every verdict screen, never only
- * on the long ones. The way out's row ends on the dock zone's foot (810), the chip's row 10 px
- * under the dock line, so a dock line of two rows still clears the plinth.
+ * Departure (cook round 16, lead decision): the foot of every verdict and sealed repeat is one
+ * row again, on round 14's line (section 5's Done lifted by `DOCK_LIFT`, y 721 to 765), gutter
+ * to gutter: the citation chip in the left half and the way out (Done, Walk away) in the right,
+ * two equal halves `DOCK_GAP` apart (`DOCK_HALF`, 166 px each), one Slate fill and one height.
+ * Round 15 stacked the two as full-width rows and both critics read the foot as heavy; round 14
+ * set the chip as wide as its words, so the two halves differed. A citation that does not fit
+ * its half on one row at 14 px ("Mukhtasar Tuhfat al-Muhtaj · draft", "Irsyad Hukum 382 ·
+ * draf") takes two lines, and the way out grows to the chip's height (`FOOT_MIN` is the least
+ * height); the row is never stacked. The gates' Back stands in the right half of the same row.
  */
-export const FOOT_STEP = 8;
-const FOOT_ROW = LIMITS.minTouch;
-export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_ROW, bottom: ZONES.dock.bottom };
-export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_ROW, bottom: FOOT_OUT.top - FOOT_STEP };
-
-/** The right half of the way out's row (the slot of Back), and that whole row. */
-export const DONE: Box = { ...FOOT_OUT, left: RIGHT_EDGE - DOCK_HALF };
-export const DOCK_ROW: Box = FOOT_OUT;
+const rightHalf = (box: Box): Box => ({ ...box, left: RIGHT_EDGE - DOCK_HALF, right: RIGHT_EDGE });
+export const DONE: Box = rightHalf(lift(VERDICT.done));
+export const DOCK_ROW: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: DONE.top, bottom: DONE.bottom };
+export const FOOT_MIN = LIMITS.minTouch;
 
 /**
  * Departure (cook round 15, lead decision): the draft line of every verdict, sealed repeat and
@@ -216,7 +212,6 @@ export const DOCK = {
  */
 const QUESTION_LEADING = TYPE_SET.question.size + 4;
 const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
-const SUBJECT_ROWS = TYPE_SET.body.line;
 /**
  * Departure (cook round 15, lead decision): the header of frame Q is built up from the draft
  * line, which stands on the draft row of every verdict (`DRAFT_ROW`), 13 px of air over the
@@ -229,7 +224,18 @@ const SUBJECT_ROWS = TYPE_SET.body.line;
  * so it starts lower than on S03.
  */
 const QUESTION_AIR = 6;
-const SUBJECT_ROW: Span = { top: DRAFT_ROW.top - SUBJECT_ROWS, bottom: DRAFT_ROW.top };
+/**
+ * Departure (cook round 16, lead decision): frame Q's header stands `ASKED_RAISE` higher than
+ * the draft row of a verdict, so 20 px of air stand between the draft line's box and the door's
+ * apex (12 px in round 15) and the header no longer sits on the arch. To make the room, the
+ * question of S03 starts at y 88, 8 px over the line zone's top and 3 px into the top bar's
+ * lower margin: the top bar's marks end at about 81 and the question's capitals start at about
+ * 94. The steps inside the header are round 15's.
+ */
+const ASKED_RAISE = 8;
+const ASKED_DRAFT: Span = { top: DRAFT_ROW.top - ASKED_RAISE, bottom: DRAFT_ROW.bottom - ASKED_RAISE };
+const SUBJECT_BOX = TYPE_SET.body.line;
+const SUBJECT_ROW: Span = { top: ASKED_DRAFT.top - SUBJECT_BOX, bottom: ASKED_DRAFT.top };
 const questionOver = (top: number): Span => ({ top: top - QUESTION_AIR - QUESTION_ROWS, bottom: top - QUESTION_AIR });
 
 export const ASKED = {
@@ -237,11 +243,11 @@ export const ASKED = {
   withSubject: {
     question: questionOver(SUBJECT_ROW.top),
     subject: SUBJECT_ROW,
-    draft: DRAFT_ROW,
+    draft: ASKED_DRAFT,
   },
   alone: {
-    question: questionOver(DRAFT_ROW.top),
-    draft: DRAFT_ROW,
+    question: questionOver(ASKED_DRAFT.top),
+    draft: ASKED_DRAFT,
   },
 } as const;
 
@@ -256,6 +262,20 @@ export const ASKED = {
 export const ANSWER_LIFT = 20;
 const LABEL_STEP = 6;
 export const ANSWER_SPREAD = 76;
+
+/**
+ * Departure (cook round 16, lead decision): each answer shows section 5's mark again, the
+ * hollow ring for the first and the solid disc for the second (round 15's pictures said less
+ * about "not yet" against "in hand"), drawn at `MARK_SCALE` of section 5's size (ring 61.2 px
+ * with an 8.5 px stroke, disc 54.4 px) so the 88 px socket keeps about 13 px of margin round the
+ * ring, where section 5's 72 px ring left 8.
+ */
+const MARK_SCALE = 0.85;
+export const ANSWER_MARK = {
+  ring: QUESTION.ring.diameter * MARK_SCALE,
+  stroke: QUESTION.ring.stroke * MARK_SCALE,
+  disc: QUESTION.disc.diameter * MARK_SCALE,
+} as const;
 
 /** A socket and the label under it are one control: its box runs from the socket's top to the label's foot. */
 export const answerBox = (socket: Box): Box => {
@@ -289,34 +309,39 @@ export const NUMBER = {
  * under the plinth (it ends at 662), as the answers of frame Q stand.
  */
 const STAIRS_WIDTH = PRAYER_START.stacks[2].right - PRAYER_START.stacks[0].left;
-const STAIRS_HEIGHT = PRAYER_START.stacks[0].bottom - PRAYER_START.stacks[0].top;
 
 /**
  * S09 as drawn. "Film this prayer" is the screen's title, set in the line zone as every
  * instruction is, and it names the seat of stairs under the door. The stairs are the primary
  * control and take the Porcelain edge of a way on.
  *
- * Departure (cook round 15, lead decision): the two controls stand on the foot rows of every
- * verdict (`FOOT_CHIP`, `FOOT_OUT`), the stairs' foot on the chip row's foot and "Already
- * prayed" on the way out's row, so the lower half closes on the screen's foot instead of
- * hanging under the plinth with an empty band below (rounds 11 to 14). "Already prayed" is a
- * plain secondary pill as wide as the stairs, its words alone: section 5's hollow ring before
- * them read as an unchecked radio button.
+ * Departure (cook rounds 15 and 16, lead decisions): the two controls close on the foot of the
+ * dock zone instead of hanging under the plinth with an empty band below (rounds 11 to 14):
+ * "Already prayed" ends on the dock zone's foot (810) and the stairs stand `PRAYED_STEP` over
+ * it. Round 16 draws the seat `STAIRS_TALL` px tall, from section 5's 56, so each stack is drawn
+ * at section 5's full size and not at round 14's five sixths. "Already prayed" is a plain
+ * secondary pill as wide as the stairs, its words alone: section 5's hollow ring before them
+ * read as an unchecked radio button.
  */
-const STAIRS: Box = { left: CENTRE_X - STAIRS_WIDTH / 2, right: CENTRE_X + STAIRS_WIDTH / 2, top: FOOT_CHIP.bottom - STAIRS_HEIGHT, bottom: FOOT_CHIP.bottom };
+const STAIRS_TALL = 64;
+const PRAYED_STEP = 8;
+const PRAYED: Span = { top: ZONES.dock.bottom - LIMITS.minTouch, bottom: ZONES.dock.bottom };
+const STAIRS: Box = { left: CENTRE_X - STAIRS_WIDTH / 2, right: CENTRE_X + STAIRS_WIDTH / 2, top: PRAYED.top - PRAYED_STEP - STAIRS_TALL, bottom: PRAYED.top - PRAYED_STEP };
 
 export const START = {
   title: SENSE.instruction,
   stairs: STAIRS,
-  prayed: { left: STAIRS.left, right: STAIRS.right, top: FOOT_OUT.top, bottom: FOOT_OUT.bottom },
+  prayed: { left: STAIRS.left, right: STAIRS.right, ...PRAYED },
   /**
-   * Departure (cook round 15, lead decision): every step of every stack is one size, `step`
-   * wide and `bar` tall, with `gap` between two steps, so a stack of n is n steps wide and n
-   * steps tall and the three part at a glance by count, width and height (22 by 18, 33 by 28,
-   * 44 by 38). Section 5 drew every stack on the same 48 px bottom bar (widths 48, 36, 24, 12 from
-   * the bottom up), which left the stacks of three and four looking alike.
+   * Departure (cook round 16, lead decision): round 14's solid stairs, drawn larger and with
+   * even treads. Every stack stands on the same `base` px bottom bar (section 5's widest, 48;
+   * round 14 drew it at 40) and rises `bar` px a step with no gap, so a stack of n is a
+   * staircase of n even treads, each `base / n` wide: 22, 33 and 44 px tall for two, three and
+   * four, with 10 px of the seat over the tallest. Section 5 took the first n of its 12 px bars
+   * (48, 36, 24, 12 from the bottom), so the stack of two was a slab with a notch; round 15's
+   * separate steps with gaps read as cut up and noisy.
    */
-  seat: { radius: 16, step: 11, bar: 8, gap: 2 },
+  seat: { radius: 16, base: PRAYER_START.barWidths[0], bar: 11 },
 } as const;
 
 /** S11: one note and the privacy lens, on black. */
