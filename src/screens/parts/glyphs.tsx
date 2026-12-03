@@ -1,11 +1,11 @@
 /**
- * The five glyphs of the interface. Each is drawn here so no icon package is needed, takes
+ * The glyphs of the interface. Each is drawn here so no icon package is needed, takes
  * the color of the text around it, and is hidden from a screen reader: the control that holds
  * it carries the name.
  */
 import type { ReactNode } from 'react';
 
-function Glyph({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+export function Glyph({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return (
     <svg
       className={className === undefined ? 'tq-glyph' : `tq-glyph ${className}`}
@@ -40,12 +40,16 @@ export function ChevronGlyph() {
   );
 }
 
-/** The ear of the speak control: the question is read aloud, by a voice on the phone. */
+/**
+ * The ear of the speak control: the question is read aloud, by a voice on the phone. Cook round
+ * 15: the helix runs down into a lobe and the inner fold curls back into the bowl, so the mark
+ * reads as an ear and not as a question mark (round 14's open hook read as "help").
+ */
 export function EarGlyph() {
   return (
     <Glyph>
-      <path d="M6 9.5a6 6 0 0 1 12 0c0 2.7-1.7 3.9-3 5.2-.9.9-1.5 1.7-1.5 3.05a2.75 2.75 0 0 1-5.2 1.25" />
-      <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0" />
+      <path d="M7 9.5a5.5 5.5 0 1 1 11 0c0 4-3.5 4.5-4 8a3 3 0 0 1-5.5 1.25" />
+      <path d="M15 9.5a2.5 2.5 0 0 0-5 0c0 1.5 1.5 1.75 1.5 3.25a1.5 1.5 0 0 1-2.5 1.1" />
     </Glyph>
   );
 }

@@ -272,7 +272,7 @@ export function Handover({ model, send }: { readonly model: ModelOf<'handover'>;
       </div>
       <footer className="tq-slab-foot">
         <Chip chip={model.chip} send={send} />
-        <WayOut label={model.close} alone={false} onPress={() => send({ type: 'leave' })} />
+        <WayOut label={model.close} onPress={() => send({ type: 'leave' })} />
       </footer>
     </section>
   );

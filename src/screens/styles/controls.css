@@ -53,16 +53,6 @@
 }
 
 /*
- * A glyph that is a control and not a loose mark (the ear of frame Q, the sound toggle of the
- * source view): a 44 px round seat, Slate with the 1 px Line edge, the glyph in Porcelain.
- */
-.tq-seated {
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--slate);
-}
-
-/*
  * Frame Q's ear, in the top bar before the language toggle (cook round 12): a 44 px target
  * holding the 32 px seat, so the question group under it keeps the frame's axis alone.
  */
@@ -79,16 +69,13 @@
 }
 
 /*
- * Cook round 14: the seat is an outline, no Slate fill. Filled, it was the one solid control of
- * the top bar and outweighed the close mark and the lens beside it.
+ * Cook round 15: the ear stands bare in the top bar, drawn as the close mark beside it is, with
+ * no seat. Round 14's outlined seat read as a highlighted ring nobody explained, and the old ear
+ * inside it as a help mark.
  */
-.tq-seated.tq-ear-seat {
-  background: none;
-}
-
 .tq-ear-seat > .tq-glyph {
-  width: calc(18 * var(--u));
-  height: calc(18 * var(--u));
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
 }
 
 /* ---- Top bar ---- */
@@ -141,11 +128,10 @@
 }
 
 /*
- * The way out of a verdict (Done, Walk away) is the one primary action of its dock (cook
- * round 12): the same width, height and fill as the chip beside it (`DOCK_HALF`), told apart
- * only by its Porcelain edge and its word in Porcelain, where the chip has the Line edge and
- * Mist words. The edge is 1.5 px, not round 11's 2 px at 700, so the pill never outweighs the
- * fired door, which stays the brightest mass on the screen.
+ * The way out (Done, Walk away, Close) is the one primary action of its foot: the same height
+ * and Slate fill as the chip, told apart by its Porcelain edge at full weight and its word a
+ * weight heavier than the chip's. The edge is 1.5 px, not round 11's 2 px, so the pill never
+ * outweighs the fired door, which stays the brightest mass on the screen.
  */
 .tq-pill.is-primary {
   border: calc(1.5 * var(--u)) solid var(--porcelain);
@@ -175,17 +161,10 @@
 }
 
 /*
- * The dock row (cook round 13): the citation chip and the way out on one 44 px row, gutter to
- * gutter. The chip is as wide as its words on one row and never narrower than half the row;
- * the way out takes the rest, so a citation never breaks onto a second row and never stands
- * taller than Done. The chip's padding is the least its 22 px corners leave clear: the
- * chevron's own box holds 5 px of air on each side of its stroke.
+ * The citation chip in the foot of a slab (S16): as wide as its words on one row and never
+ * narrower than half the row; Close takes the rest. Its padding is the least its 22 px corners
+ * leave clear: the chevron's own box holds 5 px of air on each side of its stroke.
  */
-.tq-dock {
-  display: flex;
-  gap: calc(var(--gap) * var(--u));
-}
-
 .tq-chip.tq-cite {
   flex: 0 1 auto;
   width: max-content;
@@ -196,10 +175,8 @@
 
 /*
  * Departure (cook round 14, lead decision): beside Done the chip's Mist words and its Line
- * edge on Slate read as a disabled control. Its words are Porcelain at 90% (#dfe1e1 on Slate,
- * a visible step over Mist's #c8cfd2, which already stood at about 80% white) and its 1 px
- * edge is Porcelain at 32%, an edge that shows. Done keeps the full Porcelain words and the
- * 1.5 px Porcelain edge, so the way out still leads the row.
+ * edge on Slate read as a disabled control. Its words are Porcelain at 90% (#dfe1e1 on Slate)
+ * and, in a slab's foot, its 1 px edge is Porcelain at 32%, an edge that shows.
  */
 .tq-chip.tq-cite {
   border-color: rgb(var(--porcelain-rgb) / 0.32);
@@ -216,18 +193,35 @@
   color: inherit;
 }
 
-/* The way out: its word centred in what the chip leaves, never narrower than its word and 10 px either side (the 22 px corners are 1 px in at the height of a word). */
+/*
+ * The foot of a verdict (cook round 15, lead decision): the chip over the way out, two rows of
+ * one width, one height and one Slate fill on one grid (`FOOT_CHIP`, `FOOT_OUT`), their words
+ * centred at the Body size. The chip keeps the Line edge and the Body weight; the way out has
+ * the Porcelain edge at full weight and its word at the strong weight, so it leads the foot.
+ */
+.tq-chip.tq-cite.tq-foot {
+  justify-content: center;
+  width: calc(var(--w) * var(--u));
+  min-width: 0;
+  padding: 0 calc(16 * var(--u));
+  border-color: var(--line);
+}
+
+.tq-foot.tq-cite > .tq-chevron {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+
+.tq-pill.tq-foot {
+  font-weight: var(--body-strong);
+}
+
+/* The way out of a slab's foot (S16): its word centred in what the chip leaves, never narrower than its word and 10 px either side. */
 .tq-pill.tq-way-out {
   flex: 1 1 0;
   min-width: max-content;
   height: calc(var(--h) * var(--u));
   padding: 0 calc(10 * var(--u));
-}
-
-/* With no chip beside it the way out keeps the right half of the row. */
-.tq-pill.tq-way-out.is-alone {
-  flex: 0 0 calc(var(--half) * var(--u));
-  margin-left: auto;
 }
 
 /* A long citation is set smaller before its name is cut (see `useFitChip`). */
@@ -288,7 +282,7 @@
   transition: opacity var(--out-ms) linear;
 }
 
-/* The socket: the answer's seat. Ring and disc sit in the same footprint. */
+/* The socket: the answer's seat. Both answers' pictures sit in the same footprint. */
 .tq-well {
   display: grid;
   flex: none;
@@ -298,24 +292,15 @@
   border: 1px solid var(--line);
   border-radius: calc(24 * var(--u));
   background: var(--slate);
+  color: var(--porcelain);
 }
 
-.tq-ring,
-.tq-disc {
-  display: block;
-  width: calc(var(--mark) * var(--u));
-  height: calc(var(--mark) * var(--u));
-  border-radius: 50%;
+/* The answer's picture, drawn in the 2 px line of the 24 px glyphs at twice their size (cook round 15). */
+.tq-well > .tq-answer {
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
   /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
-}
-
-.tq-ring {
-  border: calc(var(--stroke) * var(--u)) solid var(--porcelain);
-}
-
-.tq-disc {
-  background: var(--porcelain);
 }
 
 /* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */
@@ -359,9 +344,9 @@
   opacity: 1;
 }
 
-/* ---- Filmed build: the stair stacks and the ring of S09 ---- */
+/* ---- Filmed build: the stair stacks of S09 ---- */
 
-/* A seat for each stack and for the ring: four buttons of one size, one fill, one edge (S09). */
+/* The seat of the stacks: one Slate button with the 1 px Line edge (S09). */
 .tq-seat {
   display: grid;
   place-items: center;
@@ -380,11 +365,13 @@
   border: calc(1.5 * var(--u)) solid var(--porcelain);
 }
 
+/* Each stack stands on one baseline, centred in its segment (cook round 15). */
 .tq-stair {
   position: relative;
   display: grid;
   flex: 1;
-  place-items: center;
+  place-items: end center;
+  padding-bottom: calc(var(--foot) * var(--u));
 }
 
 /* Between two segments, a 1 px Line divider short of the seat's edges: the seat stays one piece. */
@@ -407,15 +394,13 @@
   border-radius: calc(var(--seat-r) * var(--u));
 }
 
-/* Every stack stands in the same square, on its foot, so the three share one baseline. */
+/* A stack of n steps: n bars of one height, a gap apart, each a step narrower than the one under it, left aligned. */
 .tq-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
-  width: calc(var(--stack) * var(--u));
-  height: calc(var(--stack) * var(--u));
-  /* Released: back to size on the door's own press spring, as the ring is. */
+  gap: calc(var(--gap) * var(--u));
+  /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
 }
 
@@ -424,25 +409,6 @@
   width: calc(var(--bar-w) * var(--u));
   height: calc(var(--bar) * var(--u));
   background: var(--porcelain);
-}
-
-.tq-ring-row {
-  display: flex;
-  align-items: center;
-  gap: calc(12 * var(--u));
-  width: max-content;
-  white-space: nowrap;
-}
-
-/* S09: "Already prayed" is a secondary pill as wide as the stairs, its small ring before its words. */
-.tq-pill.tq-ring-row {
-  justify-content: center;
-  gap: calc(10 * var(--u));
-  width: calc(var(--w) * var(--u));
-}
-
-.tq-ring-row > .tq-ring {
-  flex: none;
 }
 
 /* ---- The dock line and what steps back after 8 s ---- */

@@ -151,13 +151,17 @@ export function useSlabCut<T extends HTMLElement>(content: string): RefObject<T 
       const breath = parseFloat(getComputedStyle(pane).paddingTop) / 2;
       const over = Math.max(0, ...feet) + pane.scrollTop + breath > view;
       pane.toggleAttribute('data-over', over);
+      // The slab reads the cut too, so a foot can stand under the last whole row (the source view's status).
+      const slab = pane.parentElement;
       if (over) {
         const whole = feet.filter((foot) => foot <= view);
         // One pixel more shows the rule the next row starts with, so the cut is a finished line.
         const foot = whole.length === 0 ? view : Math.min(view, Math.max(...whole) + 1);
         pane.style.setProperty('--clip', `${view - foot}px`);
+        slab?.style.setProperty('--cut', `${view - foot}px`);
       } else {
         pane.style.removeProperty('--clip');
+        slab?.style.removeProperty('--cut');
       }
     };
     cut();

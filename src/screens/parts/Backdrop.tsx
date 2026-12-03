@@ -5,7 +5,8 @@
  */
 import type { ReactNode } from 'react';
 import type { Backdrop as BackdropModel } from '../../contract';
-import { scrimVars } from '../place';
+import { feedVars, scrimVars } from '../place';
+import { useLast } from './hooks';
 
 interface BackdropProps {
   readonly backdrop: BackdropModel;
@@ -16,10 +17,12 @@ interface BackdropProps {
 export function Backdrop({ backdrop, feed }: BackdropProps) {
   const camera = backdrop.kind === 'camera';
   const glow = backdrop.kind === 'ink' ? backdrop.glow : null;
+  // The image keeps the size it was drawn at while it fades out, so it never jumps as it leaves.
+  const scrim = useLast(camera ? backdrop.scrim : null);
   return (
     <div className="tq-back" aria-hidden="true">
       {/* The feed stays mounted across screens: remounting a video restarts it. */}
-      <div className="tq-feed" data-on={camera}>
+      <div className="tq-feed" data-on={camera} data-whole={scrim === 'framing'} style={scrim === null ? undefined : feedVars(scrim)}>
         {feed}
       </div>
       <div className="tq-light" data-on={glow !== null}>

@@ -180,6 +180,11 @@ export function rootVars(): Style {
     '--grain-opacity': BACKDROP.grainOpacity,
     '--doorway-window': doorwayWindow(),
     '--doorway-shape': doorwayShape(),
+    '--feed-x': FEED.origin.x,
+    '--feed-y': FEED.origin.y,
+    '--feed-rx': FEED.mask.rx,
+    '--feed-ry': FEED.mask.ry,
+    '--feed-from': `${FEED.mask.from * 100}%`,
     '--edge-rx': SCRIM_EDGE.rx,
     '--edge-ry': SCRIM_EDGE.ry,
     '--edge-from': `${SCRIM_EDGE.from * 100}%`,
@@ -207,6 +212,32 @@ export const SCRIM_EDGE = { rx: 240, ry: 360, from: 0.3, ink: 0.45 } as const;
 
 /** Two scrims stay even: the front camera of S10, where the person filmed stands toward the edges, and the flat dark stage of a stop (3.1). */
 const EVEN_SCRIMS: readonly ScrimName[] = ['framing', 'stop'];
+
+/**
+ * Departure from 4.3 (cook round 15, lead decision): behind the food door the camera image is
+ * drawn smaller, about the doorway's centre, so a code held up to the door sits whole between
+ * the leaves of every pose: the narrowest opening is the proceed pose's, the 158 px doorway less
+ * the 31 px each leaf keeps (96 px), and a code that fills the looking opening (144 px, its first
+ * digit 16 px further out) has to fit inside it with `margin` either side. The image is masked
+ * to an ellipse that is whole across the doorway and gone before its own edge, so the room
+ * outside the arch falls to Ink and the white frame stands clear of it, where a full-bleed feed
+ * under a 45% scrim read as a muddy grey that flattened the frame. The barcode reader works on
+ * the camera's own frames, so the drawn size changes nothing it reads; a person filling the
+ * opening holds the code nearer, which only helps it. S10's front camera is drawn whole.
+ */
+const LEAD_DIGIT = 16;
+const FEED_MARGIN = 4;
+export const FEED = {
+  scale: (width(DOOR.doorway) - 2 * DOOR.proceedBlade - 2 * FEED_MARGIN) / (DOOR.lookingOpening + LEAD_DIGIT),
+  origin: { x: CENTRE_X, y: (DOOR.doorway.top + DOOR.doorway.bottom) / 2 },
+  /** The mask's ellipse in the image's own px, before the scale: opaque to `from` of its radii. */
+  mask: { rx: FRAME.width / 2, ry: FRAME.height / 2, from: 0.72 },
+} as const;
+
+/** How the camera image is drawn for one row of the scrim table: smaller and masked behind the food door, whole for the front camera. */
+export function feedVars(name: ScrimName): Style {
+  return { '--feed-scale': name === 'framing' ? 1 : FEED.scale };
+}
 
 /** The Ink over the camera image for one row of the scrim table (section 4.3). */
 export function scrimVars(name: ScrimName): Style {

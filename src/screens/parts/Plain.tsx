@@ -4,7 +4,7 @@
  * filmed build (S09, S11).
  */
 import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
-import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, PRAYER_START, QUESTION } from '../../contract/stage';
+import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, height } from '../../contract/stage';
 import { at, centredAt, reach, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
@@ -87,14 +87,9 @@ export function Gate({ model, send }: { readonly model: ModelOf<'gate'>; readonl
         <button type="button" className="tq-at tq-button tq-body is-strong" style={at(CONSENT.button)} onClick={() => send(GATE_EVENT.consent)}>
           {action.label}
         </button>
-      ) : action.act === 'alreadyPrayed' ? (
-        // The same hollow ring as on S09: straight to the prayer doubt, with no camera.
-        <button type="button" className="tq-at tq-ring-row tq-small is-mist" style={at(START.aside)} onClick={() => send(GATE_EVENT.alreadyPrayed)}>
-          <span className="tq-ring" style={SMALL_RING} />
-          {action.label}
-        </button>
       ) : (
-        <Pill label={action.label} style={at(DOCK.left)} hug onPress={() => send(GATE_EVENT.typeNumber)} />
+        // The way on with no camera: the number field, or straight to the prayer doubt. A plain pill from the left gutter, as S09 draws "Already prayed" (cook round 15).
+        <Pill label={action.label} style={at(DOCK.left)} hug onPress={() => send(GATE_EVENT[action.act])} />
       )}
       {model.back === null ? null : <Pill label={model.back} style={at(DOCK.right)} onPress={() => send({ type: 'back' })} />}
     </>
@@ -114,26 +109,22 @@ export function TypeNumber({ model, send }: { readonly model: ModelOf<'type'>; r
 
 const COUNTS: readonly RakaatCount[] = [2, 3, 4];
 
-/** The ring of S09 is the ring of frame Q at a smaller size, with the same share of stroke to diameter. */
-const SMALL_RING = vars({
-  '--mark': PRAYER_START.ring.diameter,
-  '--stroke': Math.round((PRAYER_START.ring.diameter * QUESTION.ring.stroke) / QUESTION.ring.diameter),
-});
+const { seat } = START;
+const SEAT = vars({ '--seat-r': seat.radius });
+const TALLEST = Math.max(...COUNTS) * (seat.bar + seat.gap) - seat.gap;
+/** Each stack's foot stands this far over the seat's inner foot, so the tallest is centred and the three share one baseline. */
+const SEAT_EDGE = 1.5;
+const STAIR = vars({ '--foot': (height(START.stairs) - 2 * SEAT_EDGE - TALLEST) / 2 });
+const STACK = vars({ '--bar': seat.bar, '--gap': seat.gap });
 
-/** The ring of S09's pill: the same mark as the answers of frame Q, drawn small. */
-const SEAT_RING = vars({ '--mark': START.seat.ring, '--stroke': START.seat.stroke });
-const SEAT = vars({ '--seat-r': START.seat.radius });
-const [WIDEST = 0] = PRAYER_START.barWidths;
-const scaled = (px: number): number => px * START.seat.scale;
-
-/** A stair stack drawn like the prayer roundel's glyph: bars with no gap, left aligned, widest at the bottom. */
+/** A stair stack drawn like the prayer roundel's glyph: n steps of one size, left aligned, the widest at the bottom. */
 function Stack({ count }: { readonly count: RakaatCount }) {
-  // The widths are listed from the bottom bar up, and the stack is drawn top down.
-  const bars = PRAYER_START.barWidths.slice(0, count).map((_, i, used) => used[used.length - 1 - i] ?? 0);
+  // Drawn top down: the top step is one step wide, the bottom one n steps.
+  const widths = Array.from({ length: count }, (_, i) => (i + 1) * seat.step);
   return (
-    <span className="tq-stack" style={vars({ '--bar': scaled(PRAYER_START.barHeight), '--stack': scaled(WIDEST) })}>
-      {bars.map((barWidth) => (
-        <span key={barWidth} className="tq-bar" style={vars({ '--bar-w': scaled(barWidth) })} />
+    <span className="tq-stack" style={STACK}>
+      {widths.map((barWidth) => (
+        <span key={barWidth} className="tq-bar" style={vars({ '--bar-w': barWidth })} />
       ))}
     </span>
   );
@@ -149,14 +140,13 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
       <div className="tq-at tq-seat tq-stairs" style={{ ...at(START.stairs), ...SEAT }} role="group" aria-labelledby="tq-film">
         {COUNTS.map((count) => (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).
-          <button key={count} type="button" className="tq-stair" aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
+          <button key={count} type="button" className="tq-stair" style={STAIR} aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
             <Stack count={count} />
           </button>
         ))}
       </div>
-      {/* The other way on, a secondary pill on the stairs' axis: the small hollow ring and its words, one control. */}
-      <button type="button" className="tq-at tq-pill tq-small tq-ring-row is-secondary" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
-        <span className="tq-ring" style={SEAT_RING} />
+      {/* The other way on: a plain secondary pill on the stairs' axis, on the foot row where Done stands on a verdict. */}
+      <button type="button" className="tq-at tq-pill tq-body is-strong is-secondary" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
         {model.prayed}
       </button>
     </>

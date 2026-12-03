@@ -57,36 +57,45 @@ export const DOCK_LIFT = 28;
 const lift = <T extends Span>(span: T): T => ({ ...span, top: span.top - DOCK_LIFT, bottom: span.bottom - DOCK_LIFT });
 
 /**
- * The dock row of a verdict, a sealed repeat and a handover (cook round 13, lead decision). It
- * spans the column, gutter to gutter, 44 px high: the citation chip on the left, the way out
- * (Done, Walk away, Close) on the right, 10 px apart, one height and one baseline.
- *
- * Departure (section 5 drew a 36 px chip as wide as its words, Done 96 and Walk away 140 wide;
- * round 12 split the row 1:1, 166 and 166): the chip is as wide as its words on one row, and
- * never narrower than half the row (`DOCK_HALF`); the way out takes the rest of the row, its
- * right edge on the gutter. Round 12's halves broke every citation longer than "Al-Kafi 2048 ·
- * draft" onto two rows, taller than Done's single line. On one row at the Small size the
- * longest citation of the fixtures, "Mukhtasar Tuhfat al-Muhtaj · draft" (227 px), leaves
- * Done 69 px and "Selesai" 75 px, each more than its word and 10 px either side; a citation
- * that fits in half, as most do, keeps round 12's even split.
+ * Two pills side by side on one row (the slab's foot of S16, the gates' Back and the pill
+ * beside it) stand 10 px apart, each half of the column at the least. Section 5 drew a 36 px
+ * chip as wide as its words, Done 96 and Walk away 140 wide.
  */
 export const DOCK_GAP = 10;
 export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
-const half = (box: Box): Box => ({ ...box, left: RIGHT_EDGE - DOCK_HALF, right: RIGHT_EDGE });
 
-/** The dock line, the right half of the row (the slot of Back and of a pill left alone), and the whole row. */
+/** The dock line, lifted with the dock. */
 export const DOCK_LINE_AT: Span = lift(DOCK_LINE);
-export const DONE: Box = half(lift(VERDICT.done));
-export const DOCK_ROW: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: DONE.top, bottom: DONE.bottom };
 
 /**
- * Departure (cook round 13, lead decision): the draft line of a verdict and a sealed repeat
- * stands at y 174 to 192, the row of frame Q's draft line, where section 5 set it at 170 to
- * 188. The key phrase and the rest line stay 4 px apart, one group; the draft line is parted
- * from them by 10, so the stack reads as a headline with its second line and a note under it,
- * and not as three lines of one weight.
+ * Departure (cook round 15, lead decision): the foot of every verdict and sealed repeat is two
+ * full-width rows on one grid, gutter to gutter, 44 px each and `FOOT_STEP` apart: the citation
+ * chip over the way out (Done, Walk away). The gates' row (Back) and S09's stand on the same
+ * foot row as the way out. Round 14 set the chip as wide as its words
+ * beside Done, so the two differed in width; equal halves (round 12) cannot hold the longest
+ * citations on one row at 14 px ("Mukhtasar Tuhfat al-Muhtaj · draft" is about 260 px with its
+ * chevron, the half is 166), so the chip stands over Done on every verdict screen, never only
+ * on the long ones. The way out's row ends on the dock zone's foot (810), the chip's row 10 px
+ * under the dock line, so a dock line of two rows still clears the plinth.
  */
-export const VERDICT_DRAFT: Span = { top: QUESTION.draft.top, bottom: QUESTION.draft.bottom };
+export const FOOT_STEP = 8;
+const FOOT_ROW = LIMITS.minTouch;
+export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_ROW, bottom: ZONES.dock.bottom };
+export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_ROW, bottom: FOOT_OUT.top - FOOT_STEP };
+
+/** The right half of the way out's row (the slot of Back), and that whole row. */
+export const DONE: Box = { ...FOOT_OUT, left: RIGHT_EDGE - DOCK_HALF };
+export const DOCK_ROW: Box = FOOT_OUT;
+
+/**
+ * Departure (cook round 15, lead decision): the draft line of every verdict, sealed repeat and
+ * question stands on one row, y 174 to 188, in a box only as tall as its words (Small, 14 px),
+ * so its baseline lands at about 187 and 13 px of air stand between it and the door's apex at
+ * 200 (rounds 13 and 14 set it at 174 to 192 on a 20 px line, about 10 px of air, and frame Q
+ * set it higher still). The key phrase and the rest line stay 4 px apart, one group.
+ */
+export const DRAFT_ROW: Span = { top: QUESTION.draft.top, bottom: QUESTION.draft.top + TYPE_SET.small.size };
+export const VERDICT_DRAFT: Span = DRAFT_ROW;
 
 /** Frame Q starts its question at this row. Every screen with one instruction starts it here too. */
 const SECOND_ROW = QUESTION.question.top;
@@ -151,16 +160,19 @@ export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIM
  * the pill that needs no camera. Section 5 put the privacy words on the dock line and the link
  * at y 774 to 794.
  *
- * The dock starts 12 px under the plinth (it ends at 662), so the words never sit under it.
- *
- * Departure (cook round 14, lead decision): on the dial (S14, S14b) the privacy words stand on
- * the middle of the dock row, where Done stands on every verdict (`DONE`), and no longer just
- * under the dial's box (it ends at 682). Under the dial they left the lower third of the
- * screen empty beneath them; on the dock row they are the foot of the screen, and the dial
- * keeps the air under it that the instruction has over it.
+ * The dock starts 12 px under the plinth (it ends at 662), so the words never sit under it. On
+ * the dial it hangs from the dial (`DIAL_FOOT`).
  */
-const SMALL_LINE = TYPE_SET.small.line;
-const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + GAP, dial: (DONE.top + DONE.bottom - SMALL_LINE) / 2 } as const;
+/**
+ * Departure (cook round 15, lead decision): on the dial (S14, S14b) the privacy words hang a
+ * fixed step under the dial, not on the dock row (round 14), where they floated 95 px under it.
+ * `DIAL_FOOT` is the lowest point the dial draws, the tip of its notch, measured at y 648 on
+ * round 14's S14 and S14b (the 25 degree dial camera; the ring's own foot is at 623). The
+ * notch is the lowest mark at every yaw, so the words clear the dial however it turns.
+ */
+export const DIAL_FOOT = 648;
+const DIAL_STEP = 12;
+const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + GAP, dial: DIAL_FOOT + DIAL_STEP } as const;
 /** Box to box: the hint under the instruction, one group. */
 const HINT_STEP = 4;
 /** Box to box: the privacy words over the pill that needs no camera. */
@@ -202,27 +214,34 @@ export const DOCK = {
  * as tall as its words) set close together, parted from the question by a clear step. Both
  * groups are centred on the axis with nothing beside them: the ear stands in the top bar (`EAR`).
  */
-const DRAFT_SNUG = TYPE_SET.small.size;
 const QUESTION_LEADING = TYPE_SET.question.size + 4;
 const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
 const SUBJECT_ROWS = TYPE_SET.body.line;
-/** Box to box: the step from the question to the quieter group under it. */
-const GROUP_AIR = 8;
-/** Inside the group: the name and the draft line read as one block. */
-const GROUP_JOIN = 2;
-const QUESTION_ROW: Span = { top: ZONES.line.top, bottom: ZONES.line.top + QUESTION_ROWS };
-const SUBJECT_ROW: Span = { top: QUESTION_ROW.bottom + GROUP_AIR, bottom: QUESTION_ROW.bottom + GROUP_AIR + SUBJECT_ROWS };
+/**
+ * Departure (cook round 15, lead decision): the header of frame Q is built up from the draft
+ * line, which stands on the draft row of every verdict (`DRAFT_ROW`), 13 px of air over the
+ * door. The product name stands on it with its 20 px line box on the draft's box, so the two
+ * read as one quiet group (about 7 px from the name's baseline to the draft's capitals);
+ * the question stands `QUESTION_AIR` over that group (about 16 px from its baseline to the
+ * name's capitals), more than twice the step inside the group, and starts on the line
+ * zone's top (96). Rounds 11 to 14 set the gaps nearly equal and the draft line 8 px over the
+ * door. With no product name (S12, S19) the question keeps the same step over the draft line,
+ * so it starts lower than on S03.
+ */
+const QUESTION_AIR = 6;
+const SUBJECT_ROW: Span = { top: DRAFT_ROW.top - SUBJECT_ROWS, bottom: DRAFT_ROW.top };
+const questionOver = (top: number): Span => ({ top: top - QUESTION_AIR - QUESTION_ROWS, bottom: top - QUESTION_AIR });
 
 export const ASKED = {
   leading: QUESTION_LEADING,
   withSubject: {
-    question: QUESTION_ROW,
+    question: questionOver(SUBJECT_ROW.top),
     subject: SUBJECT_ROW,
-    draft: { top: SUBJECT_ROW.bottom + GROUP_JOIN, bottom: SUBJECT_ROW.bottom + GROUP_JOIN + DRAFT_SNUG },
+    draft: DRAFT_ROW,
   },
   alone: {
-    question: QUESTION_ROW,
-    draft: { top: QUESTION_ROW.bottom + GROUP_AIR + 2, bottom: QUESTION_ROW.bottom + GROUP_AIR + 2 + DRAFT_SNUG },
+    question: questionOver(DRAFT_ROW.top),
+    draft: DRAFT_ROW,
   },
 } as const;
 
@@ -271,38 +290,33 @@ export const NUMBER = {
  */
 const STAIRS_WIDTH = PRAYER_START.stacks[2].right - PRAYER_START.stacks[0].left;
 const STAIRS_HEIGHT = PRAYER_START.stacks[0].bottom - PRAYER_START.stacks[0].top;
-const STAIRS_TOP = QUESTION.hollowSocket.top - ANSWER_LIFT;
-const STAIRS: Box = { left: CENTRE_X - STAIRS_WIDTH / 2, right: CENTRE_X + STAIRS_WIDTH / 2, top: STAIRS_TOP, bottom: STAIRS_TOP + STAIRS_HEIGHT };
-/** "Already prayed": a secondary pill as wide as the stairs, on the axis one step under them. */
-const PRAYED_TOP = STAIRS.bottom + GAP;
 
 /**
- * S09 as drawn (cook round 12). "Film this prayer" is the screen's title, set in the line zone
- * as every instruction is, and it names the seat of stairs under the door. The stairs are the
- * primary control and take the Porcelain edge of a way on. The other way on, "Already
- * prayed", is a secondary pill (Mist edge, as S02's "Type the number") as wide as the stairs
- * and on their axis, led by the hollow ring of section 5 (56 px at (316, 744)) drawn small,
- * the same ring and words S17 offers. Round 11 drew it as a ring in a seat beside its words,
- * which read as a radio button.
+ * S09 as drawn. "Film this prayer" is the screen's title, set in the line zone as every
+ * instruction is, and it names the seat of stairs under the door. The stairs are the primary
+ * control and take the Porcelain edge of a way on.
+ *
+ * Departure (cook round 15, lead decision): the two controls stand on the foot rows of every
+ * verdict (`FOOT_CHIP`, `FOOT_OUT`), the stairs' foot on the chip row's foot and "Already
+ * prayed" on the way out's row, so the lower half closes on the screen's foot instead of
+ * hanging under the plinth with an empty band below (rounds 11 to 14). "Already prayed" is a
+ * plain secondary pill as wide as the stairs, its words alone: section 5's hollow ring before
+ * them read as an unchecked radio button.
  */
+const STAIRS: Box = { left: CENTRE_X - STAIRS_WIDTH / 2, right: CENTRE_X + STAIRS_WIDTH / 2, top: FOOT_CHIP.bottom - STAIRS_HEIGHT, bottom: FOOT_CHIP.bottom };
+
 export const START = {
   title: SENSE.instruction,
   stairs: STAIRS,
-  prayed: { left: STAIRS.left, right: STAIRS.right, top: PRAYED_TOP, bottom: PRAYED_TOP + LIMITS.minTouch },
+  prayed: { left: STAIRS.left, right: STAIRS.right, top: FOOT_OUT.top, bottom: FOOT_OUT.bottom },
   /**
-   * The stacks are drawn at five sixths of the glyph of section 5 (bars 10 px, widths 40, 30,
-   * 20, 10): the stack of four is 40 px tall, ten more than the three and twenty more than the
-   * two, so the counts part by their height at a glance. The ring in the pill is 18 px with a
-   * 3 px stroke, near the share of frame Q's ring.
+   * Departure (cook round 15, lead decision): every step of every stack is one size, `step`
+   * wide and `bar` tall, with `gap` between two steps, so a stack of n is n steps wide and n
+   * steps tall and the three part at a glance by count, width and height (22 by 18, 33 by 28,
+   * 44 by 38). Section 5 drew every stack on the same 48 px bottom bar (widths 48, 36, 24, 12 from
+   * the bottom up), which left the stacks of three and four looking alike.
    */
-  seat: { scale: 5 / 6, radius: 16, ring: 18, stroke: 3 },
-  /** S17 after a refused prayer camera: the same ring in the left slot of the dock, its label beside it. */
-  aside: {
-    left: FRAME.gutter,
-    right: DONE.left - DOCK_GAP,
-    top: (DONE.top + DONE.bottom - PRAYER_START.ring.diameter) / 2,
-    bottom: (DONE.top + DONE.bottom + PRAYER_START.ring.diameter) / 2,
-  },
+  seat: { radius: 16, step: 11, bar: 8, gap: 2 },
 } as const;
 
 /** S11: one note and the privacy lens, on black. */
@@ -324,9 +338,14 @@ export const WATCH = {
  * sheet is short enough that the governing text and its source row fill it down to the foot:
  * the band that stood empty between the source row and the foot is gone. The rest of the
  * rows wait under the fold, as before.
+ *
+ * Round 15 (lead decision): the door stands in y 134 to 522 and the slab's edge 12 px under the
+ * plinth's foot (`SOURCE_SEAT`), so the sheet no longer cuts the plinth and its contact shadow
+ * falls on the Ink between them.
  */
-const SOURCE_DOOR_TOP = 140;
-const SOURCE_DOOR_FOOT = 540;
+const SOURCE_DOOR_TOP = 134;
+const SOURCE_DOOR_FOOT = 522;
+const SOURCE_SEAT = 12;
 const SOURCE_SCALE = (SOURCE_DOOR_FOOT - SOURCE_DOOR_TOP) / (SOURCE.door.bottom - SOURCE.door.top);
 /** The height that stays put as the stage grows: where the door's box lands with its top at `SOURCE_DOOR_TOP`. */
 const SOURCE_ORIGIN_Y = (SOURCE_DOOR_TOP - SOURCE_SCALE * SOURCE.door.top) / (1 - SOURCE_SCALE);
@@ -343,6 +362,6 @@ export const SOURCE_VIEW = {
     top: grow(CANVAS.top, SOURCE_ORIGIN_Y),
     bottom: grow(CANVAS.bottom, SOURCE_ORIGIN_Y),
   },
-  /** On the plinth's foot: the door is seated on the slab's edge (cook round 14; 18 px under it in rounds 11 to 13). */
-  slabTop: Math.round(SOURCE_DOOR.bottom),
+  /** A step under the plinth's foot (cook round 15; on it in round 14, 18 px under it in rounds 11 to 13). */
+  slabTop: Math.round(SOURCE_DOOR.bottom) + SOURCE_SEAT,
 } as const;

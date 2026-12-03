@@ -84,9 +84,8 @@
 }
 
 :is(.tq-pill, .tq-chip, .tq-button, .tq-icon):active,
-.tq-socket:active :is(.tq-ring, .tq-disc),
-.tq-seat:active > *,
-.tq-ring-row:active .tq-ring {
+.tq-socket:active .tq-answer,
+.tq-stair:active > .tq-stack {
   transform: scale(var(--press-scale));
   transition: none;
 }
@@ -113,9 +112,8 @@
   }
 
   :is(.tq-pill, .tq-chip, .tq-button, .tq-icon):active,
-  .tq-socket:active :is(.tq-ring, .tq-disc),
-  .tq-seat:active > *,
-  .tq-ring-row:active .tq-ring {
+  .tq-socket:active .tq-answer,
+  .tq-stair:active > .tq-stack {
     transform: none;
   }
 }

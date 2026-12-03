@@ -6,18 +6,18 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
 import { at, type Style } from '../place';
-import { ASKED, EAR, VERDICT_DRAFT, answerBox } from '../targets';
+import { ASKED, EAR, answerBox } from '../targets';
+import { AnswerGlyph } from './answerGlyphs';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
 import { FilledLine, FitHeading, FitLine, cx } from './text';
 
-const RING: Style = { '--mark': QUESTION.ring.diameter, '--stroke': QUESTION.ring.stroke };
-const DISC: Style = { '--mark': QUESTION.disc.diameter };
 const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
 
 interface SocketProps {
+  readonly questionId: QuestionId;
   readonly answer: Answer;
   readonly label: string;
   readonly box: Box;
@@ -27,11 +27,11 @@ interface SocketProps {
 }
 
 /**
- * A socket and its label: one control. A hollow ring is "not there, not yet, only in the
- * mind", a solid disc is "something real in hand", and the two share one footprint so neither
- * draws the eye. The answer commits on `click`, which a finger that slid off never sends (L16).
+ * A socket and its label: one control. The socket shows the answer as a picture (`AnswerGlyph`),
+ * and the two sockets share one footprint and one weight so neither draws the eye. The answer
+ * commits on `click`, which a finger that slid off never sends (L16).
  */
-function Socket({ answer, label, box, picked, onAnswer }: SocketProps) {
+function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
   return (
     <button
       type="button"
@@ -41,7 +41,9 @@ function Socket({ answer, label, box, picked, onAnswer }: SocketProps) {
       disabled={picked !== null}
       onClick={() => onAnswer(answer)}
     >
-      <span className="tq-well">{answer === 'hollow' ? <span className="tq-ring" style={RING} /> : <span className="tq-disc" style={DISC} />}</span>
+      <span className="tq-well">
+        <AnswerGlyph questionId={questionId} answer={answer} />
+      </span>
       <span className="tq-socket-label tq-body is-strong">{label}</span>
     </button>
   );
@@ -89,13 +91,13 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
        */}
       {model.speak === null ? null : (
         <button type="button" className="tq-at tq-ear" style={EAR_AT} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
-          <span className="tq-seated tq-ear-seat">
+          <span className="tq-ear-seat">
             <EarGlyph />
           </span>
         </button>
       )}
-      <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
-      <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket questionId={model.questionId} answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket questionId={model.questionId} answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>
   );
 }
@@ -106,7 +108,7 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
     <div className="tq-group" data-dimmed={model.dimmed}>
       <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT.key)} />
       {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT.rest)} />}
-      <DraftLine text={model.draft} style={at(VERDICT_DRAFT)} />
+      <DraftLine text={model.draft} />
       <Dock line={model.dock} chip={model.chip} out={model.done} send={send} />
     </div>
   );
@@ -117,7 +119,7 @@ export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; rea
     <div className="tq-group">
       <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED.title)} />
       <FitLine text={model.time} className="tq-lead is-mist tq-centre tq-figures" style={at(SEALED.time)} />
-      <DraftLine text={model.draft} style={at(VERDICT_DRAFT)} />
+      <DraftLine text={model.draft} />
       <Dock line={model.dock} chip={model.chip} out={model.leave} send={send} />
     </div>
   );

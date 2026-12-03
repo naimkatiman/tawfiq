@@ -112,6 +112,29 @@
   opacity: 1;
 }
 
+/*
+ * The camera image behind the food door is drawn at `--feed-scale` about the doorway's centre
+ * and masked to an ellipse that fades out before its edge (`FEED`), so the room outside the
+ * arch falls to Ink. The front camera of S10 sets no scale and is drawn whole.
+ */
+.tq-feed {
+  transform: scale(var(--feed-scale, 1));
+  transform-origin: calc(var(--ox) + var(--feed-x) * var(--u)) calc(var(--oy) + var(--feed-y) * var(--u));
+}
+
+.tq-feed:not([data-whole='true']) {
+  -webkit-mask-image: radial-gradient(
+    ellipse calc(var(--feed-rx) * var(--u)) calc(var(--feed-ry) * var(--u)) at calc(var(--ox) + var(--feed-x) * var(--u)) calc(var(--oy) + var(--feed-y) * var(--u)),
+    #000 var(--feed-from),
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse calc(var(--feed-rx) * var(--u)) calc(var(--feed-ry) * var(--u)) at calc(var(--ox) + var(--feed-x) * var(--u)) calc(var(--oy) + var(--feed-y) * var(--u)),
+    #000 var(--feed-from),
+    transparent 100%
+  );
+}
+
 /* The camera image or its still, whatever element the app hands in. */
 .tq-feed > * {
   position: absolute;

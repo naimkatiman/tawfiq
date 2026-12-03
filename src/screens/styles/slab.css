@@ -106,19 +106,31 @@
   gap: calc(8 * var(--u));
 }
 
+/*
+ * Cook round 15: in the source view the status stands right under the last whole row, where
+ * the pane is cut (`useSlabCut` hands the cut to the slab as --cut), and not on the frame's
+ * footer row with the cut's empty band above it (rounds 13 and 14, about 40 px of dead Slate
+ * between the source row and the draft status). The Slate under it is the sheet running on.
+ */
+.tq-slab[data-source] > .tq-slab-foot {
+  align-items: flex-start;
+  padding-top: calc(2 * var(--u));
+  transform: translateY(calc(-1 * var(--cut, 0px)));
+}
+
 .tq-slab-sound[aria-pressed='true'] {
   background: var(--ink);
 }
 
 /*
  * The source rows with the toggle beside the first (cook round 14). Every row keeps one right
- * edge, the toggle's 44 px and an 8 px step short of the gutter, so the rows stand as a column
- * and the toggle as the one control beside it.
+ * edge, the toggle's 44 px and a 12 px step short of the gutter (8 in round 14, which crowded
+ * the two), so the rows stand as a column and the toggle as the one control beside it.
  */
 .tq-cites > li {
   display: flex;
   align-items: center;
-  gap: calc(8 * var(--u));
+  gap: calc(12 * var(--u));
 }
 
 .tq-cites > li > .tq-row {
@@ -128,7 +140,7 @@
 }
 
 .tq-cites > li + li {
-  padding-right: calc(52 * var(--u));
+  padding-right: calc(56 * var(--u));
 }
 
 /* Three steps of space, so the groups read before the words do: text, sources, notes. */
@@ -140,9 +152,13 @@
   margin-top: calc(16 * var(--u));
 }
 
-/* The source view's text starts a little nearer the slab's edge: the quote is the slab's headline. */
+/* The source view's text starts a little nearer the slab's edge: the quote is the slab's headline, its source row one short step under it (cook round 15). */
 .tq-slab[data-source] > .tq-slab-pane {
-  padding-top: calc(16 * var(--u));
+  padding-top: calc(14 * var(--u));
+}
+
+.tq-slab[data-source] .tq-governing + .tq-rows {
+  margin-top: calc(12 * var(--u));
 }
 
 /* The notes under the sources are one group: what was seen, then what the answer does not cover. */

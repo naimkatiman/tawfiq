@@ -162,6 +162,15 @@ describe('the document', () => {
     }
   });
 
+  it('sets the chip over the way out on every verdict and sealed screen, both placed rows, the way out the primary (cook round 15)', () => {
+    for (const { model, markup, label } of ALL) {
+      if (model.layout !== 'verdict' && model.layout !== 'sealed') continue;
+      if (model.chip !== null) expect(markup, label).toContain('class="tq-chip tq-cite tq-at tq-foot tq-body"');
+      expect(markup, label).toContain('class="tq-at tq-pill tq-body tq-foot is-primary"');
+      expect(markup, label).not.toContain('tq-dock"');
+    }
+  });
+
   it('keeps the status of a chip whole when the source name is long', () => {
     for (const { model, markup, label } of ALL) {
       const chip = 'chip' in model ? model.chip : null;
@@ -171,14 +180,16 @@ describe('the document', () => {
     }
   });
 
-  it('draws the two answers with one footprint: a ring in the first socket, a disc in the second', () => {
+  it('draws each answer as a picture of itself in one footprint, two different pictures, no text in either (cook round 15)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'question') continue;
-      const ring = markup.indexOf('class="tq-ring"');
-      const disc = markup.indexOf('class="tq-disc"');
-      expect(ring, label).toBeGreaterThan(-1);
-      expect(disc, label).toBeGreaterThan(ring);
-      expect(markup.match(/class="tq-well"/g), label).toHaveLength(2);
+      const wells = [...markup.matchAll(/<span class="tq-well">(.*?)<\/span>/g)].map((match) => match[1] ?? '');
+      expect(wells, label).toHaveLength(2);
+      for (const well of wells) {
+        expect(well, label).toMatch(/^<svg class="tq-glyph tq-answer"[^>]*aria-hidden="true"/);
+        expect(well, label).not.toMatch(/<text/);
+      }
+      expect(wells[0], label).not.toBe(wells[1]);
       expect(markup.includes('aria-label="Listen"') || markup.includes('aria-label="Dengar"'), label).toBe(model.speak !== null);
     }
   });
