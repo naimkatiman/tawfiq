@@ -4,8 +4,8 @@
  */
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
 import { height } from '../../contract/stage';
-import { at, type Style } from '../place';
-import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_OUT, dockLineBand } from '../targets';
+import { at, reach, type Style } from '../place';
+import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, dockLineBand } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -78,9 +78,10 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
   );
 }
 
-/** The dock line is centred in the band between the plinth and the foot's top row, so one row or two keep equal air above and below. */
+/** The dock line stands on the foot of the band between the plinth and the foot's top row (cook round 21), so a second row grows up toward the plinth. */
 const DOCK_LINE_AT = { chip: at(dockLineBand(true)), bare: at(dockLineBand(false)) } as const;
-const CHIP_AT: Style = at(FOOT_CHIP);
+/** The chip of a verdict's foot is drawn 36 px tall and takes a press over 44 (cook round 21). */
+const CHIP_AT: Style = { ...at(FOOT_CHIP), ...reach(FOOT_CHIP_HIT, FOOT_CHIP) };
 const OUT_AT: Style = at(FOOT_OUT);
 
 interface DockProps {
@@ -96,7 +97,8 @@ interface DockProps {
  * every verdict and sealed screen. The way out is the one filled pill of the foot, gutter to
  * gutter; the chip is a content-width outline on the Line edge with Mist words, so the pair has
  * one primary. With no chip the way out keeps its own row. The line is the foot's quiet note,
- * centred between the plinth and the foot's top row.
+ * standing over the foot's top row (cook round 21; centred between the plinth and that row in
+ * rounds 18 to 20).
  */
 export function Dock({ line, chip, out, send }: DockProps) {
   return (

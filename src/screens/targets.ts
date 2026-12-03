@@ -67,12 +67,22 @@ export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
  * Cook round 20: the step is 12 and the pad 4, so the chip's row stays where it was (706 to 750)
  * and the way out stands 4 px lower (758 to 806, 38 px of the frame under it): critics read the
  * chip and the way out, 8 px apart, as one stack of two greys.
+ * Departure (cook round 21, lead decision): one rhythm under the plinth on every verdict and
+ * sealed repeat, read bottom up. The way out ends on the dock zone's foot (810), the 34 px safe
+ * area under it (`FOOT_PAD` 0, 766 to 810). The chip is drawn 36 px tall, as section 5 drew it,
+ * and keeps its 44 px target (`FOOT_CHIP_HIT`), `FOOT_STEP` (10) over the way out (720 to 756).
+ * The dock line's row ends `CAPTION_STEP` over the chip (`dockLineBand`), so its capitals start
+ * at 696, 16 px under the end of the plinth's floor shadow (near 680). The lead asked for 12 px
+ * from the line to the chip; at 844 tall the stack is 2 px short, so the line's descenders stand
+ * 10 px over the chip, the space taken from that gap last, as asked.
  */
-export const FOOT_STEP = 12;
-export const FOOT_PAD = 4;
+export const FOOT_STEP = 10;
+export const FOOT_PAD = 0;
 const FOOT_ROW = LIMITS.minTouch;
+const FOOT_CHIP_DRAWN = 36;
+export const FOOT_CHIP_HIT = LIMITS.minTouch;
 export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_PAD - FOOT_ROW, bottom: ZONES.dock.bottom - FOOT_PAD };
-export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_ROW, bottom: FOOT_OUT.top - FOOT_STEP };
+export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_CHIP_DRAWN, bottom: FOOT_OUT.top - FOOT_STEP };
 
 /** The right half of the way out's row (the slot of Back), and that whole row. */
 export const DONE: Box = { ...FOOT_OUT, left: RIGHT_EDGE - DOCK_HALF };
@@ -84,7 +94,13 @@ export const DOCK_ROW: Box = FOOT_OUT;
  * chip), so it has the same air above and below (round 17 stood it 6 px over the chip, and a
  * critic read it as squeezed between the plinth and the chip). Two rows of it still fit the band.
  */
-export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront.bottom, bottom: (hasChip ? FOOT_CHIP : FOOT_OUT).top });
+/*
+ * Cook round 21 (lead decision): the line stands on the foot of its band, `CAPTION_STEP` of box
+ * over the foot's top row (about 10 px of ink under its descenders), so one row starts its
+ * capitals 16 px under the floor shadow and a second row grows up toward the plinth.
+ */
+export const CAPTION_STEP = 8;
+export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront.bottom, bottom: (hasChip ? FOOT_CHIP : FOOT_OUT).top - CAPTION_STEP });
 
 /**
  * Departure (cook round 18, lead decision): one header rhythm on every verdict, sealed repeat and
@@ -164,9 +180,12 @@ export const TOP = {
  * on the chip's row of every verdict (`FOOT_CHIP`, y 706 to 750), 7 px higher than round 17,
  * and the labels rise with it to `HOME_LABEL_STEP` over it, so the group sits closer to the
  * door on a line the verdicts share and not in the dead band under the captions.
+ * Cook round 21: the verdicts' foot moved for its own rhythm (a 36 px chip at 720); S01 keeps
+ * round 18's row, 706 to 750, the 44 px pill of section 5's home, so the home does not move.
  */
 const HOME_LABEL_STEP = 4;
-export const HOME_PILL: Span = { top: FOOT_CHIP.top, bottom: FOOT_CHIP.bottom };
+const HOME_PILL_TOP = 706;
+export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIMITS.minTouch };
 const HOME_LABEL_MID = HOME_PILL.top - HOME_LABEL_STEP - LIMITS.minTouch / 2;
 const HOME_LABEL_ROW = rows(HOME_LABEL_MID - TYPE_SET.lead.line / 2, 'lead');
 

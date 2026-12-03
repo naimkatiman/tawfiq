@@ -79,12 +79,12 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
        * On the dial (S14, S14b) it is a step clearer, Porcelain at 90%, and the privacy words under the dial Porcelain at the Small size (cook round 19, lead decision): both read as small grey over the dial's floor. Size and weight keep them under the headline.
        */}
       <Passing text={model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(SENSE.hint)} />
-      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are Mist (cook round 20, lead decision): halfway back from round 19's quiet line (`--hush`), which read as a disclaimer, to round 18's Porcelain at 90%, and still a step under the pill's Porcelain word. */}
-      <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-mist tq-centre tq-one'} style={at(dock.note)} />
+      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are the quiet line (`--hush`), a step under the pill's Porcelain word (cook round 19, lead decision; round 20's Mist lost to it side by side, cook round 21). */}
+      <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(dock.note)} />
       {model.link === null ? null : (
-        // The way on with no camera: an outlined pill with a lit edge and its Porcelain word at the Body size (cook round 20; round 19's filled pill read as disabled), a step under the primary's Porcelain edge.
+        // The way on with no camera: a filled pill, the clearer second way on (cook round 19; an outline from round 13, and round 20's outline lost to the fill, cook round 21), its words at the Body size.
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
-          <button type="button" className="tq-pill tq-body is-strong tq-hug is-outlined" onClick={() => send({ type: 'typeNumber' })}>
+          <button type="button" className="tq-pill tq-body is-strong tq-hug is-filled" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>

@@ -149,15 +149,14 @@
 }
 
 /*
- * S02's way on with no camera (cook round 20, lead decision): an outline on the Ink, its 1 px
- * edge Porcelain at 62% (about #9c9e9f on the Ink, a step brighter than the Line edge of a
- * chip), its word Porcelain. Round 19's filled pill, the Line fill with no edge, read as
- * disabled to both critics. It stays under the primary, whose edge is full Porcelain at 1.5 px.
+ * S02's way on with no camera (cook round 19, lead decision): a filled pill, the Line fill of
+ * the way out with no lit edge, so it reads as the clear second way on under the door, and the
+ * privacy words over it stay the quieter line. Cook round 21: round 20's outline lost to this
+ * fill side by side, so it is back as round 19 drew it.
  */
-.tq-pill.is-outlined {
-  border-color: rgb(var(--porcelain-rgb) / 0.62);
-  background: none;
-  color: var(--porcelain);
+.tq-pill.is-filled {
+  border-color: var(--line);
+  background: var(--line);
 }
 
 /*
@@ -223,6 +222,8 @@
  * the Line edge over the Ink, its words Small in Mist at the Body weight on one line, a step
  * under the way out's Porcelain at the strong weight. Rounds 15 to 17 drew it gutter to gutter
  * at the Body size, and both critics read it as a second button of the way out's rank.
+ * Cook round 21 draws the chip 36 px tall, as section 5 did, with its 44 px target kept by
+ * `reach()`, so the stack under the plinth keeps one rhythm (`FOOT_CHIP` in targets.ts).
  */
 .tq-chip.tq-cite.tq-foot {
   right: calc(var(--gutter) * var(--u));
@@ -487,10 +488,10 @@
 
 /* ---- The dock line and what steps back after 8 s ---- */
 
-/* Centred in its band (`dockLineBand`), across and down: one row or two keep equal air over and under them (cook round 18). */
+/* Centred across its band (`dockLineBand`) and standing on its foot (cook round 21; centred down it in rounds 18 to 20): one row keeps 16 px of Ink under the plinth's floor shadow, a second grows up. */
 .tq-dockline {
   display: grid;
-  align-content: center;
+  align-content: end;
   overflow: hidden;
   /* Centred, as the key phrase and the draft line above the door are: one axis for every line of a verdict (cook round 11). */
   text-align: center;
