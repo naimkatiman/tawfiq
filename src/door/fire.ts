@@ -102,16 +102,7 @@ export interface FireUniforms {
    * Within it the frame takes the bars' contact shade (`uBoltShade`) in a tight band under them.
    */
   readonly uBoltReach: { value: number };
-  /* Round 14 to 18: `uSheen`, light added on the bars of a sealed repeat. Round 19 to 22: a pulse lifted their whole albedo (materials.ts). */
-  /**
-   * Round 23: the sheen across the bars of a sealed repeat (look.ts `SHEEN`), on the bolts only. x: its strength, 0 to 1;
-   * y: the middle of its band across the view, in view-space world units; z: the band's half width; w: its slant in x per
-   * unit of height. Within the band the fired albedo of a face turned to the viewer goes over to `uSheenColor`: light on
-   * the glaze, no part moves. Zero strength leaves a part as it is.
-   */
-  readonly uSheen: { value: Vector4 };
-  /** Round 23: the bars' glaze in the band, the stop hue lighter with its chroma held (materials.ts). */
-  readonly uSheenColor: { value: Color };
+  /* Round 14 to 18: `uSheen`, light added on the bars of a sealed repeat. Round 19: the pulse lifts their albedo instead (materials.ts). */
   /**
    * Round 17: how far the grain moves the fired coat's roughness either way (look.ts
    * `FINISH.coatGrain`), so a proceed's satin glaze is never one even sheen. Zero leaves the coat as it is.
@@ -163,13 +154,11 @@ export function createFireUniforms(): FireUniforms {
     uCoatGrain: { value: 0 },
     uRim: { value: new Vector4(0, 1, 1, 0) },
     uReturnSheen: { value: 0 },
-    uSheen: { value: new Vector4(0, 0, 0.1, 0) },
-    uSheenColor: { value: new Color(1, 1, 1) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-21';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-20';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -219,8 +208,6 @@ uniform float uBoltReach;
 uniform float uCoatGrain;
 uniform vec4 uRim;
 uniform float uReturnSheen;
-uniform vec4 uSheen;
-uniform vec3 uSheenColor;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -274,16 +261,6 @@ fireTint = min( fireTint * ( 1.0 + uFiredParts.z * crownKey ), vec3( 1.0 ) );
 // and the side away from it, the right of the crown and the right jamb, falls a shade deeper.
 fireTint *= 1.0 - uFiredParts.w * smoothstep( 0.0, 1.0, vFirePos.x / 1.1 );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
-// Round 23: the sheen of a sealed repeat, a narrow band across the view on the faces turned to the viewer, where the
-// fired glaze goes over to the same hue lighter. View space: x is -vViewPosition.x, y is -vViewPosition.y.
-float sheenAcross = ( -vViewPosition.x + uSheen.w * vViewPosition.y - uSheen.y ) / max( uSheen.z, 0.0001 );
-float sheenFacing = smoothstep( 0.2, 0.7, normalize( vKeyFacing ).z );
-#ifdef USE_COLOR
-	vec3 sheenTint = uSheenColor * vColor.rgb;
-#else
-	vec3 sheenTint = uSheenColor;
-#endif
-diffuseColor.rgb = mix( diffuseColor.rgb, sheenTint, fireMix * uSheen.x * exp( -sheenAcross * sheenAcross ) * sheenFacing );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.
 // Image-based light is the same all across a flat face, so the falloff of the soft key from the

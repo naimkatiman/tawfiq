@@ -38,7 +38,7 @@ import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTI
 
 const GROUND_COLOR = new Color(PALETTE.ground);
 import { MOVES } from './motion';
-import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Sheen } from './materials';
+import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
 import { buildSun, configureSun } from './rig';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -270,8 +270,8 @@ export interface PoseOptions {
   readonly lighting?: Lighting | undefined;
   /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
   readonly chroma?: number | undefined;
-  /** Round 23: the sheen across the bars of a sealed repeat (dissolve.ts `sheenAt`). */
-  readonly sheen?: Sheen | undefined;
+  /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); round 23 swept a sheen, round 25 the pulse again. */
+  readonly pulse?: Pulse | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
   readonly mode?: Check | null | undefined;
   /** Round 19: the angle of the trailing (left) bar on a stop (poses.ts `DoorFrame`); the pose's own when absent. */
@@ -447,7 +447,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, sheen: options.sheen, mode: options.mode, tokenY: tokenDoorY });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY });
   rig.root.updateMatrixWorld(true);
 }
 

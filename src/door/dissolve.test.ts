@@ -10,9 +10,9 @@ import { POSES } from '../contract/samples.poses';
 import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf, tokenTiltOf } from './assembly';
 import { ARM, ARM_SWING_DEG } from './dims';
 import { VIEWS } from './dims';
-import { dissolveFrame, doorDipAt, lightingOf, sheenAt } from './dissolve';
+import { dissolveFrame, doorDipAt, lightingOf, pulseAt } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
-import { ENV_INTENSITY, ROUNDEL_LIGHT, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, PULSE, ROUNDEL_LIGHT, SEALED_GLAZE, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
@@ -47,9 +47,9 @@ describe('the sealed repeat dissolve', () => {
       chromas.push(chroma);
     }
     for (const chroma of chromas) expect(chroma).toBe(SEALED_GLAZE.chroma);
-    // The first frame and the frame at rest draw the same door: the same glaze, the same light, no sheen on either.
+    // The first frame and the frame at rest draw the same door: the same glaze, the same light, no pulse on either.
     const [first, last] = [dissolveFrame(at(0), looking), dissolveFrame(at(150), looking)];
-    expect([first.chroma, first.lighting.door, first.sheen?.strength ?? 0]).toEqual([last.chroma, last.lighting.door, 0]);
+    expect([first.chroma, first.lighting.door, first.pulse?.strength ?? 0]).toEqual([last.chroma, last.lighting.door, 0]);
     // At rest the sealed glaze keeps less of its hue than the first answer, which keeps all of it.
     expect(dissolveFrame(at(400), looking).chroma).toBe(SEALED_GLAZE.chroma);
     expect(SEALED_GLAZE.chroma).toBeLessThan(1);
@@ -121,39 +121,32 @@ describe('the sealed finish dims the door and not the stage', () => {
 
 // Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
 // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen, at the sheen's peak.
-// Round 23, lead decision: the sheen again, not the pulse (r22 strip sealed: "the pulse reads as a flicker").
-describe('the sealed sheen', () => {
-  /** Where the bars lie across the view, in view-space world units (dims `BOLT`: hinges at 0.82, reaching the centre line). */
-  const BARS = 0.82;
-
-  it('sweeps one band across the bars once, left to right at an even pace, from nothing at the first frame to nothing at the last', () => {
-    expect(sheenAt(0).strength).toBe(0);
-    expect(sheenAt(1).strength).toBe(0);
-    // It starts and ends clear of the bars, so nothing appears or vanishes on them.
-    expect(SHEEN.from + 2 * SHEEN.halfWidth).toBeLessThan(-BARS);
-    expect(SHEEN.to - 2 * SHEEN.halfWidth).toBeGreaterThan(BARS);
-    const centres = Array.from({ length: 151 }, (_, t) => sheenAt(t / 150).centre);
-    const steps = centres.slice(1).map((centre, i) => centre - (centres[i] ?? 0));
-    for (const step of steps) expect(step).toBeCloseTo(steps[0] ?? 0, 12);
-    expect(steps[0]).toBeGreaterThan(0);
-    // Whole while its middle is over the bars.
-    for (let t = 0; t <= 150; t += 1) {
-      const { strength, centre } = sheenAt(t / 150);
-      if (Math.abs(centre) <= BARS) expect(strength).toBe(1);
-    }
-    // A narrow band: a fifth of a bar's length or less across its half width, a lift in value on the glaze.
-    expect(SHEEN.halfWidth).toBeLessThanOrEqual(BARS / 5);
-    expect(SHEEN.lift).toBe(0.2);
+describe('the sealed pulse', () => {
+  // Round 18, lead decision: brighter and shorter, a one-frame hold at the peak, inside the 150 ms (r17 strip sealed).
+  // Round 19, lead decision: in the middle third only, and the first frame equals the last.
+  it('brightens both bars in place over the middle third only, up to a short held peak and back', () => {
+    expect(pulseAt(0).strength).toBe(0);
+    expect(pulseAt(1).strength).toBe(0);
+    // Nothing over the first and last third (50 ms each), so the first frame is the last exactly.
+    for (const d of [0.1, 0.2, 0.3, 1 / 3, 2 / 3, 0.7, 0.8, 0.9]) expect(pulseAt(d).strength).toBe(0);
+    // Held at its peak over about 9 ms either side of the middle, one frame.
+    for (const d of [0.475, 0.5, 0.525]) expect(pulseAt(d).strength).toBeCloseTo(1, 12);
+    expect(pulseAt(0.42).strength).toBeLessThan(0.9);
+    expect(pulseAt(0.58).strength).toBeLessThan(0.9);
+    // Rises to the peak and falls after it, with no second peak.
+    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(0.34 + (i * 0.13) / 12).strength);
+    for (let i = 1; i < strengths.length; i += 1) expect(strengths[i]).toBeGreaterThan(strengths[i - 1] ?? Infinity);
+    for (let i = 0; i <= 20; i += 1) expect(pulseAt(0.5 + i / 40).strength).toBeCloseTo(pulseAt(0.5 - i / 40).strength, 12);
+    // Round 19: a lift in value on the glaze (look.ts `PULSE`), no light added over it.
+    expect(PULSE.lift).toBe(0.25);
   });
 
-  it('rides on the sealed repeat, and on nothing else; no part moves', () => {
+  it('rides on the sealed repeat, and on nothing else', () => {
     const frame = dissolveFrame(at(75), looking);
-    expect(frame.sheen?.strength).toBe(1);
-    expect(frame.sheen?.centre).toBeCloseTo(0, 6);
+    expect(frame.pulse?.strength).toBeGreaterThan(0.9);
     expect(frame.pose.boltDeg).toBe(at(0).boltDeg);
-    expect(frame.pose.leafDeg).toBe(at(0).leafDeg);
-    expect(dissolveFrame(at(400), looking).sheen).toBeUndefined();
-    expect(dissolveFrame(settledPose(PROCEED), null).sheen).toBeUndefined();
+    expect(dissolveFrame(at(400), looking).pulse).toBeUndefined();
+    expect(dissolveFrame(settledPose(PROCEED), null).pulse).toBeUndefined();
   });
 });
 

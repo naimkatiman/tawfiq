@@ -15,11 +15,11 @@ import { PHASES, poseAt, settleMsOf } from './poses';
 const overCamera = OVER_CAMERA;
 const at = (state: DoorState, tMs: number): DoorPose => poseAt(state, tMs);
 
-describe('stop: a refusal shudder, slam and seat, wind up, bolts drop past level once and settle, one a beat behind the other, glaze over the whole drop to the lock, the door dips on the lock', () => {
+describe('stop: open in an arc, slam and seat, wind up, bolts drop past level once and settle, one a beat behind the other, glaze over the whole drop to the lock, the door dips on the lock', () => {
   const state = travel(HELD, STOP);
 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
-    expect(PHASES.stop).toEqual({ open: 0, slam: 70, brace: 222, bolts: 325, fire: 325, recoil: 442, bounce: 500, trail: 25 });
+    expect(PHASES.stop).toEqual({ open: 0, slam: 160, brace: 342, bolts: 442, fire: 442, recoil: 559, bounce: 617, trail: 25 });
     expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 });
     // Round 21, lead decision: round 19's ask colour timing again, the glaze over the drop.
     expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 420, land: 550 });
@@ -27,29 +27,31 @@ describe('stop: a refusal shudder, slam and seat, wind up, bolts drop past level
 
   // Round 14: an arc to 44 degrees held a beat. Round 15 cut it; round 16, lead decision: restored, to 48 (r15 strip food-stop: five frames of one closed door).
   // Round 18, lead decision: a committed wind-up to 60 (r17 strip food-stop: "barely legible").
-  // Round 23, lead decision: a refusal shudder of 10 to 14 degrees, not an open (r22 strip food-stop: "briefly reads as go").
-  it('parts the leaves 10 to 14 degrees, a shudder and never an open door, then slams them shut at full speed off the jambs', () => {
+  // Round 23 cut it to a shudder of about 11; round 25, lead decision: round 22's wide opening again (r24 strip food-stop lost to it).
+  it('swings open 36 degrees in an arc and holds there, then slams shut at full speed and rings off the jambs', () => {
     const held = POSES.held.leafDeg;
     const leaves = trace(state).map((pose) => pose.leafDeg);
-    expect(MOVES.openDeg).toBe(12);
+    expect(MOVES.openDeg).toBe(36);
     expect(at(state, 25).leafDeg).toBeGreaterThan(held + 0.4 * MOVES.openDeg);
-    expect(at(state, 59).leafDeg).toBeGreaterThan(held + 0.8 * MOVES.openDeg);
-    const parted = Math.max(...leaves) - held;
-    expect(parted).toBeGreaterThanOrEqual(10);
-    expect(parted).toBeLessThanOrEqual(14);
+    expect(at(state, 100).leafDeg).toBeGreaterThan(held + 0.9 * MOVES.openDeg);
+    expect(at(state, PHASES.stop.slam).leafDeg).toBeGreaterThan(held + 0.97 * MOVES.openDeg);
     for (const leaf of leaves) expect(leaf).toBeLessThanOrEqual(held + MOVES.openDeg);
     for (const leaf of leaves) expect(leaf).toBeGreaterThanOrEqual(0);
     // A fall, not a spring: it is still gathering speed when it lands.
     const lastStep = (ms: number): number => at(state, ms).leafDeg - at(state, ms + STEP_MS).leafDeg;
-    expect(lastStep(130)).toBeGreaterThan(lastStep(95));
+    expect(lastStep(230)).toBeGreaterThan(lastStep(190));
     // It comes off the jambs once, visibly, and seats before the lock begins.
     const slam = Math.round(PHASES.stop.slam / STEP_MS);
     const landed = leaves.findIndex((leaf, i) => i > slam + 2 && leaf > (leaves[i - 1] ?? 0));
-    // Round 18: from 60 degrees it lands near 267, from about 250 at 48. Round 23: from about 34, near 150.
-    expect(landed * STEP_MS).toBeGreaterThan(135);
-    expect(landed * STEP_MS).toBeLessThan(165);
+    // Round 18: from 60 degrees it lands near 267, from about 250 at 48. Round 23: from about 34, near 150. Round 25: near 267 again.
+    expect(landed * STEP_MS).toBeGreaterThan(240);
+    expect(landed * STEP_MS).toBeLessThan(280);
     expect(Math.max(...leaves.slice(landed, landed + 12))).toBeGreaterThan(3);
     expect(at(state, PHASES.stop.brace).leafDeg).toBeLessThan(1);
+    // Round 25: the shut white door, bars upright, stands still over at least one strip frame (25 ms) before the wind-up.
+    const seated = leaves.findIndex((leaf, i) => i > landed && leaf === 0);
+    expect(PHASES.stop.brace - seated * STEP_MS).toBeGreaterThanOrEqual(25);
+    expect(at(state, PHASES.stop.brace - STEP_MS).boltDeg).toBe(0);
   });
 
   // Round 14: the parting seam never shows the camera (dims BACKING, assembly.test.ts).
@@ -140,7 +142,7 @@ describe('stop: a refusal shudder, slam and seat, wind up, bolts drop past level
     const locked = poses[lock + 1];
     expect([locked?.fire, locked?.env, locked?.sun]).toEqual([1, POSES.stop.env, POSES.stop.sun]);
     for (const pose of poses.slice(lock + 1)) expect([pose.fire, pose.env, pose.sun]).toEqual([1, POSES.stop.env, POSES.stop.sun]);
-    // Round 22: in steps over three strip frames (467, 500, 525), never as a jump. Round 23: over four (375, 392, 417, 442).
+    // Round 22: in steps over three strip frames (467, 500, 525), never as a jump. Round 23: over four (375, 392, 417, 442). Round 25: 492, 509, 534, 559.
     poses
       .map((pose) => pose.fire)
       .reduce((before, fire) => {
@@ -167,7 +169,7 @@ describe('stop: a refusal shudder, slam and seat, wind up, bolts drop past level
 
   // Round 13: by about 890 ms. Round 14: by about 750. Round 15: by about 670. Round 16: by about 842, the arc back and a second dip after a deeper first.
   // Round 19: by about 808, one dip and its settle. Round 22: by about 860, after the held beat and the settled wind-up.
-  // Round 23: by about 783, the shudder in place of the open.
+  // Round 23: by about 783, the shudder in place of the open. Round 25: by 900, the wide opening again with the round 23 drop.
   it('darkens the stage to 0.75 and has every part at rest by 900 ms', () => {
     expect(at(state, 900).env).toBe(0.75);
     const last = at(state, 900);

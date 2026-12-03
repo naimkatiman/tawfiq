@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, SHEEN, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -385,21 +385,16 @@ describe('applyFinish', () => {
 
   // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen. Round 19, lead decision: the peak in the
   // stop hue, brighter in value with its chroma held, never toward pink (r18 strip sealed: "the peak reads coral").
-  // Round 23, lead decision: that colour in a narrow band that sweeps across the bars (look.ts `SHEEN`), not the whole bar.
-  it('lays the sealed sheen on the bars alone, a band lighter in value in the stop hue, its chroma held, and takes it off again', () => {
+  // Round 25, lead decision: round 22's in-place pulse again over round 23's sheen (r24 strip sealed lost to round 22).
+  it('lays the sealed pulse on the bars alone, lighter in value in the stop hue, its chroma held, and takes it off again', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const rest = materials.bolts.uniforms.uFireColor.value.clone();
-    expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);
     const others = [materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString());
-    applyFinish(materials, POSES.sealed, { ...mid, sheen: { strength: 1, centre: 0.2 } });
-    // The bars' own glaze is untouched; the band carries the lighter colour.
-    expect(materials.bolts.uniforms.uFireColor.value.getHexString()).toBe(rest.getHexString());
-    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([1, 0.2, SHEEN.halfWidth, SHEEN.slant]);
-    const peak = materials.bolts.uniforms.uSheenColor.value.clone();
+    applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 1 } });
+    const peak = materials.bolts.uniforms.uFireColor.value.clone();
     expect([materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString())).toEqual(others);
-    for (const part of [materials.door, materials.leaves, materials.stars, materials.token]) expect(part.uniforms.uSheen.value.x).toBe(0);
-    expect(oklabL(peak)).toBeGreaterThan(oklabL(rest) + 0.15);
+    expect(oklabL(peak)).toBeGreaterThan(oklabL(rest) + 0.2);
     expect(chromaOf([peak.r, peak.g, peak.b])).toBeGreaterThanOrEqual(chromaOf([rest.r, rest.g, rest.b]) - 1e-6);
     // The stop's own hue at the peak: no turn toward red or pink.
     const hueOf = (c: Color): number => {
@@ -409,11 +404,9 @@ describe('applyFinish', () => {
       return Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * t, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * t);
     };
     expect(Math.abs(hueOf(peak) - hueOf(new Color(0xd55e00)))).toBeLessThan(0.02);
-    expect(SHEEN.lift).toBe(0.2);
-    // Never white: the lifted glaze keeps its chroma, so its weakest channel stays well under its strongest.
-    expect(Math.min(peak.r, peak.g, peak.b)).toBeLessThan(0.5 * Math.max(peak.r, peak.g, peak.b));
+    expect(PULSE.lift).toBe(0.25);
     applyFinish(materials, POSES.sealed, mid);
-    expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);
+    expect(materials.bolts.uniforms.uFireColor.value.getHexString()).toBe(rest.getHexString());
   });
 
   it('tints a sealed glaze up from a grey of its own lightness, the hue kept, never paler (round 7)', () => {

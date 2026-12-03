@@ -287,7 +287,16 @@ export const PHASES = {
    * lock the door dips (`MOVES.recoil`) and comes back up over the next 100 ms. The leading bar is deepest near 119
    * at `bounce`, the trailing one 25 ms later; every part is at rest by about 800.
    */
-  stop: { open: 0, slam: 70, brace: 222, bolts: 325, fire: 325, recoil: 442, bounce: 500, trail: 25 },
+  /*
+   * Round 25, lead decision: round 22's opening with round 23's drop (r24 strip food-stop lost to round 22's wide open).
+   * The leaves open to about 59.6 by `slam` (160), slam, land near 267, rebound about 4 and are seated from about 317;
+   * the shut white door stands still, bars upright, to `brace` (342), so strip frames 317 and 334 both show it. The bars
+   * wind up and are wound (about -15.2) by `bolts` (442, a whole step), where they are released; the glaze starts on
+   * that release (`fire`) and floods over the whole drop, 117 ms, to the lock (`recoil` 559, the step the leading bar
+   * first reaches level), where the door dips. The leading bar is deepest at 117.2 near `bounce` (617), the trailing one
+   * 25 ms later; every part is at rest by 900. Round 23's timeline shifted by 117 ms (14 steps) after its slam.
+   */
+  stop: { open: 0, slam: 160, brace: 342, bolts: 442, fire: 442, recoil: 559, bounce: 617, trail: 25 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -380,6 +389,7 @@ export const RUNS = {
    * scale the colour floods over four frames (0.4, 0.6, 0.8 and 1.0 of the run: 372, 395, 419, 442) and nothing changes
    * value after the lock.
    */
+  /* Round 25: the same 117 ms run, from 442 to the lock at 559 (0.4, 0.6, 0.8 and 1.0 of the run fall near 489, 512, 536 and 559). */
   fire: { proceed: 110, stop: 117, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
@@ -437,7 +447,8 @@ export const MOVES = {
    * shut again", "briefly reads as go"). From the held 24 the leaves part to 36 and slam, so no strip frame shows an
    * open door before the stop.
    */
-  openDeg: 12,
+  /* Round 25, lead decision: 36 again, round 22's wide opening to about 60 (r24 strip food-stop lost to it: the paired critics chose the visible open and slam). */
+  openDeg: 36,
   /**
    * The bolts wind up this far before they drop. Round 12: -16, from a -7 kick off the slam,
    * which no strip frame showed apart from the slam itself.

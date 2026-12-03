@@ -33,7 +33,7 @@ import {
   ROUNDEL_RIM,
   SEALED_GLAZE,
   SHADE,
-  SHEEN,
+  PULSE,
   STEEL_FINISH,
   SUN,
   TIERS,
@@ -271,16 +271,15 @@ export interface FinishOptions {
   readonly roundelRoom?: number | undefined;
   /** Round 15: the active mode, whose roundel leads by value (look.ts `ROUNDEL_LIGHT`); null when the stage does not know it. */
   readonly mode?: Check | null | undefined;
-  /** Round 23: the sheen across the bars of a sealed repeat (dissolve.ts `sheenAt`); none when absent. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
+  readonly pulse?: Pulse | undefined;
   /** Round 20: the offered token's centre height in door space (assembly.ts), so its contact shade stays under it; its landed height when absent. */
   readonly tokenY?: number | undefined;
 }
 
-/** Round 23: the sheen on the bars at one instant: its strength, 0 to 1, and the middle of its band across the view. */
-export interface Sheen {
+/** Round 17: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
+export interface Pulse {
   readonly strength: number;
-  readonly centre: number;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -335,16 +334,15 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  // Round 23, lead decision: one band of lighter glaze sweeps across the bars of a sealed repeat (look.ts `SHEEN`).
-  // In the band the glaze is the stop's own hue (no lean toward red), lifted in value with its chroma held (round 19's
-  // pulse colour), so it is never a coral or a white. The bars' own glaze is untouched; the band sets nothing elsewhere.
-  const sheen = options.sheen;
-  const sheenTone = pose.hue === null ? undefined : FIRED_PARTS[pose.hue].bolts;
-  const sheenOn = sheen !== undefined && sheen.strength > 0 && pose.hue !== null && sheenTone !== undefined;
-  materials.bolts.uniforms.uSheen.value.set(sheenOn ? sheen.strength : 0, sheen?.centre ?? 0, SHEEN.halfWidth, SHEEN.slant);
-  if (sheenOn && pose.hue !== null && sheenTone !== undefined) {
-    const [r, g, b] = withLightness(firedColorOf(pose.hue, sheenTone, chroma * SEALED_GLAZE.bolts, 0), SHEEN.lift);
-    materials.bolts.uniforms.uSheenColor.value.setRGB(r, g, b);
+  // Round 17: the bars of a sealed repeat brighten in place. Round 19, lead decision: in value only, their
+  // chroma and hue held in Oklab (look.ts `PULSE`), so the peak is a lighter stop orange and never a coral.
+  // The sealed glaze's lean toward red (`SEALED_GLAZE.turn`) goes as the pulse peaks, so the peak is the stop's own hue.
+  const pulse = options.pulse?.strength ?? 0;
+  const pulseTone = pose.hue === null ? undefined : FIRED_PARTS[pose.hue].bolts;
+  if (pulse > 0 && pose.hue !== null && pulseTone !== undefined && materials.bolts.uniforms.uFire.value > 0) {
+    const base = firedColorOf(pose.hue, pulseTone, chroma * SEALED_GLAZE.bolts, SEALED_GLAZE.turn * (1 - pulse));
+    const [r, g, b] = withLightness(base, PULSE.lift * pulse);
+    materials.bolts.uniforms.uFireColor.value.setRGB(r, g, b);
   }
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
