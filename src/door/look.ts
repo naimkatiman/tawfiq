@@ -708,6 +708,7 @@ export const DIAL_GROUND = { ground: 0.28 } as const;
  * step was about L* 4 over the Ink and nobody saw it. The floor is now laid whole in `color`, a neutral grey a little
  * cool of the key's warmth so it renders without hue, about L* 12 to 15 round the plinth's foot, and its falloff (dims
  * `GROUND.plane`) takes it back to the Ink well inside the canvas. From the dial view it is the round 18 ground.
+ * Round 31: its falloff from the standard view is the seen ellipse of dims `GROUND.pool`.
  */
 export const FLOOR_TONE = { roughness: 0.95, color: 0x28292b } as const;
 

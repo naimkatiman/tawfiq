@@ -27,6 +27,7 @@ import {
   SPILL,
   STEPS,
   THRESHOLD,
+  VIEWS,
   offsetArch,
   type Arch,
 } from './dims';
@@ -616,35 +617,59 @@ const smoothFall = (from: number, to: number, value: number): number => {
 };
 
 /**
+ * Round 31: how far the standard camera stands from a point of the floor on the centre line, along the floor, as the
+ * pinhole sees it: its own distance plus the reach of its downward look to the floor. A point `z` toward the viewer is
+ * seen `SEEN_EYE / (SEEN_EYE - z)` times larger than one at the plinth's centre.
+ */
+const SEEN_EYE = ((): number => {
+  const [, y, z] = VIEWS.standard.position;
+  const [, lookY, lookZ] = VIEWS.standard.lookAt;
+  return z + (y * (y - lookY)) / (z - lookZ);
+})();
+
+/** A point of the floor as the standard camera sees it, in floor units at the plinth centre's depth. */
+const seen = (value: number, z: number): number => (value * SEEN_EYE) / (SEEN_EYE - z);
+
+/**
+ * Round 31, lead decision: the standard view's floor is an ellipse round the plinth as the camera sees it (dims
+ * `GROUND.pool`): whole out to `core` of its radius and falling to nothing at its rim, on every side by the same
+ * smooth step, so no edge of it runs straight across the screen (r30, S01 to S15: "the pool behind the plinth ends in
+ * a hard horizontal edge at the label row").
+ */
+function seenPoolAt(x: number, z: number): number {
+  const { across, widest, back, core } = GROUND.pool;
+  const centre = seen(widest, widest);
+  const depth = seen(z, z) - centre;
+  const reach = depth < 0 ? centre - seen(back, back) : seen(GROUND.frontTo, GROUND.frontTo) - centre;
+  return smoothFall(core, 1, Math.hypot(seen(x, z) / across, depth / reach));
+}
+
+/**
  * How opaque the floor is at a point: its fall away from the plinth times its fall toward the
  * viewer. Round 4: past the plinth's sides the fall toward the viewer comes sooner, so its
  * edge curves round the plinth instead of running across the screen as a straight seam.
  * Round 10: the fall away is measured from the plinth's footprint, across and behind on their
  * own scales, so the floor is a pool round the plinth (dims `GROUND`). Round 21: from the standard
  * view on the plane's far longer scales (`GROUND.plane`), the pool's as the camera rises to the dial.
+ * Round 31: from the standard view it is the seen ellipse (`seenPoolAt`) except where only the doorway sees it, and it
+ * goes over to the dial's pool as the camera rises.
  */
 export function groundAlphaAt(x: number, z: number, rise = 0): number {
   const r = Math.min(1, Math.max(0, rise));
-  const mix = (standard: number, dial: number): number => standard + (dial - standard) * r;
-  const across = Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / mix(GROUND.plane.side, GROUND.fall.side);
-  const behind = Math.max(0, -z - GROUND.footprint.halfZ) / mix(GROUND.plane.back, GROUND.fall.back);
-  const distance = Math.hypot(across, behind);
-  const curveFrom = mix(GROUND.frontCurve.from, GROUND.dial.curveFrom);
-  const beside = Math.max(0, Math.abs(x) - curveFrom);
-  const bend = mix(GROUND.frontCurve.bend, GROUND.dial.bend);
-  const toward = z + bend * beside * beside;
+  const beyond = (side: number, back: number): number =>
+    Math.hypot(Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / side, Math.max(0, -z - GROUND.footprint.halfZ) / back);
+  const beside = Math.max(0, Math.abs(x) - GROUND.dial.curveFrom);
+  const dial = smoothFall(0, 1, beyond(GROUND.fall.side, GROUND.fall.back)) * smoothFall(GROUND.dial.frontFrom, GROUND.dial.frontTo, z + GROUND.dial.bend * beside * beside);
   // Round 30: the floor seen only through the doorway keeps the round 21 plane's light (`GROUND.throughDoorway`).
   const kept = GROUND.throughDoorway;
-  const far = Math.hypot(Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / kept.side, Math.max(0, -z - GROUND.footprint.halfZ) / kept.back);
-  const doorway = kept.share * smoothFall(0, 1, far) * smoothFall(kept.halfX, kept.halfX + kept.edge, Math.abs(x)) * smoothFall(-kept.full, -kept.from, -z);
-  // Round 30: from the standard view the fall toward the viewer is steepest at the plinth's foot and eases out to
-  // nothing at the canvas foot, so the floor in front thins away instead of ending as a lit band (`GROUND.frontEase`).
-  const front = (1 - r) * (1 - clamp01((toward - GROUND.frontFrom) / (GROUND.frontTo - GROUND.frontFrom))) ** GROUND.frontEase;
-  const pool = smoothFall(0, 1, distance) * (front + r * smoothFall(GROUND.dial.frontFrom, GROUND.dial.frontTo, toward));
-  return Math.max(pool, (1 - r) * doorway);
+  const throughDoorway = smoothFall(kept.halfX, kept.halfX + kept.edge, Math.abs(x)) * smoothFall(-kept.full, -kept.from, -z);
+  const doorway = kept.share * smoothFall(0, 1, beyond(kept.side, kept.back)) * throughDoorway;
+  // Round 31: behind the door, where the frame hides the floor from everywhere but the doorway, the round 30 plane
+  // stays, so the doorway's value (G17) does not move.
+  const plane = smoothFall(0, 1, beyond(GROUND.plane.side, GROUND.plane.back));
+  const standard = seenPoolAt(x, z) + (plane - seenPoolAt(x, z)) * throughDoorway;
+  return Math.max(standard + (dial - standard) * r, (1 - r) * doorway);
 }
-
-const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
 
 /** Round 30: the height of the door frame's outline at `x` above its base: the jambs, then the pointed arch. */
 function frameHeightAt(x: number): number {

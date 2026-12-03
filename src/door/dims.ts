@@ -720,6 +720,7 @@ export const GROUND = {
    * the canvas sides and went unseen. Now it is opaque and darker (look.ts `FLOOR_TONE`), and falls to the Ink 1.4
    * beside the footprint and 3.2 behind it, from 4.6 and 11: a step lighter round the plinth's foot that has gone to
    * the Ink about half way up the door, with no line where it ends.
+   * Round 31: kept only behind the door, where the doorway alone sees the floor (`throughDoorway`); elsewhere `pool`.
    */
   plane: { side: 1.4, back: 3.2 },
   /**
@@ -732,13 +733,27 @@ export const GROUND = {
   /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. Round 10: 1.2, from 1.3, so it is gone a little before the canvas foot. */
   /* Round 15: 0.8 to 1.3, from 0.62 to 1.2, so a strip of floor lies lit in front of the plinth and its contact line reads on it (r14 S01). */
   /* Round 30: 0.6 to 1.12, from 0.8 to 1.2: the fall in front runs the whole way from the plinth's foot and is gone a few px above the canvas foot. */
+  /* Round 31: where the fine rows in front of the plinth begin. */
   frontFrom: 0.6,
   /* Round 28: 1.2, from 1.3, so the floor is still gone by the canvas foot with the standard view's picture 8 px lower (`VIEW_DROP`). */
-  frontTo: 1.12,
-  /** Round 30: the fall in front of the standard view is `(1 - t) ** frontEase` over `frontFrom` to `frontTo`, from a smooth step. */
-  frontEase: 2,
-  /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
-  frontCurve: { from: 1.3, bend: 0.3 },
+  /*
+   * Round 31: 0.95, from 1.12: on the centre line the rim in front of the pool (`pool`), about y 689, so the floor has
+   * gone by the middle of the label row, and the floor at the plinth's foot is a little under whole (about 0.84), which
+   * keeps the rise out of the contact line gentler than round 30's.
+   */
+  frontTo: 0.95,
+  /**
+   * Round 31, lead decision: the standard view's floor is an ellipse round the plinth as the camera sees it (r30, S01,
+   * S05, S07, S09, S12, S15: "the floor pool behind the plinth ends in a hard horizontal edge at the label row; feather
+   * it into an elliptical falloff"). Round 30's fall in front (from `frontFrom`, eased) ran straight across the canvas
+   * and its side fall ran off the canvas edges, so the floor under the plinth was a full width band. Measured in floor
+   * units at the plinth centre's depth as the standard camera sees them (geometry.stage.ts `seenPoolAt`): widest at
+   * `widest`, `across` either side there, ending at `back` behind and at `frontTo` in front on the centre line, whole
+   * out to `core` of the way to its rim. About 230 px either side of the centre, so it has nearly gone at the canvas
+   * sides, and 160 px from rim to rim down the centre line: lit round the plinth's back corners and under its front
+   * middle, gone to the Ink by its front corners, its rim an arc under the plinth.
+   */
+  pool: { across: 2.06, widest: -0.35, back: -4.5, core: 0.6 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
   /*
    * Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`.

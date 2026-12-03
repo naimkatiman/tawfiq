@@ -109,6 +109,24 @@ describe('the floor plane', () => {
     expect(groundAlphaAt(0, GROUND.back, 1)).toBe(0);
   });
 
+  // Round 31, lead decision: an ellipse round the plinth as the camera sees it (dims `GROUND.pool`), never a band.
+  it('is an ellipse from the standard view: its rim bends back toward the plinth away from the centre line', () => {
+    /** Where the floor has fallen to half, walking from the plinth along z at `x`, toward (+1) or away from (-1) the viewer. */
+    const half = (x: number, from: number, way: 1 | -1): number => {
+      let z = from;
+      while (groundAlphaAt(x, z) > 0.5) z += way * 0.005;
+      return z;
+    };
+    const front = [0, 0.3, 0.6].map((x) => half(x, 0.6, 1));
+    for (let i = 1; i < front.length; i += 1) expect(front[i]).toBeLessThan(front[i - 1] ?? Number.NaN);
+    // Behind, outside the band the doorway sees.
+    const behind = [1.3, 1.45, 1.6].map((x) => half(x, -0.65, -1));
+    for (let i = 1; i < behind.length; i += 1) expect(behind[i]).toBeGreaterThan(behind[i - 1] ?? Number.NaN);
+    // In front of the plinth's front corners, where the canvas side is, it has gone to the Ink.
+    expect(groundAlphaAt(1.6, 0.6)).toBe(0);
+    expect(groundAlphaAt(0, GROUND.frontTo)).toBe(0);
+  });
+
   it('is laid whole in a neutral grey from the standard view and is the darker dial ground there', () => {
     const rig = buildDoorRig('mid');
     applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
@@ -321,6 +339,27 @@ describe('the sealed pin', () => {
     expect(visibleMeshes(rig).length).toBe(visibleMeshes(live).length + 1);
     expect(trianglesDrawn(rig)).toBeLessThanOrEqual(10_500 * 1.15);
     expect(rig.materials.pin.material.customProgramCacheKey()).toBe(rig.materials.bolts.material.customProgramCacheKey());
+  });
+
+  // Round 31 (r30 strip-sealed: "the floor glow differs between frames; lock the floor light"): the floor under a sealed
+  // repeat never follows its pulse, its dissolve or `pose.fire`, over the Ink or over a camera image.
+  it('lays the same floor on every frame of the sealed strip', { timeout: 30_000 }, () => {
+    const strip = [0, 25, 34, 50, 59, 67, 75, 84, 92, 100, 117, 150, 1200];
+    for (const cameraBehind of [false, true]) {
+      for (const state of [sealed, standing(SEALED_STOP), dissolve(STOP, settingOf(STANCES.stop, { form: 'sealed', backing: 'camera' }))]) {
+        // One door for the whole strip, posed frame after frame as the stage poses it.
+        const rig = buildDoorRig('mid');
+        const floorAt = (t: number): string => {
+          applyPose(rig, poseAt(state, t), { ...mid, cameraBehind });
+          const { visible, scale } = rig.ground;
+          const { opacity, color } = rig.materials.ground;
+          const values = Array.from(rig.ground.geometry.getAttribute('color').array);
+          return JSON.stringify({ visible, scale: scale.toArray(), opacity, color: color.getHexString(), values });
+        };
+        const first = floorAt(0);
+        for (const t of strip) expect(floorAt(t)).toBe(first);
+      }
+    }
   });
 });
 

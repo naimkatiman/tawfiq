@@ -160,14 +160,17 @@ describe('G16: the standard view', () => {
   });
 
   it('lays the floor opaque under the plinth and in the ground box, and fades it out by the foot of the canvas', () => {
-    // Under the whole plinth footprint, where the contact shadow lies, the floor is opaque.
-    for (const [x, z] of [[-1.3, -0.6], [1.3, -0.6], [-1.3, 0.6], [1.3, 0.6]] as const) expect(groundAlphaAt(x, z)).toBe(1);
+    // Under the plinth, where the contact shadow lies, the floor is opaque. Round 31, lead decision: the floor is an
+    // ellipse round the plinth as the camera sees it (dims `GROUND.pool`), so the plinth's front corners stand at its
+    // rim, and at the plinth's foot on the centre line it is a little under whole.
+    for (const [x, z] of [[-1.3, -0.6], [1.3, -0.6], [0, 0], [0, 0.4]] as const) expect(groundAlphaAt(x, z)).toBe(1);
+    for (const [x, z] of [[-1.3, 0.6], [1.3, 0.6]] as const) expect(groundAlphaAt(x, z)).toBeLessThan(0.1);
     // The floor on the centre line, from the plinth front toward the viewer, and where each point lands on the canvas.
     const along = Array.from({ length: 300 }, (_, i) => 0.6 + i * 0.01).map((z) => ({ z, y: projectPoint(rest.camera, [0, 0, z], VIEWPORT).y }));
     const ground = toCanvas({ left: 0, right: 0, ...DOOR.ground });
     const atBoxTop = along.find((point) => point.y >= ground.top);
     expect(atBoxTop).toBeDefined();
-    expect(groundAlphaAt(0, atBoxTop?.z ?? Number.NaN)).toBe(1);
+    expect(groundAlphaAt(0, atBoxTop?.z ?? Number.NaN)).toBeGreaterThan(0.8);
     // Round 3: the floor is lit, so it must be gone where the canvas ends, or the canvas edge shows on the page.
     const atFoot = along.find((point) => point.y >= VIEWPORT.height - 1);
     expect(atFoot).toBeDefined();
