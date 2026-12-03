@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, GROUP_AIR, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -345,35 +345,36 @@ describe('the draft line of a verdict (cook rounds 18 and 19)', () => {
   });
 });
 
-describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
-  it('stands a 36 px chip with a 44 px target 10 px over the 44 px way out, gutter to gutter at the most, the way out on the dock zone foot over the safe area', () => {
+describe('the foot of a verdict (cook rounds 15, 17, 18, 20, 21 and 39)', () => {
+  it('stands a 28 px chip with a 44 px target 20 px over the 44 px way out, gutter to gutter at the most, the way out on the dock zone foot over the safe area', () => {
     for (const row of [FOOT_CHIP, FOOT_OUT]) {
       expect([row.left, row.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
       expect(row.right - row.left).toBe(LINE_WIDTH);
     }
     expect(FOOT_OUT.bottom - FOOT_OUT.top).toBe(44);
-    expect(FOOT_CHIP.bottom - FOOT_CHIP.top).toBe(36);
+    expect(FOOT_CHIP.bottom - FOOT_CHIP.top).toBe(28);
     expect(FOOT_CHIP_HIT).toBe(44);
-    expect(FOOT_STEP).toBe(10);
+    expect(FOOT_STEP).toBe(20);
     expect(FOOT_PAD).toBe(0);
-    expect([FOOT_CHIP.top, FOOT_OUT.top]).toEqual([720, 766]);
+    expect([FOOT_CHIP.top, FOOT_OUT.top]).toEqual([718, 766]);
     expect(FOOT_OUT.top - FOOT_CHIP.bottom).toBe(FOOT_STEP);
-    // The chip's target reaches 4 px past its edges and still stops short of the way out.
-    expect(FOOT_CHIP.bottom + (FOOT_CHIP_HIT - 36) / 2).toBeLessThan(FOOT_OUT.top);
+    // The chip's target reaches 8 px past its edges and still stops short of the way out.
+    expect(FOOT_CHIP.bottom + (FOOT_CHIP_HIT - 28) / 2).toBeLessThan(FOOT_OUT.top);
     expect(FOOT_OUT.bottom).toBe(ZONES.dock.bottom - FOOT_PAD);
     expect(FRAME.height - FOOT_OUT.bottom).toBeGreaterThanOrEqual(FRAME.safeBottom);
   });
 
-  it('centres the chip between the floor shadow and the way out when no dock line stands over it, the way out on its row (S13, cook round 26)', () => {
-    expect(FOOT_CHIP_BARE.bottom - FOOT_CHIP_BARE.top).toBe(36);
+  it('stands the chip where the group starts when no dock line stands over it, the way out on its row (S13, cook round 39)', () => {
+    expect(FOOT_CHIP_BARE.bottom - FOOT_CHIP_BARE.top).toBe(28);
     expect([FOOT_CHIP_BARE.left, FOOT_CHIP_BARE.right]).toEqual([FOOT_CHIP.left, FOOT_CHIP.right]);
-    const over = FOOT_CHIP_BARE.top - FLOOR_SHADOW_FOOT;
-    const under = FOOT_OUT.top - FOOT_CHIP_BARE.bottom;
-    expect(Math.abs(over - under)).toBeLessThanOrEqual(1);
-    expect(FOOT_CHIP_BARE.top).toBe(705);
+    expect(GROUP_AIR).toBe(16);
+    expect(FOOT_CHIP_BARE.top - FLOOR_SHADOW_FOOT).toBe(GROUP_AIR);
+    expect(FOOT_CHIP_BARE.top).toBe(696);
+    // The way out stands apart, at least the captioned verdict's 20 under the chip.
+    expect(FOOT_OUT.top - FOOT_CHIP_BARE.bottom).toBeGreaterThanOrEqual(FOOT_STEP);
     // Its 44 px target stays clear of the plinth and of the way out.
-    expect(FOOT_CHIP_BARE.top - (FOOT_CHIP_HIT - 36) / 2).toBeGreaterThan(DOOR.plinthFront.bottom);
-    expect(FOOT_CHIP_BARE.bottom + (FOOT_CHIP_HIT - 36) / 2).toBeLessThan(FOOT_OUT.top);
+    expect(FOOT_CHIP_BARE.top - (FOOT_CHIP_HIT - 28) / 2).toBeGreaterThan(DOOR.plinthFront.bottom);
+    expect(FOOT_CHIP_BARE.bottom + (FOOT_CHIP_HIT - 28) / 2).toBeLessThan(FOOT_OUT.top);
   });
 
   it('runs the way out gutter to gutter on its row, on the axis (cook round 25, round 22 restored)', () => {
@@ -389,7 +390,10 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
       expect(band.bottom - band.top).toBeGreaterThanOrEqual(2 * TYPE.body.line);
     }
     // One Body row on the band's foot: its capitals stand about 4 px under the row's top, the floor shadow ends near 680.
-    expect(dockLineBand(true).bottom - TYPE.body.line + 4 - 680).toBeGreaterThanOrEqual(16);
+    expect(dockLineBand(true).bottom - TYPE.body.line + 4 - FLOOR_SHADOW_FOOT).toBeGreaterThanOrEqual(GROUP_AIR);
+    // Cook round 39: the line keeps round 38's row and the chip is tied under it, its descenders about 1 px over the box's foot.
+    expect(dockLineBand(true).bottom).toBe(712);
+    expect(FOOT_CHIP.top - (dockLineBand(true).bottom - 1)).toBeGreaterThanOrEqual(7);
   });
 
   it('keeps Back in the right half of the way out row and the other way on at the left gutter', () => {

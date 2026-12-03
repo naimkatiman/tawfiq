@@ -36,6 +36,7 @@ import {
   SHADE,
   PULSE,
   STEEL_FINISH,
+  STAR_EDGE_ON,
   SUN,
   TIERS,
   SEAL_PIN_SHADE,
@@ -312,6 +313,19 @@ export function tokenLandedOf(arm: number): number {
 }
 const BOLT_DOWN_DEG = 90;
 
+const DEG = Math.PI / 180;
+/** Round 39: how squarely a leaf faces the viewer, the cosine of its angle to the view, where its stars start to fade and where they are faded. */
+const STAR_FACING = { from: Math.cos(STAR_EDGE_ON.fromDeg * DEG), to: Math.cos(STAR_EDGE_ON.toDeg * DEG) } as const;
+
+/**
+ * Round 39: how far a star has faded into its leaf on a leaf that faces the viewer by `facing`, the leaf normal's z in
+ * view space, as the fire patch reads it (fire.ts `uEdgeOn`): 0 face-on, 1 near edge-on. Its tone goes `STAR_EDGE_ON.tone` of that.
+ */
+export function starEdgeOnOf(facing: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(facing) - STAR_FACING.to) / (STAR_FACING.from - STAR_FACING.to)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
 /** How much of the room light the leaves receive at this swing: occluded shut, all of it open. */
 export function leafOcclusionOf(leafDeg: number): number {
   const { shut, open, fromDeg, toDeg } = GLAZE.leafOcclusion;
@@ -396,6 +410,12 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   materials.leaves.uniforms.uLowerLift.value.set((lower.leaf + lower.firedLeaf * starFired) * relief, lower.full, lower.none);
   materials.stars.uniforms.uEdgeKey.value.set(LEAF_RELIEF.star.catch * relief, LEAF_RELIEF.star.away, LEAF_RELIEF.star.roll, LEAF_RELIEF.star.rollCatch * relief);
   materials.stars.uniforms.uLowerLift.value.set((lower.star + lower.firedStar * starFired) * relief, lower.full, lower.none);
+  // Round 39: a star on a leaf turned toward edge-on takes the leaf's tone, finish and lift (look.ts `STAR_EDGE_ON`).
+  const leafFinish = pose.sealed ? base : FINISH.leafRest;
+  const edgeOn = materials.stars.uniforms;
+  edgeOn.uEdgeOn.value.set(1, STAR_FACING.from, STAR_FACING.to, materials.leaves.uniforms.uLowerLift.value.x);
+  edgeOn.uEdgeOnColor.value.copy(materials.leaves.material.color);
+  edgeOn.uEdgeOnFinish.value.set(leafFinish.roughness + FINISH.grainRoughness, clearcoatOf(leafFinish), leafFinish.clearcoatRoughness, STAR_EDGE_ON.tone);
   // Round 26, lead decision: the sealed pin's contact shade on the bars round it, by the same ring. Both bars carry the
   // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.
   materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? SEAL_PIN_SHADE.strength : 0, 0, BOLT.hinge.y - SEAL_PIN_SHADE.drop, SEAL_PIN_SHADE.radius);

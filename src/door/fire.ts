@@ -137,6 +137,20 @@ export interface FireUniforms {
    * takes, in value only, full below door height y and none above z. (0, 0, 1) leaves a part as it is.
    */
   readonly uLowerLift: { value: Vector3 };
+  /**
+   * Round 39: a star on a leaf turned toward edge-on gives up its contrast against the leaf (look.ts `STAR_EDGE_ON`),
+   * read from the leaf's normal in view space, so it is one value across a leaf. x: 1 on the stars, 0 elsewhere; y and z: how squarely the leaf faces the viewer (the cosine of its angle to the view) at which
+   * the fade begins and at which it is full; w: the leaf's own lift of its lower field (`uLowerLift.x` of the leaves),
+   * which the faded star takes. (0, 1, 0, 0) leaves a part as it is.
+   */
+  readonly uEdgeOn: { value: Vector4 };
+  /** Round 39: the leaf's albedo, the tone a faded star takes. */
+  readonly uEdgeOnColor: { value: Color };
+  /**
+   * Round 39: the leaf's finish, which a faded star takes in full: roughness (grain included), clearcoat, clearcoat
+   * roughness; w, the share of the way to the leaf's albedo its face goes, so a faded star keeps an even trace of its tone.
+   */
+  readonly uEdgeOnFinish: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -173,11 +187,14 @@ export function createFireUniforms(): FireUniforms {
     uEdgeKey: { value: new Vector4(0, 0, 0, 0) },
     uLeafRail: { value: new Vector3(0, 1, 1) },
     uLowerLift: { value: new Vector3(0, 0, 1) },
+    uEdgeOn: { value: new Vector4(0, 1, 0, 0) },
+    uEdgeOnColor: { value: new Color(0, 0, 0) },
+    uEdgeOnFinish: { value: new Vector4(1, 1, 0.1, 1) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-20';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-21';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -186,6 +203,7 @@ varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
 varying vec3 vKeyFacing;
+varying vec3 vLeafFace;
 `;
 
 /** Besides the fire coordinates, the part's own depth and how far its surface faces up, for the modelling. */
@@ -195,6 +213,7 @@ vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, objectNormal.x );
 vCushionX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
 vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
 vKeyFacing = normalMatrix * objectNormal;
+vLeafFace = normalMatrix * vec3( 0.0, 0.0, 1.0 );
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -230,11 +249,15 @@ uniform float uReturnSheen;
 uniform vec4 uEdgeKey;
 uniform vec3 uLeafRail;
 uniform vec3 uLowerLift;
+uniform vec4 uEdgeOn;
+uniform vec3 uEdgeOnColor;
+uniform vec4 uEdgeOnFinish;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
 varying vec3 vKeyFacing;
+varying vec3 vLeafFace;
 `;
 
 /**
@@ -283,6 +306,11 @@ fireTint = min( fireTint * ( 1.0 + uFiredParts.z * crownKey ), vec3( 1.0 ) );
 // and the side away from it, the right of the crown and the right jamb, falls a shade deeper.
 fireTint *= 1.0 - uFiredParts.w * smoothstep( 0.0, 1.0, vFirePos.x / 1.1 );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
+// Round 39: a star on a leaf turned toward edge-on takes the leaf's own finish and relief, and its tone up to an even
+// trace, as far as the leaf has turned: one value per leaf, read from its normal in view space, so the open leaf reads
+// as one quiet panel and its stars never break up into specks. Face-on it is exactly as it was: every step is skipped at zero.
+float edgeOn = uEdgeOn.x * ( 1.0 - smoothstep( uEdgeOn.z, uEdgeOn.y, abs( normalize( vLeafFace ).z ) ) );
+if ( edgeOn > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, uEdgeOnColor, edgeOn * uEdgeOnFinish.w );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.
 // Image-based light is the same all across a flat face, so the falloff of the soft key from the
@@ -297,6 +325,7 @@ diffuseColor.rgb *= glazeRamp * ( 1.0 - uGlazeRamp.w * clamp( vFirePos.x / 1.1, 
 #else
 	float cutMatte = 0.0;
 #endif
+if ( edgeOn > 0.0 ) cutMatte *= 1.0 - edgeOn;
 diffuseColor.rgb *= 1.0 + uGlazeMottle.x * ( 2.0 * glazeHeight - 1.0 );
 // A face turned away from the key, as the viewer sees it, is in its own shade: the front and the
 // tops keep their light and a return falls off the further it turns.
@@ -360,6 +389,12 @@ float railOn = uEdgeKey.z * step( uLeafRail.z, vModel.x ) * smoothstep( 0.9, 0.9
 vec3 leafRoll = railOn * -railU * abs( railU ) * ( railOut.x * vCushionX + railOut.y * vCushionY );
 normal = normalize( normal + cushionTilt + leafRoll );
 nonPerturbedNormal = normalize( nonPerturbedNormal + cushionTilt + leafRoll );
+// Round 39: a fading star's chamfers and walls turn with the leaf's face, so they shade as the field round them.
+if ( edgeOn > 0.0 ) {
+	vec3 edgeOnFace = normalize( vLeafFace );
+	normal = normalize( mix( normal, edgeOnFace, edgeOn ) );
+	nonPerturbedNormal = normalize( mix( nonPerturbedNormal, edgeOnFace, edgeOn ) );
+}
 `;
 
 /** After the roughness map: the fired glaze keeps the grain. */
@@ -368,6 +403,7 @@ float fireGrain = roughnessFactor / max( roughness, 0.0001 );
 float fireGloss = fireMix * uFireGloss;
 roughnessFactor = mix( roughnessFactor, uFireRoughness * fireGrain, fireGloss );
 roughnessFactor = mix( roughnessFactor, 1.0, cutMatte );
+if ( edgeOn > 0.0 ) roughnessFactor = mix( roughnessFactor, uEdgeOnFinish.x * fireGrain, edgeOn );
 `;
 
 /** After the material is set up: the clearcoat follows the glaze change. It never reaches zero. */
@@ -379,6 +415,12 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 	fireCoatRoughness += uCoatGrain * fireGloss * ( 2.0 * glazeHeight - 1.0 );
 	material.clearcoatRoughness = min( max( fireCoatRoughness, 0.045 ) + geometryRoughness, 1.0 );
 	material.clearcoat *= 1.0 - cutMatte;
+	if ( edgeOn > 0.0 ) {
+		// The coat's grain normal on a star's wall runs along a stretched tile and mirrors the key as a streak.
+		clearcoatNormal = normalize( mix( clearcoatNormal, normalize( vLeafFace ), edgeOn ) );
+		material.clearcoat = mix( material.clearcoat, uEdgeOnFinish.y, edgeOn );
+		material.clearcoatRoughness = mix( material.clearcoatRoughness, min( max( uEdgeOnFinish.z, 0.045 ) + geometryRoughness, 1.0 ), edgeOn );
+	}
 #endif
 `;
 
@@ -400,13 +442,16 @@ float rimLight = ( 1.0 + uRim.x * rimAt * smoothstep( 0.15, 0.35, rimFacing ) ) 
 // channel; one that turns away falls a step. Read in view space, so the mirrored right leaf is lit from the left too.
 vec3 edgeObject = normalize( vec3( vModel.w, vModel.y, vModel.z ) + vec3( 0.0, 0.0, 0.0001 ) );
 float edgeBevel = smoothstep( 0.2, 0.45, edgeObject.z ) * ( 1.0 - smoothstep( 0.86, 0.97, edgeObject.z ) );
+if ( edgeOn > 0.0 ) edgeBevel *= 1.0 - edgeOn;
+float lowerLift = uLowerLift.x;
+if ( edgeOn > 0.0 ) lowerLift = mix( lowerLift, uEdgeOn.w, edgeOn );
 float edgeToKey = dot( normalize( normalize( vKeyFacing ).xy + vec2( 0.0, 0.0001 ) ), vec2( -0.57, 0.82 ) );
 // The rolled top of the rail turns the way its roll does, as far as it rolls.
 float rollSlope = sqrt( length( leafRoll.xy ) / max( uEdgeKey.z, 0.0001 ) );
 float rollToKey = dot( leafRoll.xy / max( length( leafRoll.xy ), 0.0001 ), vec2( -0.57, 0.82 ) );
 float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope * smoothstep( 0.1, 0.8, -rollToKey ) );
 float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - tokenShade );
-float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
+float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + lowerLift * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
 rimLight *= edgeLight;
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 // Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
