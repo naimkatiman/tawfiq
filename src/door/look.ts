@@ -341,6 +341,28 @@ export const GLAZE = {
 } as const;
 
 /**
+ * Round 29, lead decision: the finish of a fired glaze, on the fired frame, its bars and the ask token (fire.ts
+ * `uFiredFinish`, `uFiredTop`, `uLap`). Both critics, for many rounds: the fired doors read as "uniform saturated
+ * plastic, a toy". The albedo of a lit front face is untouched, so it keeps the verdict's Okabe-Ito colour.
+ * `roughMottle`: the share either way a low-frequency mottle moves the body's roughness; `coatMottle`: how far it
+ * moves the coat's roughness either way. `edge`: the narrow white specular edge on the bevels that turn up toward
+ * the key. `sideChroma`: the share of its chroma a side return or a soffit loses (round 18's deeper value kept);
+ * `soffit`: how much more value a soffit loses. `barTop`: how much lighter the bars' top face is, so it stands a
+ * step above the frame's front. `lap`: the thin darker line round each bar where it lies on the door, its
+ * strength and width in door units. `token`: the ask token's narrow rim highlight and the fall of its lower half.
+ */
+export const FIRED_FINISH = {
+  roughMottle: 0.1,
+  coatMottle: 0.05,
+  edge: 0.35,
+  sideChroma: 0.3,
+  soffit: 0.1,
+  barTop: 0.5,
+  lap: { strength: 0.4, width: 0.014 },
+  token: { edge: 0.3, lower: 0.2 },
+} as const;
+
+/**
  * Round 10, lead decision: the sealed glaze at rest, the same verdict calmer. Its chroma, in
  * Oklab with lightness and hue kept (glaze.ts `withChroma`): lower than the first stop, never
  * so low that the dark orange turns brown. `tintFrom`: the chroma its 150 ms tint starts from, as

@@ -468,7 +468,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY, tokenProud, sealPin });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY, tokenProud, sealPin, trailBoltDeg: options.trailBoltDeg });
   rig.root.updateMatrixWorld(true);
 }
 
