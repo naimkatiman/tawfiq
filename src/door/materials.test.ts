@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, PLINTH } from './dims';
 import { finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, GLAZE_CHANGE, SEALED_GLAZE, SHEEN, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, GLAZE_CHANGE, PULSE, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -310,10 +310,28 @@ describe('applyFinish', () => {
 
   it('gives a fired part the fired finish: roughness 0.38, clearcoat 1.0, clearcoat roughness 0.08', () => {
     const materials = createMaterials();
-    applyFinish(materials, POSES.proceed, mid);
+    applyFinish(materials, POSES.stop, mid);
     const { uniforms } = materials.door;
     expect(uniforms.uFireRoughness.value).toBeCloseTo(0.38 + 0.06, 12);
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
+    expect(uniforms.uCoatGrain.value).toBe(0);
+  });
+
+  // Round 17, lead decision: a proceed fires to a satin glaze, its coat moved by the grain, its sides and inner order deeper (r16 S13: "toy plastic").
+  it('gives a proceed a satin glaze with a grained coat and shaded sides, its lit face untouched', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.proceed, mid);
+    const { uniforms } = materials.door;
+    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.46 + 0.06, 12);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.8, 0.2]);
+    expect(uniforms.uCoatGrain.value).toBe(0.14);
+    // No lift of the crown or the edge: the lit face keeps #009E73 exactly.
+    expect(uniforms.uFiredParts.value.toArray()).toEqual([0.2, 0, 0, 0.16]);
+    expect(uniforms.uFiredShade.value.z).toBeCloseTo(0.62, 12);
+    expect(hex(uniforms.uFireColor.value)).toBe(hex(new Color(0x009e73)));
+    // Back to rest, the grain leaves the coat.
+    applyFinish(materials, POSES.rest, mid);
+    expect(uniforms.uCoatGrain.value).toBe(0);
   });
 
   it('sets a sealed door to a matte-satin glaze, its hue at less chroma and turned back onto the stop: roughness 0.72, clearcoat 0.5, clearcoat roughness 0.3 (rounds 12, 14, 15)', () => {
@@ -348,11 +366,11 @@ describe('applyFinish', () => {
     expect(uniforms.uFire.value).toBe(0);
   });
 
-  // Round 16, lead decision: the round 14 sheen restored over the round 15 pulse.
-  it('lays the sealed sheen on the bars alone, as a uniform, and takes it off again', () => {
+  // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen.
+  it('lays the sealed pulse on the bars alone, as a uniform even across the view, and takes it off again', () => {
     const materials = createMaterials();
-    applyFinish(materials, POSES.sealed, { ...mid, sheen: { strength: 0.5, centre: 0.2 } });
-    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([SHEEN.strength * 0.5, 0.2, SHEEN.halfWidth, SHEEN.slant]);
+    applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 0.5 } });
+    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([PULSE.strength * 0.5, 0, PULSE.spread, 0]);
     for (const part of [materials.door, materials.leaves, materials.stars, materials.token]) expect(part.uniforms.uSheen.value.x).toBe(0);
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);

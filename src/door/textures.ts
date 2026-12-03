@@ -12,7 +12,7 @@ import {
   SRGBColorSpace,
   UnsignedByteType,
 } from 'three';
-import { BLOB, PLINTH } from './dims';
+import { BEYOND, BLOB, PLINTH } from './dims';
 import { FINISH } from './look';
 
 export const GRAIN = {
@@ -133,45 +133,58 @@ export function buildGrain(): Grain {
  * origin is exactly white: the spill and the far light sample it at uv (0, 0) and stay as
  * they were. Linear values, read as a map by the unlit light surfaces.
  */
+/*
+ * Round 17, lead decision: the stones are laid in long rows running away from the door, so the
+ * joints between the rows run unbroken down the corridor and converge on the far opening in
+ * perspective (r16 S13, S15: "a flat grey gradient"; every round since 10). Within a row the stones
+ * break joint by half a stone with the next row, so the cross joints step closer together with
+ * depth. The joints are darker (`jointValue`) and a fixed width on the floor (`joint`, world units),
+ * so the long ones read as lines; mipmapping softens them into the stone with distance.
+ */
 export const FLAGS = {
-  size: 128,
+  /* Round 17: 256, from 128, so a joint is a few texels wide across a narrower row. */
+  size: 256,
   seed: 0x51a7,
-  /** Half the width of a joint, as a share of a stone's length, and its value at its middle. */
-  /* Round 13: 0.035, from 0.045, a finer joint now that it is darker. */
-  joint: 0.035,
+  /** Round 17: half the width of a joint on the floor, in world units, from 0.035 of a stone's length. */
+  joint: 0.02,
   /**
    * Round 12: 0.86 and 0.93, from 0.78 and 0.88: the stones read as a laid floor, not a noisy grey brick (r11 S15).
    * Round 13, lead decision: joints at 0.72, from 0.86, with the stones as they were, so the joints
    * carry the floor's perspective into the corridor (r12 S13, S15: "no floor perspective").
+   * Round 17: 0.5, from 0.72, so the long joints read as lines down the corridor.
    */
-  jointValue: 0.72,
-  /** The lowest value of a stone: each lies between this and 1. */
-  stoneLowest: 0.93,
+  jointValue: 0.5,
+  /** The lowest value of a stone: each lies between this and 1. Round 17: 0.9, from 0.93, so the stones read one from the next. */
+  stoneLowest: 0.9,
 } as const;
 
-/** Which stone of the tile a point lies in, and how far it is from that stone's nearest joint, in stone lengths. */
-function stoneAt(u: number, v: number): { readonly index: number; readonly toJoint: number } {
-  // Course A holds v in [-0.25, 0.25), course B [0.25, 0.75); each course is two stones long.
-  const vv = (((v + 0.25) % 1) + 1) % 1;
-  const course = vv < 0.5 ? 0 : 1;
-  const across = (vv % 0.5) / 0.5;
-  // Course A has its joints at u 0.25 and 0.75, course B at 0 and 0.5.
-  const uu = (((u + (course === 0 ? 0.25 : 0)) % 1) + 1) % 1;
-  const stone = uu < 0.5 ? 0 : 1;
-  const along = (uu % 0.5) / 0.5;
-  const toJoint = Math.min(along, 1 - along, across, 1 - across);
-  return { index: course * 2 + stone, toJoint };
+/**
+ * Which stone of the tile a point lies in, and how far it is from that stone's nearest joint, in
+ * world units, for a tile `across` wide (two rows) and `along` deep (two stones a row). Row A holds
+ * u in [-0.25, 0.25), row B [0.25, 0.75); row A has its cross joints at v 0.25 and 0.75, row B at 0
+ * and 0.5, so the stone at the origin is whole round it.
+ */
+function stoneAt(u: number, v: number, across: number, along: number): { readonly index: number; readonly toJoint: number } {
+  const uu = (((u + 0.25) % 1) + 1) % 1;
+  const row = uu < 0.5 ? 0 : 1;
+  const side = (uu % 0.5) / 0.5;
+  const vv = (((v + (row === 0 ? 0.25 : 0)) % 1) + 1) % 1;
+  const stone = vv < 0.5 ? 0 : 1;
+  const ahead = (vv % 0.5) / 0.5;
+  const toJoint = Math.min(Math.min(side, 1 - side) * across, Math.min(ahead, 1 - ahead) * along);
+  return { index: row * 2 + stone, toJoint };
 }
 
 export function buildFlags(): DataTexture {
   const { size, joint, jointValue, stoneLowest } = FLAGS;
+  const { stone } = BEYOND.floor;
   const random = seeded(FLAGS.seed);
-  // The origin's stone, course A's first, is white; the other three are a little darker.
+  // The origin's stone, row A's first, is white; the other three are a little darker.
   const values = [1, ...Array.from({ length: 3 }, () => stoneLowest + (1 - stoneLowest) * random())];
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const { index, toJoint } = stoneAt((x + 0.5) / size, (y + 0.5) / size);
+      const { index, toJoint } = stoneAt((x + 0.5) / size, (y + 0.5) / size, stone.length, stone.depth);
       const groove = 1 - smooth(Math.min(1, toJoint / joint));
       const value = (values[index] ?? 1) * (1 - (1 - jointValue) * groove);
       const i = (y * size + x) * 4;

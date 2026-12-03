@@ -31,7 +31,7 @@ import {
   ROUNDEL_LIGHT,
   SEALED_GLAZE,
   SHADE,
-  SHEEN,
+  PULSE,
   STEEL_FINISH,
   SUN,
   TIERS,
@@ -252,14 +252,13 @@ export interface FinishOptions {
   readonly roundelRoom?: number | undefined;
   /** Round 15: the active mode, whose roundel leads by value (look.ts `ROUNDEL_LIGHT`); null when the stage does not know it. */
   readonly mode?: Check | null | undefined;
-  /** Round 14: the sheen crossing the bars of a sealed repeat (dissolve.ts `sheenAt`); none when absent. Round 16: restored. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
+  readonly pulse?: Pulse | undefined;
 }
 
-/** Round 14: the sheen on the bars at one instant: its strength, 0 to 1 of `SHEEN.strength`, and where its middle is across the view. */
-export interface Sheen {
+/** Round 17: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
+export interface Pulse {
   readonly strength: number;
-  readonly centre: number;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -296,24 +295,28 @@ export function leafOcclusionOf(leafDeg: number): number {
  */
 export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: FinishOptions): void {
   const base = pose.sealed ? FINISH.sealed : FINISH.rest;
-  const fired = pose.sealed ? FINISH.sealed : FINISH.fired;
+  // Round 17: a proceed fires to a satin glaze (look.ts `FINISH.glazed`), its coat moved by the grain.
+  const glazed = pose.hue === 'proceed' && !pose.sealed;
+  const fired = pose.sealed ? FINISH.sealed : glazed ? FINISH.glazed : FINISH.fired;
   const doorLight = options.doorLight ?? FULL_LIGHT;
   const chroma = options.chroma ?? (pose.sealed ? SEALED_GLAZE.chroma : 1);
   for (const part of DOOR_PARTS) {
     setBase(materials[part], part === 'leaves' && !pose.sealed ? FINISH.leafRest : base);
     setFire(materials[part], part, pose.hue, pose.fire, fired, chroma, pose.sealed);
     materials[part].uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
+    materials[part].uniforms.uCoatGrain.value = glazed ? FINISH.coatGrain : 0;
   }
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
   // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
-  const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
+  const fall = pose.sealed ? GLAZE.firedSealed : glazed ? GLAZE.firedProceed : GLAZE.fired;
   const k = pose.hue === null ? finishAt(pose.fire) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
-  const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
+  // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
+  const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  const sheen = options.sheen;
-  materials.bolts.uniforms.uSheen.value.set(sheen === undefined ? 0 : SHEEN.strength * sheen.strength, sheen?.centre ?? 0, SHEEN.halfWidth, SHEEN.slant);
+  // Round 17: a band so wide it lies evenly over the view, centred and upright: the bars brighten in place.
+  materials.bolts.uniforms.uSheen.value.set(PULSE.strength * (options.pulse?.strength ?? 0), 0, PULSE.spread, 0);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.

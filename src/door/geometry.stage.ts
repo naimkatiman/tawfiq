@@ -23,6 +23,7 @@ import {
   SPILL,
   STEPS,
   THRESHOLD,
+  offsetArch,
   type Arch,
 } from './dims';
 import { extrude } from './extrude';
@@ -270,6 +271,12 @@ export function buildBeyond(): BufferGeometry {
   const base = positions.length / 3;
   positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
   indices.push(...fanIndices(outline).map((i) => i + base));
+  // Round 17: its soft edge, a band round its sides and head out to the same arch moved out by
+  // `far.feather`, its outer edge at nothing (`setBeyondRise`). Not along its foot, where the floor is.
+  const ring = positions.length / 3;
+  const outer = archOutline(offsetArch(arch, far.feather), far.arcSegments);
+  positions.push(...outer.flatMap(([x, y]) => [x, y + floorY, far.z]));
+  indices.push(...featherIndices(outline.length, base, ring));
   const wallBase = positions.length / 3;
   positions.push(...corridorWalls(floorY, indices, wallBase));
   const geometry = flatGeometry(positions, Array.from({ length: positions.length / 3 }, () => 1), indices, [0, 0, 1]);
@@ -284,9 +291,24 @@ export function buildBeyond(): BufferGeometry {
   }
   for (let i = wallBase; i < positions.length / 3; i += 1) normal.setXYZ(i, -Math.sign(positions[i * 3] ?? 1), 0, 0);
   geometry.userData.floorVertices = base;
+  geometry.userData.featherVertices = ring;
   geometry.userData.wallVertices = wallBase;
   setBeyondRise(geometry, 0);
   return geometry;
+}
+
+/**
+ * Round 17: the triangles of the band between an outline of `count` points (numbered from `inner`)
+ * and the same outline moved out (from `outer`), round every edge but the first, its foot. Each faces the viewer.
+ */
+function featherIndices(count: number, inner: number, outer: number): readonly number[] {
+  // The outline runs counter-clockwise, so the band lies to the right of each edge, and a, outer a,
+  // outer b turns counter-clockwise as the outline does.
+  return Array.from({ length: count - 1 }, (_, k) => {
+    const a = k + 1;
+    const b = (k + 2) % count;
+    return [inner + a, outer + a, outer + b, inner + a, outer + b, inner + b];
+  }).flat();
 }
 
 /**
@@ -364,7 +386,9 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
   // Round 11: lit at the threshold, into shade, then lit again by the far opening; and none beside the path at the far end.
   const depth = t < floor.midAt ? floor.alphaNear + (floor.alphaMid - floor.alphaNear) * smoothStep(t / floor.midAt) : floor.alphaMid + (floor.alphaFar - floor.alphaMid) * smoothStep((t - floor.midAt) / (1 - floor.midAt));
   const besides = floor.besides * (1 - t);
-  const standard = depth * (besides + (1 - besides) * sideOf(x, half, floor.softEdge));
+  // Round 17: its sides fall over less of it toward the far opening, so it is lit out to the walls at the opening's foot.
+  const soft = floor.softEdge + (floor.softEdgeFar - floor.softEdge) * t;
+  const standard = depth * (besides + (1 - besides) * sideOf(x, half, soft));
   const f = Math.min(1, Math.max(0, facing));
   const { dial: seen } = floor;
   const reach = seen.turnedReach + (seen.reach - seen.turnedReach) * f ** 3;
@@ -383,12 +407,15 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const floorVertices = Number(geometry.userData.floorVertices ?? 0);
+  const featherVertices = Number(geometry.userData.featherVertices ?? position.count);
   const wallVertices = Number(geometry.userData.wallVertices ?? position.count);
   const { floor, walls } = BEYOND;
   const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
   for (let i = 0; i < position.count; i += 1) {
     const alpha =
-      i >= wallVertices
+      i >= featherVertices && i < wallVertices
+        ? 0
+        : i >= wallVertices
         ? wallAlphaAt((position.getZ(i) - floor.near) / (floor.far - floor.near), (position.getY(i) - floorY) / walls.height, rise)
         : beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing);
     color.setW(i, alpha);

@@ -292,8 +292,11 @@ export const ARM = {
    * rim, and slides back down as the arm swings it over. A move along a rail: it never scales.
    * Round 14, lead decision: 0.1, from 0.06 (about 11 px, from 7), so the lift before the drop
    * reads on a strip frame (r13 strip food-ask: "no anticipation").
+   * Round 17, lead decision: 0.16, from 0.1, so the token clearly rises out of its seat and stands above
+   * the crown's point, about 17 px over its seat at the top of the lift, from about 10 (r16 strip
+   * food-ask: "the lift is tiny"), its top about 6 px under the draft line. It still never scales.
    */
-  rise: 0.1,
+  rise: 0.16,
   bar: { width: 0.06, thickness: 0.022, embed: 0.03 },
   knuckle: { radius: 0.028, length: 0.11, segments: 12 },
 } as const;
@@ -381,7 +384,8 @@ export const BEYOND = {
      */
     nearHalfWidth: 0.95,
     /** Round 11: 0.75, from 0.85, the half width of the far opening, so the path ends at it and nowhere else. */
-    farHalfWidth: 0.75,
+    /* Round 17, lead decision: 0.5, from 0.75, with the far opening: the path and its walls draw in toward it, so the corridor reads deep. */
+    farHalfWidth: 0.5,
     /**
      * Round 4: 0.55, up from 0.15. Round 5: full at the threshold, falling to 0.82 into the
      * depth. Seen through the doorway at under full alpha, the light over the Ink stage was a
@@ -413,17 +417,35 @@ export const BEYOND = {
      * It now sits clearly under the frame's value: lit where the light comes out over the sill,
      * deep in shade through its middle and up again only near the far opening.
      */
-    alphaNear: 0.5,
-    alphaMid: 0.14,
+    /*
+     * Round 17, lead decision: a pool of light on the floor at the threshold that falls off with
+     * distance (r16 S13, S15: "a flat grey gradient"). The doorway sees the floor from about a tenth
+     * of its depth on, so the pool is brighter there (`alphaNear` 0.75, from 0.5) and falls into the
+     * shade of the corridor by `midAt` (`alphaMid` 0.12, from 0.14); toward the far opening the floor
+     * comes up to the opening's own foot (`alphaFar`, `far.alphaBottom`), the light that lies on it
+     * from there, so no line lies where the two meet.
+     */
+    alphaNear: 0.75,
+    alphaMid: 0.12,
     midAt: 0.45,
     /** Round 12: 0.75, from 0.88, to meet the far opening's foot at 0.82. */
-    alphaFar: 0.46,
-    stone: { length: 1.1, depth: 0.95 },
+    alphaFar: 0.52,
+    /**
+     * Round 17: `length` is the width of a row of stones across the corridor, 0.48 from 1.1, so four
+     * long joints run down the path (textures.ts `FLAGS`); `depth` the length of a stone along it.
+     */
+    stone: { length: 0.48, depth: 0.9 },
     /**
      * Round 9: the share of the path's half width over which each side falls to the floor beside it, from the standard view.
      * Round 11: 0.55, from 0.35, so the sides fall away into shade.
      */
     softEdge: 0.55,
+    /**
+     * Round 17: the share its sides fall over at the far end, eased in from `softEdge` with depth, so
+     * the floor is lit out to the walls where it meets the far opening's foot and no corner of the
+     * opening stands over a darker floor.
+     */
+    softEdgeFar: 0.14,
     /**
      * Round 9: the floor runs on either side of the path, out to these half widths, wider than
      * the doorway's view of it, at `besides` of the path's light. Beside a path over black the
@@ -473,8 +495,9 @@ export const BEYOND = {
      * that filled the doorway's whole view as a lit back wall. A pointed opening in the dark at the
      * end of the floor, the door's own shape far off: the space has an end and the light a source.
      */
-    width: 1.5,
-    height: 1.7,
+    /* Round 17, lead decision: 1 by 1.35, from 1.5 by 1.7, a modest bright shape at the end of the corridor with its walls showing either side of it. */
+    width: 1,
+    height: 1.35,
     /** Where its sides end and its pointed head begins, as a share of the height. */
     springShare: 0.55,
     arcSegments: 12,
@@ -490,8 +513,15 @@ export const BEYOND = {
     /* Round 12: 0.82 and 0.5, from 1 and 0.72: the far opening holds some value and no longer clips to a flat white (r11 strip prayer-result). */
     /* Round 13: 0.68 and 0.4, from 0.82 and 0.5, a light at the end of a corridor and not a white card in the middle of the doorway; the floor meets its foot at the same 0.68, so no horizon line lies between them. */
     /* Round 15, lead decision: 0.62 and 0.22, from 0.68 and 0.4: a modest bright opening, lit low and falling into the dark at its head. */
-    alphaBottom: 0.62,
-    alphaTop: 0.22,
+    /*
+     * Round 17, lead decision: 0.52 and 0.42, from 0.62 and 0.22: a modest bright shape, its foot at the
+     * floor's far value (`floor.alphaFar`) so no horizon line lies between them, and a soft edge
+     * (`feather`) where it meets the dark, so it is an opening and not a grey card.
+     */
+    alphaBottom: 0.52,
+    alphaTop: 0.42,
+    /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. */
+    feather: 0.1,
   },
   /**
    * Round 13, lead decision: the corridor's side walls (geometry.stage.ts `corridorWalls`), one on
@@ -502,7 +532,14 @@ export const BEYOND = {
    * and nothing at its top.
    */
   /* Round 15, lead decision: alphaNear 0.07, alphaMid 0.11, from 0.16 and 0.24, so the side walls fall into shade and frame the path. */
-  walls: { height: 2.8, knee: 0.22, footShare: 0.4, alphaNear: 0.07, alphaMid: 0.11, midAt: 0.45, alphaFar: 0.02 },
+  /*
+   * Round 17, lead decision: alphaNear 0.24, alphaMid 0.06 and alphaFar 0.16, from 0.07, 0.11 and 0.02,
+   * footShare 0.45 (r16 S13, S15: "featureless"). Each wall now follows the floor's own
+   * fall a step under it, about two fifths of the floor's value at each depth, so the two side planes
+   * read and converge on the far opening; the foot of each wall and the edge of the floor beside it
+   * are both in shade, a soft dark corner along each side.
+   */
+  walls: { height: 2.8, knee: 0.22, footShare: 0.45, alphaNear: 0.24, alphaMid: 0.06, midAt: 0.45, alphaFar: 0.16 },
 } as const;
 
 /**

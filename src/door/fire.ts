@@ -103,11 +103,16 @@ export interface FireUniforms {
   /**
    * Round 14: light on the bars of a sealed repeat, on the bolts only: x its strength, y the middle
    * of its band across the view in view-space world units, z the band's half width, w its slant in x
-   * per unit of height (look.ts `SHEEN`; round 16, restored over the round 15 pulse). Light added in
+   * per unit of height. Round 17: a band so wide it is an even pulse in place (look.ts `PULSE`). Light added in
    * the part's own hue made bright, after the room and the Sun, so it is a light on the glaze and nothing moves. Zero strength
    * leaves a part as it is.
    */
   readonly uSheen: { value: Vector4 };
+  /**
+   * Round 17: how far the grain moves the fired coat's roughness either way (look.ts
+   * `FINISH.coatGrain`), so a proceed's satin glaze is never one even sheen. Zero leaves the coat as it is.
+   */
+  readonly uCoatGrain: { value: number };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -138,11 +143,12 @@ export function createFireUniforms(): FireUniforms {
     uFiredParts: { value: new Vector4(0, 0, 0, 0) },
     uBoltReach: { value: 0 },
     uSheen: { value: new Vector4(0, 0, 0.25, 0) },
+    uCoatGrain: { value: 0 },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-11';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-17';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -189,6 +195,7 @@ uniform vec4 uFiredShade;
 uniform vec4 uFiredParts;
 uniform float uBoltReach;
 uniform vec4 uSheen;
+uniform float uCoatGrain;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -321,6 +328,8 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 #ifdef USE_CLEARCOAT
 	material.clearcoat = saturate( mix( clearcoat, uFireClearcoat, fireGloss ) );
 	float fireCoatRoughness = mix( clearcoatRoughness, uFireClearcoatRoughness, fireGloss );
+	// Round 17: the grain moves the fired coat's roughness either way, so the satin is never one even sheen.
+	fireCoatRoughness += uCoatGrain * fireGloss * ( 2.0 * glazeHeight - 1.0 );
 	material.clearcoatRoughness = min( max( fireCoatRoughness, 0.045 ) + geometryRoughness, 1.0 );
 	material.clearcoat *= 1.0 - cutMatte;
 #endif
@@ -344,8 +353,8 @@ reflectedLight.directSpecular *= uDoorLight.y;
 	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x;
 	clearcoatSpecularDirect *= uDoorLight.y;
 #endif
-// Round 14: the sheen crossing the bars of a sealed repeat, a soft band of light across the view in
-// the glaze's own hue made bright. It fades toward faces turned away from the viewer.
+// Round 14: light on the bars of a sealed repeat in the glaze's own hue made bright; round 17, a band
+// so wide it is an even pulse in place. It fades toward faces turned away from the viewer.
 float sheenAcross = ( -vViewPosition.x - uSheen.w * vViewPosition.y - uSheen.y ) / max( uSheen.z, 0.0001 );
 vec3 sheenHue = diffuseColor.rgb / max( max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ), 0.0001 );
 reflectedLight.directSpecular += uSheen.x * exp( -sheenAcross * sheenAcross ) * max( normal.z, 0.0 ) * sheenHue;

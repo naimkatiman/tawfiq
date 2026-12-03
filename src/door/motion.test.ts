@@ -21,7 +21,7 @@ describe('stop: open in an arc, slam, draw in and wind up, bolts drop deep past 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 160, pull: 310, brace: 310, bolts: 390, seat: 420, fire: 390, recoil: 475, bounce: 525, rebound: 625, settle: 725 });
     expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 130, fire: 205, light: 250 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 540, land: 559 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 535, land: 550 });
   });
 
   // Round 14: an arc to 44 degrees held a beat. Round 15 cut it; round 16, lead decision: restored, to 48 (r15 strip food-stop: five frames of one closed door).
@@ -212,11 +212,19 @@ describe('ask: shut, lift the token off its seat, drop it out past its stop and 
 
   it('lifts the token off its seat before the arm swings it out', () => {
     // Round 5: a beat of its own, held long enough for a strip frame 100 ms apart to find it.
-    for (const ms of [330, 380, 419]) {
+    // Round 17: the lift is slower (SPRINGS.lift), so it is up from 380 and still rising at 250 and 300.
+    for (const ms of [380, 400, 419]) {
       const lifted = at(state, ms).arm;
       expect(lifted).toBeGreaterThan(MOVES.armLift * 0.9);
       expect(lifted).toBeLessThanOrEqual(MOVES.armLift + 0.005);
     }
+    // Every strip frame of the lift is its own pose: seated at 200, part way at 250, most of the way at 300.
+    const rise = (ms: number): number => at(state, ms).arm / MOVES.armLift;
+    expect(rise(200)).toBeLessThan(0.05);
+    expect(rise(250)).toBeGreaterThan(0.2);
+    expect(rise(250)).toBeLessThan(0.5);
+    expect(rise(300)).toBeGreaterThan(0.6);
+    expect(rise(300)).toBeLessThan(0.85);
     expect(at(state, 500).arm).toBeGreaterThan(0.25);
     expect(at(state, 500).arm).toBeLessThan(0.9);
   });

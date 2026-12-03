@@ -21,8 +21,8 @@
  */
 import type { DoorPose } from '../contract';
 import { sourceShare } from './layout';
-import { ENV_INTENSITY, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
-import type { Sheen } from './materials';
+import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
+import type { Pulse } from './materials';
 import { DISSOLVE } from './motion';
 
 /** Rendered light: `scene.environmentIntensity` and the Sun's intensity. */
@@ -46,8 +46,8 @@ export interface DissolveFrame {
    * at 0 the glaze is a grey of the hue's own luminance, so the value holds while the hue comes up.
    */
   readonly chroma: number;
-  /** Round 14: the sheen crossing the bars of a sealed repeat, or none. Round 16: restored over the round 15 pulse. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 17: the in-place pulse of the bars of a sealed repeat, or none (the round 15 pulse over the round 16 sheen). */
+  readonly pulse?: Pulse | undefined;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -91,15 +91,13 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
 }
 
 /**
- * Round 14, lead decision: the sheen of a sealed repeat `d` of the way through its 150 ms (look.ts
- * `SHEEN`). Its middle crosses the view once from left to right at an even pace; its strength rises
- * and falls with it, so it neither starts nor stops on the bars. It is light on the glaze: no part
- * moves. Round 16, lead decision: restored over the round 15 in-place pulse (r15 strip sealed lost
- * to it), at a higher peak (look.ts `SHEEN.strength`).
+ * Round 17, lead decision: the pulse of a sealed repeat `d` of the way through its 150 ms (look.ts
+ * `PULSE`), the round 15 pulse at the round 16 sheen's peak. Both bars brighten in place and come
+ * back once, on one ease in and out (`sin²`): nothing at either end, so the last frame is the first
+ * exactly, the peak at the middle, and nothing travels. It is light on the glaze: no part moves.
  */
-export function sheenAt(dissolve: number): Sheen {
-  const d = clamp01(dissolve);
-  return { strength: Math.sin(Math.PI * d), centre: lerp(SHEEN.from, SHEEN.to, d) };
+export function pulseAt(dissolve: number): Pulse {
+  return { strength: Math.sin(Math.PI * clamp01(dissolve)) ** 2 };
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });
@@ -128,9 +126,9 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
   // Round 10: from `tintFrom` of its set chroma, not from grey: the first frame read as a disabled door (r09 strip sealed).
   // Round 16, lead decision: no tint at all. The glaze holds its set chroma from the first frame to the
   // last, so the end frame is the start frame exactly (r14 strip sealed: "the end frame comes back
-  // dimmer"); the sheen is the one change, and it is gone at both ends.
+  // dimmer"); the sheen is the one change, and it is gone at both ends. Round 17: the pulse.
   if (pose.sealed) {
-    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: SEALED_GLAZE.chroma, sheen: sheenAt(d) };
+    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: SEALED_GLAZE.chroma, pulse: pulseAt(d) };
   }
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;

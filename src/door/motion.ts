@@ -112,8 +112,14 @@ export const SPRINGS = {
    */
   boltRebound: { response: 0.2, zeta: 0.22 },
   boltSettle: { response: 0.12, zeta: 1 },
-  /** The token easing out of its seat before the arm drops it out. */
-  lift: { response: 0.16, zeta: 1 },
+  /**
+   * The token easing out of its seat before the arm drops it out.
+   * Round 17, lead decision: response 0.26, from 0.16, with a longer rise (dims `ARM.rise`). At 0.16 the
+   * lift was most of the way up 50 ms in, so the 200, 250 and 300 ms strip frames were one picture
+   * (r16 strip food-ask). Now the token is seated at 200, about a quarter up at 250, about four fifths
+   * up at 300 and up by 380, where it holds until the drop at 420.
+   */
+  lift: { response: 0.26, zeta: 1 },
   /**
    * Round 14, lead decision: the arm carries the token down on a spring that runs past its stop and
    * comes back onto it, from a fall that struck the stop and rebounded (r13 strip food-ask: "slides
@@ -244,7 +250,13 @@ export const PHASES = {
    * the arm at about 0.89 and runs 200 ms, so the token is white through the drop and blue from the
    * frame it lands (559); it runs past its stop to about 1.095 at 609 and is at rest by 984.
    */
-  ask: { shut: 0, lift: 200, arm: 420, fire: 540, land: 559 },
+  /*
+   * Round 17, lead decision: the slower, longer lift (`SPRINGS.lift`, dims `ARM.rise`). The token is
+   * seated at 200, about a quarter up at 250, four fifths at 300 and up by 380; the arm leaves at 420
+   * with the lift still easing in, so it arrives sooner: the glaze starts at 535 with the arm at about
+   * 0.9, it lands at 550 (fire about 0.06), runs past its stop to about 1.095 at 608 and is at rest by 992.
+   */
+  ask: { shut: 0, lift: 200, arm: 420, fire: 535, land: 550 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -357,7 +369,8 @@ export const MOVES = {
    * place (the arm itself hangs nearly straight down there and moves the token little on the screen).
    */
   /* Round 16: 16, from 10, so the landing overshoot reads on its strip frame as a drop of about 15 px below its place (r15 strip food-ask). */
-  armRunOn: 16,
+  /* Round 17: 10, from 16, so the drop past its place stays the round 16 one now that `ARM.rise` is 0.16, from 0.1. */
+  armRunOn: 10,
   /** Rigid recoil of the door group along z when the bolts have met. */
   recoil: -0.025,
   /** The acted hint turns the door a quarter. */

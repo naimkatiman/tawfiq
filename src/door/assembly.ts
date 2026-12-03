@@ -35,7 +35,7 @@ import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
 import { DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, GLAZE_CHANGE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 import { MOVES } from './motion';
-import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Sheen } from './materials';
+import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
 import { buildSun, configureSun } from './rig';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -260,8 +260,8 @@ export interface PoseOptions {
   readonly lighting?: Lighting | undefined;
   /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
   readonly chroma?: number | undefined;
-  /** Round 14: the sheen crossing the bars of a sealed repeat (dissolve.ts `sheenAt`). Round 16: restored. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`). */
+  readonly pulse?: Pulse | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
   readonly mode?: Check | null | undefined;
 }
@@ -424,7 +424,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 16, lead decision: the roundels keep the room light of rest when a stop darkens the stage, so
   // their glyphs stay at 7:1 against the disc (r15 S05: 4.1:1). The plinth and the floor still darken.
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, sheen: options.sheen, mode: options.mode });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode });
   rig.root.updateMatrixWorld(true);
 }
 

@@ -65,6 +65,19 @@ export const FINISH = {
   leafRest: { roughness: 0.42, clearcoat: 1.0, clearcoatRoughness: 0.07 },
   fired: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /**
+   * Round 17, lead decision: the fired glaze of a proceed, a satin and not a gloss (r16 S13: "the
+   * saturated green frame leans toward toy plastic"). The body a little rougher and the coat softer
+   * and thinner, so the key lies on the green as a broad soft light and not a crisp plastic streak;
+   * the albedo, so the hue and the value of the lit face, is as it was. The stop keeps `fired` (S05
+   * won round 16).
+   */
+  glazed: { roughness: 0.46, clearcoat: 0.8, clearcoatRoughness: 0.2 },
+  /**
+   * Round 17: how far the grain moves the fired coat's roughness either way on a proceed (fire.ts
+   * `uCoatGrain`), so the satin is never one even sheen: a glazed ceramic, not a moulded part.
+   */
+  coatGrain: 0.14,
+  /**
    * Round 7: a satin glaze, from the table's matte (roughness 0.70, clearcoat 0.06). Matte and
    * dim, the sealed vermilion read as a dull rust and not the stop's orange (r06 S07): the half
    * coat keeps a soft highlight on the edges, so it is the same glaze, set and darker.
@@ -267,6 +280,11 @@ export const GLAZE = {
   /* Round 16: edges 0.4, from 0.3, so the sides fall away under the lit crown (r15 S05: "darker sides"). */
   fired: { foot: 0.56, edges: 0.4, returns: 0.48, saturate: 0.6 },
   /**
+   * Round 17, lead decision: a proceed's side returns a step deeper, 0.62 from 0.48, so its frame reads
+   * as a glazed body with a lit face and shaded sides (r16 S13: "toy plastic"). The stop keeps `fired`.
+   */
+  firedProceed: { foot: 0.56, edges: 0.4, returns: 0.62, saturate: 0.6 },
+  /**
    * The sealed glaze under its dimmed rig: a gentler fall, so its foot does not sink into a
    * brown, and the weaker channels held further down, so the set colour stays the stop's orange
    * made calm and darker (r08 S07: "muddy").
@@ -288,6 +306,12 @@ export const GLAZE = {
    * S05, S07: "the top of the arch is uniformly lit, no clear key highlight; darker sides").
    */
   stopParts: { inner: 0.24, bevel: 0.62, key: 0.95, away: 0.22 },
+  /**
+   * Round 17, lead decision: a proceed's frame told apart by value too, its lit face kept at #009E73
+   * (r16 S13: "toy plastic"). The inner order of the reveal and the side away from the key fall a
+   * shade deeper; no lift of the crown or the edge, so the lit face keeps its exact hue and value.
+   */
+  proceedParts: { inner: 0.2, bevel: 0, key: 0, away: 0.16 },
   /** Round 12: a quieter edge, bevel 0.06 from 0.18, so the set glaze is matte-satin and the first stop keeps the lit edge. */
   sealedParts: { inner: 0.16, bevel: 0.06, key: 0.7, away: 0.16 },
 } as const;
@@ -317,7 +341,7 @@ export const GLAZE = {
 /*
  * Round 16, lead decision: `tintFrom` is gone. The sealed repeat no longer tints up over its 150 ms:
  * the glaze stands at its set chroma from the first frame, so the end frame is the start frame
- * (dissolve.ts) and the sheen is the one change.
+ * (dissolve.ts) and the sheen is the one change. Round 17: the pulse (`PULSE`).
  */
 export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85 } as const;
 
@@ -336,7 +360,13 @@ export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85
  * round 14 sheen), with a higher peak, 0.7 from 0.42 (r14 strip sealed: "nearly invisible at phone
  * size, lift the peak a little").
  */
-export const SHEEN = { strength: 0.7, halfWidth: 0.26, from: -1.25, to: 1.25, slant: 0.35 } as const;
+/*
+ * Round 17, lead decision: the round 15 in-place pulse again (r16 strip sealed lost to it by 0.4).
+ * Both bars brighten together and come back, nothing travels: the band is `spread` wide, so it lies
+ * evenly over the whole view, and `centre` and `slant` are 0. Its peak is the round 16 sheen's, 0.7
+ * from round 15's 0.5, and it rises and falls on an eased pulse (dissolve.ts `pulseAt`).
+ */
+export const PULSE = { strength: 0.7, spread: 1000 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
