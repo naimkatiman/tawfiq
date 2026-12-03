@@ -786,6 +786,9 @@ export function buildGround(): BufferGeometry {
  * rounding over, the outer wall falling to the floor in shade and the tight contact shadow. Each band
  * carries a normal sloped as its face is (`DIAL_RING.tilt`), so the key lights the lip. In index
  * order, so later triangles lie over earlier ones: the notch's shadow, the bezel, the ticks, the notch.
+ *
+ * Round 41, lead decision: the outer wall shades down from the lip's faint lit edge into the contact shadow, with no
+ * foot band of its own, and the ticks come one every 5.625 degrees with a major at every 45 (dims `DIAL_RING.ticks`).
  */
 export function buildDialRing(): BufferGeometry {
   const { inner, outer, bevel, lip, edge: hard, height, groove, wall, tilt, segments, lift, level, shadow: rim } = DIAL_RING;
@@ -835,8 +838,9 @@ export function buildDialRing(): BufferGeometry {
     [inner + groove.to, height, 0, level.top, 1],
     [outer, height, tilt.lip, level.lip, 1],
     [lipTop, height * 0.8, tilt.outer, level.outer, 1],
-    [foot, 0, tilt.outer, level.outer, 1],
     // Round 18: a tight dark contact shadow outside the ring, falling to nothing (dims `DIAL_RING.shadow`).
+    // Round 41: the outer wall runs from the lip's faint lit edge straight down into it, so the ring meets the floor in
+    // shade; the wall's own foot band is gone (the budget of the major ticks).
     [foot + hard, 0, 0, rim.level, rim.alpha],
     [foot + hard + rim.width, 0, 0, rim.level, 0],
   ];
@@ -868,7 +872,7 @@ export function buildDialRing(): BufferGeometry {
   }
 
   // The ticks: thin radial quads on the floor outside the bezel, evenly round, none near the notch.
-  const { everyDeg, clearDeg, gap, length, width } = DIAL_RING.ticks;
+  const { everyDeg, clearDeg, gap, length, width, major } = DIAL_RING.ticks;
   const tick = (deg: number, from: number, long: number, wide: number, value: number): void => {
     const angle = (deg * Math.PI) / 180;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
@@ -881,10 +885,14 @@ export function buildDialRing(): BufferGeometry {
     const [a = 0, b = 0, c = 0, d = 0] = corners;
     indices.push(a, d, b, a, c, d);
   };
-  for (let deg = 0; deg < 360; deg += everyDeg) {
+  // Round 41: every `major.every`th, the 45 degree marks from the notch, longer, heavier and a step lighter.
+  const count = Math.round(360 / everyDeg);
+  for (let k = 0; k < count; k += 1) {
+    const deg = k * everyDeg;
     const fromNotch = Math.min(deg, 360 - deg);
     if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
-    tick(deg, foot + gap, length, width, level.tick);
+    if (k % major.every === 0) tick(deg, foot + gap, major.length, major.width, level.major);
+    else tick(deg, foot + gap, length, width, level.tick);
   }
   // Round 23: the tick at the notch, from under it on past its tip, longer and heavier than the rest (dims `DIAL_RING.qiblaTick`).
   const qibla = DIAL_RING.qiblaTick;

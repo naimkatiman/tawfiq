@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { DIAL_ROUNDELS, ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -549,6 +549,22 @@ describe('the active roundel', () => {
     expect([rim('food')[0], rim('food')[3]]).toEqual([0, 0]);
     applyFinish(materials, POSES.rest, { ...mid, mode: null });
     expect([rim('food')[0], rim('food')[3]]).toEqual([0, 0]);
+  });
+
+  // Round 41, lead decision: from the dial view every disc keeps a lit upper lip, and nowhere else (r38 S14, S14b).
+  it('gives every roundel a lit upper lip as the camera rises to the dial view, and none from any other view', () => {
+    const materials = createMaterials();
+    const lip = (check: 'food' | 'prayer' | 'qibla'): number => materials.roundels[check].uniforms.uUpperLip.value.x;
+    applyFinish(materials, POSES.rest, { ...mid, mode: 'qibla' });
+    expect([lip('food'), lip('prayer'), lip('qibla')]).toEqual([0, 0, 0]);
+    applyFinish(materials, POSES.rest, { ...mid, mode: 'qibla', dialRise: 1 });
+    expect([lip('food'), lip('prayer'), lip('qibla')]).toEqual([DIAL_ROUNDELS.lip, DIAL_ROUNDELS.lip, DIAL_ROUNDELS.lip]);
+    const [, from, up, full] = materials.roundels.food.uniforms.uUpperLip.value.toArray();
+    expect([from, up, full]).toEqual([DIAL_ROUNDELS.lipFrom, DIAL_ROUNDELS.upFrom, DIAL_ROUNDELS.upTo]);
+    // No smoothstep with equal edges, and the door's parts never take it.
+    expect(DIAL_ROUNDELS.lipFrom).toBeLessThan(1);
+    expect(DIAL_ROUNDELS.upFrom).toBeLessThan(DIAL_ROUNDELS.upTo);
+    expect(materials.door.uniforms.uUpperLip.value.x).toBe(0);
   });
 
   it('turns down the sheen of a proceed frame on its returns only, and nowhere on a stop', () => {

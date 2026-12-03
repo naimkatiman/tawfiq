@@ -572,6 +572,65 @@ describe('the dial ring and the spill (round 14)', () => {
     expect(DIAL_RING.shadow.level).toBeLessThan(0.01);
   });
 
+  // Round 41, lead decision: evenly spaced ticks with a heavier, longer major at every 45 degrees from the notch, and the
+  // notch's own tick still the one strongest mark (r38 S14, S14b: "thin and sparse, fade into the background").
+  it('spaces the ticks evenly with a major at every 45 degrees from the notch, none as strong as the qibla tick', () => {
+    const ring = buildDialRing();
+    const position = ring.getAttribute('position');
+    const { ticks, level, qiblaTick } = DIAL_RING;
+    const floorY = position.getY(0);
+    const all = Array.from({ length: position.count }, (_, i) => i);
+    const onFloorAt = (value: number): readonly number[] => all.filter((i) => Math.abs(position.getY(i) - floorY) < 1e-9 && Math.abs(albedoAt(ring, i)[0] - value) < 1e-6);
+    // Each tick is four corners in a row; its angle from the notch is that of their middle.
+    const marks = (value: number): readonly { readonly deg: number; readonly length: number; readonly width: number }[] => {
+      const corners = onFloorAt(value);
+      return Array.from({ length: corners.length / 4 }, (_, t) => {
+        const [a = 0, b = 0, c = 0] = corners.slice(t * 4, t * 4 + 4);
+        const x = (position.getX(a) + position.getX(b) + position.getX(c) + position.getX(corners[t * 4 + 3] ?? 0)) / 4;
+        const z = (position.getZ(a) + position.getZ(b) + position.getZ(c) + position.getZ(corners[t * 4 + 3] ?? 0)) / 4;
+        const length = Math.hypot(position.getX(c) - position.getX(a), position.getZ(c) - position.getZ(a));
+        const width = Math.hypot(position.getX(b) - position.getX(a), position.getZ(b) - position.getZ(a));
+        return { deg: (Math.atan2(x, z) * 180) / Math.PI, length, width };
+      });
+    };
+    const minors = marks(level.tick);
+    const majors = marks(level.major);
+    expect(majors.map(({ deg }) => Math.round(deg)).toSorted((p, q) => p - q)).toEqual([-90, -45, 45, 90]);
+    const every = [...minors, ...majors].map(({ deg }) => deg).toSorted((p, q) => p - q);
+    for (const deg of every) {
+      expect(Math.abs(deg / ticks.everyDeg - Math.round(deg / ticks.everyDeg))).toBeLessThan(1e-6);
+      expect(Math.abs(deg)).toBeGreaterThan(ticks.clearDeg);
+    }
+    // Evenly spaced on each side: no step skipped between the first and the last.
+    const right = every.filter((deg) => deg > 0);
+    expect(right.length).toBe(Math.round((right[right.length - 1] ?? 0) / ticks.everyDeg) - Math.round((right[0] ?? 0) / ticks.everyDeg) + 1);
+    for (const major of majors) {
+      expect(major.length).toBeCloseTo(ticks.major.length, 6);
+      expect(major.width).toBeCloseTo(ticks.major.width, 6);
+    }
+    expect(ticks.major.length).toBeGreaterThan(ticks.length * 2);
+    expect(ticks.major.width).toBeGreaterThan(ticks.width);
+    // The qibla tick and the notch lead: wider than a major, lighter than every tick.
+    expect(qiblaTick.width).toBeGreaterThan(ticks.major.width);
+    expect(level.lip).toBeGreaterThan(level.major);
+    expect(level.major).toBeGreaterThan(level.tick);
+  });
+
+  // Round 41, lead decision: the outer wall falls from the lip's faint lit edge straight into the contact shadow.
+  it('shades the outer wall down into the contact shadow at the floor, under a faint lit edge', () => {
+    const ring = buildDialRing();
+    const position = ring.getAttribute('position');
+    const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
+    const all = Array.from({ length: position.count }, (_, i) => i);
+    const lipTop = DIAL_RING.outer + DIAL_RING.lip;
+    const edge = all.find((i) => Math.abs(radiusOf(i) - lipTop) < 1e-6 && Math.abs(position.getX(i)) < 1e-6) ?? 0;
+    // The next vertex across the bezel is the wall's foot: on the floor, at the shadow's dark.
+    expect(position.getY(edge + 1)).toBeCloseTo(position.getY(0), 9);
+    expect(albedoAt(ring, edge + 1)[0]).toBeCloseTo(DIAL_RING.shadow.level, 6);
+    expect(albedoAt(ring, edge)[0]).toBeCloseTo(DIAL_RING.level.outer, 6);
+    expect(DIAL_RING.level.outer).toBeLessThan(DIAL_RING.level.top);
+  });
+
   it('draws every band, the ticks and the notch as neutral greys', () => {
     const ring = buildDialRing();
     for (let i = 0; i < ring.getAttribute('position').count; i += 1) {

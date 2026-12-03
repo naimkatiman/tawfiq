@@ -137,6 +137,12 @@ export interface FireUniforms {
    * takes, in value only, full below door height y and none above z. (0, 0, 1) leaves a part as it is.
    */
   readonly uLowerLift: { value: Vector3 };
+  /**
+   * Round 41: a lit upper lip on a roundel's face, seen from the dial view (look.ts `DIAL_ROUNDELS`): x, how much more
+   * light its rim takes from y of its radius (`uRim.z`) out, on the upper part of it, full from z up its own y to w.
+   * Value only. x at 0 leaves a part as it is (y below 1 and z below w, so no smoothstep has equal edges).
+   */
+  readonly uUpperLip: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -173,11 +179,12 @@ export function createFireUniforms(): FireUniforms {
     uEdgeKey: { value: new Vector4(0, 0, 0, 0) },
     uLeafRail: { value: new Vector3(0, 1, 1) },
     uLowerLift: { value: new Vector3(0, 0, 1) },
+    uUpperLip: { value: new Vector4(0, 0.5, 0, 1) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-20';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-21';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -230,6 +237,7 @@ uniform float uReturnSheen;
 uniform vec4 uEdgeKey;
 uniform vec3 uLeafRail;
 uniform vec3 uLowerLift;
+uniform vec4 uUpperLip;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -408,6 +416,9 @@ float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope 
 float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - tokenShade );
 float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
 rimLight *= edgeLight;
+// Round 41: the dial view's lit upper lip round a roundel's face.
+float upperRadius = max( uRim.z, 0.0001 );
+rimLight *= 1.0 + uUpperLip.x * smoothstep( uUpperLip.y * upperRadius, upperRadius, length( vFirePos.xy ) ) * smoothstep( 0.15, 0.35, rimFacing ) * smoothstep( uUpperLip.z, uUpperLip.w, vFirePos.y / upperRadius );
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 // Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
 float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;

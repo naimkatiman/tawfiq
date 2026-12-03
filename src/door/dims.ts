@@ -918,7 +918,14 @@ export const DIAL_RING = {
    */
   /* Round 15: 0.075 long and 0.016 wide, from 0.055 and 0.012, at level 0.22 (`level.tick`), so they are just visible at phone size (r14 S14). */
   /* Round 18, lead decision: bolder and shorter, 0.05 long and 0.034 wide at level 0.28 (r17 S14: "thin, sparse hairlines"), still one every 10 degrees, no letter, no number, no north. */
-  ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034 },
+  /*
+   * Round 41, lead decision: one every 5.625 degrees (64 round, evenly spaced, still no letter, no number, nothing
+   * that marks a north), and every eighth, the 45 degree marks counted from the notch, a heavier and longer major
+   * (`major`: `length` and `width`, at `level.major`), so the ring reads as a scale (r38 S14, S14b: "thin and sparse,
+   * fade into the background"). The notch and its tick stay the one strongest mark: no major is as wide, as long or
+   * as light as the qibla tick.
+   */
+  ticks: { everyDeg: 5.625, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034, major: { every: 8, length: 0.12, width: 0.046 } },
   /**
    * Round 23, lead decision: the tick at the notch, the one heavier and longer than the rest, so the door, the notch and
    * this tick stand on one line toward the viewer. It starts where every tick starts, under the notch, and runs on
@@ -932,7 +939,11 @@ export const DIAL_RING = {
    * lip meets the floor (r17 S14, S14b: "replace the halo with a tight dark contact shadow under the
    * ring"). `width` wide, from `alpha` at the lip to nothing, at the near-black `level` (linear).
    */
-  shadow: { width: 0.11, alpha: 0.85, level: 0.003 },
+  /*
+   * Round 41, lead decision: tighter and darker, 0.065 wide at full strength, from 0.11 at 0.85, and it starts at the
+   * foot of the outer wall, which now shades down into it (r38 S14: "the dial ring floats with weak contact").
+   */
+  shadow: { width: 0.065, alpha: 1, level: 0.003 },
   /**
    * Round 12: the ring is drawn round the front and the sides only, out to `reachDeg` either side
    * of the notch, and fades out from `fadeDeg`. Its far arc lies behind the plinth at every yaw but
@@ -959,7 +970,13 @@ export const DIAL_RING = {
   /* Round 18: ticks 0.28, from 0.22, bolder and still under the lip. */
   /* Round 19: the bezel's bands (`height`): the inner wall at `bevel`, the top, the groove, the lit lip, the outer wall. */
   /* Round 20, lead decision: ticks 0.4, from 0.28, a step more contrast on the dark ground (r19 S14b: "tiny and grey, vanish at phone size"). */
-  level: { bevel: 0.12, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.05, tick: 0.4 },
+  /*
+   * Round 41, lead decision: ticks 0.47, from 0.4, and the majors 0.52, a step more against the dark ground, both
+   * under the lip (the qibla tick's value). `outer`, the top of the outer wall where the lip rounds over, 0.085 from
+   * 0.05, a faint lit edge; the wall below it falls to the contact shadow's dark at the floor (no band of its own any
+   * more). `bevel`, the inner wall's foot on the floor, 0.06 from 0.12, so the ring meets the ground in shade inside too.
+   */
+  level: { bevel: 0.06, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.085, tick: 0.47, major: 0.52 },
   /**
    * Round 20, lead decision: the far side of the ring keeps its value (r19 S14, S14b: "it thins to a wire at
    * the back"). Seen from the dial view the far arc is foreshortened and turned from the key, so from

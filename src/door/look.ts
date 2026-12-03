@@ -716,8 +716,13 @@ export const QIBLA_CUE = { turned: 0.5, aligned: 1.7 } as const;
  * Round 12: the light the roundels keep from the dial view. Seen from above their glyphs foreshorten
  * into smears (r11 S14: "the icon discs foreshorten into unreadable smears"), so there they step
  * back to this share and leave the ring and the door to lead. The qibla cue rides on top of it.
+ *
+ * Round 41, lead decision: from above, each disc keeps a lit upper lip (r38 S14, S14b: "the plinth buttons shrink
+ * to small foreshortened discs"). On its face, from `lipFrom` of its radius out to its edge, the upper part of
+ * the rim (full from `upFrom` to `upTo` of the radius up its own y) takes `lip` more light, value only, as the
+ * camera rises to the dial view; none anywhere else (fire.ts `uUpperLip`). Size and place stay as they were.
  */
-export const DIAL_ROUNDELS = { light: 0.6 } as const;
+export const DIAL_ROUNDELS = { light: 0.6, lip: 2, lipFrom: 0.8, upFrom: -0.2, upTo: 0.55 } as const;
 
 /**
  * Round 18, lead decision: the ground of the dial view (S14, S14b). The pool of floor round the plinth
