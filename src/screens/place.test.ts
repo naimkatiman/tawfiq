@@ -337,16 +337,15 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
   });
 });
 
-describe('S09 as drawn (cook rounds 23 and 26)', () => {
-  it('stands the three counts in three tiles across the column, from the end of the floor shadow, over "Already prayed"', () => {
+describe('S09 as drawn (cook round 23)', () => {
+  it('stands the three counts in three tiles across the column, clear of the floor shadow, over "Already prayed"', () => {
     const { stairs, gap } = START;
     expect([stairs.left, stairs.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
     expect(gap).toBe(14);
     expect((stairs.right - stairs.left - 2 * gap) / 3).toBeGreaterThanOrEqual(100);
-    expect(stairs.bottom - stairs.top).toBe(62);
-    // The plinth's floor shadow ends near 680.
-    expect(stairs.top).toBe(FLOOR_SHADOW_FOOT);
-    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 18);
+    expect(stairs.bottom - stairs.top).toBe(66);
+    // The plinth's floor shadow ends near 682.
+    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 26);
   });
 
   it('sets the title where every instruction stands, and "Already prayed" as the lesser action drawn 36 px tall with a 44 px target on the dock zone foot', () => {
@@ -355,38 +354,31 @@ describe('S09 as drawn (cook rounds 23 and 26)', () => {
     expect(START.prayed.bottom - START.prayed.top).toBe(36);
     expect((START.prayed.top + START.prayed.bottom) / 2).toBe(ZONES.dock.bottom - 22);
     expect(START.prayed.left + START.prayed.right).toBe(FRAME.width);
-    // Its target stands 24 px under the tiles (cook round 26; 12 in round 23), so it reads as the lesser action.
-    expect(ZONES.dock.bottom - 44 - START.stairs.bottom).toBe(24);
+    // Its target stops short of the tiles.
+    expect(ZONES.dock.bottom - 44 - START.stairs.bottom).toBe(12);
   });
 
-  it('draws each stack as a staircase of even treads on a 72 px bar (cook round 26; 60 in round 23), with air over the tallest', () => {
+  it('draws each stack as a staircase of even treads on a 60 px bar, with air over the tallest', () => {
     const { base, bar } = START.seat;
-    expect(base).toBe(72);
-    expect(bar).toBe(12);
+    expect(base).toBe(60);
+    expect(bar).toBe(11);
     for (const n of [2, 3, 4]) expect(Number.isInteger(base / n)).toBe(true);
-    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(12);
+    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(20);
   });
 });
 
-describe('an instrument at work as drawn (cook rounds 12, 15, 17 and 26)', () => {
-  it('sets the hint under the instruction and the privacy words just under the flat door, over the pill', () => {
-    const { flat, instruction, hint } = SENSE;
+describe('an instrument at work as drawn (cook rounds 12, 15 and 17)', () => {
+  it('sets the hint under the instruction, the privacy words just under the door, or a fixed step under the dial', () => {
+    const { flat, dial, instruction, hint } = SENSE;
     expect(hint.top - instruction.bottom).toBe(4);
     expect(hint.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
     expect(flat.note.top - DOOR.plinthFront.bottom).toBe(28);
-    expect(flat.link.top).toBeGreaterThan(flat.note.bottom);
-    expect(flat.link.bottom - flat.link.top).toBe(44);
-    expect(flat.link.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
-  });
-
-  it('stands the hint and the privacy words under the dial, clear of its lowest mark, with no more than 48 px of empty band over the safe area (cook round 26)', () => {
-    const { dial } = SENSE;
-    expect(dial.hint.top - DIAL_FOOT).toBeGreaterThanOrEqual(20);
-    expect(dial.note.top - dial.hint.bottom).toBe(6);
-    expect(dial.hint.bottom - dial.hint.top).toBe(TYPE_SET.lead.line);
-    expect(dial.note.bottom - dial.note.top).toBe(TYPE_SET.small.line);
-    expect(ZONES.dock.bottom - dial.note.bottom).toBeLessThanOrEqual(48);
-    expect(dial.note.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
+    expect(dial.note.top - DIAL_FOOT).toBe(28);
+    for (const dock of [flat, dial]) {
+      expect(dock.link.top).toBeGreaterThan(dock.note.bottom);
+      expect(dock.link.bottom - dock.link.top).toBe(44);
+      expect(dock.link.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
+    }
   });
 });
 

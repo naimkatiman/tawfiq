@@ -247,11 +247,17 @@ const FLAT_STEP = 28;
 /*
  * Cook round 23: 694, from 648. The door's dial camera stands lower and nearer (`VIEWS.dial`,
  * position (0, 4.988, 8.784), looking at 1.56), so the dial is about 42 px lower and its notch's
- * point ends at y 694 on S14 and S14b, measured on the render. The privacy words kept their
- * 28 px step under it (722 to 742) until cook round 26 (`dialWords`).
+ * point ends at y 694 on S14 and S14b, measured on the render. The privacy words keep their
+ * 28 px step under it (722 to 742), in the lower fifth the dial no longer leaves empty, and the
+ * hint keeps its row under the instruction, about 23 px over the arch's apex (near 195).
  */
 export const DIAL_FOOT = DOOR.dialFoot;
-const SENSE_FOOT = DOOR.plinthFront.bottom + FLAT_STEP;
+/**
+ * Departure (cook round 18): 28 px, from round 15's 12, where the words touched the pointer's tip on S14b.
+ * Cook round 27 keeps it: round 26 stood the hint and the privacy words together under the dial and lost S14 side by side.
+ */
+const DIAL_STEP = 28;
+const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + FLAT_STEP, dial: DIAL_FOOT + DIAL_STEP } as const;
 /** Box to box: the hint under the instruction, one group. */
 const HINT_STEP = 4;
 /** Box to box: the privacy words over the pill that needs no camera. */
@@ -263,22 +269,6 @@ const senseDock = (top: number) => {
   const link = { top: note.bottom + LINK_STEP, bottom: note.bottom + LINK_STEP + LIMITS.minTouch };
   return { note, link };
 };
-
-/**
- * Departure (cook round 26, lead decision): on the dial (S14, S14b) the words stand under the
- * dial, where rounds 15 to 25 hung the privacy words 28 px under its lowest mark and left about
- * 110 px of empty frame under them (both critics). "Move like this" (S14) leaves the instruction
- * for the dial it describes, and "Stays on this phone" stands under it on one row on both screens,
- * so S14 and S14b share one foot. The pair is set from the foot of the frame: the privacy words'
- * box ends `DIAL_BAND` over the safe area, and the hint's box starts `DIAL_WORDS_STEP` over them.
- * Should the dial's lowest mark (`DIAL_FOOT`) come lower, the pair hangs `DIAL_AIR` under it.
- */
-const DIAL_BAND = 44;
-const DIAL_WORDS_STEP = 6;
-const DIAL_AIR = 20;
-const DIAL_HINT_TOP = Math.max(DIAL_FOOT + DIAL_AIR, ZONES.dock.bottom - DIAL_BAND - TYPE_SET.small.line - DIAL_WORDS_STEP - TYPE_SET.lead.line);
-const DIAL_HINT = rows(DIAL_HINT_TOP, 'lead');
-const dialWords = { hint: DIAL_HINT, note: rows(DIAL_HINT.bottom + DIAL_WORDS_STEP, 'small') } as const;
 
 /**
  * Departure (cook round 18, lead decision): the title of a step on the way to an answer (S02,
@@ -297,8 +287,8 @@ const INSTRUCTION = rows(SECOND_ROW, 'question');
 export const SENSE = {
   instruction: INSTRUCTION,
   hint: rows(INSTRUCTION.bottom + HINT_STEP, 'lead'),
-  flat: senseDock(SENSE_FOOT),
-  dial: dialWords,
+  flat: senseDock(SENSE_FOOT.flat),
+  dial: senseDock(SENSE_FOOT.dial),
 } as const;
 
 /**
@@ -455,7 +445,7 @@ export const NUMBER = {
  * frame Q's answers are (Slate, the 1 px Line edge, one footprint and one fill until one is
  * pressed), where rounds 10 to 22 seated them in one outlined control 192 px wide and both
  * critics read the three as one unclear picture. The tiles span the column `STAIR_GAP` apart
- * (about 105 px each), 26 px under the plinth (it ends at 662; its floor shadow ends near
+ * (about 105 px each), `STAIRS_AIR` under the plinth (it ends at 662; its floor shadow ends near
  * 682). Each stack stands on one baseline in its tile, drawn larger than round 16's
  * (`START.seat`), with no numeral (L15).
  *
@@ -464,18 +454,16 @@ export const NUMBER = {
  * words, the citation chip's look, with a 44 px target (rounds 18 to 22 drew the words alone
  * and both critics could not tell they were pressable).
  *
- * Departure (cook round 26, lead decision): "Already prayed" stands `PRAYED_AIR` (24) of target
- * under the tiles, 12 px more than round 23's 12, so it reads as the lesser action and not as a
- * fourth option. The tiles give up only 4 px of height for it by starting at the end of the
- * plinth's floor shadow (`FLOOR_SHADOW_FOOT`, 18 px under the plinth, from 26), 62 px tall (from 66).
+ * Cook round 27 keeps these numbers: round 26's larger stacks in shorter tiles from the floor
+ * shadow, with 24 px over "Already prayed", lost S09 to them side by side.
  */
-const PRAYED_AIR = 24;
+const STAIRS_AIR = 26;
 const STAIR_GAP = 14;
 const PRAYED_DRAWN = 36;
 const PRAYED_HIT: Span = { top: ZONES.dock.bottom - LIMITS.minTouch, bottom: ZONES.dock.bottom };
 const PRAYED: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: PRAYED_HIT.top + (LIMITS.minTouch - PRAYED_DRAWN) / 2, bottom: PRAYED_HIT.bottom - (LIMITS.minTouch - PRAYED_DRAWN) / 2 };
-const STAIRS_TOP = FLOOR_SHADOW_FOOT;
-const STAIRS_BOTTOM = PRAYED_HIT.top - PRAYED_AIR;
+const STAIRS_TOP = DOOR.plinthFront.bottom + STAIRS_AIR;
+const STAIRS_BOTTOM = PRAYED_HIT.top - 12;
 const STAIRS: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: STAIRS_TOP, bottom: STAIRS_BOTTOM };
 
 export const START = {
@@ -490,12 +478,8 @@ export const START = {
    * and rises `bar` px a step with no gap, so a stack of n is a staircase of n even treads, each
    * `base / n` wide: 22, 33 and 44 px tall for two, three and four, centred in a 66 px tile.
    * `radius` is each tile's corner.
-   * Departure (cook round 26, lead decision): a critic read the stacks as small in wide tiles, so
-   * they are drawn larger: a 72 px base (+20%, the nearest size whose treads stay whole pixels
-   * for two, three and four) rising 12 px a step (+9%), 24, 36 and 48 px tall. The tile, 4 px
-   * shorter for the wider step under it, leaves no room for a full 25% in height.
    */
-  seat: { radius: 20, base: 72, bar: 12 },
+  seat: { radius: 20, base: 60, bar: 11 },
 } as const;
 
 /** S11: one note and the privacy lens, on black. */
