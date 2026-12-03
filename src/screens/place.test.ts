@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, PRAYER_START, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_LIFT, ANSWER_MARK, ASKED, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_LIFT, DOCK_LINE_AT, DOCK_ROW, DONE, DRAFT_ROW, EAR, FOOT_MIN, HOME_LABEL, HOME_PILL, LENS, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_DRAFT, answerBox } from './targets';
+import { ANSWER_GLYPH, ANSWER_TILE, ASKED, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_LINE_STEP, DOCK_ROW, DONE, DRAFT_ROW, EAR, FOOT_CHIP, FOOT_OUT, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_DRAFT, answerBox, dockLineFoot } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -169,30 +169,34 @@ describe('the doorway window of the scrim', () => {
   });
 });
 
-describe('frame Q as drawn (cook rounds 11, 15 and 16)', () => {
-  it('keeps the question, the subject and the draft line between the top bar and the 192 line zone foot, the question of S03 at y 88', () => {
+describe('frame Q as drawn (cook rounds 11, 15 and 17)', () => {
+  it('keeps the question, the subject and the draft line between the top bar and the 192 line zone foot, the question at y 94', () => {
     for (const rows of [ASKED.withSubject, ASKED.alone]) {
-      expect(rows.question.top).toBeGreaterThanOrEqual(ZONES.topBar.bottom - 3);
+      expect(rows.question.top).toBeGreaterThanOrEqual(ZONES.topBar.bottom - 1);
       expect(rows.draft.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
     }
-    expect(ASKED.withSubject.question.top).toBe(88);
+    expect(ASKED.withSubject.question.top).toBe(94);
     const { question, subject, draft } = ASKED.withSubject;
     expect(subject.bottom - subject.top).toBe(TYPE.body.line);
     expect(subject.top).toBeGreaterThanOrEqual(question.bottom);
     expect(draft.top).toBeGreaterThanOrEqual(subject.bottom);
   });
 
+  it('locks the question box, so its last baseline, at one y on every question screen, with or without a product name (cook round 17)', () => {
+    expect(ASKED.alone.question).toEqual(ASKED.withSubject.question);
+    expect(ASKED.alone.draft).toEqual(ASKED.withSubject.draft);
+  });
+
   it('never sets the product name above the question, where it would read as an eyebrow label', () => {
     expect(ASKED.withSubject.subject.top).toBeGreaterThan(ASKED.withSubject.question.top);
   });
 
-  it('stands the draft line 8 px over the draft row of a verdict, 20 px of box over the door, in a box as tall as its words (cook round 16)', () => {
+  it('keeps 12 to 16 px of air between the draft line and the door on every question screen, in a box as tall as its words (cook round 17)', () => {
     for (const rows of [ASKED.withSubject, ASKED.alone]) {
-      expect(rows.draft.top).toBe(DRAFT_ROW.top - 8);
       expect(rows.draft.bottom - rows.draft.top).toBe(TYPE_SET.small.size);
       const air = DOOR.frame.top - rows.draft.bottom;
-      expect(air - (DOOR.frame.top - DRAFT_ROW.bottom)).toBeGreaterThanOrEqual(8);
-      expect(air - (DOOR.frame.top - DRAFT_ROW.bottom)).toBeLessThanOrEqual(12);
+      expect(air).toBeGreaterThanOrEqual(12);
+      expect(air).toBeLessThanOrEqual(16);
     }
   });
 
@@ -200,8 +204,6 @@ describe('frame Q as drawn (cook rounds 11, 15 and 16)', () => {
     const { question, subject, draft } = ASKED.withSubject;
     expect(draft.top - subject.bottom).toBe(0);
     expect(subject.top - question.bottom).toBeGreaterThan(draft.top - subject.bottom);
-    // With no product name the question keeps the same step over the draft line.
-    expect(ASKED.alone.draft.top - ASKED.alone.question.bottom).toBe(subject.top - question.bottom);
   });
 
   it('gives the product name the whole column: nothing stands beside the question group (cook round 12)', () => {
@@ -218,25 +220,29 @@ describe('frame Q as drawn (cook rounds 11, 15 and 16)', () => {
     expect(EAR.seat).toBeLessThanOrEqual(44);
   });
 
-  it('stands the answers in the thumb zone under the plinth, every target 88 px wide, the label a step under its socket', () => {
+  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook round 17)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
-    for (const [i, socket] of [QUESTION.hollowSocket, QUESTION.solidSocket].entries()) {
-      const box = boxes[i] ?? socket;
-      expect(socket.top - box.top).toBe(ANSWER_LIFT);
-      expect(box.top - DOOR.plinthFront.bottom).toBe(20);
-      expect(box.right - box.left).toBe(88);
-      // The 88 px socket, a 6 px step, the 20 px label row.
-      expect(box.bottom - box.top).toBe(88 + 6 + TYPE.body.line);
-      // The label's foot keeps 48 px from the bottom edge, clear of the 34 px inset.
-      expect(FRAME.height - box.bottom).toBe(48);
+    for (const box of boxes) {
+      expect(box.top - DOOR.plinthFront.bottom).toBe(22);
+      expect(box.right - box.left).toBe(ANSWER_TILE.width);
+      // The tile, a 6 px step, the 20 px label row.
+      expect(box.bottom - box.top).toBe(ANSWER_TILE.height + 6 + TYPE.body.line);
+      expect(box.bottom).toBe(ZONES.dock.bottom);
       expect(box.bottom).toBeLessThanOrEqual(FRAME.height - FRAME.safeBottom);
     }
     const [hollow, solid] = boxes;
     if (hollow === undefined || solid === undefined) throw new Error('two answers');
-    // One pair on the axis, 152 px between centres.
-    expect(hollow.left + solid.right).toBe(FRAME.width);
-    expect((solid.left + solid.right) / 2 - (hollow.left + hollow.right) / 2).toBe(152);
-    expect(hollow.left).toBeGreaterThanOrEqual(FRAME.gutter);
+    // One pair on the axis, over the column of the foot of a verdict, each tile wider than section 5's 88 px socket.
+    expect(hollow.left).toBe(FRAME.gutter);
+    expect(solid.right).toBe(FRAME.width - FRAME.gutter);
+    expect(solid.left - hollow.right).toBe(ANSWER_TILE.gap);
+    expect(ANSWER_TILE.width).toBeGreaterThan(QUESTION.hollowSocket.right - QUESTION.hollowSocket.left);
+    expect(ANSWER_TILE.height).toBeGreaterThan(88);
+  });
+
+  it('keeps a margin of the tile round each picture (cook round 17)', () => {
+    expect((ANSWER_TILE.height - ANSWER_GLYPH) / 2).toBeGreaterThanOrEqual(20);
+    expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
   });
 });
 
@@ -252,34 +258,36 @@ describe('the draft line of a verdict', () => {
   });
 });
 
-describe('the foot of a verdict (cook round 16)', () => {
-  it("stands the chip and the way out on one row, two equal halves gutter to gutter, on round 14's line", () => {
-    expect([DOCK_ROW.left, DOCK_ROW.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
-    expect(DOCK_ROW.bottom - DOCK_ROW.top).toBe(FOOT_MIN);
-    expect(FOOT_MIN).toBe(44);
-    expect([DOCK_ROW.top, DOCK_ROW.bottom]).toEqual([VERDICT.done.top - DOCK_LIFT, VERDICT.done.bottom - DOCK_LIFT]);
+describe('the foot of a verdict (cook rounds 15 and 17)', () => {
+  it('stands the chip over the way out, two rows gutter to gutter, one width and one 44 px height, a 6 px step apart, on the dock zone foot', () => {
+    for (const row of [FOOT_CHIP, FOOT_OUT]) {
+      expect([row.left, row.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
+      expect(row.right - row.left).toBe(LINE_WIDTH);
+      expect(row.bottom - row.top).toBe(44);
+    }
+    expect(FOOT_STEP).toBe(6);
+    expect(FOOT_OUT.top - FOOT_CHIP.bottom).toBe(FOOT_STEP);
+    expect(FOOT_OUT.bottom).toBe(ZONES.dock.bottom);
+    expect(FOOT_OUT.bottom).toBeLessThanOrEqual(FRAME.height - FRAME.safeBottom);
+  });
+
+  it('stands the dock line on the top row of the foot, and two rows of it clear of the plinth', () => {
+    for (const hasChip of [true, false]) {
+      const foot = dockLineFoot(hasChip);
+      expect((hasChip ? FOOT_CHIP : FOOT_OUT).top - foot).toBe(DOCK_LINE_STEP);
+      expect(foot - 2 * TYPE.body.line).toBeGreaterThan(DOOR.plinthFront.bottom);
+    }
+  });
+
+  it('keeps Back in the right half of the way out row and the other way on at the left gutter', () => {
+    expect(DOCK.right).toBe(DONE);
+    expect([DONE.top, DONE.bottom, DONE.right]).toEqual([FOOT_OUT.top, FOOT_OUT.bottom, FOOT_OUT.right]);
+    expect([DOCK.left.top, DOCK.left.bottom]).toEqual([DONE.top, DONE.bottom]);
+    expect(DOCK.left.left).toBe(FRAME.gutter);
+    expect(DOCK_ROW).toEqual(FOOT_OUT);
     expect(DOCK_GAP).toBe(10);
     expect(2 * DOCK_HALF + DOCK_GAP).toBe(LINE_WIDTH);
     expect(DONE.right - DONE.left).toBe(DOCK_HALF);
-    expect(DONE.right).toBe(DOCK_ROW.right);
-  });
-
-  it('keeps a dock line of two rows clear of the plinth, and the line clear of the row under it', () => {
-    expect(DOCK_LIFT).toBe(28);
-    expect(DOCK_LINE_AT.bottom - 2 * TYPE.body.line).toBeGreaterThan(DOOR.plinthFront.bottom);
-    expect(DOCK_LINE_AT.top - DOOR.plinthFront.bottom).toBeLessThanOrEqual(22);
-    expect(DOCK_ROW.top).toBeGreaterThan(DOCK_LINE_AT.bottom);
-  });
-
-  it('leaves a chip of two lines room to grow the row downward above the bottom inset', () => {
-    // Two 18 px lines and 7 px of padding over and under them.
-    expect(DOCK_ROW.top + 2 * 18 + 2 * 7 + 2).toBeLessThanOrEqual(FRAME.height - FRAME.safeBottom);
-  });
-
-  it('keeps Back in the right half of the row and the other way on at the left gutter', () => {
-    expect(DOCK.right).toBe(DONE);
-    expect([DOCK.left.top, DOCK.left.bottom]).toEqual([DONE.top, DONE.bottom]);
-    expect(DOCK.left.left).toBe(FRAME.gutter);
   });
 });
 
@@ -309,22 +317,12 @@ describe('S09 as drawn (cook rounds 15 and 16)', () => {
   });
 });
 
-describe('the answer marks (cook round 16)', () => {
-  it("draws section 5's ring and disc 15% smaller, so the socket keeps a margin round them", () => {
-    expect(ANSWER_MARK.ring).toBeCloseTo(QUESTION.ring.diameter * 0.85);
-    expect(ANSWER_MARK.stroke).toBeCloseTo(QUESTION.ring.stroke * 0.85);
-    expect(ANSWER_MARK.disc).toBeCloseTo(QUESTION.disc.diameter * 0.85);
-    const socket = QUESTION.hollowSocket.right - QUESTION.hollowSocket.left;
-    expect((socket - ANSWER_MARK.ring) / 2).toBeGreaterThan(12);
-  });
-});
-
-describe('an instrument at work as drawn (cook rounds 12 and 15)', () => {
+describe('an instrument at work as drawn (cook rounds 12, 15 and 17)', () => {
   it('sets the hint under the instruction, the privacy words just under the door, or a fixed step under the dial', () => {
     const { flat, dial, instruction, hint } = SENSE;
     expect(hint.top - instruction.bottom).toBe(4);
     expect(hint.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
-    expect(flat.note.top - DOOR.plinthFront.bottom).toBe(12);
+    expect(flat.note.top - DOOR.plinthFront.bottom).toBe(20);
     expect(dial.note.top - DIAL_FOOT).toBe(12);
     for (const dock of [flat, dial]) {
       expect(dock.link.top).toBeGreaterThan(dock.note.bottom);

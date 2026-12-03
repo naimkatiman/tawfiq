@@ -194,75 +194,35 @@
 }
 
 /*
- * The foot of a verdict (cook round 16, lead decision): one row, the chip and the way out as two
- * equal halves `--gap` apart on one grid, one Slate fill, one height. The row stands on its top
- * (`DOCK_ROW`) and is at least 44 px tall; a chip of two lines makes it taller and the way out
- * stretches to match, so the row is never stacked.
- */
-.tq-at.tq-dock {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: calc(var(--gap) * var(--u));
-  height: auto;
-  min-height: calc(var(--h) * var(--u));
-}
-
-/* With no chip the way out keeps the right half. */
-.tq-dock > .tq-foot.is-primary:only-child {
-  grid-column: 2;
-}
-
-.tq-foot {
-  min-width: 0;
-  min-height: calc(var(--h) * var(--u));
-}
-
-/*
- * The chip of the foot: its words at the Small size (14 px) and the Body weight, centred, on one
- * line or two at an 18 px leading; never set smaller, never cut. The chip keeps the Line edge;
- * the way out has the Porcelain edge at full weight and its word at the Body size and the strong
- * weight, so it leads the row.
+ * The foot of a verdict (cook rounds 15 and 17, lead decisions): the chip over the way out, two
+ * rows of one width and one height on one grid (`FOOT_CHIP`, `FOOT_OUT`), their words centred
+ * at the Body size on one line. The pair has one primary: the way out is the one filled pill, a
+ * solid Line fill (Porcelain on it 7.24:1) with no lit edge, so it stays far under the fired
+ * door and carries no verdict colour; the chip is an outline on the Line edge over the Ink, its
+ * words at the Body weight under the way out's strong weight. Round 15 drew both on Slate with
+ * the way out's Porcelain edge as the only difference, and both critics read the pair as equal.
  */
 .tq-chip.tq-cite.tq-foot {
-  width: auto;
-  height: auto;
-  max-width: none;
-  padding: calc(7 * var(--u)) calc(10 * var(--u));
-  border-color: var(--line);
-  font-size: calc(var(--small-size) * var(--u));
-  font-weight: var(--body-weight);
-  line-height: calc(18 * var(--u));
-  white-space: normal;
-}
-
-.tq-chip-words {
+  justify-content: center;
+  width: calc(var(--w) * var(--u));
   min-width: 0;
-  text-align: center;
-  text-wrap: balance;
+  padding: 0 calc(16 * var(--u));
+  border-color: var(--line);
+  background: none;
 }
 
-/* The status and the chevron stay with the last word of the name. */
-.tq-chip-tail {
-  white-space: nowrap;
-}
-
-.tq-chip-tail > .tq-chip-status {
-  margin-right: 0;
-}
-
-.tq-chip-tail > .tq-chevron {
-  display: inline-block;
-  width: calc(14 * var(--u));
-  height: calc(14 * var(--u));
-  margin-right: calc(-3 * var(--u));
-  color: inherit;
-  vertical-align: calc(-2 * var(--u));
+.tq-foot.tq-cite > .tq-chevron {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
 }
 
 .tq-pill.tq-foot {
-  min-width: 0;
-  padding: 0 calc(10 * var(--u));
   font-weight: var(--body-strong);
+}
+
+.tq-pill.tq-foot.is-primary {
+  border-color: var(--line);
+  background: var(--line);
 }
 
 /* The way out of a slab's foot (S16): its word centred in what the chip leaves, never narrower than its word and 10 px either side. */
@@ -331,35 +291,25 @@
   transition: opacity var(--out-ms) linear;
 }
 
-/* The socket: the answer's seat. Ring and disc sit in the same footprint. */
+/* The tile: the answer's seat (`ANSWER_TILE`). Both answers' pictures sit in the same footprint. */
 .tq-well {
   display: grid;
   flex: none;
   place-items: center;
   width: 100%;
-  aspect-ratio: 1;
+  height: calc(var(--tile) * var(--u));
   border: 1px solid var(--line);
   border-radius: calc(24 * var(--u));
   background: var(--slate);
+  color: var(--porcelain);
 }
 
-/* The answer's mark, at `ANSWER_MARK` (cook round 16): a margin of Slate stands round it inside the socket. */
-.tq-ring,
-.tq-disc {
-  display: block;
-  width: calc(var(--mark) * var(--u));
-  height: calc(var(--mark) * var(--u));
-  border-radius: 50%;
+/* The answer's picture at `ANSWER_GLYPH` (cook round 17), with a margin of Slate round it inside the tile. */
+.tq-well > .tq-answer {
+  width: calc(var(--glyph) * var(--u));
+  height: calc(var(--glyph) * var(--u));
   /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
-}
-
-.tq-ring {
-  border: calc(var(--stroke) * var(--u)) solid var(--porcelain);
-}
-
-.tq-disc {
-  background: var(--porcelain);
 }
 
 /* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */

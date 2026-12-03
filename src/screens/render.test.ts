@@ -162,23 +162,35 @@ describe('the document', () => {
     }
   });
 
-  it('sets the chip and the way out side by side in one row on every verdict and sealed screen, the way out the primary (cook round 16)', () => {
+  it('sets the chip over the way out on every verdict and sealed screen, both placed rows, the way out the primary (cook rounds 15 and 17)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'verdict' && model.layout !== 'sealed') continue;
-      const row = /<div class="tq-at tq-dock"[^>]*>(.*?)<\/div>/.exec(markup)?.[1] ?? '';
-      expect(row, label).toContain('class="tq-pill tq-body tq-foot is-primary"');
-      if (model.chip !== null) expect(row.startsWith('<button type="button" class="tq-chip tq-cite tq-foot"'), label).toBe(true);
-      else expect(row, label).not.toContain('tq-chip');
+      if (model.chip !== null) expect(markup, label).toContain('class="tq-chip tq-cite tq-at tq-foot tq-body"');
+      expect(markup, label).toContain('class="tq-at tq-pill tq-body tq-foot is-primary"');
+      expect(markup, label).not.toContain('tq-dock"');
+      if (model.dock !== null) expect(markup, label).toContain('class="tq-dockline tq-body is-quiet tq-dimmable"');
     }
   });
 
-  it('draws the first answer as the hollow ring and the second as the solid disc in one footprint, no text in either (cook round 16)', () => {
+  it('keeps the status of a chip whole when the source name is long', () => {
+    for (const { model, markup, label } of ALL) {
+      const chip = 'chip' in model ? model.chip : null;
+      if (chip === null) continue;
+      const status = chip.text.slice(chip.text.lastIndexOf(' · '));
+      expect(markup, label).toContain(`<span class="tq-chip-status">${status}</span>`);
+    }
+  });
+
+  it('draws each answer as a picture of itself in one footprint, two different pictures, no text in either (cook rounds 15 and 17)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'question') continue;
       const wells = [...markup.matchAll(/<span class="tq-well">(.*?)<\/span>/g)].map((match) => match[1] ?? '');
       expect(wells, label).toHaveLength(2);
-      expect(wells[0], label).toMatch(/^<span class="tq-answer tq-ring"/);
-      expect(wells[1], label).toMatch(/^<span class="tq-answer tq-disc"/);
+      for (const well of wells) {
+        expect(well, label).toMatch(/^<svg class="tq-glyph tq-answer"[^>]*aria-hidden="true"/);
+        expect(well, label).not.toMatch(/<text/);
+      }
+      expect(wells[0], label).not.toBe(wells[1]);
       expect(markup.includes('aria-label="Listen"') || markup.includes('aria-label="Dengar"'), label).toBe(model.speak !== null);
     }
   });
@@ -212,7 +224,7 @@ describe('a hyphen', () => {
   });
 
   it('reaches the chip of every screen that cites a hyphened source', () => {
-    const chips = SHOTS.flatMap(({ markup }) => [...markup.matchAll(/<span class="tq-chip-(?:name|words)">(.*?)<span class="tq-chip-(?:status|tail)">/gs)].map((match) => match[1] ?? ''));
+    const chips = SHOTS.flatMap(({ markup }) => [...markup.matchAll(/<span class="tq-chip-name">(.*?)<\/span><span class="tq-chip-status">/gs)].map((match) => match[1] ?? ''));
     const hyphenedChips = chips.filter((inner) => readable(inner).includes('-'));
     expect(hyphenedChips.length).toBeGreaterThan(0);
     for (const inner of hyphenedChips) expect(inner).toContain('<span class="tq-hyphen">-</span>');

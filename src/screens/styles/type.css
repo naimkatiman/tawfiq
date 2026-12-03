@@ -88,9 +88,14 @@
   color: var(--mist);
 }
 
-/* The quiet line under the door: the dock line of a verdict (`--hush`). */
+/* The draft line of a verdict and a sealed repeat (`--hush`). */
 .is-hush {
   color: var(--hush);
+}
+
+/* The dock line of a verdict, the note of its foot (`--quiet`). */
+.is-quiet {
+  color: var(--quiet);
 }
 
 /*

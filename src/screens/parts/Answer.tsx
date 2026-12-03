@@ -5,9 +5,9 @@
 import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
-import { at, type Style } from '../place';
-import { ASKED, EAR, answerBox } from '../targets';
-import { AnswerMark } from './answerGlyphs';
+import { at, vars, type Style } from '../place';
+import { ANSWER_GLYPH, ANSWER_TILE, ASKED, EAR, answerBox } from '../targets';
+import { AnswerGlyph } from './answerGlyphs';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
 import { useFitFilled } from './hooks';
@@ -15,8 +15,10 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 
 const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
+const TILE = vars({ '--tile': ANSWER_TILE.height, '--glyph': ANSWER_GLYPH });
 
 interface SocketProps {
+  readonly questionId: QuestionId;
   readonly answer: Answer;
   readonly label: string;
   readonly box: Box;
@@ -26,23 +28,22 @@ interface SocketProps {
 }
 
 /**
- * A socket and its label: one control. A hollow ring is "not there, not yet, only in the
- * mind", a solid disc is "something real in hand" (`AnswerMark`), and the two share one
- * footprint so neither draws the eye. The answer commits on `click`, which a finger that slid
- * off never sends (L16).
+ * A tile and its label: one control. The tile shows the answer as a picture (`AnswerGlyph`),
+ * and the two tiles share one footprint and one weight so neither draws the eye. The answer
+ * commits on `click`, which a finger that slid off never sends (L16).
  */
-function Socket({ answer, label, box, picked, onAnswer }: SocketProps) {
+function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
   return (
     <button
       type="button"
       className="tq-at tq-socket"
-      style={at(answerBox(box))}
+      style={{ ...at(answerBox(box)), ...TILE }}
       data-picked={picked === null ? undefined : picked === answer ? 'this' : 'other'}
       disabled={picked !== null}
       onClick={() => onAnswer(answer)}
     >
       <span className="tq-well">
-        <AnswerMark answer={answer} />
+        <AnswerGlyph questionId={questionId} answer={answer} />
       </span>
       <span className="tq-socket-label tq-body is-strong">{label}</span>
     </button>
@@ -79,7 +80,7 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
         </p>
       )}
       {model.draft === null ? null : (
-        <p className="tq-at tq-small is-mist is-snug tq-centre" style={at(rows.draft)}>
+        <p className="tq-at tq-small is-hush is-note is-snug tq-centre" style={at(rows.draft)}>
           {model.draft}
         </p>
       )}
@@ -96,8 +97,8 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
           </span>
         </button>
       )}
-      <Socket answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
-      <Socket answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket questionId={model.questionId} answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
+      <Socket questionId={model.questionId} answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>
   );
 }

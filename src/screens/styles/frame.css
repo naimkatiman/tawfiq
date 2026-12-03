@@ -25,6 +25,12 @@
    * at 6:1.
    */
   --hush: #a7b0b5;
+  /*
+   * The note of the foot (cook round 17, lead decision): the dock line (the caveat, the maxim,
+   * the reviewer line) takes a step under the draft line's --hush, 7.32:1 on Ink, so it never
+   * reads as a second draft line, and stands on the foot it belongs to (`dockLineFoot`).
+   */
+  --quiet: #98a1a6;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;
