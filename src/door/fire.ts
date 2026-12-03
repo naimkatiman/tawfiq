@@ -121,30 +121,6 @@ export interface FireUniforms {
    * return mirrored the room as brightly as the front and read as lit as it (r21 S13). Zero leaves a part as it is.
    */
   readonly uReturnSheen: { value: number };
-  /**
-   * Round 29: the finish of a fired glaze, so it reads as glazed ceramic and not a moulded part (look.ts
-   * `FIRED_FINISH`). x: how far a low-frequency mottle moves the body's roughness either way, as a share of it;
-   * y: how far it moves the coat's roughness either way; z: the strength of the narrow specular edge on the bevels
-   * that turn toward the key, white as a glaze mirrors it; w: the share of its chroma a side return or a soffit
-   * loses, toward a grey of its own luminance, so the lit front and the top stay the most saturated planes.
-   * The albedo of a lit front face is never touched. (0, 0, 0, 0) leaves a part as it is.
-   */
-  readonly uFiredFinish: { value: Vector4 };
-  /**
-   * Round 29, the value of a fired part by the way a face turns. x: how much lighter a face turned up is, each
-   * channel held at 1 (the bars' top face); y: how much a soffit loses; z: how much the lower half of the part
-   * falls, about its own centre as the viewer sees it (the ask token); w: the radius that fall runs over.
-   * (0, 0, 0, 1) leaves a part as it is.
-   */
-  readonly uFiredTop: { value: Vector4 };
-  /**
-   * Round 29: the thin lap line round each bar where it lies on the frame and the leaves, so the bar reads as a
-   * piece laid on the door in the same colour. x: its strength; y: its width; z and w: the left and the right
-   * bar's angle from upright, in radians. Zero strength but on a fired stop or proceed.
-   */
-  readonly uLap: { value: Vector4 };
-  /** Round 29: a bar's hinge in door space (the left one; the right is its mirror), its length and its half width. */
-  readonly uLapBar: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -178,15 +154,11 @@ export function createFireUniforms(): FireUniforms {
     uCoatGrain: { value: 0 },
     uRim: { value: new Vector4(0, 1, 1, 0) },
     uReturnSheen: { value: 0 },
-    uFiredFinish: { value: new Vector4(0, 0, 0, 0) },
-    uFiredTop: { value: new Vector4(0, 0, 0, 1) },
-    uLap: { value: new Vector4(0, 0.01, 0, 0) },
-    uLapBar: { value: new Vector4(-1, 1, 1, 0.1) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-21';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-20';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -195,7 +167,6 @@ varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
 varying vec3 vKeyFacing;
-varying vec3 vPartOffset;
 `;
 
 /** Besides the fire coordinates, the part's own depth and how far its surface faces up, for the modelling. */
@@ -205,8 +176,6 @@ vModel = vec4( transformed.z, objectNormal.y, objectNormal.z, objectNormal.x );
 vCushionX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
 vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
 vKeyFacing = normalMatrix * objectNormal;
-// Round 29: where this point lies from the part's own origin, in view space, so "the lower half" is the viewer's.
-vPartOffset = mat3( modelViewMatrix ) * transformed;
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -239,26 +208,11 @@ uniform float uBoltReach;
 uniform float uCoatGrain;
 uniform vec4 uRim;
 uniform float uReturnSheen;
-uniform vec4 uFiredFinish;
-uniform vec4 uFiredTop;
-uniform vec4 uLap;
-uniform vec4 uLapBar;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
 varying vec3 vKeyFacing;
-varying vec3 vPartOffset;
-// Round 29: smooth value noise for the low-frequency mottle of the fired glaze's roughness.
-float fireHash( vec2 p ) {
-	return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
-}
-float fireNoise( vec2 p ) {
-	vec2 i = floor( p );
-	vec2 f = fract( p );
-	vec2 u = f * f * ( 3.0 - 2.0 * f );
-	return mix( mix( fireHash( i ), fireHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( fireHash( i + vec2( 0.0, 1.0 ) ), fireHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
-}
 `;
 
 /**
@@ -306,16 +260,6 @@ float crownKey = smoothstep( 0.1, 0.9, crownRise ) * exp( -pow( ( crownAngle - 2
 fireTint = min( fireTint * ( 1.0 + uFiredParts.z * crownKey ), vec3( 1.0 ) );
 // and the side away from it, the right of the crown and the right jamb, falls a shade deeper.
 fireTint *= 1.0 - uFiredParts.w * smoothstep( 0.0, 1.0, vFirePos.x / 1.1 );
-// Round 29: a side return and a soffit (a face turned down) are the same hue at less chroma, toward a grey of
-// their own luminance, and a soffit a shade deeper; a face turned up (the bars' top face) is lifted, each
-// channel held at 1; the lower half of the ask token falls a little. The lit front keeps its albedo exactly.
-vec3 firedFacing = normalize( vKeyFacing );
-float firedSoffit = smoothstep( 0.3, 0.75, -firedFacing.y );
-float firedSide = max( firedReturn, firedSoffit );
-fireTint = mix( fireTint, vec3( dot( fireTint, vec3( 0.2126, 0.7152, 0.0722 ) ) ), uFiredFinish.w * firedSide );
-fireTint *= 1.0 - uFiredTop.y * firedSoffit;
-fireTint = min( fireTint * ( 1.0 + uFiredTop.x * smoothstep( 0.55, 0.85, firedFacing.y ) ), vec3( 1.0 ) );
-fireTint *= 1.0 - uFiredTop.z * smoothstep( 0.0, -uFiredTop.w, vPartOffset.y );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.
@@ -364,16 +308,6 @@ diffuseColor.rgb *= 1.0 - frameBolt;
 // Round 12: the offered token's contact shade, a soft disc a little below it on whatever stands behind.
 float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * uTokenCore, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
 diffuseColor.rgb *= 1.0 - tokenShade;
-// Round 29: the thin lap line round each bar where it lies on the frame and the leaves. The right bar is the
-// left one's mirror, each at its own angle from upright; the line runs just outside the bar's rounded outline.
-float lapAngle = vFirePos.x < 0.0 ? uLap.z : uLap.w;
-vec2 lapDir = vec2( sin( lapAngle ), cos( lapAngle ) );
-vec2 lapAt = vec2( -abs( vFirePos.x ), vFirePos.y ) - uLapBar.xy;
-vec2 lapLocal = vec2( dot( lapAt, vec2( lapDir.y, -lapDir.x ) ), dot( lapAt, lapDir ) - 0.5 * uLapBar.z );
-vec2 lapBox = abs( lapLocal ) - vec2( uLapBar.w, 0.5 * uLapBar.z );
-float lapDist = length( max( lapBox, 0.0 ) ) + min( max( lapBox.x, lapBox.y ), 0.0 );
-float lapLine = uLap.x * step( 0.0, lapDist ) * ( 1.0 - smoothstep( 0.35 * uLap.y, uLap.y, lapDist ) );
-diffuseColor.rgb *= 1.0 - lapLine;
 `;
 
 /**
@@ -399,10 +333,6 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
 float fireGrain = roughnessFactor / max( roughness, 0.0001 );
 float fireGloss = fireMix * uFireGloss;
 roughnessFactor = mix( roughnessFactor, uFireRoughness * fireGrain, fireGloss );
-// Round 29: a low-frequency mottle of the fired roughness (a few percent), over a span of about a third of the
-// frame's width, so the glaze's sheen is never one even plastic sheen. Its colour is not touched.
-float fireMottle = 2.0 * ( 0.65 * fireNoise( vFirePos.xy * 2.3 + 7.1 ) + 0.35 * fireNoise( vFirePos.xy * 5.1 - 3.7 ) ) - 1.0;
-roughnessFactor *= 1.0 + uFiredFinish.x * fireGloss * fireMottle;
 roughnessFactor = mix( roughnessFactor, 1.0, cutMatte );
 `;
 
@@ -413,8 +343,6 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
 	float fireCoatRoughness = mix( clearcoatRoughness, uFireClearcoatRoughness, fireGloss );
 	// Round 17: the grain moves the fired coat's roughness either way, so the satin is never one even sheen.
 	fireCoatRoughness += uCoatGrain * fireGloss * ( 2.0 * glazeHeight - 1.0 );
-	// Round 29: and the low-frequency mottle moves it too, so the highlight sharpens and softens across a face.
-	fireCoatRoughness += uFiredFinish.y * fireGloss * fireMottle;
 	material.clearcoatRoughness = min( max( fireCoatRoughness, 0.045 ) + geometryRoughness, 1.0 );
 	material.clearcoat *= 1.0 - cutMatte;
 #endif
@@ -429,7 +357,7 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
-float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade ) * ( 1.0 - lapLine );
+float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade );
 // Round 22: the active roundel's lit lip, and the contact line of its side wall where it stands out of its socket.
 float rimAt = smoothstep( uRim.y, uRim.z, length( vFirePos.xy ) );
 float rimFacing = abs( vModel.z );
@@ -444,13 +372,6 @@ reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen;
 	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
 	clearcoatSpecularDirect *= uDoorLight.y * rimLight * returnSheen;
 #endif
-// Round 29: the narrow specular edge of a fired glaze, on the part of a bevel that turns up toward the soft key on
-// the upper left: white, as a glaze mirrors a light, and only a band of the bevel wide, so it reads as a crisp lip.
-// Where the mottle leaves the coat smoother the edge is brighter and where rougher dimmer, so it is never one even line.
-float edgeBand = smoothstep( 0.45, 0.58, firedFacing.z ) * ( 1.0 - smoothstep( 0.76, 0.88, firedFacing.z ) );
-float edgeKey = smoothstep( 0.55, 0.95, dot( normalize( firedFacing.xy + vec2( 0.0, 0.0001 ) ), vec2( -0.57, 0.82 ) ) );
-float edgeSharp = 1.0 / max( 1.0 + uFiredFinish.y * fireMottle / max( uFireClearcoatRoughness, 0.01 ), 0.2 );
-reflectedLight.directSpecular += uFiredFinish.z * fireMix * uFireGloss * edgeBand * edgeKey * edgeSharp * ( 1.0 - cutMatte ) * uDoorLight.y;
 `;
 
 export const VERTEX_ANCHORS = ['#include <common>', '#include <begin_vertex>'] as const;

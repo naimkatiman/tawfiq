@@ -13,13 +13,12 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
   ENV_LIGHTS,
   FINISH,
-  FIRED_FINISH,
   FIRE_TONE,
   GLAZE,
   GLAZE_CHANGE,
@@ -132,7 +131,6 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
   uniforms.uGlazeMottle.value.set(GLAZE.mottle, GRAIN_LOWEST);
   uniforms.uReveal.value.set(FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL);
   uniforms.uCut.value.set(GLAZE.cut.from, GLAZE.cut.full, GLAZE.cut.roomLight);
-  uniforms.uLapBar.value.set(-BOLT.hinge.x, BOLT.hinge.y, BOLT.length, BOLT.width / 2);
   return { material, uniforms };
 }
 
@@ -286,8 +284,6 @@ export interface FinishOptions {
   readonly tokenProud?: number | undefined;
   /** Round 26: the sealed pin is in (dims `SEAL_PIN`), and shades the bars round it. */
   readonly sealPin?: boolean | undefined;
-  /** Round 29: the trailing left bar's angle (assembly.ts), so its lap line stays on it; the pose's own when absent. */
-  readonly trailBoltDeg?: number | undefined;
 }
 
 /** Round 17: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
@@ -316,30 +312,6 @@ export function leafOcclusionOf(leafDeg: number): number {
   const t = Math.min(1, Math.max(0, (Math.abs(leafDeg) - fromDeg) / (toDeg - fromDeg)));
   return shut + (open - shut) * t * t * (3 - 2 * t);
 }
-
-/**
- * Round 29, lead decision: the finish of a fired glaze (look.ts `FIRED_FINISH`), on the frame and the bars of a
- * fired stop or proceed, sealed or not, and on the ask token; it comes in with the glaze change (`k`). The lit
- * front's albedo, so its Okabe-Ito colour, is not touched; only roughness, the specular edge, the returns, the
- * soffits, the bars' top face and the lap line round the bars move.
- */
-function applyFiredFinish(materials: DoorMaterials, pose: DoorPose, k: number, leftBoltDeg: number): void {
-  const door = pose.hue === 'stop' || pose.hue === 'proceed' ? k : 0;
-  const { roughMottle, coatMottle, edge, sideChroma, soffit, barTop, lap, token } = FIRED_FINISH;
-  for (const part of ['door', 'bolts'] as const) {
-    materials[part].uniforms.uFiredFinish.value.set(roughMottle * door, coatMottle * door, edge * door, sideChroma * door);
-  }
-  materials.door.uniforms.uFiredTop.value.set(0, soffit * door, 0, 1);
-  materials.bolts.uniforms.uFiredTop.value.set(barTop * door, soffit * door, 0, 1);
-  const ask = pose.hue === 'ask' ? k : 0;
-  materials.token.uniforms.uFiredFinish.value.set(roughMottle * ask, coatMottle * ask, token.edge * ask, 0);
-  materials.token.uniforms.uFiredTop.value.set(0, 0, token.lower * ask, TOKEN.radius);
-  for (const part of ['door', 'leaves', 'stars'] as const) {
-    materials[part].uniforms.uLap.value.set(lap.strength * door, lap.width, leftBoltDeg * DEG_TO_RAD, pose.boltDeg * DEG_TO_RAD);
-  }
-}
-
-const DEG_TO_RAD = Math.PI / 180;
 
 /**
  * Sets every material for one pose: which parts carry the hue and how far their front has
@@ -371,7 +343,6 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  applyFiredFinish(materials, pose, k, options.trailBoltDeg ?? pose.boltDeg);
   // Round 17: the bars of a sealed repeat brighten in place. Round 19, lead decision: in value only, their
   // chroma and hue held in Oklab (look.ts `PULSE`), so the peak is a lighter stop orange and never a coral.
   // The sealed glaze's lean toward red (`SEALED_GLAZE.turn`) goes as the pulse peaks, so the peak is the stop's own hue.

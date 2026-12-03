@@ -7,9 +7,9 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, BOLT, PLINTH, ROUNDEL, TOKEN } from './dims';
+import { BLOB, BOLT, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRED_FINISH, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -529,104 +529,5 @@ describe('the active roundel', () => {
     expect(materials.leaves.uniforms.uReturnSheen.value).toBe(0);
     applyFinish(materials, POSES.stop, mid);
     expect(materials.door.uniforms.uReturnSheen.value).toBe(0);
-  });
-});
-
-// Round 29, lead decision: the fired glaze reads as glazed ceramic, not a moulded part (both critics, many rounds:
-// "uniform saturated plastic, a toy"). Roughness mottle, a narrow specular edge, quieter returns and soffits, a lit
-// bar top and a lap line round the bars; the lit front keeps the verdict's Okabe-Ito colour exactly.
-describe('the finish of a fired glaze', () => {
-  const finishOf = (part: FiredMaterial): readonly number[] => part.uniforms.uFiredFinish.value.toArray();
-  const topOf = (part: FiredMaterial): readonly number[] => part.uniforms.uFiredTop.value.toArray();
-  const { roughMottle, coatMottle, edge, sideChroma, soffit, barTop, lap, token } = FIRED_FINISH;
-
-  it('keeps the lit front of a fired stop and proceed at the exact Okabe-Ito colour', () => {
-    for (const [pose, hue] of [[POSES.stop, 0xd55e00], [POSES.proceed, 0x009e73]] as const) {
-      const materials = createMaterials();
-      applyFinish(materials, pose, mid);
-      expect(hex(materials.door.uniforms.uFireColor.value)).toBe(hex(new Color(hue)));
-      // Mottle, edge and the quieter sides are on; the frame's lift of a face turned up is not, so its front and top keep the hue.
-      expect(finishOf(materials.door)).toEqual([roughMottle, coatMottle, edge, sideChroma]);
-      expect(topOf(materials.door)[0]).toBe(0);
-    }
-  });
-
-  it('mottles the roughness by a few percent, not the colour', () => {
-    expect(roughMottle).toBeGreaterThan(0);
-    expect(roughMottle).toBeLessThanOrEqual(0.1);
-    expect(coatMottle).toBeLessThanOrEqual(0.05);
-    const fragment = patchFragment(ShaderLib.physical.fragmentShader);
-    // The mottle reaches roughness and the coat, and nothing that writes the albedo reads it.
-    expect(fragment).toContain('roughnessFactor *= 1.0 + uFiredFinish.x * fireGloss * fireMottle;');
-    expect(fragment).toContain('fireCoatRoughness += uFiredFinish.y * fireGloss * fireMottle;');
-    expect(fragment.split('\n').filter((line) => line.includes('diffuseColor') && line.includes('fireMottle'))).toEqual([]);
-  });
-
-  it("lifts the bars' top face a step and quiets the sides and soffits of the frame and the bars, on a sealed door too", () => {
-    for (const pose of [POSES.stop, POSES.proceed, POSES.sealed]) {
-      const materials = createMaterials();
-      applyFinish(materials, pose, mid);
-      expect(topOf(materials.bolts)).toEqual([barTop, soffit, 0, 1]);
-      expect(topOf(materials.door)).toEqual([0, soffit, 0, 1]);
-      expect(finishOf(materials.bolts)[3]).toBe(sideChroma);
-      // The stars and the slate leaves keep their glaze as it was.
-      expect(finishOf(materials.stars)).toEqual([0, 0, 0, 0]);
-      expect(finishOf(materials.leaves)).toEqual([0, 0, 0, 0]);
-    }
-    expect(barTop).toBeGreaterThan(0);
-    expect(sideChroma).toBeGreaterThan(0);
-    expect(sideChroma).toBeLessThan(0.5);
-  });
-
-  it('lays the lap line round each bar at its own angle, on the frame and the leaves of a fired stop or proceed only', () => {
-    const materials = createMaterials();
-    applyFinish(materials, POSES.stop, { ...mid, trailBoltDeg: 80 });
-    for (const part of [materials.door, materials.leaves, materials.stars]) {
-      const [strength, width, left, right] = part.uniforms.uLap.value.toArray();
-      expect([strength, width]).toEqual([lap.strength, lap.width]);
-      expect(left).toBeCloseTo((80 * Math.PI) / 180, 12);
-      expect(right).toBeCloseTo((POSES.stop.boltDeg * Math.PI) / 180, 12);
-    }
-    expect(materials.door.uniforms.uLapBar.value.toArray()).toEqual([-BOLT.hinge.x, BOLT.hinge.y, BOLT.length, BOLT.width / 2]);
-    expect(materials.bolts.uniforms.uLap.value.x).toBe(0);
-    for (const pose of [POSES.rest, POSES.ask, POSES.held]) {
-      applyFinish(materials, pose, mid);
-      expect(materials.door.uniforms.uLap.value.x).toBe(0);
-    }
-  });
-
-  it('gives the ask token a narrow rim and a darker lower half, and nothing else on an ask', () => {
-    const materials = createMaterials();
-    applyFinish(materials, POSES.ask, mid);
-    expect(finishOf(materials.token)).toEqual([roughMottle, coatMottle, token.edge, 0]);
-    expect(topOf(materials.token)).toEqual([0, 0, token.lower, TOKEN.radius]);
-    // No new hue: the token keeps its blue albedo.
-    expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0x0072b2, FIRE_TONE.askToken));
-    for (const part of [materials.door, materials.bolts]) expect(finishOf(part)).toEqual([0, 0, 0, 0]);
-    // On a stop the token keeps its round 28 glaze.
-    applyFinish(materials, POSES.stop, mid);
-    expect(finishOf(materials.token)).toEqual([0, 0, 0, 0]);
-    expect(topOf(materials.token)[2]).toBe(0);
-  });
-
-  it('leaves every unfired part unfired: at rest no finish of a fired glaze is on', () => {
-    const materials = createMaterials();
-    applyFinish(materials, POSES.stop, mid);
-    applyFinish(materials, POSES.rest, mid);
-    for (const part of firedOf(materials)) {
-      expect(finishOf(part)).toEqual([0, 0, 0, 0]);
-      expect(topOf(part).slice(0, 3)).toEqual([0, 0, 0]);
-      expect(part.uniforms.uLap.value.x).toBe(0);
-    }
-  });
-
-  it('brings the finish in with the glaze change, none of it before the fire starts', () => {
-    const materials = createMaterials();
-    applyFinish(materials, { ...POSES.stop, fire: 0 }, mid);
-    expect(finishOf(materials.door)).toEqual([0, 0, 0, 0]);
-    applyFinish(materials, { ...POSES.stop, fire: 0.5 }, mid);
-    const half = finishOf(materials.door)[2] ?? 0;
-    expect(half).toBeGreaterThan(0);
-    expect(half).toBeLessThan(edge);
   });
 });
