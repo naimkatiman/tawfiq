@@ -113,7 +113,7 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
     <div className="tq-group" data-dimmed={model.dimmed}>
       <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT_HEAD.key)} />
       {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT_HEAD.rest)} />}
-      <DraftLine text={model.draft} />
+      <DraftLine text={model.draft} aside />
       <Dock line={model.dock} chip={model.chip} out={model.done} send={send} />
     </div>
   );

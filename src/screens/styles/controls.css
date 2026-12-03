@@ -264,6 +264,11 @@
  * height and 22 px corners. Colour still means a ruling only; the chip over it stays the quiet
  * outline.
  */
+/*
+ * Departure (cook round 23, lead decision): the pill is inset from the gutters (`WAY_OUT`) so it
+ * is a narrower mass beside a fired door. A mid grey fill (L* 70) was tried in round 23 and lost
+ * every verdict screen with both critics (read as disabled), so the fill stays Porcelain.
+ */
 .tq-pill.tq-foot.is-primary {
   border-color: transparent;
   background: var(--porcelain);
@@ -428,66 +433,48 @@
   opacity: 1;
 }
 
-/* ---- Filmed build: the stair stacks of S09 ---- */
+/* ---- Filmed build: the stair tiles of S09 ---- */
 
 /*
- * "Already prayed" on S09 (cook round 18, lead decision): the lesser action, its words alone in
- * Mist with no edge and no fill, so the seat of stairs over it is the one control that reads
- * as a choice. Its 44 px target stays as wide as the stairs.
+ * "Already prayed" on S09 (cook round 23, lead decision): the lesser action, drawn as the
+ * citation chip of a verdict's foot is, a quiet outline on the Line edge over the Ink with its
+ * words in Mist at the Body weight, as wide as its words, 36 px tall with a 44 px target. Rounds
+ * 18 to 22 set the words alone, and both critics could not tell they were a button.
  */
-.tq-pill.is-lesser {
-  border-color: transparent;
+.tq-chip.is-lesser {
+  padding: 0 calc(18 * var(--u));
+  border-color: var(--line);
   background: none;
   color: var(--mist);
   font-weight: var(--body-weight);
 }
 
-/* The seat of the stacks: one Slate button with the 1 px Line edge (S09). */
-.tq-seat {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--seat-r) * var(--u));
-  background: var(--slate);
-}
-
-/* ---- The seat of stacks: one control in three segments (cook round 10) ---- */
-
-/* The stairs are the primary control of S09: the Porcelain edge of the way on, as the Done pill has (cook round 12). */
+/* The three tiles of S09 (cook round 23): one row across the column, `START.gap` apart. */
 .tq-stairs {
   display: flex;
   align-items: stretch;
-  overflow: hidden;
-  border: calc(1.5 * var(--u)) solid var(--porcelain);
+  gap: calc(var(--stair-gap) * var(--u));
 }
 
-/* Each stack stands on one baseline, centred in its segment (cook round 15). */
+/*
+ * Each count is its own tile, as frame Q's answers are: Slate with the 1 px Line edge, one
+ * footprint and one fill until one is pressed. Its stack stands on one baseline shared by the
+ * three, the tallest centred (cook round 15).
+ */
 .tq-stair {
-  position: relative;
   display: grid;
-  flex: 1;
+  flex: 1 1 0;
   place-items: end center;
   padding-bottom: calc(var(--foot) * var(--u));
+  border: 1px solid var(--line);
+  border-radius: calc(var(--tile-r) * var(--u));
+  background: var(--slate);
 }
 
-/* Between two segments, a 1 px Line divider short of the seat's edges: the seat stays one piece. */
-.tq-stair + .tq-stair::before {
-  content: '';
-  position: absolute;
-  left: -0.5px;
-  top: calc(12 * var(--u));
-  bottom: calc(12 * var(--u));
-  width: 1px;
+/* The chosen count takes the pressed tile of frame Q: the Line fill and a Porcelain edge. No numeral appears (L15). */
+.tq-stair[aria-pressed='true'] {
+  border-color: var(--porcelain);
   background: var(--line);
-}
-
-/* The chosen count: its segment takes the Porcelain edge. Nothing else changes, and no numeral appears (L15). */
-.tq-stair[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: calc(1.5 * var(--u)) solid var(--porcelain);
-  border-radius: calc(var(--seat-r) * var(--u));
 }
 
 /* A stack of n steps: n bars of one height with no gap, each a tread narrower than the one under it, left aligned on one base (cook round 16). */

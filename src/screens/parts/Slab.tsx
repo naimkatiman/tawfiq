@@ -108,7 +108,7 @@ function Evidence({ row, aside = null }: { readonly row: EvidenceRow; readonly a
         {aside}
       </div>
       {facts.length === 0 ? null : (
-        <p className="tq-row-facts tq-small is-hush">
+        <p className="tq-row-facts tq-small is-mist">
           {facts.map((fact) => (
             <span key={fact}>
               <Hyphened text={fact} />

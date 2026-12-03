@@ -26,6 +26,11 @@
    * Dimmed to 80% after 8 s it still reads at 6:1.
    */
   --hush: #a7b0b5;
+  /*
+   * A step under the quiet line (cook round 23, lead decision): the draft line under a verdict's
+   * rest line, #98a1a6, 7.32:1 on Ink, so it no longer reads as the rest line's twin.
+   */
+  --aside: #98a1a6;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;

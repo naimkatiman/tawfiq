@@ -102,6 +102,11 @@
   color: var(--hush);
 }
 
+/* The draft line under a verdict's rest line, a step under `--hush` (cook round 23). */
+.is-aside {
+  color: var(--aside);
+}
+
 
 /*
  * The draft line under a verdict's rest line: Small in Mist at the Body weight (500), not 600,

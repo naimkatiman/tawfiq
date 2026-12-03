@@ -14,7 +14,6 @@ import {
   FRAME,
   LIMITS,
   LINE_WIDTH,
-  PRAYER_START,
   PRAYER_WATCH,
   QUESTION,
   SEALED,
@@ -83,6 +82,14 @@ const FOOT_CHIP_DRAWN = 36;
 export const FOOT_CHIP_HIT = LIMITS.minTouch;
 export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_PAD - FOOT_ROW, bottom: ZONES.dock.bottom - FOOT_PAD };
 export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_CHIP_DRAWN, bottom: FOOT_OUT.top - FOOT_STEP };
+/**
+ * Departure (cook round 23, lead decision): the way out of a verdict and a sealed repeat (Done,
+ * Walk away) stands `WAY_OUT_INSET` in from each gutter on the way out's row, 310 px wide where
+ * rounds 15 to 22 ran it gutter to gutter (342), so beside a fired door it is a narrower mass.
+ * Same 44 px height and 22 px corners. The gates' Back keeps the row's slots (`DONE`).
+ */
+export const WAY_OUT_INSET = 16;
+export const WAY_OUT: Box = { ...FOOT_OUT, left: FOOT_OUT.left + WAY_OUT_INSET, right: FOOT_OUT.right - WAY_OUT_INSET };
 
 /** The right half of the way out's row (the slot of Back), and that whole row. */
 export const DONE: Box = { ...FOOT_OUT, left: RIGHT_EDGE - DOCK_HALF };
@@ -128,7 +135,14 @@ const HEAD_DROP = 8;
 export const DRAFT_STEP = 3;
 const DRAFT_BOTTOM = DOOR.frame.top - DRAFT_AIR;
 export const DRAFT_ROW: Span = { top: DRAFT_BOTTOM - TYPE_SET.small.size, bottom: DRAFT_BOTTOM };
-const VERDICT_DROP = DRAFT_ROW.top - VERDICT.rest.bottom;
+/*
+ * Departure (cook round 23, lead decision): a critic read a verdict's draft line as 4 px under the
+ * rest line, in nearly the same grey. The verdict headline group stands `VERDICT_AIR` higher, so
+ * a rest line's descenders end about 6 px of ink over the draft line's capitals, as the product
+ * name's do on S03, and the draft line is a step dimmer (`.is-aside`).
+ */
+export const VERDICT_AIR = 3;
+const VERDICT_DROP = DRAFT_ROW.top - VERDICT.rest.bottom - VERDICT_AIR;
 const drop = (span: Span, by: number): Span => ({ top: span.top + by, bottom: span.bottom + by });
 export const VERDICT_HEAD = { key: drop(VERDICT.key, VERDICT_DROP), rest: drop(VERDICT.rest, VERDICT_DROP) } as const;
 export const SEALED_HEAD = { title: drop(SEALED.title, HEAD_DROP), time: drop(SEALED.time, HEAD_DROP) } as const;
@@ -223,7 +237,14 @@ const FLAT_STEP = 28;
  * round 14's S14 and S14b (the 25 degree dial camera; the ring's own foot is at 623). The
  * notch is the lowest mark at every yaw, so the words clear the dial however it turns.
  */
-export const DIAL_FOOT = 648;
+/*
+ * Cook round 23: 694, from 648. The door's dial camera stands lower and nearer (`VIEWS.dial`,
+ * position (0, 4.988, 8.784), looking at 1.56), so the dial is about 42 px lower and its notch's
+ * point ends at y 694 on S14 and S14b, measured on the render. The privacy words keep their
+ * 28 px step under it (722 to 742), in the lower fifth the dial no longer leaves empty, and the
+ * hint keeps its row under the instruction, about 23 px over the arch's apex (near 195).
+ */
+export const DIAL_FOOT = DOOR.dialFoot;
 /** Departure (cook round 18): 28 px, from round 15's 12, where the words touched the pointer's tip on S14b. */
 const DIAL_STEP = 28;
 const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + FLAT_STEP, dial: DIAL_FOOT + DIAL_STEP } as const;
@@ -407,47 +428,45 @@ export const NUMBER = {
 } as const;
 
 /**
- * Departure (cook rounds 10 and 11): the three stacks are one control, a segmented seat as
- * wide as section 5's three hit areas from the first one's left edge to the last one's right
- * (192 px), cut into three equal 64 px segments that touch. Round 11 centres it on the axis,
- * under the plinth (it ends at 662), as the answers of frame Q stand.
- */
-const STAIRS_WIDTH = PRAYER_START.stacks[2].right - PRAYER_START.stacks[0].left;
-
-/**
  * S09 as drawn. "Film this prayer" is the screen's title, set in the line zone as every
- * instruction is, and it names the seat of stairs under the door. The stairs are the primary
- * control and take the Porcelain edge of a way on.
+ * instruction is, and it names the three counts under the door.
  *
- * Departure (cook rounds 15, 16 and 18, lead decisions): the two controls close on the foot of
- * the dock zone instead of hanging under the plinth with an empty band below (rounds 11 to 14):
- * "Already prayed" ends on the dock zone's foot (810) and the stairs stand `PRAYED_STEP` over
- * it. Round 16 draws the seat `STAIRS_TALL` px tall, from section 5's 56, so each stack is drawn
- * at section 5's full size and not at round 14's five sixths. "Already prayed" is the lesser
- * action: its words alone in Mist with no edge and no fill, as wide as the stairs for its
- * target, 14 px under them (round 17: an outlined pill 8 px under them, and a critic read the
- * choice and the escape as one group). Section 5's hollow ring before the words read as an
- * unchecked radio button.
+ * Departure (cook round 23, lead decision): the three stair stacks are three separate tiles, as
+ * frame Q's answers are (Slate, the 1 px Line edge, one footprint and one fill until one is
+ * pressed), where rounds 10 to 22 seated them in one outlined control 192 px wide and both
+ * critics read the three as one unclear picture. The tiles span the column `STAIR_GAP` apart
+ * (about 105 px each), `STAIRS_AIR` under the plinth (it ends at 662; its floor shadow ends near
+ * 682). Each stack stands on one baseline in its tile, drawn larger than round 16's
+ * (`START.seat`), with no numeral (L15).
+ *
+ * "Already prayed" is still the lesser action, on the axis on the dock zone's foot: its words in
+ * Mist, now in a quiet outline on the Line edge drawn `PRAYED_DRAWN` tall and as wide as its
+ * words, the citation chip's look, with a 44 px target (rounds 18 to 22 drew the words alone
+ * and both critics could not tell they were pressable).
  */
-const STAIRS_TALL = 64;
-const PRAYED_STEP = 14;
-const PRAYED: Span = { top: ZONES.dock.bottom - LIMITS.minTouch, bottom: ZONES.dock.bottom };
-const STAIRS: Box = { left: CENTRE_X - STAIRS_WIDTH / 2, right: CENTRE_X + STAIRS_WIDTH / 2, top: PRAYED.top - PRAYED_STEP - STAIRS_TALL, bottom: PRAYED.top - PRAYED_STEP };
+const STAIRS_AIR = 26;
+const STAIR_GAP = 14;
+const PRAYED_DRAWN = 36;
+const PRAYED_HIT: Span = { top: ZONES.dock.bottom - LIMITS.minTouch, bottom: ZONES.dock.bottom };
+const PRAYED: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: PRAYED_HIT.top + (LIMITS.minTouch - PRAYED_DRAWN) / 2, bottom: PRAYED_HIT.bottom - (LIMITS.minTouch - PRAYED_DRAWN) / 2 };
+const STAIRS_TOP = DOOR.plinthFront.bottom + STAIRS_AIR;
+const STAIRS_BOTTOM = PRAYED_HIT.top - 12;
+const STAIRS: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: STAIRS_TOP, bottom: STAIRS_BOTTOM };
 
 export const START = {
   title: SENSE.instruction,
   stairs: STAIRS,
-  prayed: { left: STAIRS.left, right: STAIRS.right, ...PRAYED },
+  gap: STAIR_GAP,
+  prayed: PRAYED,
+  prayedHit: LIMITS.minTouch,
   /**
-   * Departure (cook round 16, lead decision): round 14's solid stairs, drawn larger and with
-   * even treads. Every stack stands on the same `base` px bottom bar (section 5's widest, 48;
-   * round 14 drew it at 40) and rises `bar` px a step with no gap, so a stack of n is a
-   * staircase of n even treads, each `base / n` wide: 22, 33 and 44 px tall for two, three and
-   * four, with 10 px of the seat over the tallest. Section 5 took the first n of its 12 px bars
-   * (48, 36, 24, 12 from the bottom), so the stack of two was a slab with a notch; round 15's
-   * separate steps with gaps read as cut up and noisy.
+   * Departure (cook round 23, lead decision): the stacks drawn larger in their own tiles. Every
+   * stack stands on the same `base` px bottom bar (60, from round 16's 48, section 5's widest)
+   * and rises `bar` px a step with no gap, so a stack of n is a staircase of n even treads, each
+   * `base / n` wide: 22, 33 and 44 px tall for two, three and four, centred in a 66 px tile.
+   * `radius` is each tile's corner.
    */
-  seat: { radius: 16, base: PRAYER_START.barWidths[0], bar: 11 },
+  seat: { radius: 20, base: 60, bar: 11 },
 } as const;
 
 /** S11: one note and the privacy lens, on black. */

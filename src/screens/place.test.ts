@@ -3,9 +3,9 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOOR, FRAME, HOME, LINE_WIDTH, PRAYER_START, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
+import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, WAY_OUT, WAY_OUT_INSET, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -260,17 +260,18 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
 });
 
 describe('the draft line of a verdict (cook rounds 18 and 19)', () => {
-  it("stands on frame Q's draft row, the rest line's row ending on it and the sealed time one header step over it, and 11 px of box over the door", () => {
+  it("stands on frame Q's draft row, the rest line's row ending 3 px over it (cook round 23) and the sealed time one header step over it, and 11 px of box over the door", () => {
     expect(VERDICT_DRAFT).toEqual(DRAFT_ROW);
     expect(VERDICT_DRAFT).toEqual(ASKED.withSubject.draft);
-    expect(VERDICT_DRAFT.top - VERDICT_HEAD.rest.bottom).toBe(0);
+    expect(VERDICT_AIR).toBe(3);
+    expect(VERDICT_DRAFT.top - VERDICT_HEAD.rest.bottom).toBe(VERDICT_AIR);
     expect(VERDICT_DRAFT.top - SEALED_HEAD.time.bottom).toBe(DRAFT_STEP);
     expect(DOOR.frame.top - VERDICT_DRAFT.bottom).toBe(11);
     expect(VERDICT_DRAFT.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
   });
 
-  it('drops the verdict headline group 11 px and the sealed one 8 px under section 5, each keeping its own 4 px step (key 107 to 145)', () => {
-    expect(VERDICT_HEAD.key.top - VERDICT.key.top).toBe(11);
+  it('drops the verdict headline group 8 px (cook round 23; 11 in rounds 19 to 22) and the sealed one 8 px under section 5, each keeping its own 4 px step (key 104 to 142)', () => {
+    expect(VERDICT_HEAD.key.top - VERDICT.key.top).toBe(8);
     expect(VERDICT_HEAD.rest.top - VERDICT_HEAD.key.bottom).toBe(VERDICT.rest.top - VERDICT.key.bottom);
     expect(SEALED_HEAD.title.top - SEALED.title.top).toBe(8);
     expect(SEALED_HEAD.time.top - SEALED_HEAD.title.bottom).toBe(SEALED.time.top - SEALED.title.bottom);
@@ -296,6 +297,13 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
     expect(FRAME.height - FOOT_OUT.bottom).toBeGreaterThanOrEqual(FRAME.safeBottom);
   });
 
+  it('draws the way out 16 px in from each gutter on its row, on the axis, at the same height (cook round 23)', () => {
+    expect(WAY_OUT_INSET).toBe(16);
+    expect([WAY_OUT.top, WAY_OUT.bottom]).toEqual([FOOT_OUT.top, FOOT_OUT.bottom]);
+    expect([WAY_OUT.left, WAY_OUT.right]).toEqual([FRAME.gutter + 16, FRAME.width - FRAME.gutter - 16]);
+    expect(WAY_OUT.left + WAY_OUT.right).toBe(FRAME.width);
+  });
+
   it('stands the dock line on the foot of the band between the plinth and the top row of the foot, its capitals 16 px under the floor shadow, with room for two rows', () => {
     for (const hasChip of [true, false]) {
       const band = dockLineBand(hasChip);
@@ -319,26 +327,30 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
   });
 });
 
-describe('S09 as drawn (cook rounds 15 and 16)', () => {
-  it('seats the three stacks in one control as wide as the three hit areas of section 5, centred, over "Already prayed"', () => {
-    const { stairs } = START;
-    expect(stairs.right - stairs.left).toBe(PRAYER_START.stacks[2].right - PRAYER_START.stacks[0].left);
-    expect(stairs.left + stairs.right).toBe(FRAME.width);
-    expect(stairs.bottom - stairs.top).toBe(64);
-    expect((stairs.right - stairs.left) / 3).toBeGreaterThanOrEqual(56);
-    expect(stairs.top).toBeGreaterThan(DOOR.plinthFront.bottom + 24);
+describe('S09 as drawn (cook round 23)', () => {
+  it('stands the three counts in three tiles across the column, clear of the floor shadow, over "Already prayed"', () => {
+    const { stairs, gap } = START;
+    expect([stairs.left, stairs.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
+    expect(gap).toBe(14);
+    expect((stairs.right - stairs.left - 2 * gap) / 3).toBeGreaterThanOrEqual(100);
+    expect(stairs.bottom - stairs.top).toBe(66);
+    // The plinth's floor shadow ends near 682.
+    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 26);
   });
 
-  it('sets the title where every instruction stands, and "Already prayed" as the lesser action on the stairs axis on the dock zone foot', () => {
+  it('sets the title where every instruction stands, and "Already prayed" as the lesser action drawn 36 px tall with a 44 px target on the dock zone foot', () => {
     expect(START.title.top).toBe(QUESTION.question.top);
-    expect([START.prayed.top, START.prayed.bottom]).toEqual([ZONES.dock.bottom - 44, ZONES.dock.bottom]);
-    expect([START.prayed.left, START.prayed.right]).toEqual([START.stairs.left, START.stairs.right]);
-    expect(START.prayed.top - START.stairs.bottom).toBe(14);
+    expect(START.prayedHit).toBe(44);
+    expect(START.prayed.bottom - START.prayed.top).toBe(36);
+    expect((START.prayed.top + START.prayed.bottom) / 2).toBe(ZONES.dock.bottom - 22);
+    expect(START.prayed.left + START.prayed.right).toBe(FRAME.width);
+    // Its target stops short of the tiles.
+    expect(ZONES.dock.bottom - 44 - START.stairs.bottom).toBe(12);
   });
 
-  it("draws each stack as a staircase of even treads on section 5's widest bar, with air over the tallest", () => {
+  it('draws each stack as a staircase of even treads on a 60 px bar, with air over the tallest', () => {
     const { base, bar } = START.seat;
-    expect(base).toBe(PRAYER_START.barWidths[0]);
+    expect(base).toBe(60);
     expect(bar).toBe(11);
     for (const n of [2, 3, 4]) expect(Number.isInteger(base / n)).toBe(true);
     expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(20);

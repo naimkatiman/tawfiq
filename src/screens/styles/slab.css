@@ -88,10 +88,15 @@
   padding: 0 calc(var(--gutter) * var(--u));
 }
 
-/* The status takes what the toggle leaves of the foot, in two lines. */
+/*
+ * The status takes what the toggle leaves of the foot, in two lines. Cook round 23: one caption
+ * style with the facts under a source row (Small in Mist at the Body weight), where it stood a
+ * weight heavier and the facts a tone dimmer, and both critics read two captions on S08.
+ */
 .tq-slab-foot > .tq-status {
   flex: 1;
   min-width: 0;
+  font-weight: var(--body-weight);
   text-wrap: balance;
 }
 

@@ -140,12 +140,13 @@ export function TypeNumber({ model, send }: { readonly model: ModelOf<'type'>; r
 const COUNTS: readonly RakaatCount[] = [2, 3, 4];
 
 const { seat } = START;
-const SEAT = vars({ '--seat-r': seat.radius });
 const TALLEST = Math.max(...COUNTS) * seat.bar;
-/** Each stack's foot stands this far over the seat's inner foot, so the tallest is centred and the three share one baseline. */
-const SEAT_EDGE = 1.5;
-const STAIR = vars({ '--foot': (height(START.stairs) - 2 * SEAT_EDGE - TALLEST) / 2 });
+/** Each stack's foot stands this far over the tile's inner foot, so the tallest is centred and the three share one baseline. */
+const TILE_EDGE = 1;
+const STAIRS = vars({ '--tile-r': seat.radius, '--stair-gap': START.gap, '--foot': (height(START.stairs) - 2 * TILE_EDGE - TALLEST) / 2 });
 const STACK = vars({ '--bar': seat.bar, '--stack': seat.base });
+/** "Already prayed" is drawn 36 px tall and takes a press over 44, as the citation chip does. */
+const PRAYED_REACH = reach(START.prayedHit, START.prayed);
 
 /** A stair stack drawn like the prayer roundel's glyph: one solid staircase of n even treads on the same bottom tread, stepping down to the right. */
 function Stack({ count }: { readonly count: RakaatCount }) {
@@ -164,21 +165,23 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
   const chosen = model.door.steps?.count ?? null;
   return (
     <>
-      {/* The screen's title, where every instruction stands. It names the seat of stairs under the door. */}
+      {/* The screen's title, where every instruction stands. It names the three counts under the door. */}
       <FitHeading id="tq-film" text={model.film} className="tq-question tq-centre" style={at(START.title)} />
-      {/* One seat, three segments: the three ways to film a prayer are one control. */}
-      <div className="tq-at tq-seat tq-stairs" style={{ ...at(START.stairs), ...SEAT }} role="group" aria-labelledby="tq-film">
+      {/* Three tiles, one footprint and one fill until one is pressed, as frame Q's answers are (cook round 23). */}
+      <div className="tq-at tq-stairs" style={{ ...at(START.stairs), ...STAIRS }} role="group" aria-labelledby="tq-film">
         {COUNTS.map((count) => (
           // The stack says its count by its shape: no numeral is shown or spoken (L15).
-          <button key={count} type="button" className="tq-stair" style={STAIR} aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
+          <button key={count} type="button" className="tq-stair" aria-pressed={chosen === count} aria-labelledby="tq-film" onClick={() => send({ type: 'chooseCount', intended: count })}>
             <Stack count={count} />
           </button>
         ))}
       </div>
-      {/* The other way on, and the lesser action: its words alone on the stairs' axis, on the dock zone's foot (cook round 18). */}
-      <button type="button" className="tq-at tq-pill tq-body is-lesser" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
-        {model.prayed}
-      </button>
+      {/* The other way on, and the lesser action: a quiet outline as wide as its words, on the axis on the dock zone foot (cook round 23). */}
+      <div className="tq-at tq-row-centre" style={at(START.prayed)}>
+        <button type="button" className="tq-chip tq-body is-lesser" style={PRAYED_REACH} onClick={() => send({ type: 'alreadyPrayed' })}>
+          {model.prayed}
+        </button>
+      </div>
     </>
   );
 }
