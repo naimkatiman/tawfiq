@@ -181,23 +181,7 @@ describe('the document', () => {
       if (model.chip !== null) expect(markup, label).toContain('class="tq-chip tq-cite tq-small tq-at tq-foot"');
       expect(markup, label).toContain('class="tq-at tq-pill tq-body tq-foot is-primary"');
       expect(markup, label).not.toContain('tq-dock"');
-      if (model.dock !== null) expect(markup, label).toContain('<div class="tq-at tq-caption"');
-      if (model.dock !== null) expect(markup, label).toContain('class="tq-dockline tq-body is-hush tq-dimmable"');
-    }
-  });
-
-  it('sets the draft line in the foot, over the controls and under the headline, in one style on every question, verdict and sealed screen (cook round 40)', () => {
-    for (const { model, markup, label } of ALL) {
-      if (model.layout !== 'verdict' && model.layout !== 'sealed' && model.layout !== 'question') continue;
-      if (model.draft === null) continue;
-      const draft = markup.indexOf(`tq-small is-hush is-note is-snug tq-centre`);
-      expect(draft, label).toBeGreaterThan(-1);
-      expect(markup.indexOf(`>${model.draft}</p>`), label).toBeGreaterThan(draft);
-      // Under the headline in reading order, before the controls of the foot.
-      const first = model.layout === 'question' ? markup.indexOf('class="tq-at tq-socket"') : markup.indexOf('class="tq-at tq-pill tq-body tq-foot is-primary"');
-      expect(draft, label).toBeLessThan(first);
-      expect(draft, label).toBeGreaterThan(markup.indexOf('<h1'));
-      if (model.layout !== 'question' && model.chip !== null) expect(draft, label).toBeLessThan(markup.indexOf('class="tq-chip tq-cite'));
+      if (model.dock !== null) expect(markup, label).toContain('class="tq-at tq-dockline tq-body is-hush tq-dimmable"');
     }
   });
 

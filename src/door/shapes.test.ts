@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOORWAY, FRAME, LEAF, REVEAL, ROUNDEL, archApex, archHeightAt, offsetArch } from './dims';
 import { extrude } from './extrude';
-import { GLYPH, glyphOutlines } from './glyphs';
+import { glyphOutlines } from './glyphs';
 import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, archOutline, circleOutline, halfArch, rectOutline, roundedRect, signedArea, starOutline } from './shapes';
 
@@ -92,64 +92,24 @@ describe('roundel glyphs (section 4.1)', () => {
   const span = (points: readonly (readonly [number, number])[], axis: 0 | 1): number =>
     Math.max(...points.map((point) => point[axis])) - Math.min(...points.map((point) => point[axis]));
 
-  // Round 40: four bars of two widths with one gap, the stair kept, an arrowhead in place of the wedge.
-  it('cuts four bars of two widths for food, a three-step stair for prayer and one arrowhead for qibla', () => {
-    const bars = glyphOutlines('food');
-    expect(bars.length).toBe(4);
-    expect(new Set(bars.map((bar) => span(bar, 0).toFixed(3))).size).toBe(2);
-    const lefts = bars.map((bar) => Math.min(...bar.map(([x]) => x)));
-    const rights = bars.map((bar) => Math.max(...bar.map(([x]) => x)));
-    const gaps = lefts.slice(1).map((left, i) => left - (rights[i] ?? 0));
-    for (const gap of gaps) expect(gap).toBeCloseTo(GLYPH.bars.gap, 9);
+  it('cuts five ribs of unequal width for food, a three-step stair for prayer and one wedge for qibla', () => {
+    const ribs = glyphOutlines('food');
+    expect(ribs.length).toBe(5);
+    expect(new Set(ribs.map((rib) => span(rib, 0).toFixed(4))).size).toBeGreaterThan(2);
     expect(glyphOutlines('prayer').length).toBe(1);
-    // A stair of three steps has three treads and three risers on its stepped side: eight corners, each cut once.
-    expect(glyphOutlines('prayer')[0]?.length).toBe(16);
-    const arrow = glyphOutlines('qibla');
-    expect(arrow.length).toBe(1);
-    // Four corners, each cut once: the tip, two barbs and the notch of the tail.
-    expect(arrow[0]?.length).toBe(8);
+    // A stair of three steps has three treads and three risers on its stepped side: eight corners.
+    expect(glyphOutlines('prayer')[0]?.length).toBe(8);
+    expect(glyphOutlines('qibla').length).toBe(1);
   });
 
-  it('points the arrowhead up the face, and keeps it whole either side of its axis', () => {
-    const arrow = glyphOutlines('qibla')[0] ?? [];
-    const top = Math.max(...arrow.map(([, y]) => y));
-    const atTop = arrow.filter(([, y]) => y > top - GLYPH.corner);
-    // The tip is a cut point on the axis, narrower than the stroke; the foot is the widest part.
-    for (const [x] of atTop) expect(Math.abs(x)).toBeLessThan(GLYPH.stroke / 2);
-    expect(span(arrow, 0)).toBeGreaterThan(GLYPH.arrow.width - GLYPH.corner * 2);
-    expect(span(arrow, 0)).toBeLessThanOrEqual(GLYPH.arrow.width);
-    for (const [x, y] of arrow) expect(arrow.some(([mx, my]) => Math.abs(mx + x) < 1e-12 && Math.abs(my - y) < 1e-12)).toBe(true);
-  });
-
-  it('cuts every glyph in one stroke and one corner', () => {
-    for (const bar of glyphOutlines('food')) expect(span(bar, 0)).toBeGreaterThanOrEqual(GLYPH.stroke - 1e-12);
-    expect(GLYPH.stroke).toBeGreaterThanOrEqual(ROUNDEL.inlay.minStroke);
+  it('keeps every stroke at least 0.035 wide, 4 px on screen', () => {
+    for (const rib of glyphOutlines('food')) expect(span(rib, 0)).toBeGreaterThanOrEqual(0.035 - 1e-12);
     const stair = glyphOutlines('prayer')[0] ?? [];
-    const treads = [...new Set(stair.map(([x]) => x.toFixed(6)))].map(Number).sort((a, b) => a - b);
-    // The risers stand a tread apart, every tread at least the stroke; the corner cuts sit a corner inside them.
-    const risers = treads.filter((x, i) => i === 0 || x - (treads[i - 1] ?? 0) > GLYPH.corner * 2);
-    risers.slice(1).forEach((x, i) => expect(x - (risers[i] ?? 0)).toBeGreaterThanOrEqual(GLYPH.stroke));
-    expect(GLYPH.stair.riser).toBeGreaterThanOrEqual(GLYPH.stroke);
-    // The arms of the arrowhead: the notch stands about a stroke inside the outer edges.
-    const { width, height, notch } = GLYPH.arrow;
-    const arm = ((height - notch) * (width / 2)) / Math.hypot(width / 2, height);
-    expect(arm).toBeGreaterThanOrEqual(GLYPH.stroke * 0.9);
-    // No sliver edge: the shortest, across the cut of the arrowhead's tip, is still over half a corner.
-    for (const check of ['food', 'prayer', 'qibla'] as const) {
-      for (const outline of glyphOutlines(check)) {
-        outline.forEach(([x, y], i) => {
-          const [nx, ny] = outline[(i + 1) % outline.length] ?? [x, y];
-          expect(Math.hypot(nx - x, ny - y)).toBeGreaterThan(GLYPH.corner / 2);
-        });
-      }
-    }
-  });
-
-  it('stands the bars and the stair one height, and the arrowhead over them by no more than a point overshoots', () => {
-    const [bars, stair, arrow] = (['food', 'prayer', 'qibla'] as const).map((check) => span(glyphOutlines(check).flat(), 1));
-    expect(Math.abs((bars ?? 0) - (stair ?? 0))).toBeLessThan(0.006);
-    expect(arrow).toBeGreaterThanOrEqual(Math.max(bars ?? 0, stair ?? 0));
-    expect(arrow).toBeLessThan(Math.max(bars ?? 0, stair ?? 0) * 1.12);
+    const treads = [...new Set(stair.map(([x]) => x))].sort((a, b) => a - b);
+    treads.slice(1).forEach((x, i) => expect(x - (treads[i] ?? 0)).toBeGreaterThanOrEqual(0.035));
+    const wedge = glyphOutlines('qibla')[0] ?? [];
+    const top = Math.max(...wedge.map(([, y]) => y));
+    expect(span(wedge.filter(([, y]) => y === top), 0)).toBeGreaterThanOrEqual(0.035 - 1e-12);
   });
 
   it('fits every glyph on the face of its roundel, inside the bevel', () => {

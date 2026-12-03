@@ -75,12 +75,17 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
       >
         <FilledLine value={model.question} />
       </h1>
-      {/* The question leads, and the product name is bound to it as its last row, at the strong weight in Mist (cook round 18). The name gives way with an ellipsis like any record phrase. Cook round 40: the draft line stands over the answers. */}
+      {/* The question leads, and the product name is bound to it as its last row, at the strong weight in Mist (cook round 18). The draft line stands a step apart. The name gives way with an ellipsis like any record phrase. */}
       {model.subject === null ? null : (
         <p className="tq-at tq-body is-strong is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
           <span className="tq-filled">
             <span className="tq-filled-item">{model.subject}</span>
           </span>
+        </p>
+      )}
+      {model.draft === null ? null : (
+        <p className="tq-at tq-small is-hush is-note is-snug tq-centre" style={at(rows.draft)}>
+          {model.draft}
         </p>
       )}
       {/*
@@ -94,7 +99,6 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
           <EarGlyph />
         </button>
       )}
-      <DraftLine text={model.draft} />
       <Socket questionId={model.questionId} answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />
       <Socket questionId={model.questionId} answer="solid" label={model.solid} box={QUESTION.solidSocket} picked={picked} onAnswer={onAnswer} />
     </>
@@ -107,7 +111,8 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
     <div className="tq-group" data-dimmed={model.dimmed}>
       <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT_HEAD.key)} />
       {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT_HEAD.rest)} />}
-      <Dock line={model.dock} chip={model.chip} out={model.done} draft={model.draft} send={send} />
+      <DraftLine text={model.draft} aside />
+      <Dock line={model.dock} chip={model.chip} out={model.done} send={send} />
     </div>
   );
 }
@@ -116,9 +121,10 @@ export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; rea
   return (
     <div className="tq-group">
       <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED_HEAD.title)} />
-      {/* The time is the new information: Porcelain at 90% (cook round 18; round 17 set it in Mist, and it read as a second grey note). Cook round 20: at the Lead's regular weight, not the strong one, so it no longer competes with the title over it. */}
+      {/* The time is the new information: Porcelain at 90%, a step over the draft line under it (cook round 18; round 17 set it in Mist, and it read as a second grey note). Cook round 20: at the Lead's regular weight, not the strong one, so it no longer competes with the title over it. */}
       <FitLine text={model.time} className="tq-lead is-clear tq-centre tq-figures" style={at(SEALED_HEAD.time)} />
-      <Dock line={model.dock} chip={model.chip} out={model.leave} draft={model.draft} send={send} />
+      <DraftLine text={model.draft} />
+      <Dock line={model.dock} chip={model.chip} out={model.leave} send={send} />
     </div>
   );
 }

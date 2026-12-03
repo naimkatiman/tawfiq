@@ -427,8 +427,7 @@ describe('plinth, roundels and steps', () => {
   });
 
   it.each([
-    // Round 40: four bars, from five ribs (glyphs.ts).
-    ['food', 4],
+    ['food', 5],
     ['prayer', 1],
     ['qibla', 1],
   ] as const)('gives the %s roundel a radius of 0.224, a face 0.05 thick and %i inlays', (check, inlays) => {

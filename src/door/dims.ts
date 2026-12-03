@@ -393,11 +393,7 @@ export const ROUNDEL = {
    * the side of each cut that faces the key catches it and the side under the face's lip falls into shade.
    */
   inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.01, bevelSegments: 2 },
-  /*
-   * Round 40: 3 segments, from 8. The stem stands behind the disc and inside its bezel and is never seen from any
-   * camera; its triangles, with the disc's back cap (geometry.stage.ts), pay for the rounded corners of the glyphs.
-   */
-  stem: { radius: 0.09, length: 0.06, segments: 3 },
+  stem: { radius: 0.09, length: 0.06, segments: 8 },
   /**
    * Round 15, lead decision: the face is shaded as a shallow dome (geometry.stage.ts `domed`).
    * `tilt`: how far its normal leans out at the rim, as the length of the lean added to a unit

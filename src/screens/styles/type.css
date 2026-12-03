@@ -97,9 +97,14 @@
   color: rgb(var(--porcelain-rgb) / 0.9);
 }
 
-/* The draft line of a question, a verdict and a sealed repeat, and the dock line of a verdict's foot (`--hush`). */
+/* The draft line of a verdict and a sealed repeat, and the dock line of its foot (`--hush`). */
 .is-hush {
   color: var(--hush);
+}
+
+/* The draft line under a verdict's rest line, a step under `--hush` (cook round 23). */
+.is-aside {
+  color: var(--aside);
 }
 
 

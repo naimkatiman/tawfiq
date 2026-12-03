@@ -27,6 +27,11 @@
    */
   --hush: #a7b0b5;
   /*
+   * A step under the quiet line (cook round 23, lead decision): the draft line under a verdict's
+   * rest line, #98a1a6, 7.32:1 on Ink, so it no longer reads as the rest line's twin.
+   */
+  --aside: #98a1a6;
+  /*
    * The stage with no camera behind it (3.3): the centre of its lift, as channels, and of a fired proceed.
    * Departure (cook round 35, lead decision): the lift's centre is 3.3's #1a2228 a step up, #1d262d, the same
    * slate scaled by 1.115, so no hue is added.

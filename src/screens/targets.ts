@@ -88,8 +88,7 @@ export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOO
  * captioned row, 58 px under the plinth, and both critics read the band over it as dead. With no
  * line the chip is centred in the band between the end of the plinth's floor shadow
  * (`FLOOR_SHADOW_FOOT`) and the way out, which keeps its row: about 25 px of Ink over the chip
- * and 25 under it. A captioned verdict keeps `FOOT_CHIP`. Cook round 40: the band starts under the
- * draft line's row (`DRAFT_FOOT`), so the chip is centred between the draft line and the way out.
+ * and 25 under it. A captioned verdict keeps `FOOT_CHIP`.
  */
 /*
  * Cook round 28 (lead decision): the end of the floor shadow is placed from the plinth, `FLOOR_SHADOW_REACH` under its
@@ -99,26 +98,8 @@ export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOO
  */
 const FLOOR_SHADOW_REACH = 10;
 export const FLOOR_SHADOW_FOOT = DOOR.plinthFront.bottom + FLOOR_SHADOW_REACH;
-/**
- * Departure (cook round 40, lead decision): the draft line leaves the header. It is one quiet
- * caption line directly over the controls of the foot, in one style and one place in the foot's
- * order on every question, verdict and sealed screen, in a box as tall as its words (Small, 14 px).
- * Rounds 18 to 39 stood it on the header's last row, y 175 to 189, and three critics read it as a
- * crammed third tier over the arch. Where the foot is full (the answer tiles; a dock line, chip
- * and way out) it stands on `DRAFT_FOOT`, from the end of the plinth's floor shadow, its letters
- * about 12 px under the plinth: `DRAFT_STEP` of box over the tiles, or the first row of the
- * caption over a dock line (`DRAFT_GAP`, `.tq-caption`). Over a bare chip (S13) it stands the
- * same `DRAFT_STEP` over the chip, and the pair is centred between the floor shadow and the way
- * out (`DRAFT_BARE`), so it is never left nearer the plinth than the control it belongs to.
- */
-export const DRAFT_STEP = 8;
-const DRAFT_BOX = TYPE_SET.small.size;
-export const DRAFT_FOOT: Span = { top: FLOOR_SHADOW_FOOT, bottom: FLOOR_SHADOW_FOOT + DRAFT_BOX };
-const over = (top: number): Span => ({ top: top - DRAFT_STEP - DRAFT_BOX, bottom: top - DRAFT_STEP });
-const BARE_CHIP_TOP = Math.round((FLOOR_SHADOW_FOOT + FOOT_OUT.top - FOOT_CHIP_DRAWN + DRAFT_BOX + DRAFT_STEP) / 2);
+const BARE_CHIP_TOP = Math.round((FLOOR_SHADOW_FOOT + FOOT_OUT.top - FOOT_CHIP_DRAWN) / 2);
 export const FOOT_CHIP_BARE: Box = { ...FOOT_CHIP, top: BARE_CHIP_TOP, bottom: BARE_CHIP_TOP + FOOT_CHIP_DRAWN };
-/** The draft row over a bare chip, and over the way out when a screen has neither a dock line nor a chip. */
-export const DRAFT_BARE = { chip: over(FOOT_CHIP_BARE.top), out: over(FOOT_OUT.top) } as const;
 /*
  * Departure (cook round 25, lead decision): round 23 stood the way out 16 px in from each gutter
  * (310 px wide); a paired check lost every verdict screen and both strips to round 22, whose way
@@ -140,43 +121,53 @@ export const DOCK_ROW: Box = FOOT_OUT;
  * over the foot's top row (about 10 px of ink under its descenders), so one row starts its
  * capitals 16 px under the floor shadow and a second row grows up toward the plinth.
  */
-/*
- * Cook round 40 (lead decision): the draft line stands over the dock line as the first row of one
- * caption (`.tq-caption`), so the line's row comes 4 px down (`CAPTION_STEP` 4, round 21 to 39: 8)
- * and keeps about 8 px of ink between its baseline and the chip; the draft row ends `DRAFT_GAP`
- * of box over it, about 7 px of ink between the draft line's baseline and the line's capitals.
- * The band still runs up to the plinth: a second row of the line (the maxim) lifts the draft line
- * with it.
- */
-export const CAPTION_STEP = 4;
+export const CAPTION_STEP = 8;
 export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront.bottom, bottom: (hasChip ? FOOT_CHIP : FOOT_OUT).top - CAPTION_STEP });
-export const DRAFT_GAP = dockLineBand(true).bottom - TYPE_SET.body.line - DRAFT_FOOT.bottom;
 
 /**
- * Departure (cook rounds 18 and 19, lead decisions): one header rhythm on every verdict, sealed
- * repeat and question. Every headline group (the key phrase and the rest line, the sealed title
- * and its time, the question and the product name) ends on one row, `HEAD_FOOT`, placed from the
- * door: `HEAD_AIR` of box over section 5's apex (200). The headline group of a verdict and of a
- * sealed repeat stands lower than section 5 (key 104 to 142 where it gives 96 to 134), with more
- * air under the top bar; the key phrase and the rest line stay 4 px apart, one group. The sealed
- * repeat keeps round 18's `HEAD_DROP`; a verdict's group ends on the row (`VERDICT_DROP`).
+ * Departure (cook round 18, lead decision): one header rhythm on every verdict, sealed repeat and
+ * question. The headline group (the key phrase and the rest line, the sealed title and its time,
+ * the question and the product name) ends `DRAFT_STEP` of box over the draft line, which puts
+ * about 10 px between the group's last baseline and the draft line's capitals, and the draft
+ * line's baseline stands about 12 px over the door's apex at 200. Round 17 left about 17 px over
+ * the draft line on a verdict and 13 under it, so the draft line drifted toward the door; to
+ * close the first gap and keep the second, the headline group of a verdict and of a sealed
+ * repeat stands `HEAD_DROP` lower than section 5 (key 104 to 142 where it gives 96 to 134),
+ * with more air under the top bar. The key phrase and the rest line stay 4 px apart, one group.
+ * The draft line stands on one row, y 175 to 189, in a box only as tall as its words (Small, 14 px).
  *
- * Cook round 28 (lead decision): the door and plinth stand `STANDARD_DROP` (8) lower (src/contract/stage.ts)
- * and the header does not follow them, so every headline group keeps its y.
- *
- * Departure (cook round 40, lead decision): the header is the headline and its subhead only. The
- * draft line (y 175 to 189 in rounds 18 to 39) stands in the foot (`DRAFT_FOOT`), and the
- * headline groups keep their rows, so the room it took is air over the arch: about 37 to 41 px
- * of ink between the header's last line and the arch's top, from about 20 under the draft line.
+ * Cook round 19 (lead decision): the draft row is placed from the door, `DRAFT_AIR` of box over
+ * the arch's top (about 12 px of ink), and every headline group ends on it, so the gap over the
+ * draft line is one gap on every question and verdict screen and the gap under it one gap too.
+ * The rest line of a verdict is a Line row (20 px in 26), which leaves about 4 px more air under
+ * its words than the sealed time's Lead row and the question's leading do, so a verdict's
+ * headline group stands `VERDICT_DROP` (11) lower than section 5 and its rest row ends on the
+ * draft row's top: about 6 px of ink between a descender and the draft line's capitals, as on
+ * S03 and S07 (round 18 left 10 on S05). The sealed repeat keeps round 18's `HEAD_DROP`.
  */
+const DRAFT_AIR = 11;
 const HEAD_DROP = 8;
-const HEAD_AIR = 28;
+export const DRAFT_STEP = 3;
+/*
+ * Departure (cook round 28, lead decision): the door and plinth stand `STANDARD_DROP` (8) lower (src/contract/stage.ts)
+ * and the header does not follow them. The draft row keeps round 27's place, `DRAFT_AIR` over section 5's apex (200),
+ * so every headline group keeps its y and the air between the draft line and the arch grows by 8 (19 px of box).
+ */
 const SECTION_5_APEX = DOOR.frame.top - STANDARD_DROP;
-export const HEAD_FOOT = SECTION_5_APEX - HEAD_AIR;
-const VERDICT_DROP = HEAD_FOOT - VERDICT.rest.bottom;
+const DRAFT_BOTTOM = SECTION_5_APEX - DRAFT_AIR;
+export const DRAFT_ROW: Span = { top: DRAFT_BOTTOM - TYPE_SET.small.size, bottom: DRAFT_BOTTOM };
+/*
+ * Departure (cook round 23, lead decision): a critic read a verdict's draft line as 4 px under the
+ * rest line, in nearly the same grey. The verdict headline group stands `VERDICT_AIR` higher, so
+ * a rest line's descenders end about 6 px of ink over the draft line's capitals, as the product
+ * name's do on S03, and the draft line is a step dimmer (`.is-aside`).
+ */
+export const VERDICT_AIR = 3;
+const VERDICT_DROP = DRAFT_ROW.top - VERDICT.rest.bottom - VERDICT_AIR;
 const drop = (span: Span, by: number): Span => ({ top: span.top + by, bottom: span.bottom + by });
 export const VERDICT_HEAD = { key: drop(VERDICT.key, VERDICT_DROP), rest: drop(VERDICT.rest, VERDICT_DROP) } as const;
 export const SEALED_HEAD = { title: drop(SEALED.title, HEAD_DROP), time: drop(SEALED.time, HEAD_DROP) } as const;
+export const VERDICT_DRAFT: Span = DRAFT_ROW;
 
 /** Frame Q starts its question at this row. Every screen with one instruction starts it here too. */
 const SECOND_ROW = QUESTION.question.top;
@@ -377,10 +368,11 @@ export const DOCK = {
 /**
  * Frame Q's line zone as drawn, inside the contract's 96 to 192 (cook round 11).
  *
- * The question leads, from the zone's top, on its own balanced lines, set 26 apart instead of
- * 28, the leading a 22 px two-line heading wants anyway. Under it, bound to it, the product name
- * (S03, Body in Mist). The group is centred on the axis with nothing beside it: the ear stands in
- * the top bar (`EAR`). Cook round 40: the draft line stands in the foot (`DRAFT_FOOT`).
+ * Two groups. The question leads, from the zone's top, on its own balanced lines, set 26 apart
+ * instead of 28, the leading a 22 px two-line heading wants anyway. Under it, one quieter
+ * group: the product name (S03, Body in Mist) and the draft line (Small in Mist, in a box only
+ * as tall as its words) set close together, parted from the question by a clear step. Both
+ * groups are centred on the axis with nothing beside them: the ear stands in the top bar (`EAR`).
  */
 const QUESTION_LEADING = TYPE_SET.question.size + 4;
 const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
@@ -388,39 +380,37 @@ const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
  * Departure (cook rounds 15, 17 and 18, lead decisions): the rows of frame Q. The question box
  * stands at one y on every question screen (round 17's lock), so its last baseline (the only one
  * of a one-line question, which stands on its second row) lands at the same y on S03, S12, S12b
- * and S19. Round 18 builds it on the header rhythm of every verdict (a 3 px step): on S03 the
- * draft line stands on the draft row (y 175 to 189), the product name 3 px over it and
+ * and S19. Round 18 builds it on the header rhythm of every verdict (`DRAFT_STEP`): on S03 the
+ * draft line stands on the draft row (`DRAFT_ROW`), the product name `DRAFT_STEP` over it and
  * bound to the question `QUESTION_AIR` under it, so the question's lines and the name read as
  * one headline with one step between rows, and the draft line stands apart from them by a little
  * more. The question box is placed for that tallest header, so it starts at y 98 (round 17: 94).
- * With no product name (S12, S19) the draft line stands the same 3 px under the question
+ * With no product name (S12, S19) the draft line stands the same `DRAFT_STEP` under the question
  * and not on the draft row (round 17 left the product name's empty row between them, about 32 px
  * of air, and the draft line drifted toward the door).
  *
- * Cook round 19 (lead decision): with no product name the question too ends 3 px over the
+ * Cook round 19 (lead decision): with no product name the question too ends `DRAFT_STEP` over the
  * draft row, so the draft line stands on the draft row on every question screen, about 12 px
  * over the arch (round 18 left the question box at the S03 y, so on S12 and S19 the header ended
  * about 35 px over the door with the gap above the arch and not between the rows). The question
  * box of S12, S12b and S19 is lower than S03's by the name's row.
- *
- * Cook round 40 (lead decision): the draft line leaves the header for the foot and every row keeps
- * its y: the product name, or the question with no name, ends on `HEAD_FOOT`, where it ended over
- * the draft row, and the draft row is air over the arch.
  */
 const QUESTION_AIR = 2;
 const SUBJECT_BOX = TYPE_SET.body.line;
-const SUBJECT_ROW: Span = { top: HEAD_FOOT - SUBJECT_BOX, bottom: HEAD_FOOT };
+const SUBJECT_ROW: Span = { top: DRAFT_ROW.top - DRAFT_STEP - SUBJECT_BOX, bottom: DRAFT_ROW.top - DRAFT_STEP };
 const ASKED_QUESTION: Span = { top: SUBJECT_ROW.top - QUESTION_AIR - QUESTION_ROWS, bottom: SUBJECT_ROW.top - QUESTION_AIR };
-const ASKED_ALONE_QUESTION: Span = { top: HEAD_FOOT - QUESTION_ROWS, bottom: HEAD_FOOT };
+const ASKED_ALONE_QUESTION: Span = { top: DRAFT_ROW.top - DRAFT_STEP - QUESTION_ROWS, bottom: DRAFT_ROW.top - DRAFT_STEP };
 
 export const ASKED = {
   leading: QUESTION_LEADING,
   withSubject: {
     question: ASKED_QUESTION,
     subject: SUBJECT_ROW,
+    draft: DRAFT_ROW,
   },
   alone: {
     question: ASKED_ALONE_QUESTION,
+    draft: DRAFT_ROW,
   },
 } as const;
 
@@ -459,14 +449,7 @@ export const ASKED = {
  * 18 px of Ink clear of the floor shadow), and is 112 tall, so each label stands 10 px or more over the foot again
  * (round 27's figures); a pose also gives the group 4 px of the air over its head (`.tq-socket`).
  */
-/*
- * Departure (cook round 40, lead decision): the draft line stands over the tiles (`DRAFT_FOOT`), and
- * the tiles stand `DRAFT_STEP` under its row, about 9 px of ink under its baseline. Each tile keeps
- * its foot on the dock zone's foot, so it is 108 tall, 4 shorter than round 29's (28 px under the
- * plinth); a pose gives the group 6 px of the air over its head (`.tq-socket`, round 29: 4), so its
- * label keeps about 10 px over the tile's foot.
- */
-const ANSWER_AIR = DRAFT_FOOT.bottom + DRAFT_STEP - DOOR.plinthFront.bottom;
+const ANSWER_AIR = 28;
 const ANSWER_GAP = 14;
 const ANSWER_TALL = ZONES.dock.bottom - (DOOR.plinthFront.bottom + ANSWER_AIR);
 export const ANSWER_TILE = { width: (LINE_WIDTH - ANSWER_GAP) / 2, height: ANSWER_TALL, gap: ANSWER_GAP } as const;
