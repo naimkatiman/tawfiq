@@ -15,7 +15,7 @@ import {
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
 import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
-import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
+import { finishAt, glazeAt, withChroma, type Rgb } from './glaze';
 import {
   ENV_LIGHTS,
   FINISH,
@@ -256,6 +256,8 @@ export interface FinishOptions {
   readonly mode?: Check | null | undefined;
   /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
   readonly pulse?: Pulse | undefined;
+  /** Round 20: the offered token's centre height in door space (assembly.ts), so its contact shade stays under it; its landed height when absent. */
+  readonly tokenY?: number | undefined;
 }
 
 /** Round 17: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
@@ -313,15 +315,17 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  // Round 17: the bars of a sealed repeat brighten in place. Round 19, lead decision: in value only, their
-  // chroma and hue held in Oklab (look.ts `PULSE`), so the peak is a lighter stop orange and never a coral.
-  // The sealed glaze's lean toward red (`SEALED_GLAZE.turn`) goes as the pulse peaks, so the peak is the stop's own hue.
+  // Round 17: the bars of a sealed repeat brighten in place. Round 19: in value, the hue held. Round 20, lead
+  // decision: toward the brightest stop orange (look.ts `PULSE.tone`, full chroma, the stop's own hue) and with
+  // more light on the bars alone (`PULSE.light`), so the lit faces brighten legibly and nothing else moves.
   const pulse = options.pulse?.strength ?? 0;
   const pulseTone = pose.hue === null ? undefined : FIRED_PARTS[pose.hue].bolts;
   if (pulse > 0 && pose.hue !== null && pulseTone !== undefined && materials.bolts.uniforms.uFire.value > 0) {
-    const base = firedColorOf(pose.hue, pulseTone, chroma * SEALED_GLAZE.bolts, SEALED_GLAZE.turn * (1 - pulse));
-    const [r, g, b] = withLightness(base, PULSE.lift * pulse);
-    materials.bolts.uniforms.uFireColor.value.setRGB(r, g, b);
+    const fireColor = materials.bolts.uniforms.uFireColor.value;
+    const peak = firedColorOf(pose.hue, PULSE.tone, 1);
+    fireColor.setRGB(fireColor.r + (peak[0] - fireColor.r) * pulse, fireColor.g + (peak[1] - fireColor.g) * pulse, fireColor.b + (peak[2] - fireColor.b) * pulse);
+    const lift = 1 + PULSE.light * pulse;
+    materials.bolts.uniforms.uDoorLight.value.set(doorLight.env * lift, doorLight.sun * lift);
   }
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
@@ -331,13 +335,17 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // The shadow map of the High tier shades the leaves itself. The band under the bolts is on every tier.
   // Only the leaves and their stars carry the leaf mark the shade reads; the frame ignores it.
   const bolted = Math.min(1, Math.max(0, (pose.boltDeg - BOLT_SHADE_FROM_DEG) / (BOLT_DOWN_DEG - BOLT_SHADE_FROM_DEG)));
-  const offered = TOKEN_SHADE.strength * tokenLandedOf(pose.arm);
+  // Round 20, lead decision: past its stop the token rides on down its arm, and the shade goes with it, softer
+  // (r19 strip food-ask: "a large dark shadow blob at the landing overshoot"), whole again as it settles.
+  const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_SHADE.overshoot.arm));
+  const offered = TOKEN_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_SHADE.overshoot.soften * runOn);
+  const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_SHADE.drop;
   for (const part of ['door', 'leaves', 'stars'] as const) {
     const { uniforms } = materials[part];
     uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
     uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
     uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
-    uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, TOKEN_LANDED.y - TOKEN_SHADE.drop, TOKEN_SHADE.radius);
+    uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, shadeY, TOKEN_SHADE.radius);
     uniforms.uTokenCore.value = TOKEN_SHADE.core;
   }
 

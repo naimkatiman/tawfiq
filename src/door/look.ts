@@ -160,7 +160,8 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * toward the green's value as a cool grey, then takes the green, never a pale mint).
  */
 export interface GlazePath {
-  readonly chromaPower: number;
+  /** Round 20: the share of the fired chroma at each share of the run, as knots (u, share) from (0, 0) to (1, 1). */
+  readonly lead: readonly (readonly [u: number, share: number])[];
   readonly hueLead: number;
 }
 
@@ -175,16 +176,34 @@ export interface GlazePath {
  * at a lightness between rest and fired (r18 strips: "pale peach", "pale washed mint"). The stop keeps
  * its lean toward amber at the light end, inside sRGB.
  */
-export const GLAZE_LEAD = { chromaPower: 7, atThird: 0.85 } as const;
+/*
+ * Round 20, lead decision: meet in the middle (r19 strips: "a one-frame pop", white on one strip frame and
+ * 0.95 of the fired chroma on the next). The lightness still runs linearly over the run; the chroma now
+ * follows these knots on a monotone curve (glaze.ts `leadAt`): about 0.6 of the fired chroma two fifths of
+ * the way through the run, the first strip frame inside it, about 0.85 at seven tenths, the second, whole at
+ * the event. Never pale: from the step the lightness has come `pale.moved` of its way, the chroma holds at
+ * least `pale.chroma` of the fired chroma (the first knot is a little over it, so the rest glaze's faint
+ * cast leaving never takes it under).
+ */
+export const GLAZE_LEAD = {
+  knots: [
+    [0, 0],
+    [0.25, 0.53],
+    [0.4, 0.6],
+    [0.7, 0.85],
+    [1, 1],
+  ],
+  pale: { moved: 0.25, chroma: 0.5 },
+} as const satisfies { readonly knots: readonly (readonly [number, number])[]; readonly pale: { readonly moved: number; readonly chroma: number } };
 
 export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
-  proceed: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 },
-  stop: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0.3 },
-  ask: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 },
+  proceed: { lead: GLAZE_LEAD.knots, hueLead: 0 },
+  stop: { lead: GLAZE_LEAD.knots, hueLead: 0.3 },
+  ask: { lead: GLAZE_LEAD.knots, hueLead: 0 },
 };
 
 /** The path of a glaze change that names no verdict. */
-export const GLAZE_PATH: GlazePath = { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 };
+export const GLAZE_PATH: GlazePath = { lead: GLAZE_LEAD.knots, hueLead: 0 };
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -244,7 +263,13 @@ export const FIRE_TONE = {
    * reads on every fired door with at least round 17's contrast to the slate (measured in S08 and S13),
    * and lower in chroma than the frame and the bars, so it stays a step quieter than they are.
    */
-  stars: 1.5,
+  /*
+   * Round 20, lead decision: between the two, 0.75 (r19 S05: "the stars are the same hue and nearly the same value
+   * as the bars, so the bar no longer reads in front"). At 0.95 the S08 star to leaf contrast met the lead's 3.0
+   * but the stars stood level with the stop bars (0.46) on S05; at 0.75 they sit a step under the bars there and
+   * still read on every fired door, at about 2.7 on S08, from 2.1 (round 18) and 4.2 (round 19).
+   */
+  stars: 0.75,
   starsChroma: 0.9,
 } as const;
 
@@ -388,7 +413,14 @@ export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85
  * rises by `lift` in Oklab lightness at the peak, its hue the stop's own and its chroma never lower than at
  * rest (glaze.ts `withLightness`), under the sealed door's own dimmed light: a brighter stop orange, nothing else.
  */
-export const PULSE = { lift: 0.25 } as const;
+/*
+ * Round 20, lead decision: legible at strip scale on the bars' lit faces (r19 strip sealed: "nearly invisible").
+ * At the peak the bars' albedo is the stop hue at `tone` and its full chroma (the brightest stop orange no
+ * channel clips at), and the bars alone take `light` more of the door's light, so the lit faces brighten by
+ * about the value of the first stop's lit bar while the shaded faces stay shaded. Same hue throughout, the
+ * chroma rising with the value, never a coral; nothing else on the door changes.
+ */
+export const PULSE = { tone: 1.5, light: 0.65 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
@@ -410,7 +442,12 @@ export const PULSE = { lift: 0.25 } as const;
  * falling from full at `core` of its radius (fire.ts), so the landed token sits in a defined dark seat
  * on the frame (r17 S06: "it looks stuck rather than seated").
  */
-export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22 } as const;
+/*
+ * Round 20, lead decision: the shade follows the token down its arm past its stop and softens there by up to
+ * `overshoot.soften`, reached at `overshoot.arm` past the stop (the landing overshoot peaks near 1.066), so the
+ * overshoot frame shows no dark blob above the token (r19 strip food-ask).
+ */
+export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
@@ -431,7 +468,13 @@ export const SHADE = {
    * slate mirrors as well as its albedo (fire.ts).
    */
   /* Round 16: the frame takes it too, in a tight band, where a bar lies over it (fire.ts `frameBolt`). */
-  bolt: { strength: 0.7, full: 0.2, fade: 0.26 },
+  /*
+   * Round 20, lead decision: a soft cast shadow, from a hard band (r19 S05, S07: "the bar has no cast shadow on
+   * the doors, so it floats", "dim the stars under the bar's shadow line"). Full for `full` under each bar, then
+   * falling off to nothing by `fade`, so the row of stars under the bars sits in its shade, darkest at their tips,
+   * and the bars read in front of them. The frame's tight contact band is unchanged (fire.ts `frameBolt`).
+   */
+  bolt: { strength: 0.75, full: 0.1, fade: 0.42 },
 } as const;
 
 /**

@@ -27,7 +27,7 @@ import {
   mirrorLeaf,
 } from './geometry';
 import { Color } from 'three';
-import { BEZEL, BOLT, DIAL_RING, DOORWAY, FRAME_FRONT_Z, LANDING_SEAT, LEAF, archHeightAt, offsetArch, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEAD, BEZEL, BOLT, DIAL_RING, DOORWAY, FRAME_FRONT_Z, archHeightAt, offsetArch, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { PALETTE } from './look';
 import { FIRE_ATTRIBUTE } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -159,46 +159,55 @@ describe('frame', () => {
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
     expect(frontHeightAt(frame, 0, 1)).toBeNull();
     // Round 11: the seat is a shallow socket, its floor a little behind the face, not a hole through the frame.
-    close(frontHeightAt(frame, 0, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
-    close(frontHeightAt(frame, SPEC.frame.seat.radius - 0.02, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
-    expect(frontHeightAt(frame, SPEC.frame.seat.radius + 0.06, SPEC.frame.seat.y)).not.toBeNull();
+    // Round 20: a concave dish, deepest at its centre (dims `TOKEN_SEAT`); wider than the spec's 0.11 (a departure).
+    const rimZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
+    const position = frame.getAttribute('position');
+    const depths = Array.from({ length: position.count }, (_, i) => i)
+      .filter((i) => Math.hypot(position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y) < TOKEN_SEAT.radius - 1e-6 && position.getZ(i) > rimZ - 0.1)
+      .map((i) => position.getZ(i));
+    close(Math.min(...depths), rimZ - TOKEN_SEAT.dish);
+    expect(Math.max(...depths)).toBeLessThan(rimZ);
+    expect(frontHeightAt(frame, TOKEN_SEAT.radius + 0.04, SPEC.frame.seat.y)).not.toBeNull();
     // Counted above the base blocks: the face itself, which is one loop round the open doorway, and the seat.
     expect(outlineLoopsAt(frame, SPEC.frame.depth / 2, SPEC.baseBlock.height)).toBe(2);
   });
 
-  // Round 16: a lit shallow recess. Round 18: a darker recess with a seam. Round 19, lead decision: a closed lid,
-  // the crown's own porcelain, flush, one hairline seam and a tiny lit lip (r18 S06, S06b, F03, strip food-ask).
-  it('closes the seat with a flush lid of the crown porcelain, one hairline seam at its edge and a lip leaning out', () => {
+  // Round 16: a lit shallow recess. Round 18: a darker recess with a seam. Round 19: a closed lid. Round 20, lead
+  // decision: the empty place the token left, a shallow concave recess a step darker than the crown (r19 S06).
+  it('sinks the vacated seat as a concave dish, darker than the crown, shaded under its upper lip and lit on its lower', () => {
     const position = frame.getAttribute('position');
     const color = frame.getAttribute('color');
     const normal = frame.getAttribute('normal');
-    const floorZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
-    expect(TOKEN_SEAT.capDepth).toBeLessThanOrEqual(0.002);
-    let [seamCount, lipCount, plain] = [0, 0, Infinity];
+    const rimZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
+    let [top, bottom, rimCount, darkest, lightest] = [Infinity, -Infinity, 0, Infinity, -Infinity];
     for (let i = 0; i < position.count; i += 1) {
       const [x, y, z] = [position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y, position.getZ(i)];
       const r = Math.hypot(x, y);
-      if (Math.abs(z - floorZ) > 1e-6 || r > TOKEN_SEAT.radius + 1e-6) continue;
+      if (r > TOKEN_SEAT.radius + 1e-6 || z > rimZ + 1e-6 || z < rimZ - TOKEN_SEAT.dish - 1e-6) continue;
       const level = color.getX(i);
+      darkest = Math.min(darkest, level);
+      lightest = Math.max(lightest, level);
+      if (r < 1e-6) continue;
+      // Concave: every normal off the centre leans in toward it.
+      expect((normal.getX(i) * x + normal.getY(i) * y) / r).toBeLessThan(0);
       if (Math.abs(r - TOKEN_SEAT.radius) < 1e-6) {
-        expect(level).toBeCloseTo(TOKEN_SEAT.seam.level, 6);
-        seamCount += 1;
-      } else {
-        // No shade and no ring of another value: the lid is the porcelain itself.
-        plain = Math.min(plain, level);
-        if (Math.abs(r - TOKEN_SEAT.radius * TOKEN_SEAT.seam.from) < 1e-6) {
-          // The lip's normal leans out toward the rim, so the key lights its own side.
-          expect((normal.getX(i) * x + normal.getY(i) * y) / r).toBeGreaterThan(0.2);
-          lipCount += 1;
-        }
+        rimCount += 1;
+        // Under the upper lip the dish faces down, on the lower lip up into the key.
+        if (y / r > 0.9) top = Math.min(top, level);
+        if (y / r < -0.9) bottom = Math.max(bottom, level);
       }
     }
-    expect(plain).toBe(1);
-    expect(TOKEN_SEAT.capTint).toBe(1);
-    expect(seamCount).toBe(TOKEN_SEAT.segments);
-    expect(lipCount).toBe(TOKEN_SEAT.segments);
-    // A hairline: the seam band is under a twentieth of the lid's radius.
-    expect(1 - TOKEN_SEAT.seam.from).toBeLessThan(0.05);
+    expect(rimCount).toBe(TOKEN_SEAT.segments);
+    // A clear step under the crown porcelain, never a dark hole: only the fine seam under the upper lip goes deeper.
+    expect(lightest).toBeLessThan(0.75);
+    expect(darkest).toBeGreaterThan(0.1);
+    expect(top).toBeCloseTo(TOKEN_SEAT.capTint * (1 - TOKEN_SEAT.shadow) * (1 - TOKEN_SEAT.seam), 6);
+    expect(bottom).toBeGreaterThan(TOKEN_SEAT.capTint);
+    // The seam is a fine one: the ring inside it is the dish itself.
+    expect(1 - (TOKEN_SEAT.rings.at(-2) ?? 0)).toBeLessThanOrEqual(0.05 + 1e-9);
+    // Seated, the token covers it whole, and it stays clear of the bead moulding over the doorway.
+    expect(TOKEN_SEAT.radius).toBeLessThan(TOKEN.radius);
+    expect(TOKEN_SEAT.y - TOKEN_SEAT.radius).toBeGreaterThan(archHeightAt(offsetArch(DOORWAY, BEAD.outer), 0) + 0.02);
   });
 
   it('steps the inner order back 0.12 from the face, between the doorway and its 0.10 offset', () => {
@@ -240,24 +249,14 @@ describe('leaf', () => {
     close(above(fromCentre(0.35), 1.12), SPEC.leaf.thickness);
     close(above(0.025, 0.5), SPEC.leaf.thickness + SPEC.leaf.railProud);
     close(above(fromCentre(0.35), 0.37), SPEC.leaf.thickness - SPEC.leaf.fieldSunk);
-    // Round 19: the landing seat stands a little further off the face than the rail.
-    close(extent.max[2] - extent.min[2], SPEC.leaf.thickness + LANDING_SEAT.proud);
+    // Round 20: the round 19 landing seat is gone, so the border rail is the part that stands furthest off the face.
+    close(extent.max[2] - extent.min[2], SPEC.leaf.thickness + SPEC.leaf.railProud);
   });
 
-  // Round 19, lead decision: a defined landing seat for the offered token on the leaves' meeting line (r18 strip food-ask).
-  it('carries a quarter of the landing seat of the token, a collar under the landed token reaching the meeting line', () => {
-    const seatY = TOKEN_LANDED.y - LANDING_SEAT.drop;
+  // Round 19: a landing seat under the landed token. Round 20, lead decision: removed (r19: "a crescent seam" on every shut door).
+  it('carries no landing seat: under the landed token the shut leaf is its plain face', () => {
     const meeting = SPEC.leaf.width - 2 * SPEC.leaf.inset;
-    const across = (LANDING_SEAT.inner + LANDING_SEAT.outer) / 2;
-    // By the centre line (clear of its rounded edge), under the landed token, the collar stands proud of the face.
-    close(above(meeting - 0.03, seatY - across), SPEC.leaf.thickness + LANDING_SEAT.proud);
-    // Inside it, the leaf again: the token's place.
-    expect(above(meeting - 0.03, seatY - LANDING_SEAT.inner + 0.05)).toBeLessThan(SPEC.leaf.thickness + SPEC.leaf.railProud + 1e-6);
-    // The collar's lower half only, its end inside the leaf's arched head.
-    const end = (LANDING_SEAT.fromDeg * Math.PI) / 180;
-    const [endX, endY] = [-LANDING_SEAT.outer * Math.cos(end), seatY - LANDING_SEAT.outer * Math.sin(end)];
-    expect(endY).toBeLessThan(archHeightAt(offsetArch(DOORWAY, -LEAF.inset), endX) - 0.05);
-    expect(LEAF.star.rows.at(-1) ?? 0).toBeLessThan(seatY - LANDING_SEAT.outer - LEAF.star.outer);
+    for (const drop of [0.2, 0.3, 0.36]) expect(above(meeting - 0.03, TOKEN_LANDED.y - drop)).toBeLessThan(SPEC.leaf.thickness + SPEC.leaf.railProud + 1e-6);
   });
 
   it('hinges on the outer edge of its face: the face is the plane it turns in', () => {
@@ -540,7 +539,13 @@ describe('the dial ring and the spill (round 14)', () => {
     expect(height(DIAL_RING.outer)).toBeCloseTo(DIAL_RING.height, 6);
     const root = DIAL_RING.inner + (DIAL_RING.groove.from + DIAL_RING.groove.to) / 2;
     expect(height(root)).toBeCloseTo(DIAL_RING.height - DIAL_RING.groove.depth, 6);
-    expect(albedoAt(ring, at(root)[0] ?? 0)[0]).toBeCloseTo(DIAL_RING.level.groove, 6);
+    const near = (r: number): number => at(r).find((i) => Math.abs(position.getX(i)) < 1e-6 && position.getZ(i) > 0) ?? 0;
+    expect(albedoAt(ring, near(root))[0]).toBeCloseTo(DIAL_RING.level.groove, 6);
+    // Round 20: the far side of the bezel a step lighter than the near side, its shape the same (dims `DIAL_RING.far`).
+    const farthest = (r: number): number => at(r).reduce((best, i) => (position.getZ(i) < position.getZ(best) ? i : best), near(r));
+    expect(albedoAt(ring, farthest(DIAL_RING.outer))[0]).toBeGreaterThan(albedoAt(ring, near(DIAL_RING.outer))[0] * 1.5);
+    expect(albedoAt(ring, farthest(DIAL_RING.outer))[0]).toBeLessThanOrEqual(albedoAt(ring, near(DIAL_RING.outer))[0] * (1 + DIAL_RING.far.lift) + 1e-9);
+    expect(height(DIAL_RING.outer)).toBeCloseTo(position.getY(farthest(DIAL_RING.outer)) - floorY, 9);
     // The lip's normal leans out, toward the viewer on the near side.
     const lip = at(DIAL_RING.outer + DIAL_RING.lip).find((i) => Math.abs(position.getX(i)) < 1e-6) ?? 0;
     expect(normal.getZ(lip)).toBeGreaterThan(0.3);

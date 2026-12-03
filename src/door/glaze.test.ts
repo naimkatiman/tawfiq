@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import type { FireHue } from '../contract';
-import { chromaOf, glazeAt, lightnessOf, type Rgb } from './glaze';
+import { chromaOf, glazeAt, leadAt, lightnessOf, type Rgb } from './glaze';
 import { FIRE_TONE, GLAZE_CHANGE, GLAZE_LEAD, PALETTE } from './look';
 import { RUNS } from './motion';
 import { firedColorOf } from './materials';
@@ -44,11 +44,22 @@ describe('the glaze change', () => {
   const stepsOf = (hue: FireHue): number => Math.round((RUNS.fire[hue] / 1000) * 120);
 
   // Round 18, lead decision: the colour lands with the physical event: the stop's over the bars' drop to the lock
-  // (85 ms), the proceed's from the leaves passing 45 degrees to their overshoot peak (110), the ask's over the drop (130).
-  // Round 19, lead decision: one rule for all three (look.ts `GLAZE_LEAD`).
-  it('runs 110 ms on a proceed, 85 on a stop and 130 on an ask, on one rule', () => {
-    expect(RUNS.fire).toEqual({ proceed: 110, stop: 85, ask: 130 });
-    for (const hue of ['proceed', 'stop', 'ask'] as const) expect(GLAZE_CHANGE[hue].chromaPower).toBe(GLAZE_LEAD.chromaPower);
+  // (85 ms), the proceed's from the leaves passing 45 degrees to their overshoot peak (110). Round 19: one rule for
+  // all three (look.ts `GLAZE_LEAD`). Round 20, lead decision: the ask's over the lift (70), so it drops in one colour.
+  it('runs 110 ms on a proceed, 85 on a stop and 70 on an ask, on one rule', () => {
+    expect(RUNS.fire).toEqual({ proceed: 110, stop: 85, ask: 70 });
+    for (const hue of ['proceed', 'stop', 'ask'] as const) expect(GLAZE_CHANGE[hue].lead).toBe(GLAZE_LEAD.knots);
+  });
+
+  it('leads the chroma on a monotone curve through its knots, never past one and never falling', () => {
+    for (const [u, share] of GLAZE_LEAD.knots) expect(leadAt(u, GLAZE_LEAD.knots)).toBeCloseTo(share, 12);
+    let previous = 0;
+    for (let i = 0; i <= 1000; i += 1) {
+      const share = leadAt(i / 1000, GLAZE_LEAD.knots);
+      expect(share).toBeGreaterThanOrEqual(previous - 1e-12);
+      expect(share).toBeLessThanOrEqual(1 + 1e-12);
+      previous = share;
+    }
   });
 
   it.each(PARTS)('%s on %s: lightness straight from rest to fired, chroma leading and never falling, inside sRGB', (_part, hue, restHex, tone) => {
@@ -81,16 +92,25 @@ describe('the glaze change', () => {
     }
   });
 
-  // Round 13: the round 11 pale peach and the round 12 one-frame cut both lost. Round 19, lead decision: the first strip
-  // frame inside each change (about a third of its run) is a vivid light tint, never pale or washed (r18 strips).
-  it('holds at least 0.85 of the fired chroma from a third of the run on, at a lightness between rest and fired', () => {
+  // Round 13: the round 11 pale peach and the round 12 one-frame cut both lost. Round 19: 0.85 of the chroma a third
+  // of the way in, read as a one-frame pop (r19 strips). Round 20, lead decision: meet in the middle. On the strip
+  // frames inside the run, about 0.6 of the fired chroma on the first (two fifths in), about 0.85 on the second
+  // (seven tenths in), whole at the event; never pale: once the lightness has come a quarter of its way, at least
+  // half the fired chroma.
+  it('holds about 0.6 of the fired chroma two fifths in and 0.85 at seven tenths, and is never pale', () => {
     for (const hue of ['proceed', 'stop', 'ask'] as const) {
       const rest = linear(PALETTE.glaze);
       const fired = firedColorOf(hue, hue === 'ask' ? FIRE_TONE.askToken : 1, 1);
-      const [restL, firedL] = [lightnessOf(rest), lightnessOf(fired)];
-      for (let u = 1 / 3; u < 1; u += 0.01) {
+      const [restL, firedL, firedC] = [lightnessOf(rest), lightnessOf(fired), chromaOf(fired)];
+      const shareAt = (u: number): number => chromaOf(glazeAt(rest, fired, u, GLAZE_CHANGE[hue])) / firedC;
+      expect(shareAt(0.4)).toBeGreaterThanOrEqual(0.55);
+      expect(shareAt(0.4)).toBeLessThanOrEqual(0.65);
+      expect(shareAt(0.7)).toBeGreaterThanOrEqual(0.8);
+      expect(shareAt(0.7)).toBeLessThanOrEqual(0.9);
+      for (let u = 0.01; u < 1; u += 0.01) {
         const color = glazeAt(rest, fired, u, GLAZE_CHANGE[hue]);
-        expect(chromaOf(color)).toBeGreaterThanOrEqual(GLAZE_LEAD.atThird * chromaOf(fired));
+        const moved = (restL - lightnessOf(color)) / (restL - firedL);
+        if (moved > GLAZE_LEAD.pale.moved) expect(chromaOf(color)).toBeGreaterThanOrEqual(GLAZE_LEAD.pale.chroma * firedC - 1e-6);
         expect(lightnessOf(color)).toBeLessThan(restL);
         expect(lightnessOf(color)).toBeGreaterThan(firedL);
       }

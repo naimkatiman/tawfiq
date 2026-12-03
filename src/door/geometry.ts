@@ -20,13 +20,11 @@ import {
   GRAIN_TILE,
   INNER_FRONT_Z,
   INNER_ORDER,
-  LANDING_SEAT,
   LEAF,
   LEAF_PIVOT,
   PINS,
   REVEAL,
   TOKEN,
-  TOKEN_LANDED,
   TOKEN_SEAT,
   archHeightAt,
   offsetArch,
@@ -106,30 +104,36 @@ function frameMesh(): MeshData {
 /**
  * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
  * recess. Round 13: flush plain glaze. Round 16: a lit shallow recess. Round 18: a darker recess.
+ * Round 19: a closed lid of the crown porcelain.
  *
- * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: "a ghost", "a hole", "a
- * second grey disc"). The crown's own porcelain, flush with the face but for a hairline step
- * (`TOKEN_SEAT.capDepth`), with one hairline seam at its edge and a tiny lip inside it whose normals
- * lean out toward the rim, so the key lights it on its own side (dims `TOKEN_SEAT.lip`). No shade of
- * its own and no ring of another value: it reads as a closed lid in the crown, not an object.
+ * Round 20, lead decision: the empty place the token left (r19 S06 lost to r18's visible socket: "a
+ * darker recess with an inner shadow"). A shallow concave dish (dims `TOKEN_SEAT`): its rim a short
+ * step behind the face (`capDepth`), its floor falling to `dish` deeper at the centre, its normals
+ * those of the dish, so the half under the upper lip turns from the key and the lower lip turns up
+ * into it. The glaze is a step down from the crown (`capTint`), deeper toward the upper lip (`shadow`)
+ * and lifted on the lower lip (`lit`): a grey of the porcelain, no new hue.
  */
 function seatCap(): MeshData {
   const mesh = collectMesh();
-  const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
-  const { lip, seam: hairline } = TOKEN_SEAT;
-  const vertex = (x: number, y: number, level: number, normal: readonly [number, number, number]): number =>
-    mesh.add({ position: [x, y, z], normal, uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
-  const ring = (share: number, level: number, tilt: number): readonly number[] =>
-    Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
-      const r = TOKEN_SEAT.radius * share;
-      const length = Math.hypot(tilt, 1);
-      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), level, [(tilt * Math.cos(angle)) / length, (tilt * Math.sin(angle)) / length, 1 / length]);
-    });
-  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint, [0, 0, 1]);
-  const inner = ring(lip.from, TOKEN_SEAT.capTint, 0);
-  const rim = ring(hairline.from, TOKEN_SEAT.capTint, lip.tilt);
-  const seam = ring(1, hairline.level, lip.tilt);
+  const { radius, capDepth, dish, capTint, shadow, lit, seam, rings, segments } = TOKEN_SEAT;
+  // The dish is a paraboloid: z falls by `dish` from the rim to the centre.
+  const depthAt = (share: number): number => FRAME_FRONT_Z - capDepth - dish * (1 - share * share);
+  const slope = (2 * dish) / radius;
+  const vertex = (share: number, angle: number): number => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const [x, y] = [TOKEN_SEAT.x + radius * share * cos, TOKEN_SEAT.y + radius * share * sin];
+    // The dish's own normal: toward its centre as it rises to the rim.
+    const [nx, ny] = [-slope * share * cos, -slope * share * sin];
+    const length = Math.hypot(nx, ny, 1);
+    // Under the upper lip the floor is in its own shade; the lower lip is lit. Both grow toward the rim.
+    const level = capTint * (1 - shadow * share * Math.max(0, sin)) + lit * share * Math.max(0, -sin);
+    // At the rim itself a fine seam, deepest under the upper lip and gone on the lit lower lip.
+    const edge = share >= 1 ? 1 - seam * (0.5 + 0.5 * sin) : 1;
+    return mesh.add({ position: [x, y, depthAt(share)], normal: [nx / length, ny / length, 1 / length], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level * edge)) });
+  };
+  const ring = (share: number): readonly number[] => Array.from({ length: segments }, (_, i) => vertex(share, (Math.PI * 2 * i) / segments));
+  const centre = vertex(0, 0);
+  const loops = rings.map(ring);
   const band = (from: readonly number[], to: readonly number[]): void =>
     to.forEach((point, i) => {
       const next = (i + 1) % to.length;
@@ -137,9 +141,12 @@ function seatCap(): MeshData {
       mesh.triangle(a, point, to[next] ?? point);
       mesh.triangle(a, to[next] ?? point, b);
     });
-  inner.forEach((point, i) => mesh.triangle(centre, point, inner[(i + 1) % inner.length] ?? point));
-  band(inner, rim);
-  band(rim, seam);
+  const first = loops[0] ?? [];
+  first.forEach((point, i) => mesh.triangle(centre, point, first[(i + 1) % first.length] ?? point));
+  loops.forEach((loop, i) => {
+    const outer = loops[i + 1];
+    if (outer !== undefined) band(loop, outer);
+  });
   return mesh.finish();
 }
 
@@ -191,7 +198,7 @@ function leafMesh(): MeshData {
   });
   // Built as the left leaf in door space with its back at z 0, then moved so the hinge
   // edge of its face is the origin.
-  return translateMesh(mergeMeshes([slab, rails, border, landingSeatMesh()]), LEAF_PIVOT.x, 0, -LEAF.thickness);
+  return translateMesh(mergeMeshes([slab, rails, border]), LEAF_PIVOT.x, 0, -LEAF.thickness);
 }
 
 /**
@@ -254,33 +261,6 @@ export function buildAstragal(): BufferGeometry {
     uvTile: GRAIN_TILE,
   });
   return toGeometry(translateMesh(strip, LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
-}
-
-/**
- * Round 19: the left leaf's quarter of the landing seat (dims `LANDING_SEAT`), built as the leaf is (door
- * space, the leaf's back at z 0): a quarter collar standing off the leaf face from the token's equator
- * down to the meeting line, where the right leaf's mirrored quarter meets it. Part of the leaf's mesh.
- */
-function landingSeatMesh(): MeshData {
-  const { inner, outer, drop, proud, bevel, segments, fromDeg } = LANDING_SEAT;
-  const cy = TOKEN_LANDED.y - drop;
-  const edge = -LEAF.inset;
-  const start = Math.PI + (fromDeg * Math.PI) / 180;
-  const arc = (radius: number): readonly Vec2[] => {
-    const end = Math.PI * 1.5 - Math.asin(-edge / radius);
-    return Array.from({ length: segments + 1 }, (_, i): Vec2 => {
-      const angle = start + ((end - start) * i) / segments;
-      return [TOKEN_LANDED.x + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
-    });
-  };
-  return extrude({
-    outline: [...arc(outer), ...arc(inner).toReversed()],
-    back: LEAF.thickness - LEAF.border.proud,
-    front: LEAF.thickness + proud,
-    frontEdge: { bevel, segments: 1 },
-    capBack: false,
-    uvTile: GRAIN_TILE,
-  });
 }
 
 /**

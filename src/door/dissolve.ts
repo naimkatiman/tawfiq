@@ -103,15 +103,18 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
  * side of the middle (one frame), and falls back the same way. Peak `PULSE.strength` (look.ts).
  */
 /* Round 19, lead decision: quiet over the first and last third (50 ms each), so the pulse is the middle third only. */
-const PULSE_SHAPE = { hold: 0.03, quiet: 1 / 3 } as const;
+/*
+ * Round 20, lead decision: one symmetric ease in and out over the middle third (r19 strip sealed: "fades
+ * unevenly", "barely legible at strip scale"): `sin²` from nothing at 50 ms to the peak at 75 and back to
+ * nothing at 100, with no hold, so the frames either side of the peak match in pairs and the first frame is
+ * the last exactly.
+ */
+const PULSE_QUIET = 1 / 3;
 
 export function pulseAt(dissolve: number): Pulse {
-  const { hold, quiet } = PULSE_SHAPE;
   const fromMiddle = Math.abs(clamp01(dissolve) - 0.5);
-  if (fromMiddle >= 0.5 - quiet - 1e-9) return { strength: 0 };
-  const off = Math.max(0, fromMiddle - hold) / (0.5 - hold - quiet);
-  const rise = Math.max(0, 1 - off);
-  return { strength: rise * rise };
+  if (fromMiddle >= 0.5 - PULSE_QUIET - 1e-9) return { strength: 0 };
+  return { strength: Math.cos((Math.PI * fromMiddle) / (1 - 2 * PULSE_QUIET)) ** 2 };
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });

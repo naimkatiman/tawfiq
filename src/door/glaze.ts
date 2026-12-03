@@ -60,33 +60,6 @@ export function withChroma(rgb: Rgb, chroma: number, turn = 0): Rgb {
   return clampRgb(fromLab({ L: lab.L, a: (lab.a * cos - lab.b * sin) * c, b: (lab.a * sin + lab.b * cos) * c }));
 }
 
-/**
- * Round 19: a linear colour lifted by `lift` in Oklab lightness, its hue held exactly and its chroma
- * never below its own: it rises with the lightness, so the lighter colour keeps its saturation, as
- * far as sRGB holds it at that lightness. Where even its own chroma would leave sRGB, the lift stops
- * at the edge: the chroma never gives.
- */
-export function withLightness(rgb: Rgb, lift: number): Rgb {
-  const lab = toLab(rgb);
-  const C = Math.hypot(lab.a, lab.b);
-  if (C < 1e-6) return clampRgb(fromLab({ L: lab.L + lift, a: lab.a, b: lab.b }));
-  const [dirA, dirB] = [lab.a / C, lab.b / C];
-  const at = (by: number): Rgb => {
-    const L = lab.L + by;
-    const wanted = gamutChroma(L, dirA, dirB, (C * L) / lab.L);
-    return fromLab({ L, a: dirA * Math.max(C, wanted), b: dirB * Math.max(C, wanted) });
-  };
-  if (inGamut(at(lift))) return clampRgb(at(lift));
-  let low = 0;
-  let high = lift;
-  for (let i = 0; i < 24; i += 1) {
-    const mid = (low + high) / 2;
-    if (inGamut(at(mid))) low = mid;
-    else high = mid;
-  }
-  return clampRgb(at(low));
-}
-
 /** Oklab chroma of a linear colour. */
 export function chromaOf(rgb: Rgb): number {
   const { a, b } = toLab(rgb);
@@ -111,8 +84,38 @@ function gamutChroma(L: number, dirA: number, dirB: number, wanted: number): num
   return low;
 }
 
-/** Fast at first, then slowing: struck by the event, then settling onto the fired colour. */
-const easeOut = (t: number, power: number): number => 1 - (1 - unit(t)) ** power;
+/**
+ * Round 20: the share of the fired chroma `u` of the way through the run, on a monotone cubic through
+ * the path's knots (Fritsch and Carlson): it passes through every knot, never overshoots one and never falls.
+ */
+export function leadAt(u: number, knots: GlazePath['lead']): number {
+  const t = unit(u);
+  const n = knots.length;
+  if (n < 2) return t;
+  const xs = knots.map(([x]) => x);
+  const ys = knots.map(([, y]) => y);
+  const slopes = xs.slice(1).map((x, i) => ((ys[i + 1] ?? 0) - (ys[i] ?? 0)) / Math.max(x - (xs[i] ?? 0), 1e-9));
+  const widths = xs.slice(1).map((x, i) => Math.max(x - (xs[i] ?? 0), 1e-9));
+  const tangents = xs.map((_, i) => {
+    if (i === 0) return slopes[0] ?? 0;
+    if (i === n - 1) return slopes[n - 2] ?? 0;
+    const [left, right] = [slopes[i - 1] ?? 0, slopes[i] ?? 0];
+    if (left * right <= 0) return 0;
+    // The weighted harmonic mean of the two slopes: monotone for knots at any spacing.
+    const [before, after] = [widths[i - 1] ?? 1, widths[i] ?? 1];
+    const [w1, w2] = [2 * after + before, after + 2 * before];
+    return (w1 + w2) / (w1 / left + w2 / right);
+  });
+  let k = 0;
+  while (k < n - 2 && t > (xs[k + 1] ?? 1)) k += 1;
+  const [x0, x1, y0, y1] = [xs[k] ?? 0, xs[k + 1] ?? 1, ys[k] ?? 0, ys[k + 1] ?? 1];
+  const h = Math.max(x1 - x0, 1e-9);
+  const s = (t - x0) / h;
+  const [m0, m1] = [(tangents[k] ?? 0) * h, (tangents[k + 1] ?? 0) * h];
+  const s2 = s * s;
+  const s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * y0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * y1 + (s3 - s2) * m1;
+}
 
 /**
  * The colour of a fired part `t` of the way through its change, 0 at rest and 1 fired, in
@@ -124,10 +127,10 @@ const easeOut = (t: number, power: number): number => 1 - (1 - unit(t)) ** power
  *
  * Round 19, lead decision: one rule for every verdict (r18 strips: "pale peach", "pale washed
  * mint" on the mid-frame). Chroma leads and lightness follows linearly: the lightness runs straight
- * from the rest value to the fired one over the run, and the chroma, in the verdict hue, comes in on
- * `1 - (1 - t)^chromaPower`, so a third of the way through the run (the first strip frame inside
- * every change) it already holds `GLAZE_LEAD.atThird` of the fired chroma at a lightness between the
- * two: a vivid light tint of the verdict, never a pale or washed one. Each step is held inside sRGB
+ * from the rest value to the fired one over the run, and the chroma, in the verdict hue, comes in
+ * ahead of it. Round 20, lead decision: on the knots of `GLAZE_LEAD` (`leadAt`), about 0.6 of the
+ * fired chroma on the first strip frame inside the run and about 0.85 on the second, so the change
+ * reads over the frames and is no one-frame pop; never pale. Each step is held inside sRGB
  * at its lightness. `hueLead`, in radians, turns the light end of the path toward yellow and comes
  * back to the verdict hue as the lightness falls: a light vermilion is a salmon, a light amber is a
  * glaze going orange.
@@ -138,9 +141,9 @@ export function glazeAt(rest: Rgb, fired: Rgb, t: number, path: GlazePath = GLAZ
   if (u >= 1) return fired;
   const from = toLab(rest);
   const to = toLab(fired);
-  const { chromaPower, hueLead } = path;
+  const { lead, hueLead } = path;
   const L = from.L + (to.L - from.L) * u;
-  const kc = easeOut(u, chromaPower);
+  const kc = Math.min(1, Math.max(0, leadAt(u, lead)));
   const firedChroma = Math.hypot(to.a, to.b);
   if (firedChroma < 1e-6) return clampRgb(fromLab({ L, a: from.a * (1 - kc), b: from.b * (1 - kc) }));
   const turn = Math.atan2(to.b, to.a) + hueLead * (1 - u);

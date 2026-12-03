@@ -239,7 +239,9 @@ describe('applyFinish', () => {
     expect(materials.leaves.uniforms.uFire.value).toBe(0);
     // Round 18: the stars lower in chroma than the frame (look.ts `FIRE_TONE.starsChroma`). Round 19: and lighter again.
     expect(hex(materials.stars.uniforms.uFireColor.value)).toBe(hex(new Color(...firedColorOf('proceed', FIRE_TONE.stars, FIRE_TONE.starsChroma))));
-    expect(FIRE_TONE.stars).toBeGreaterThan(FIRE_TONE.door);
+    // Round 20, lead decision: between round 18 (0.62) and round 19 (1.5), a clear step under the bars on the slate.
+    expect(FIRE_TONE.stars).toBeGreaterThan(0.62);
+    expect(FIRE_TONE.stars).toBeLessThan(1.5);
     expect(FIRE_TONE.starsChroma).toBeLessThan(1);
     // A step off the door either way, so each part still parts from the face behind it.
     expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.bolts));
@@ -378,14 +380,22 @@ describe('applyFinish', () => {
 
   // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen. Round 19, lead decision: the peak in the
   // stop hue, brighter in value with its chroma held, never toward pink (r18 strip sealed: "the peak reads coral").
+  // Round 20, lead decision: the brightest stop orange and more light on the bars alone, legible at strip scale.
   it('lays the sealed pulse on the bars alone, lighter in value in the stop hue, its chroma held, and takes it off again', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const rest = materials.bolts.uniforms.uFireColor.value.clone();
     const others = [materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString());
+    const lightOf = (part: 'door' | 'leaves' | 'stars' | 'token' | 'bolts'): string => materials[part].uniforms.uDoorLight.value.toArray().join();
+    const lights = (['door', 'leaves', 'stars', 'token'] as const).map(lightOf);
+    const restLight = materials.bolts.uniforms.uDoorLight.value.clone();
     applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 1 } });
     const peak = materials.bolts.uniforms.uFireColor.value.clone();
     expect([materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString())).toEqual(others);
+    // Round 20: the bars alone take more light at the peak (look.ts `PULSE.light`); nothing else changes value.
+    expect((['door', 'leaves', 'stars', 'token'] as const).map(lightOf)).toEqual(lights);
+    expect(materials.bolts.uniforms.uDoorLight.value.x).toBeCloseTo(restLight.x * (1 + PULSE.light), 9);
+    expect(materials.bolts.uniforms.uDoorLight.value.y).toBeCloseTo(restLight.y * (1 + PULSE.light), 9);
     expect(oklabL(peak)).toBeGreaterThan(oklabL(rest) + 0.2);
     expect(chromaOf([peak.r, peak.g, peak.b])).toBeGreaterThanOrEqual(chromaOf([rest.r, rest.g, rest.b]) - 1e-6);
     // The stop's own hue at the peak: no turn toward red or pink.
@@ -396,9 +406,9 @@ describe('applyFinish', () => {
       return Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * t, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * t);
     };
     expect(Math.abs(hueOf(peak) - hueOf(new Color(0xd55e00)))).toBeLessThan(0.02);
-    expect(PULSE.lift).toBe(0.25);
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.bolts.uniforms.uFireColor.value.getHexString()).toBe(rest.getHexString());
+    expect(materials.bolts.uniforms.uDoorLight.value.toArray()).toEqual(restLight.toArray());
   });
 
   it('tints a sealed glaze up from a grey of its own lightness, the hue kept, never paler (round 7)', () => {

@@ -694,7 +694,13 @@ export function buildDialRing(): BufferGeometry {
     const angle = i * step;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
     const fade = smoothFall(fadeFrom, fadeTo, Math.abs(angle));
-    for (const [radius, rise, slope, value, alpha] of bands) add(radius * sin, rise, radius * cos, [slope * sin, 1, slope * cos], value, alpha * fade);
+    // Round 20: the far side of the bezel a step lighter, so it does not thin to a wire (dims `DIAL_RING.far`).
+    const far = 1 + DIAL_RING.far.lift * (1 - smoothFall((DIAL_RING.far.fromDeg * Math.PI) / 180, (DIAL_RING.far.toDeg * Math.PI) / 180, Math.abs(angle)));
+    bands.forEach(([radius, rise, slope, value, alpha], band) => {
+      // The contact shadow outside the ring (the last two bands) keeps its dark.
+      const lit = band < across - 2 ? value * far : value;
+      add(radius * sin, rise, radius * cos, [slope * sin, 1, slope * cos], lit, alpha * fade);
+    });
     if (i > -reach) {
       const column = i + reach;
       for (let band = 0; band + 1 < across; band += 1) {

@@ -20,8 +20,8 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 160, brace: 310, bolts: 390, fire: 390, recoil: 475, bounce: 525, trail: 25 });
-    expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 130, fire: 205, light: 250 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 420, land: 550 });
+    expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 200, land: 550 });
   });
 
   // Round 14: an arc to 44 degrees held a beat. Round 15 cut it; round 16, lead decision: restored, to 48 (r15 strip food-stop: five frames of one closed door).
@@ -178,9 +178,26 @@ describe('proceed: pull back, swing out past the open angle and settle, fire alo
     // Fast out, eased in: the 80 ms after the leaves pass 45 degrees cover more than the 80 after those.
     const swing = PHASES.proceed.fire;
     expect(at(state, swing + 80).leafDeg - at(state, swing).leafDeg).toBeGreaterThan(at(state, swing + 160).leafDeg - at(state, swing + 80).leafDeg);
-    // After the peak it falls back below 72 at least once: a rebound, then the settle.
-    expect(Math.min(...leaves.slice(leaves.indexOf(peak)))).toBeLessThan(LEAF_DEG.proceed - 3);
+    // Round 20, lead decision: after the peak it swings back at least 10 degrees past 72 once (r19 strip prayer-result:
+    // "the last four frames look the same"), lowest near `PHASES.proceed.settle`, and seats onto 72 from there.
+    const after = leaves.slice(leaves.indexOf(peak));
+    const low = Math.min(...after);
+    expect(low).toBeLessThanOrEqual(LEAF_DEG.proceed - 10);
+    expect(low).toBeGreaterThan(LEAF_DEG.proceed - 14);
+    expect(Math.abs(leaves.indexOf(low) * STEP_MS - PHASES.proceed.settle)).toBeLessThanOrEqual(15);
+    // One swing back: from its lowest it rises onto 72 and never passes it again.
+    const rising = leaves.slice(leaves.indexOf(low));
+    for (let i = 1; i < rising.length; i += 1) expect(rising[i]).toBeGreaterThanOrEqual((rising[i - 1] ?? 0) - 1e-9);
+    expect(Math.max(...rising)).toBeLessThanOrEqual(LEAF_DEG.proceed);
     expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
+    expect(settleMsOf(state)).toBeLessThanOrEqual(1000);
+  });
+
+  // Round 20: the strip beats are distinct poses, each at least 3 degrees from the next.
+  it('shows a distinct pose on each strip beat', () => {
+    const beats = [0, 84, 175, 209, 250, 284, 317, 375, 430, 459, 530, 800];
+    const angles = beats.map((ms) => at(state, ms).leafDeg);
+    for (let i = 1; i < angles.length; i += 1) expect(Math.abs((angles[i] ?? 0) - (angles[i - 1] ?? 0)) + Math.abs(at(state, beats[i] ?? 0).fire - at(state, beats[i - 1] ?? 0).fire)).toBeGreaterThan(2);
   });
 
   // Round 16, lead decision: the glaze runs from the leaves passing about 45 degrees and the light waits until they are near
@@ -268,21 +285,20 @@ describe('ask: shut, lift the token off its seat, drop it out past its stop and 
     expect(settleMsOf(state)).toBeLessThanOrEqual(1000);
   });
 
-  // Round 16, lead decision: the token drops white and takes its blue as it lands (r15 strip food-ask: "it changes
-  // colour at the top and then slides down"). Round 18, lead decision: the blue runs over the drop, from the arm
-  // leaving the lift, and is whole on the step it first meets its stop (r17 strip food-ask).
-  it('fires the token alone over the drop, whole on contact, and leaves the door, bolts and rig at rest', () => {
-    expect(RUNS.fire.ask).toBe(130);
-    expect(PHASES.ask.fire).toBe(PHASES.ask.arm);
-    expect(PHASES.ask.fire + RUNS.fire.ask).toBe(PHASES.ask.land);
-    // White through the lift.
+  // Round 16, lead decision: the token drops white and takes its blue as it lands. Round 18: the blue over the drop.
+  // Round 20, lead decision: the blue over the lift, the anticipation, whole long before the drop, so the token falls
+  // in one constant colour (r19 strip food-ask: "light blue turning dark blue reads as two objects").
+  it('fires the token alone over the lift, whole before the arm leaves, and leaves the door, bolts and rig at rest', () => {
+    expect(RUNS.fire.ask).toBe(70);
+    expect(PHASES.ask.fire).toBe(PHASES.ask.lift);
+    expect(PHASES.ask.fire + RUNS.fire.ask).toBeLessThan(PHASES.ask.arm);
+    // Unfired while seated.
     expect(at(state, PHASES.ask.fire - STEP_MS).fire).toBe(0);
-    // Part way at the middle of the drop, whole on contact.
-    expect(at(state, 475).fire).toBeGreaterThan(0.3);
-    expect(at(state, 475).fire).toBeLessThan(0.6);
-    const arms = trace(state).map((pose) => pose.arm);
-    const landed = arms.findIndex((arm) => arm >= 1);
-    expect(trace(state)[landed]?.fire).toBe(1);
+    // Part way as it starts to lift, most of the way on the 250 strip frame, whole from about 267, before the drop.
+    expect(at(state, 225).fire).toBeGreaterThan(0.3);
+    expect(at(state, 225).fire).toBeLessThan(0.7);
+    expect(at(state, 250).fire).toBeGreaterThanOrEqual(0.75);
+    for (const pose of trace(state).slice(Math.ceil(270 / STEP_MS))) expect(pose.fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
       expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);

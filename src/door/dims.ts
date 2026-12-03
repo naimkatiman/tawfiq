@@ -113,37 +113,37 @@ export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
 export const TOKEN_SEAT = {
   x: 0,
   y: 2.88,
-  radius: 0.11,
+  /*
+   * Round 20, lead decision: the vacated seat is the empty place the token left, so it is as wide as
+   * fits: 0.17, from 0.11. The lead asked for the token's diameter (0.25); a seat that wide would cut
+   * the bead moulding over the doorway (its outer edge peaks at about 2.68), so 0.17 is the largest
+   * that keeps the hole's lower edge about 0.03 clear of it. Seated, the token covers it whole.
+   */
+  radius: 0.17,
   segments: 28,
   bevel: 0.012,
   /*
-   * Round 15, lead decision: a shallow seat again, 0.012 deep at 0.9 of the glaze, from flush (r14
-   * S06: "the arch top reads as a bare surface now that the lens has moved; keep a socket or inlay
-   * there"). Its short wall falls into the seat's shade, a thin inner shadow round a floor of the
-   * same glaze a step down: a seat, never the dark hole of round 12.
+   * Round 15: a shallow seat, 0.012 deep. Round 16: 0.02. Round 19, lead decision: a closed lid, 0.002.
+   * Round 20, lead decision: a shallow concave recess (r19 S06 lost to r18: "a darker recess with an inner
+   * shadow"). Its rim lies `capDepth` behind the face, so a short wall shows round it, and its floor falls
+   * a further `dish` to the centre (geometry.ts `seatCap`), so its normals turn the upper half from the
+   * key and the lower lip into it.
    */
-  /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
+  capDepth: 0.008,
+  dish: 0.03,
   /*
-   * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: every version a ghost, a
-   * hole, a stain or a second disc). 0.002, flush with the face but for a hairline step, from 0.02.
+   * Round 18, lead decision: 0.55, a clearly darker shallow recess. Round 19: 1, the crown's own porcelain.
+   * Round 20, lead decision: 0.5, a step under round 18's disc (measured on S06: at least round 18's step
+   * against the crown), deeper by `shadow` toward the upper lip, the inner shadow, and lifted by `lit` on
+   * the lower lip, both growing toward the rim. A grey of the porcelain: no new hue.
    */
-  capDepth: 0.002,
-  /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
-  /*
-   * Round 18, lead decision: 0.55, from 0.95, a clearly darker shallow recess (r17 S06, strip food-ask:
-   * "the pale socket ghost looks like a rendering leftover"), with a hairline seam round its edge
-   * (`seam`): the floor's shade reaches `from` of the radius and the seam, at `level`, the edge.
-   */
-  /*
-   * Round 19, lead decision: the lid is the crown's own porcelain, 1, from 0.55, with no recess shade (round
-   * 16's `recess` is gone). One hairline seam at its edge, `seam.from` of the radius out to the rim at
-   * `seam.level` (about 1.5 device px), and inside it a tiny lip, from `lip.from` of the radius, whose
-   * normals lean out toward the rim by `lip.tilt`, so the side facing the key catches it and the far side
-   * turns a touch from it: a lit lip by the light alone, no ring painted in another value.
-   */
-  capTint: 1,
-  seam: { from: 0.955, level: 0.3 },
-  lip: { from: 0.9, tilt: 0.4 },
+  capTint: 0.5,
+  shadow: 0.4,
+  lit: 0.18,
+  /** The share of its value the rim itself loses under the upper lip, a fine dark seam that fades out round to the lower lip. */
+  seam: 0.55,
+  /** The dish's rings, as shares of its radius, from the centre out to the rim; the last two make the seam's width. */
+  rings: [0.4, 0.75, 0.95, 1],
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -326,18 +326,8 @@ export const TOKEN_LANDED = {
   y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
 } as const;
 
-/**
- * Round 19, lead decision: the landing seat of the offered token (r18 strip food-ask, S06: "the ring lands
- * on the door seam and covers the top stars, reading as an overlay"; the lead: "a defined landing seat on
- * the leaves' meeting line"). A cradle in the leaf glaze under the landed token: the lower half of a collar
- * on the shut leaves, a quarter on each, meeting on the centre line. `inner` and `outer` are its radii,
- * `drop` how far under the token's landed centre its centre lies (the leaves stand about 0.34 behind the
- * token, so from the standard view the token's rim then sits just inside the collar's), `proud` how far it
- * stands off the leaf face and `bevel` its rounded lip, which catches the key. It starts `fromDeg` under the
- * token's equator, so its end stays inside the leaf's arched head. The token's contact shade
- * (look.ts `TOKEN_SHADE`) falls into it.
- */
-export const LANDING_SEAT = { inner: 0.272, outer: 0.33, drop: 0.028, proud: 0.034, bevel: 0.014, segments: 7, fromDeg: 22 } as const;
+/* Round 19 to 20: `LANDING_SEAT`, a cradle on the shut leaves under the landed token. Round 20, lead decision: removed (r19 S01, S03, S05, S08, S09: "a crescent seam" on every shut door); the token's contact shade (look.ts `TOKEN_SHADE`) seats it. */
+
 
 export const ROUNDEL = {
   radius: 0.224,
@@ -818,7 +808,15 @@ export const DIAL_RING = {
    */
   /* Round 18: ticks 0.28, from 0.22, bolder and still under the lip. */
   /* Round 19: the bezel's bands (`height`): the inner wall at `bevel`, the top, the groove, the lit lip, the outer wall. */
-  level: { bevel: 0.12, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.05, tick: 0.28 },
+  /* Round 20, lead decision: ticks 0.4, from 0.28, a step more contrast on the dark ground (r19 S14b: "tiny and grey, vanish at phone size"). */
+  level: { bevel: 0.12, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.05, tick: 0.4 },
+  /**
+   * Round 20, lead decision: the far side of the ring keeps its value (r19 S14, S14b: "it thins to a wire at
+   * the back"). Seen from the dial view the far arc is foreshortened and turned from the key, so from
+   * `fromDeg` off the notch the bezel's lit bands come up by up to `lift` of their value at `toDeg` and past.
+   * Value only: no change to its shape.
+   */
+  far: { fromDeg: 50, toDeg: 105, lift: 0.8 },
   /*
    * Round 14 to 18: `inlay`, a porcelain wedge in the notch; round 18 turned it with the door as a pointer.
    * Round 19, lead decision: the pointer is gone (r18 S14: "a paper plane off the dial"; the door is the

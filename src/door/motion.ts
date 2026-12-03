@@ -78,6 +78,14 @@ export const SPRINGS = {
    * near 500 and settle onto it.
    */
   proceed: { response: 0.34, zeta: 0.4 },
+  /*
+   * Round 20, lead decision: the swing back reads (r19 strip prayer-result: "the last four frames look the
+   * same"). From the overshoot peak (`PHASES.proceed.back`) the leaves swing back past 72 on a loosely damped
+   * spring, about 11 degrees short of it at the bottom of the swing (`PHASES.proceed.settle`), and from
+   * there seat onto 72 on a critically damped one: one overshoot, one swing back, one settle.
+   */
+  proceedBack: { response: 0.3, zeta: 0.1 },
+  proceedSettle: { response: 0.26, zeta: 1 },
   /** The qibla estimate, leaves and camera together. */
   estimate: { response: 0.45, zeta: 1 },
   /** The camera travelling to the source view and back. */
@@ -196,7 +204,12 @@ export const PHASES = {
    * brighten-then-settle (r18 strip prayer-result: "the floor light flickers"). Nothing changes value
    * after 410.
    */
-  proceed: { pullBack: 0, swing: 130, fire: 205, light: 250 },
+  /*
+   * Round 20, lead decision: the swing back is its own beat (r19 strip prayer-result: "the last four frames
+   * look the same"). The swing peaks near 87 at about 315 (`back`); from there the leaves swing back past 72
+   * to their lowest, about 61.3, at `settle`, and seat onto 72 from it (`SPRINGS.proceedBack`, `proceedSettle`).
+   */
+  proceed: { pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 },
   /**
    * Open, slam from 70 (the leaves land at about 150 and ring off the jambs). Round 12, lead
    * decision: one beat of anticipation before the lock, from bolts that kicked back at 120 while
@@ -294,7 +307,13 @@ export const PHASES = {
    * stopped"). The glaze starts as the arm leaves at 420 with the lift and runs 130 ms, so it is whole
    * on the step the token first reaches its stop (`land`). The lift is taller (dims `ARM.rise`).
    */
-  ask: { shut: 0, lift: 200, arm: 420, fire: 420, land: 550 },
+  /*
+   * Round 20, lead decision: the token takes its blue as it lifts, the anticipation, and falls in one colour
+   * (r19 strip food-ask: "light blue turning dark blue during the drop reads as two objects", "a white
+   * flash in the socket before the blue"). The glaze runs from `fire` (the lift) for `RUNS.fire.ask`, whole
+   * by about 267, long before the arm leaves at 420.
+   */
+  ask: { shut: 0, lift: 200, arm: 420, fire: 200, land: 550 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -340,7 +359,12 @@ export const RUNS = {
    * leaves pass 45 degrees, whole by about 317 at the overshoot peak: a blend over two or three strip
    * frames (250, 275, 317), not a one-frame jump. Ask 130, over the drop, whole on contact (550).
    */
-  fire: { proceed: 110, stop: 85, ask: 130 },
+  /*
+   * Round 20, lead decision: ask 70, from 130, over the first of the lift (`PHASES.ask`), so the token is its blue by
+   * about 270, long before the drop, and the 250 strip frame is already a near-final blue as it rises (at 100 ms it
+   * was a pale light blue still at the seat).
+   */
+  fire: { proceed: 110, stop: 85, ask: 70 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
