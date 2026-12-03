@@ -1,6 +1,7 @@
 /**
  * The Slate slab of the source view (S08) and of the handover notice (S16), which shares its
- * layout: the door stands at half size above, and the slab holds rows, no paragraphs.
+ * layout: the door stands above (seated on the slab's edge in S08, `SOURCE_VIEW`), and the
+ * slab holds rows, no paragraphs.
  */
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { EvidenceRow, Filled, ModelOf, RouteRow } from '../../contract';
@@ -77,7 +78,7 @@ function Outside({ href, className, children }: { readonly href: string; readonl
  * the reference keeps the strong line to itself, and the rest leads the Small line of facts
  * under it, so the reference is not read twice and never breaks beside "Read in full".
  */
-function Evidence({ row }: { readonly row: EvidenceRow }) {
+function Evidence({ row, aside = null }: { readonly row: EvidenceRow; readonly aside?: ReactNode }) {
   const { label, short } = row;
   const folds = label !== null && label !== short && label.startsWith(short);
   // The reference keeps the punctuation that closes it ("IOCDF,"), so no word is split across the two lines.
@@ -108,6 +109,7 @@ function Evidence({ row }: { readonly row: EvidenceRow }) {
         </span>
         <ChevronGlyph />
       </Outside>
+      {aside}
     </li>
   );
 }
@@ -172,6 +174,13 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
     if (pane === null) return;
     pane.scrollTop = model.focus === 'routes' && routes.current !== null ? routes.current.offsetTop : 0;
   }, [model.focus, model.topic, model.routes.length]);
+  // Three synthesized cues, off by default. The toggle stands beside the first source row, a 44 px seat drawn as that row is (cook round 14), and in the foot when no row is shown.
+  const sound = (
+    <button type="button" className="tq-icon tq-slab-sound" aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
+      <SpeakerGlyph on={model.sound.on} />
+    </button>
+  );
+  const cited = model.evidence.length > 0;
   return (
     <section className="tq-slab" style={SOURCE_SLAB} data-source="">
       {/*
@@ -190,13 +199,13 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
             {model.translation === null ? null : <figcaption className="tq-lead is-mist tq-balance">{model.translation}</figcaption>}
           </figure>
         )}
-        {model.evidence.length === 0 ? null : (
-          <ul className="tq-rows">
-            {model.evidence.map((row) => (
-              <Evidence key={`${row.url} ${row.short}`} row={row} />
+        {cited ? (
+          <ul className="tq-rows tq-cites">
+            {model.evidence.map((row, i) => (
+              <Evidence key={`${row.url} ${row.short}`} row={row} aside={i === 0 ? sound : null} />
             ))}
           </ul>
-        )}
+        ) : null}
         <Seen sentences={model.seen} />
         {model.limits.length === 0 ? null : (
           // Each limit is a case the answer does not cover: a plain sentence under the note, with no mark that could pass for a control.
@@ -242,13 +251,10 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
           </ul>
         )}
       </div>
-      {/* Section 5: the footer at y 744 to 800 with the sound toggle. The status is set like the draft line of every other screen: Small, Mist, never dimmed. */}
+      {/* Section 5: the footer at y 744 to 800. The status is set like the draft line of every other screen: Small, Mist, never dimmed. The sound toggle stands beside the source row (above). */}
       <footer className="tq-slab-foot">
         <p className="tq-status tq-small is-mist">{standing === null ? null : <Sentences text={standing} />}</p>
-        {/* Three synthesized cues, off by default. */}
-        <button type="button" className="tq-icon tq-seated tq-slab-sound" aria-label={model.sound.label} aria-pressed={model.sound.on} onClick={() => send({ type: 'setSound', on: !model.sound.on })}>
-          <SpeakerGlyph on={model.sound.on} />
-        </button>
+        {cited ? null : sound}
       </footer>
     </section>
   );

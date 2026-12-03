@@ -47,8 +47,8 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   return (
     <>
       <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
-      {/* The hint says how to do what the instruction asks ("Move like this"): the primary instruction under the headline, in Porcelain, one group with it. */}
-      <Passing text={model.hint} className="tq-lead tq-centre tq-one" style={at(SENSE.hint)} />
+      {/* The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline). */}
+      <Passing text={model.hint} className="tq-lead is-mist tq-centre tq-one" style={at(SENSE.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
       <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(dock.note)} />
       {model.link === null ? null : (

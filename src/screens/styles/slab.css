@@ -1,6 +1,7 @@
 /*
  * The slab of the source view (S08) and of the handover notice (S16). Slate, 24 px top
- * corners, risen to y 412 under a door that stands at half size. Rows, no paragraphs. It
+ * corners, risen to y 412 under a door that stands at half size (S16), or to the plinth's
+ * foot of the larger door of the source view (S08, `SOURCE_VIEW`). Rows, no paragraphs. It
  * scrolls, and it never shows a row cut in half.
  */
 
@@ -83,14 +84,16 @@
 
 /*
  * The sound toggle is a 44 px seat, its whole target drawn (cook round 12; 36 in rounds 9 to
- * 11 read as small). On the Slate of the slab a Line edge all but vanished, and the off glyph
- * in Mist read as disabled: the seat takes a 1.5 px Mist ring, the edge of a secondary control
- * made visible, and the glyph stays Porcelain. Off and on still part by the glyph's wave and
- * the Ink seat.
+ * 11 read as small). Round 14 stands it beside the first source row, drawn as that row is: the
+ * same well a step under the Slate and the same 1 px Line edge, round, the glyph in Porcelain.
+ * So it reads as the row's neighbour and not as a mark left alone at the foot. On, the well is
+ * full Ink and the glyph shows its wave.
  */
 .tq-icon.tq-slab-sound {
   flex: none;
-  border: calc(1.5 * var(--u)) solid var(--mist);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgb(var(--ink-rgb) / 0.35);
   color: var(--porcelain);
 }
 
@@ -105,6 +108,27 @@
 
 .tq-slab-sound[aria-pressed='true'] {
   background: var(--ink);
+}
+
+/*
+ * The source rows with the toggle beside the first (cook round 14). Every row keeps one right
+ * edge, the toggle's 44 px and an 8 px step short of the gutter, so the rows stand as a column
+ * and the toggle as the one control beside it.
+ */
+.tq-cites > li {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.tq-cites > li > .tq-row {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.tq-cites > li + li {
+  padding-right: calc(52 * var(--u));
 }
 
 /* Three steps of space, so the groups read before the words do: text, sources, notes. */

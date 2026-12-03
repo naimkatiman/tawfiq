@@ -151,18 +151,25 @@ export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIM
  * the pill that needs no camera. Section 5 put the privacy words on the dock line and the link
  * at y 774 to 794.
  *
- * The dock starts 12 px under the plinth (it ends at 662), or, on the dial (S14), just under
- * the dial's box (it ends at 682, the plinth's near corner turned 85 degrees), so the words
- * never sit under the turning plinth.
+ * The dock starts 12 px under the plinth (it ends at 662), so the words never sit under it.
+ *
+ * Departure (cook round 14, lead decision): on the dial (S14, S14b) the privacy words stand on
+ * the middle of the dock row, where Done stands on every verdict (`DONE`), and no longer just
+ * under the dial's box (it ends at 682). Under the dial they left the lower third of the
+ * screen empty beneath them; on the dock row they are the foot of the screen, and the dial
+ * keeps the air under it that the instruction has over it.
  */
-const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + GAP, dial: DOOR.dial.bottom + 2 } as const;
+const SMALL_LINE = TYPE_SET.small.line;
+const SENSE_FOOT = { flat: DOOR.plinthFront.bottom + GAP, dial: (DONE.top + DONE.bottom - SMALL_LINE) / 2 } as const;
 /** Box to box: the hint under the instruction, one group. */
 const HINT_STEP = 4;
+/** Box to box: the privacy words over the pill that needs no camera. */
+const LINK_STEP = 20;
 
 const senseDock = (top: number) => {
   const note = rows(top, 'small');
-  // The pill keeps its place when the privacy words pass after their first seconds. 12 px under them, the grid's step, not round 12's 8, so the two do not read as one block (cook round 13).
-  const link = { top: note.bottom + GAP, bottom: note.bottom + GAP + LIMITS.minTouch };
+  // The pill keeps its place when the privacy words pass after their first seconds. 20 px under them (round 12 had 8, round 13 the grid's 12, which still sat the words on the pill), so the words close the door's group and the pill stands as the one way on (cook round 14).
+  const link = { top: note.bottom + LINK_STEP, bottom: note.bottom + LINK_STEP + LIMITS.minTouch };
   return { note, link };
 };
 
@@ -306,16 +313,22 @@ export const WATCH = {
 } as const;
 
 /**
- * S08 as drawn, a departure from section 5 (cook round 9). At half size in y 184 to 402 the
- * door was a thumbnail over a wall of text, so the source view grows the stage by 1.55
- * about one point on the axis: the camera's picture is the same, drawn larger and at full
- * resolution, because the canvas itself grows and not a transform of it. The door then
- * stands in y 134 to 472, and the slab rises to just under it. The slab shows the governing
- * text and its source row; the rest of its rows wait under the fold.
+ * S08 as drawn, a departure from section 5 (cook rounds 9 and 14). At half size in y 184 to
+ * 402 the door was a thumbnail over a wall of text, so the source view grows the stage about
+ * one point on the axis: the camera's picture is the same, drawn larger and at full
+ * resolution, because the canvas itself grows and not a transform of it.
+ *
+ * Round 14 (lead decision): the door stands in y 140 to 540, grown by about 1.83 (round 9 had
+ * 1.55, y 134 to 472, with the slab 18 px under the plinth and a black void around the door).
+ * The slab's edge now meets the plinth's foot, so the door is seated on the sheet, and the
+ * sheet is short enough that the governing text and its source row fill it down to the foot:
+ * the band that stood empty between the source row and the foot is gone. The rest of the
+ * rows wait under the fold, as before.
  */
-const SOURCE_SCALE = 1.55;
-const SOURCE_DOOR_TOP = 134;
-/** The height that stays put as the stage grows: where the door's box lands with its top at 120. */
+const SOURCE_DOOR_TOP = 140;
+const SOURCE_DOOR_FOOT = 540;
+const SOURCE_SCALE = (SOURCE_DOOR_FOOT - SOURCE_DOOR_TOP) / (SOURCE.door.bottom - SOURCE.door.top);
+/** The height that stays put as the stage grows: where the door's box lands with its top at `SOURCE_DOOR_TOP`. */
 const SOURCE_ORIGIN_Y = (SOURCE_DOOR_TOP - SOURCE_SCALE * SOURCE.door.top) / (1 - SOURCE_SCALE);
 const grow = (value: number, origin: number): number => origin + (value - origin) * SOURCE_SCALE;
 const SOURCE_DOOR: Span = { top: grow(SOURCE.door.top, SOURCE_ORIGIN_Y), bottom: grow(SOURCE.door.bottom, SOURCE_ORIGIN_Y) };
@@ -330,6 +343,6 @@ export const SOURCE_VIEW = {
     top: grow(CANVAS.top, SOURCE_ORIGIN_Y),
     bottom: grow(CANVAS.bottom, SOURCE_ORIGIN_Y),
   },
-  /** 18 px under the door's box, so the slab's edge clears the plinth's floor shadow (cook round 11; 12 before). */
-  slabTop: Math.round(SOURCE_DOOR.bottom) + 18,
+  /** On the plinth's foot: the door is seated on the slab's edge (cook round 14; 18 px under it in rounds 11 to 13). */
+  slabTop: Math.round(SOURCE_DOOR.bottom),
 } as const;

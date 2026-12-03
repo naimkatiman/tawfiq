@@ -78,6 +78,14 @@
   height: calc(var(--ear) * var(--u));
 }
 
+/*
+ * Cook round 14: the seat is an outline, no Slate fill. Filled, it was the one solid control of
+ * the top bar and outweighed the close mark and the lens beside it.
+ */
+.tq-seated.tq-ear-seat {
+  background: none;
+}
+
 .tq-ear-seat > .tq-glyph {
   width: calc(18 * var(--u));
   height: calc(18 * var(--u));
@@ -186,6 +194,18 @@
   padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
 }
 
+/*
+ * Departure (cook round 14, lead decision): beside Done the chip's Mist words and its Line
+ * edge on Slate read as a disabled control. Its words are Porcelain at 90% (#dfe1e1 on Slate,
+ * a visible step over Mist's #c8cfd2, which already stood at about 80% white) and its 1 px
+ * edge is Porcelain at 32%, an edge that shows. Done keeps the full Porcelain words and the
+ * 1.5 px Porcelain edge, so the way out still leads the row.
+ */
+.tq-chip.tq-cite {
+  border-color: rgb(var(--porcelain-rgb) / 0.32);
+  color: rgb(var(--porcelain-rgb) / 0.9);
+}
+
 .tq-cite > .tq-chip-status {
   margin-right: calc(2 * var(--u));
 }
@@ -193,6 +213,7 @@
 .tq-cite > .tq-chevron {
   width: calc(14 * var(--u));
   height: calc(14 * var(--u));
+  color: inherit;
 }
 
 /* The way out: its word centred in what the chip leaves, never narrower than its word and 10 px either side (the 22 px corners are 1 px in at the height of a word). */

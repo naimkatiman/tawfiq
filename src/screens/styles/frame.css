@@ -8,6 +8,8 @@
   --slate: #283239;
   --line: #46535b;
   --porcelain: #f3f5f4;
+  /* The same Porcelain as channels, for the words and edge of the citation chip (controls.css). */
+  --porcelain-rgb: 243 245 244;
   /*
    * Departure (cook rounds 9 and 12): Mist is lifted from 3.1's #a7b0b5 (8.72:1 on Ink, 5.93:1
    * on Slate), in round 9 to #bac2c6 (10.65:1) and in round 12 to #c8cfd2: 12.20:1 on Ink and

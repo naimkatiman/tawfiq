@@ -49,9 +49,9 @@ export function Chip({ chip, send }: { readonly chip: ChipModel; readonly send: 
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
   const ref = useFitChip<HTMLButtonElement>(chip.text);
-  // The citation is the way to the sources, not the way out: its words are Mist, so the way out leads the row.
+  // The citation is the way to the sources, not the way out: its words and edge are a step under the way out's, so the way out leads the row (`.tq-cite`).
   return (
-    <button ref={ref} type="button" className="tq-chip tq-cite tq-small is-mist" style={CITE} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
+    <button ref={ref} type="button" className="tq-chip tq-cite tq-small" style={CITE} onClick={() => send({ type: 'openSource', focus: chip.opens })}>
       <span className="tq-chip-name">
         <Hyphened text={name} />
       </span>
