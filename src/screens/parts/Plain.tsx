@@ -66,9 +66,9 @@ function ScanCorners() {
 }
 
 export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; readonly send: Send }) {
-  // The dial turns the plinth, so its dock starts lower (S14).
+  // The dial turns the plinth, so its words stand under the dial, the hint with them (S14, cook round 26).
   const dial = model.screen === 'S14';
-  const dock = dial ? SENSE.dial : SENSE.flat;
+  const words = dial ? SENSE.dial : { hint: SENSE.hint, note: SENSE.flat.note };
   return (
     <>
       {model.screen === 'S02' ? <ScanCorners /> : null}
@@ -77,13 +77,14 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
       {/*
        * The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline).
        * On the dial (S14, S14b) it is a step clearer, Porcelain at 90%, and the privacy words under the dial Porcelain at the Small size (cook round 19, lead decision): both read as small grey over the dial's floor. Size and weight keep them under the headline.
+       * Cook round 26 (lead decision): on the dial the hint stands under the dial it describes, over the privacy words, so the foot of S14 is not empty.
        */}
-      <Passing text={model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(SENSE.hint)} />
+      <Passing text={model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(words.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are the quiet line (`--hush`), a step under the pill's Porcelain word (cook round 19, lead decision; round 20's Mist lost to it side by side, cook round 21). */}
-      <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(dock.note)} />
+      <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(words.note)} />
       {model.link === null ? null : (
         // The way on with no camera: an outlined pill with a lit edge and its Porcelain word at the Body size (cook round 20; round 21's filled pill lost to it side by side, cook round 22), a step under the primary.
-        <div className="tq-at tq-row-centre" style={at(dock.link)}>
+        <div className="tq-at tq-row-centre" style={at(SENSE.flat.link)}>
           <button type="button" className="tq-pill tq-body is-strong tq-hug is-outlined" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>

@@ -138,6 +138,18 @@
   transform: translateY(calc(-1 * var(--cut, 0px)));
 }
 
+/*
+ * Departure (cook round 26, lead decision): both critics read the facts under the source row
+ * ("(The Clear Quran as displayed)") and the draft status under them as two weak grey lines that
+ * compete, and asked for one caption. Joined with a middle dot they take about 500 px at the Small
+ * size, past the 342 px column in English and in Malay, so they stay two lines of one style (Small,
+ * Mist, the Body weight, on the verse's margin) with 2 px between their line boxes. The foot stands
+ * 1 px under the row it is cut on (`useSlabCut`), so its pad is 1 px short of the 2.
+ */
+.tq-slab[data-source][data-cited] > .tq-slab-foot {
+  padding-top: calc(2 * var(--u) - 1px);
+}
+
 .tq-slab-sound[aria-pressed='true'] {
   border-color: var(--porcelain);
 }

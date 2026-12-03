@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -297,6 +297,18 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
     expect(FRAME.height - FOOT_OUT.bottom).toBeGreaterThanOrEqual(FRAME.safeBottom);
   });
 
+  it('centres the chip between the floor shadow and the way out when no dock line stands over it, the way out on its row (S13, cook round 26)', () => {
+    expect(FOOT_CHIP_BARE.bottom - FOOT_CHIP_BARE.top).toBe(36);
+    expect([FOOT_CHIP_BARE.left, FOOT_CHIP_BARE.right]).toEqual([FOOT_CHIP.left, FOOT_CHIP.right]);
+    const over = FOOT_CHIP_BARE.top - FLOOR_SHADOW_FOOT;
+    const under = FOOT_OUT.top - FOOT_CHIP_BARE.bottom;
+    expect(Math.abs(over - under)).toBeLessThanOrEqual(1);
+    expect(FOOT_CHIP_BARE.top).toBe(705);
+    // Its 44 px target stays clear of the plinth and of the way out.
+    expect(FOOT_CHIP_BARE.top - (FOOT_CHIP_HIT - 36) / 2).toBeGreaterThan(DOOR.plinthFront.bottom);
+    expect(FOOT_CHIP_BARE.bottom + (FOOT_CHIP_HIT - 36) / 2).toBeLessThan(FOOT_OUT.top);
+  });
+
   it('runs the way out gutter to gutter on its row, on the axis (cook round 25, round 22 restored)', () => {
     expect([FOOT_OUT.left, FOOT_OUT.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
     expect(FOOT_OUT.left + FOOT_OUT.right).toBe(FRAME.width);
@@ -325,15 +337,16 @@ describe('the foot of a verdict (cook rounds 15, 17, 18, 20 and 21)', () => {
   });
 });
 
-describe('S09 as drawn (cook round 23)', () => {
-  it('stands the three counts in three tiles across the column, clear of the floor shadow, over "Already prayed"', () => {
+describe('S09 as drawn (cook rounds 23 and 26)', () => {
+  it('stands the three counts in three tiles across the column, from the end of the floor shadow, over "Already prayed"', () => {
     const { stairs, gap } = START;
     expect([stairs.left, stairs.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
     expect(gap).toBe(14);
     expect((stairs.right - stairs.left - 2 * gap) / 3).toBeGreaterThanOrEqual(100);
-    expect(stairs.bottom - stairs.top).toBe(66);
-    // The plinth's floor shadow ends near 682.
-    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 26);
+    expect(stairs.bottom - stairs.top).toBe(62);
+    // The plinth's floor shadow ends near 680.
+    expect(stairs.top).toBe(FLOOR_SHADOW_FOOT);
+    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 18);
   });
 
   it('sets the title where every instruction stands, and "Already prayed" as the lesser action drawn 36 px tall with a 44 px target on the dock zone foot', () => {
@@ -342,31 +355,38 @@ describe('S09 as drawn (cook round 23)', () => {
     expect(START.prayed.bottom - START.prayed.top).toBe(36);
     expect((START.prayed.top + START.prayed.bottom) / 2).toBe(ZONES.dock.bottom - 22);
     expect(START.prayed.left + START.prayed.right).toBe(FRAME.width);
-    // Its target stops short of the tiles.
-    expect(ZONES.dock.bottom - 44 - START.stairs.bottom).toBe(12);
+    // Its target stands 24 px under the tiles (cook round 26; 12 in round 23), so it reads as the lesser action.
+    expect(ZONES.dock.bottom - 44 - START.stairs.bottom).toBe(24);
   });
 
-  it('draws each stack as a staircase of even treads on a 60 px bar, with air over the tallest', () => {
+  it('draws each stack as a staircase of even treads on a 72 px bar (cook round 26; 60 in round 23), with air over the tallest', () => {
     const { base, bar } = START.seat;
-    expect(base).toBe(60);
-    expect(bar).toBe(11);
+    expect(base).toBe(72);
+    expect(bar).toBe(12);
     for (const n of [2, 3, 4]) expect(Number.isInteger(base / n)).toBe(true);
-    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(20);
+    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(12);
   });
 });
 
-describe('an instrument at work as drawn (cook rounds 12, 15 and 17)', () => {
-  it('sets the hint under the instruction, the privacy words just under the door, or a fixed step under the dial', () => {
-    const { flat, dial, instruction, hint } = SENSE;
+describe('an instrument at work as drawn (cook rounds 12, 15, 17 and 26)', () => {
+  it('sets the hint under the instruction and the privacy words just under the flat door, over the pill', () => {
+    const { flat, instruction, hint } = SENSE;
     expect(hint.top - instruction.bottom).toBe(4);
     expect(hint.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
     expect(flat.note.top - DOOR.plinthFront.bottom).toBe(28);
-    expect(dial.note.top - DIAL_FOOT).toBe(28);
-    for (const dock of [flat, dial]) {
-      expect(dock.link.top).toBeGreaterThan(dock.note.bottom);
-      expect(dock.link.bottom - dock.link.top).toBe(44);
-      expect(dock.link.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
-    }
+    expect(flat.link.top).toBeGreaterThan(flat.note.bottom);
+    expect(flat.link.bottom - flat.link.top).toBe(44);
+    expect(flat.link.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
+  });
+
+  it('stands the hint and the privacy words under the dial, clear of its lowest mark, with no more than 48 px of empty band over the safe area (cook round 26)', () => {
+    const { dial } = SENSE;
+    expect(dial.hint.top - DIAL_FOOT).toBeGreaterThanOrEqual(20);
+    expect(dial.note.top - dial.hint.bottom).toBe(6);
+    expect(dial.hint.bottom - dial.hint.top).toBe(TYPE_SET.lead.line);
+    expect(dial.note.bottom - dial.note.top).toBe(TYPE_SET.small.line);
+    expect(ZONES.dock.bottom - dial.note.bottom).toBeLessThanOrEqual(48);
+    expect(dial.note.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
   });
 });
 

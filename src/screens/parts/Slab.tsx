@@ -188,7 +188,7 @@ export function Source({ model, send }: { readonly model: ModelOf<'source'>; rea
   );
   const cited = model.evidence.length > 0;
   return (
-    <section className="tq-slab" style={SOURCE_SLAB} data-source="">
+    <section className="tq-slab" style={SOURCE_SLAB} data-source="" data-cited={cited ? '' : undefined}>
       {/*
        * Three levels, as a reference card is set: the text the answer rests on at the Line size,
        * its translation, then the sources as rows that look pressable, then the notes. What shows

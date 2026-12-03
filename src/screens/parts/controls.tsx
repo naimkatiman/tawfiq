@@ -5,7 +5,7 @@
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
 import { height } from '../../contract/stage';
 import { at, reach, type Style } from '../place';
-import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_CHIP_HIT, FOOT_OUT, dockLineBand } from '../targets';
+import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, dockLineBand } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -46,7 +46,7 @@ const CITE: Style = { ...FOOT_PILL, '--half': DOCK_HALF };
  * slab (S16) it is as wide as its words at the Small size, never narrower than half its row, and
  * Close takes what it leaves.
  */
-export function Chip({ chip, send, foot = false }: { readonly chip: ChipModel; readonly send: Send; readonly foot?: boolean }) {
+export function Chip({ chip, send, foot = false, bare = false }: { readonly chip: ChipModel; readonly send: Send; readonly foot?: boolean; readonly bare?: boolean }) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
   const name = cut === -1 ? chip.text : chip.text.slice(0, cut);
   const status = cut === -1 ? '' : chip.text.slice(cut);
@@ -57,7 +57,7 @@ export function Chip({ chip, send, foot = false }: { readonly chip: ChipModel; r
       ref={ref}
       type="button"
       className={cx('tq-chip tq-cite tq-small', foot && 'tq-at tq-foot')}
-      style={foot ? CHIP_AT : CITE}
+      style={foot ? (bare ? BARE_CHIP_AT : CHIP_AT) : CITE}
       onClick={() => send({ type: 'openSource', focus: chip.opens })}
     >
       <span className="tq-chip-name">
@@ -82,6 +82,8 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
 const DOCK_LINE_AT = { chip: at(dockLineBand(true)), bare: at(dockLineBand(false)) } as const;
 /** The chip of a verdict's foot is drawn 36 px tall and takes a press over 44 (cook round 21). */
 const CHIP_AT: Style = { ...at(FOOT_CHIP), ...reach(FOOT_CHIP_HIT, FOOT_CHIP) };
+/** With no dock line over it, the chip is centred between the floor shadow and the way out (cook round 26). */
+const BARE_CHIP_AT: Style = { ...at(FOOT_CHIP_BARE), ...reach(FOOT_CHIP_HIT, FOOT_CHIP_BARE) };
 /** The way out, gutter to gutter on its row (cook round 25 restores round 22; round 23 inset it 16 px). */
 const OUT_AT: Style = at(FOOT_OUT);
 
@@ -109,7 +111,7 @@ export function Dock({ line, chip, out, send }: DockProps) {
           {line.text}
         </p>
       )}
-      {chip === null ? null : <Chip chip={chip} send={send} foot />}
+      {chip === null ? null : <Chip chip={chip} send={send} foot bare={line === null} />}
       <button type="button" className="tq-at tq-pill tq-body tq-foot is-primary" style={OUT_AT} onClick={() => send({ type: 'leave' })}>
         {out}
       </button>
