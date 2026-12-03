@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mesh } from 'three';
 import { STANCES } from '../contract/samples';
+import { HELD, STOP, travel } from './fixture';
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
@@ -17,6 +18,30 @@ const posed = (state: ReturnType<typeof setting>): { readonly rig: DoorRig; read
   applyPose(rig, pose, mid);
   return { rig, pose };
 };
+
+// Round 14, lead decision: the leaves open before a stop's slam, and the seam between them never shows
+// the camera behind (dims BACKING). Round 16: restored with the arc, to 48 degrees.
+describe('the dark behind the doorway as a stop opens over a camera image', () => {
+  const stop = travel(HELD, STOP);
+  const shown = (tMs: number, cameraBehind: boolean): boolean => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(stop, tMs), { ...mid, cameraBehind });
+    return rig.backing.visible;
+  };
+
+  it('stands behind the opening leaves until the bars drop, and is gone at rest', () => {
+    for (const t of [20, 100, 158, 200, 300, 375]) expect(shown(t, true)).toBe(true);
+    for (const t of [500, 900, 1200]) expect(shown(t, true)).toBe(false);
+    for (const t of [100, 158]) expect(shown(t, false)).toBe(false);
+    expect(shown(100, true) && poseAt(stop, 100).leafDeg > 44).toBe(true);
+  });
+
+  it('is drawn with the backdrop material, so it compiles nothing, and casts no shadow', () => {
+    const rig = buildDoorRig('high');
+    expect(rig.backing.material).toBe(rig.backdrop.material);
+    expect([rig.backing.castShadow, rig.backing.receiveShadow]).toEqual([false, false]);
+  });
+});
 
 describe('the scene as drawn', () => {
   it('draws at rest in at most 18 calls and about 10,500 triangles', () => {

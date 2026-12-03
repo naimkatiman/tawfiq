@@ -7,9 +7,9 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, PLINTH } from './dims';
+import { BLOB, BOLT, PLINTH } from './dims';
 import { finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, PULSE, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, GLAZE_CHANGE, SEALED_GLAZE, SHEEN, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -250,8 +250,8 @@ describe('applyFinish', () => {
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       // Round 11: no front. The part is one colour of the change all over, and its finish is part way.
       expect(part.uniforms.uFire.value).toBe(1);
-      // Round 15: along the one curve of every verdict (look.ts GLAZE_EASE).
-      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5), 9);
+      // Round 14: along the stop's own path (look.ts GLAZE_CHANGE.stop); round 16, restored.
+      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5, GLAZE_CHANGE.stop), 9);
     }
     // Half way the frame is a light orange: lighter than the fired glaze and red well ahead of blue.
     const half = materials.door.uniforms.uFireColor.value;
@@ -264,7 +264,11 @@ describe('applyFinish', () => {
     expect(FIRE_TONE.stopBolts).toBeLessThan(FIRE_TONE.bolts);
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.token));
     // The parts of the frame part by value on a stop.
-    expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, 0, 0]);
+    expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, GLAZE.stopParts.key, GLAZE.stopParts.away]);
+    // Round 16: the crown lit from the upper left on a stop, and the frame takes the bars' contact shade where they lie over it.
+    expect(GLAZE.stopParts.key).toBeGreaterThan(GLAZE.stopParts.away);
+    expect(materials.door.uniforms.uBoltReach.value).toBeCloseTo(BOLT.hinge.x + BOLT.cornerRadius, 9);
+    expect(materials.door.uniforms.uBoltShade.value.x).toBeGreaterThan(0);
   });
 
   it('starts the glaze change from the rest albedo of each part, so the first fired frame has the lightness of the last unfired one', () => {
@@ -329,7 +333,7 @@ describe('applyFinish', () => {
     // Round 15: a coat of 0.5 at 0.3, from 0.3 at 0.44, so the crown keeps a soft key highlight (r14 S07).
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.3]);
     expect(material.roughness).toBeCloseTo(0.72 + 0.06, 12);
-    expect(uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.sealedParts.inner, GLAZE.sealedParts.bevel, 0, 0]);
+    expect(uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.sealedParts.inner, GLAZE.sealedParts.bevel, GLAZE.sealedParts.key, GLAZE.sealedParts.away]);
     // Round 12: the bars carry less of the hue and the inlays stand off the slate by less than on the first stop.
     const first = createMaterials();
     applyFinish(first, POSES.stop, mid);
@@ -344,12 +348,11 @@ describe('applyFinish', () => {
     expect(uniforms.uFire.value).toBe(0);
   });
 
-  // Round 15, lead decision: both bars brighten in place and come back; nothing moves and nothing travels.
-  it('lays the sealed pulse on the bars alone, as an even band far wider than the view, and takes it off again', () => {
+  // Round 16, lead decision: the round 14 sheen restored over the round 15 pulse.
+  it('lays the sealed sheen on the bars alone, as a uniform, and takes it off again', () => {
     const materials = createMaterials();
-    applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 0.5 } });
-    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([PULSE.strength * 0.5, 0, PULSE.spread, 0]);
-    expect(PULSE.spread).toBeGreaterThan(100);
+    applyFinish(materials, POSES.sealed, { ...mid, sheen: { strength: 0.5, centre: 0.2 } });
+    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([SHEEN.strength * 0.5, 0.2, SHEEN.halfWidth, SHEEN.slant]);
     for (const part of [materials.door, materials.leaves, materials.stars, materials.token]) expect(part.uniforms.uSheen.value.x).toBe(0);
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);

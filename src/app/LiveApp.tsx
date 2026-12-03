@@ -14,6 +14,7 @@ import { MOTION } from '../screens/motion';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { hasDeadline } from './machine';
+import { modeOfPhase } from './mode';
 import { createSession, localVoices } from './session';
 import { dropStill } from './still';
 import { PROMPT_GRACE_MS, TICK_MS } from './timing';
@@ -148,7 +149,7 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  const stage = renderStage({ state: model.door, tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: probe?.ready });
+  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: probe?.ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />

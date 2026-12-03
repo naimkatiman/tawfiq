@@ -155,9 +155,11 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
         springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
       ];
     case 'stop':
-      // Slam: the leaves fall onto the jambs and ring off them. Round 12: then they draw in a touch
-      // as the bolts wind up, and are drawn shut under the dropping bars. Round 15: no opening arc first.
+      // Brace open, then slam: the leaves fall onto the jambs and ring off them. Round 12: then they
+      // draw in a touch as the bolts wind up, and are drawn shut under the dropping bars. Round 16:
+      // the round 14 opening arc is back (round 15 had cut it).
       return [
+        leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate),
         fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg),
         leaf(PHASES.stop.pull, target + MOVES.pullInDeg, SPRINGS.anticipate),
         leaf(PHASES.stop.seat, target, SPRINGS.anticipate),

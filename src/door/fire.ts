@@ -90,15 +90,21 @@ export interface FireUniforms {
   /**
    * Round 10: the parts of a fired frame told apart by value, on the frame only. x: the share
    * the inner order of the stepped reveal loses; y: how much the rounded edge that turns toward
-   * the key is lifted, each channel held at 1 so the hue stays. (0, 0, 0, 0) leaves a part as it is.
+   * the key is lifted, each channel held at 1 so the hue stays. Round 16: z, how much the crown is
+   * lifted where the soft key from the upper left falls on it, each channel held at 1; w, how much
+   * the side away from the key loses toward the right edge. (0, 0, 0, 0) leaves a part as it is.
    */
   readonly uFiredParts: { value: Vector4 };
   /**
+   * Round 16: how far either side of the centre line the bars reach over the frame, in door space.
+   * Within it the frame takes the bars' contact shade (`uBoltShade`) in a tight band under them.
+   */
+  readonly uBoltReach: { value: number };
+  /**
    * Round 14: light on the bars of a sealed repeat, on the bolts only: x its strength, y the middle
    * of its band across the view in view-space world units, z the band's half width, w its slant in x
-   * per unit of height. Round 15: the band is far wider than the view (look.ts `PULSE`), so it is an
-   * even pulse in place. Light added in the part's own hue made
-   * bright, after the room and the Sun, so it is a light on the glaze and nothing moves. Zero strength
+   * per unit of height (look.ts `SHEEN`; round 16, restored over the round 15 pulse). Light added in
+   * the part's own hue made bright, after the room and the Sun, so it is a light on the glaze and nothing moves. Zero strength
    * leaves a part as it is.
    */
   readonly uSheen: { value: Vector4 };
@@ -130,6 +136,7 @@ export function createFireUniforms(): FireUniforms {
     uKeyAway: { value: new Vector4(0, 0, 1, 0) },
     uFiredShade: { value: new Vector4(1, 0, 0, 0) },
     uFiredParts: { value: new Vector4(0, 0, 0, 0) },
+    uBoltReach: { value: 0 },
     uSheen: { value: new Vector4(0, 0, 0.25, 0) },
   };
 }
@@ -180,6 +187,7 @@ uniform vec2 uDoorLight;
 uniform vec4 uKeyAway;
 uniform vec4 uFiredShade;
 uniform vec4 uFiredParts;
+uniform float uBoltReach;
 uniform vec4 uSheen;
 varying vec3 vFirePos;
 varying vec4 vModel;
@@ -223,6 +231,15 @@ vec3 firedNormal = normalize( vec3( vModel.w, vModel.y, vModel.z ) + vec3( 0.0, 
 float firedBevel = smoothstep( 0.3, 0.55, firedNormal.z ) * ( 1.0 - smoothstep( 0.86, 0.97, firedNormal.z ) );
 float firedToKey = clamp( dot( normalize( firedNormal.xy + vec2( 0.0, 0.0001 ) ), vec2( -0.57, 0.82 ) ), 0.0, 1.0 );
 fireTint = min( fireTint * ( 1.0 + uFiredParts.y * firedBevel * ( 0.3 + 0.7 * firedToKey ) ), vec3( 1.0 ) );
+// Round 16: the soft key from the upper left falls on the crown of a fired frame: its upper-left
+// shoulder is lifted, the same hue lighter, each channel held at 1, and the lift falls away round
+// the arch, so the crown reads as lit from one side and not as one even moulding.
+float crownRise = vFirePos.y - uOuterArch.y;
+float crownAngle = atan( max( crownRise, 0.0 ), vFirePos.x + 0.0001 );
+float crownKey = smoothstep( 0.1, 0.9, crownRise ) * exp( -pow( ( crownAngle - 2.0 ) / 0.55, 2.0 ) );
+fireTint = min( fireTint * ( 1.0 + uFiredParts.z * crownKey ), vec3( 1.0 ) );
+// and the side away from it, the right of the crown and the right jamb, falls a shade deeper.
+fireTint *= 1.0 - uFiredParts.w * smoothstep( 0.0, 1.0, vFirePos.x / 1.1 );
 diffuseColor.rgb = mix( diffuseColor.rgb, fireTint, fireMix );
 
 // The glaze is never one value: darker at the foot and mottled by the grain.
@@ -265,6 +282,9 @@ float headShade = 1.0 - smoothstep( uShadeSize.y * uShadeSize.z, uShadeSize.y, s
 float boltDrop = uBoltShade.y - vFirePos.y;
 float boltShade = uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( uBoltShade.z, uBoltShade.w, boltDrop ) );
 diffuseColor.rgb *= 1.0 - leafMark * max( uShade * max( jambShade, headShade ), boltShade );
+// Round 16: where a bar lies over the frame, a tight contact shade on the frame under it.
+float frameBolt = ( 1.0 - leafMark ) * uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( 0.015, 0.09, boltDrop ) ) * step( abs( vFirePos.x ), uBoltReach );
+diffuseColor.rgb *= 1.0 - frameBolt;
 // Round 12: the offered token's contact shade, a soft disc a little below it on whatever stands behind.
 float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * 0.45, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
 diffuseColor.rgb *= 1.0 - tokenShade;
@@ -324,7 +344,7 @@ reflectedLight.directSpecular *= uDoorLight.y;
 	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x;
 	clearcoatSpecularDirect *= uDoorLight.y;
 #endif
-// Round 14: light on the bars of a sealed repeat; round 15, a band so wide it is an even pulse in place, in
+// Round 14: the sheen crossing the bars of a sealed repeat, a soft band of light across the view in
 // the glaze's own hue made bright. It fades toward faces turned away from the viewer.
 float sheenAcross = ( -vViewPosition.x - uSheen.w * vViewPosition.y - uSheen.y ) / max( uSheen.z, 0.0001 );
 vec3 sheenHue = diffuseColor.rgb / max( max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ), 0.0001 );

@@ -36,7 +36,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBackdrop, buildBeyond, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -105,18 +105,35 @@ function frameMesh(): MeshData {
  * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
  * recess, lighter in its middle and darkest at its rim under the upper lip, an inner shadow.
  * Round 13: flush plain glaze under a square lip, so no gap, chamfer or ring shows.
+ *
+ * Round 16, lead decision: a shallow recess, lit as one (r15 S06, S22: "the vacated seat reads as a
+ * flat grey stain"). The floor carries a soft inner shadow under the lip on the side of the key
+ * (upper left) and a lit rim on the far side where the wall faces the key, falling to the plain
+ * floor by `TOKEN_SEAT.recess.mid` of the radius (dims). Still a light glaze, never a dark hole.
  */
 function seatCap(): MeshData {
   const mesh = collectMesh();
   const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
-  const vertex = (x: number, y: number): number =>
-    mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(TOKEN_SEAT.capTint) });
-  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y);
-  const rim = Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
-    const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
-    return vertex(TOKEN_SEAT.x + TOKEN_SEAT.radius * Math.cos(angle), TOKEN_SEAT.y + TOKEN_SEAT.radius * Math.sin(angle));
+  const { mid, shadow, midShadow, lit, keyDeg } = TOKEN_SEAT.recess;
+  const key = (keyDeg * Math.PI) / 180;
+  const vertex = (x: number, y: number, level: number): number =>
+    mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
+  const ring = (share: number, levelOf: (toKey: number) => number): readonly number[] =>
+    Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
+      const r = TOKEN_SEAT.radius * share;
+      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), levelOf(Math.cos(angle - key)));
+    });
+  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint);
+  const inner = ring(mid, (toKey) => TOKEN_SEAT.capTint * (1 - midShadow * Math.max(0, toKey)));
+  const rim = ring(1, (toKey) => TOKEN_SEAT.capTint * (1 - shadow * Math.max(0, toKey)) + lit * Math.max(0, -toKey));
+  inner.forEach((point, i) => mesh.triangle(centre, point, inner[(i + 1) % inner.length] ?? point));
+  rim.forEach((point, i) => {
+    const next = (i + 1) % rim.length;
+    const [a, b] = [inner[i] ?? point, inner[next] ?? point];
+    mesh.triangle(a, point, rim[next] ?? point);
+    mesh.triangle(a, rim[next] ?? point, b);
   });
-  rim.forEach((point, i) => mesh.triangle(centre, point, rim[(i + 1) % rim.length] ?? point));
   return mesh.finish();
 }
 

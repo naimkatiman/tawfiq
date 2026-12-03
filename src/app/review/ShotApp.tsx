@@ -16,6 +16,7 @@ import { describeScreen } from '../../screens/model';
 import { longestFoodFixture, stateForSlug } from '../../shot/fixtures';
 import type { Shot } from '../../shot/shot';
 import { buildStandin } from '../../shot/standin';
+import { modeOfPhase } from '../mode';
 
 declare global {
   interface Window {
@@ -103,6 +104,6 @@ export function ShotApp({ shot, lang, longest }: ShotAppProps) {
     };
   }, [drawn]);
 
-  const stage = <Stage state={model.door} timeMs={shot.timeMs} tier="high" shot cameraBehind={model.backdrop.kind === 'camera'} onFrame={frame} />;
+  const stage = <Stage state={model.door} mode={modeOfPhase(state.phase)} timeMs={shot.timeMs} tier="high" shot cameraBehind={model.backdrop.kind === 'camera'} onFrame={frame} />;
   return <Screen model={model} dispatch={IGNORE} still stage={stage} feed={<Standin />} />;
 }

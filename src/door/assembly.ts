@@ -11,6 +11,7 @@ import {
   buildArm,
   buildAstragal,
   buildBackdrop,
+  buildBacking,
   buildBeyond,
   buildBlobQuad,
   buildBolt,
@@ -32,9 +33,9 @@ import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
-import { DIAL_LIGHT, DIAL_ROUNDELS, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, qiblaCueOf, type Tier } from './look';
+import { DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, GLAZE_CHANGE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 import { MOVES } from './motion';
-import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
+import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Sheen } from './materials';
 import { buildSun, configureSun } from './rig';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -58,6 +59,8 @@ export interface DoorRig {
   readonly steps: Readonly<Record<RakaatCount, Mesh>>;
   /** Flat Ink behind everything on the Ink stage, so the floor fades into the stage colour. */
   readonly backdrop: Mesh;
+  /** Round 14: Ink behind the doorway while a stop opens over a camera image (dims `BACKING`). Round 16: restored. */
+  readonly backing: Mesh;
   readonly ground: Mesh;
   /** Round 10: the ring engraved in the floor on the dial, fixed to the world with its notch at the qibla. */
   readonly dialRing: Mesh;
@@ -154,7 +157,10 @@ export function buildDoorRig(tier: Tier): DoorRig {
   solid.position.y = ARM.length;
   const armPivot = group('arm', 0, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud, part(buildArm(), materials.steel, 'arm-mesh'), hollow, solid);
 
-  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, left, right, boltLeft, boltRight, armPivot);
+  // Round 14: drawn with the backdrop's own material, so it compiles nothing.
+  const backing = part(buildBacking(), materials.backdrop, 'backing');
+  backing.visible = false;
+  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, backing, left, right, boltLeft, boltRight, armPivot);
 
   const plinth = part(buildPlinth(), materials.plinth, 'plinth');
   const spill = part(buildSpill(), materials.spill, 'spill');
@@ -184,6 +190,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
   const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
   backdrop.renderOrder = ORDER.backdrop;
+  backing.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
   dialRing.renderOrder = ORDER.dialRing;
   blob.renderOrder = ORDER.blob;
@@ -210,6 +217,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     roundels,
     steps,
     backdrop,
+    backing,
     ground,
     dialRing,
     blob,
@@ -226,7 +234,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -252,8 +260,8 @@ export interface PoseOptions {
   readonly lighting?: Lighting | undefined;
   /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
   readonly chroma?: number | undefined;
-  /** Round 15: the in-place pulse of the bars of a sealed repeat while it tints (dissolve.ts `pulseAt`). */
-  readonly pulse?: Pulse | undefined;
+  /** Round 14: the sheen crossing the bars of a sealed repeat (dissolve.ts `sheenAt`). Round 16: restored. */
+  readonly sheen?: Sheen | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
   readonly mode?: Check | null | undefined;
 }
@@ -291,10 +299,11 @@ export function tokenRiseOf(arm: number): number {
  * back as far as the arm runs on, so it keeps the offered plane and never tips into the leaves.
  */
 export function tokenTiltOf(arm: number): number {
-  const seatedTip = MOVES.armLift * ARM_SWING_DEG;
+  // Round 16: it shows only `MOVES.liftTip` of the arm's tip as it leaves the seat, so it stays lit.
+  const seatedTip = MOVES.armLift * ARM_SWING_DEG * MOVES.liftTip;
   const offered = ARM_SWING_DEG - 180;
   if (arm > 1) return offered + (arm - 1) * ARM_SWING_DEG;
-  if (arm <= MOVES.armLift) return arm * ARM_SWING_DEG;
+  if (arm <= MOVES.armLift) return arm * ARM_SWING_DEG * MOVES.liftTip;
   return seatedTip + (offered - seatedTip) * smooth((arm - MOVES.armLift) / (1 - MOVES.armLift));
 }
 
@@ -386,6 +395,9 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   }
   rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
   rig.backdrop.visible = rig.ground.visible;
+  // Round 14: while a stop opens its leaves over a camera image, before its bars move and its glaze
+  // changes, the doorway behind the parting seam is dark and never shows the camera (dims `BACKING`).
+  rig.backing.visible = options.cameraBehind && pose.hue === 'stop' && !pose.sealed && pose.fire === 0 && pose.boltDeg <= 0 && pose.leafDeg > 0;
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
   // Round 7: the path on the floor in front is the dial's (S14): from the standard view it lay under the plinth as a glow.
@@ -407,9 +419,12 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
   // Round 15: on a verdict the roundels step back as the glaze comes in, or as the light of an unfired estimate does.
-  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire);
+  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
   const roundelLight = (1 - (1 - DIAL_ROUNDELS.light) * rise) * (1 - ROUNDEL_LIGHT.verdict * verdict);
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, pulse: options.pulse, mode: options.mode });
+  // Round 16, lead decision: the roundels keep the room light of rest when a stop darkens the stage, so
+  // their glyphs stay at 7:1 against the disc (r15 S05: 4.1:1). The plinth and the floor still darken.
+  const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, sheen: options.sheen, mode: options.mode });
   rig.root.updateMatrixWorld(true);
 }
 

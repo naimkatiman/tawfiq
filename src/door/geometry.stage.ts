@@ -7,6 +7,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vec
 import type { Check, RakaatCount } from '../contract';
 import {
   BACKDROP,
+  BACKING,
   BEYOND,
   BEZEL,
   BLOB,
@@ -482,6 +483,12 @@ export function buildBackdrop(): BufferGeometry {
   const y = BACKDROP.height / 2;
   const z = BACKDROP.z;
   return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
+}
+
+/** Round 14: the dark behind the doorway while a stop opens over a camera image (dims `BACKING`), in door space. Round 16: restored. */
+export function buildBacking(): BufferGeometry {
+  const { z, halfWidth: x, top, bottom } = BACKING;
+  return flatGeometry([-x, bottom, z, x, bottom, z, x, top, z, -x, top, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
 }
 
 const smoothStep = (t: number): number => {

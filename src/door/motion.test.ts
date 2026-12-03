@@ -15,33 +15,38 @@ import { PHASES, poseAt, settleMsOf } from './poses';
 const overCamera = OVER_CAMERA;
 const at = (state: DoorState, tMs: number): DoorPose => poseAt(state, tMs);
 
-describe('stop: slam, draw in and wind up, bolts drop past level, bounce, dip again and seat, glaze from the drop, recoil', () => {
+describe('stop: open in an arc, slam, draw in and wind up, bolts drop deep past level, bounce, dip again and seat, glaze from the drop, recoil', () => {
   const state = travel(HELD, STOP);
 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
-    expect(PHASES.stop).toEqual({ slam: 0, pull: 120, brace: 120, bolts: 200, seat: 230, fire: 200, recoil: 293, bounce: 350, rebound: 440, settle: 545 });
-    expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 130, fire: 205, light: 215 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 200, land: 550 });
+    expect(PHASES.stop).toEqual({ open: 0, slam: 160, pull: 310, brace: 310, bolts: 390, seat: 420, fire: 390, recoil: 475, bounce: 525, rebound: 625, settle: 725 });
+    expect(PHASES.proceed).toMatchObject({ pullBack: 0, swing: 130, fire: 205, light: 250 });
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 540, land: 559 });
   });
 
-  // Round 15, lead decision: the opening arc is cut (r14 strip food-stop: "a hesitant crack").
-  it('slams shut from the held angle at once, at full speed, never opening first, and rings off the jambs', () => {
+  // Round 14: an arc to 44 degrees held a beat. Round 15 cut it; round 16, lead decision: restored, to 48 (r15 strip food-stop: five frames of one closed door).
+  it('swings open 24 degrees in an arc and holds there, then slams shut at full speed and rings off the jambs', () => {
     const held = POSES.held.leafDeg;
     const leaves = trace(state).map((pose) => pose.leafDeg);
-    for (const leaf of leaves) expect(leaf).toBeLessThanOrEqual(held);
+    expect(MOVES.openDeg).toBe(24);
+    expect(at(state, 25).leafDeg).toBeGreaterThan(held + 0.4 * MOVES.openDeg);
+    expect(at(state, 100).leafDeg).toBeGreaterThan(held + 0.9 * MOVES.openDeg);
+    expect(at(state, PHASES.stop.slam).leafDeg).toBeGreaterThan(held + 0.97 * MOVES.openDeg);
+    for (const leaf of leaves) expect(leaf).toBeLessThanOrEqual(held + MOVES.openDeg);
     for (const leaf of leaves) expect(leaf).toBeGreaterThanOrEqual(0);
-    expect(at(state, STEP_MS).leafDeg).toBeLessThan(held);
     // A fall, not a spring: it is still gathering speed when it lands.
     const lastStep = (ms: number): number => at(state, ms).leafDeg - at(state, ms + STEP_MS).leafDeg;
-    expect(lastStep(45)).toBeGreaterThan(lastStep(10));
+    expect(lastStep(230)).toBeGreaterThan(lastStep(190));
     // It comes off the jambs once, visibly, and seats before the lock begins.
-    const landed = leaves.findIndex((leaf, i) => i > 2 && leaf > (leaves[i - 1] ?? 0));
-    expect(landed * STEP_MS).toBeGreaterThan(50);
-    expect(landed * STEP_MS).toBeLessThan(80);
-    expect(Math.max(...leaves.slice(landed, landed + 12))).toBeGreaterThan(2.5);
+    const slam = Math.round(PHASES.stop.slam / STEP_MS);
+    const landed = leaves.findIndex((leaf, i) => i > slam + 2 && leaf > (leaves[i - 1] ?? 0));
+    expect(landed * STEP_MS).toBeGreaterThan(225);
+    expect(landed * STEP_MS).toBeLessThan(265);
+    expect(Math.max(...leaves.slice(landed, landed + 12))).toBeGreaterThan(3);
     expect(at(state, PHASES.stop.pull).leafDeg).toBeLessThan(1);
   });
 
+  // Round 14: the parting seam never shows the camera (dims BACKING, assembly.test.ts).
   it('draws the leaves in a touch and winds the bolts up before the drop, then shuts the leaves under the bars', () => {
     const wound = at(state, PHASES.stop.bolts);
     expect(wound.leafDeg).toBeGreaterThan(MOVES.pullInDeg * 0.85);
@@ -50,31 +55,33 @@ describe('stop: slam, draw in and wind up, bolts drop past level, bounce, dip ag
     expect(at(state, PHASES.stop.fire + 160).leafDeg).toBeLessThan(0.5);
   });
 
-  // Round 14: an impact, a dip past level, one bounce back up short of it. Round 15: a second, smaller dip, then the seat.
-  it('drops the bolts about 17 degrees past level, throws them back up about 10 short of it, dips about 5 past it again and seats them', () => {
+  // Round 14: an impact, a dip, a bounce. Round 15: a second, smaller dip. Round 16, lead decision: a heavier first impact.
+  it('drops the bolts about 27 degrees past level, throws them back up about 10 short of it, dips about 5 past it again and seats them', () => {
     const bolts = trace(state).map((pose) => pose.boltDeg);
     const cross = bolts.findIndex((bolt) => bolt >= 90);
     // The recoil starts on the step the bolts pass level.
     expect(Math.abs(cross * STEP_MS - PHASES.stop.recoil)).toBeLessThanOrEqual(STEP_MS);
     const peak = Math.max(...bolts);
-    expect(peak).toBeGreaterThan(105);
-    expect(peak).toBeLessThan(110);
-    expect(Math.abs(bolts.indexOf(peak) * STEP_MS - PHASES.stop.bounce)).toBeLessThanOrEqual(20);
-    expect(bolts.filter((bolt) => bolt > 100).length * STEP_MS).toBeGreaterThan(50);
+    expect(peak).toBeGreaterThan(115);
+    expect(peak).toBeLessThan(120);
+    expect(Math.abs(bolts.indexOf(peak) * STEP_MS - PHASES.stop.bounce)).toBeLessThanOrEqual(STEP_MS);
+    expect(bolts.filter((bolt) => bolt > 105).length * STEP_MS).toBeGreaterThan(60);
     const afterPeak = bolts.slice(bolts.indexOf(peak));
     const trough = Math.min(...afterPeak);
-    expect(trough).toBeLessThan(84);
+    expect(trough).toBeLessThan(82);
     expect(trough).toBeGreaterThan(78);
     const troughAt = bolts.indexOf(peak) + afterPeak.indexOf(trough);
-    expect(Math.abs(troughAt * STEP_MS - PHASES.stop.rebound)).toBeLessThanOrEqual(20);
-    // The second dip: past level by 4 to 6 degrees, and more than 3 past it for at least 40 ms, two strip frames 25 ms apart.
+    expect(Math.abs(troughAt * STEP_MS - PHASES.stop.rebound)).toBeLessThanOrEqual(STEP_MS);
+    // The second dip: past level by 4 to 6 degrees, and more than 3 past it for at least 40 ms.
     const afterTrough = bolts.slice(troughAt);
     const second = Math.max(...afterTrough);
     expect(second).toBeGreaterThan(94);
     expect(second).toBeLessThan(96);
     expect(afterTrough.filter((bolt) => bolt > 93).length * STEP_MS).toBeGreaterThanOrEqual(40);
     const secondAt = troughAt + afterTrough.indexOf(second);
-    expect(Math.abs(secondAt * STEP_MS - PHASES.stop.settle)).toBeLessThanOrEqual(20);
+    expect(Math.abs(secondAt * STEP_MS - PHASES.stop.settle)).toBeLessThanOrEqual(STEP_MS);
+    // The first dip is the heavier one: more than four times the second.
+    expect(peak - 90).toBeGreaterThan(4 * (second - 90));
     // From the bottom of that dip they rise onto the pins and never pass level again.
     bolts.slice(secondAt).reduce((before, bolt) => {
       expect(bolt).toBeLessThanOrEqual(before + 1e-9);
@@ -84,18 +91,19 @@ describe('stop: slam, draw in and wind up, bolts drop past level, bounce, dip ag
     expect(bolts.at(-1)).toBe(90);
   });
 
-  // Round 15, lead decision: the glaze changes from the start of the drop over 180 ms, so the bars mid-drop are already over 60% of the way.
-  it('runs the glaze change for 180 ms from the start of the drop, a quarter of the way with the bars mid-drop, in steps and never as a jump', () => {
-    expect(RUNS.fire.stop).toBe(180);
+  // Round 14: the glaze runs 360 ms from the start of the drop, through the dip and the bounce. Round 16: restored.
+  it('runs the glaze change for 360 ms from the start of the drop, part way through the dip and the bounce, in steps and never as a jump', () => {
+    expect(RUNS.fire.stop).toBe(360);
     expect(PHASES.stop.fire).toBe(PHASES.stop.bolts);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
     const poses = trace(state);
     const midDrop = poses.find((pose) => pose.boltDeg >= 45);
-    expect(midDrop?.fire).toBeGreaterThan(0.25);
-    expect(midDrop?.fire).toBeLessThan(0.4);
-    expect(at(state, PHASES.stop.fire + 90).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, PHASES.stop.fire + 180 + STEP_MS).fire).toBe(1);
-    expect(at(state, 300).hue).toBe('stop');
+    expect(midDrop?.fire).toBeGreaterThan(0.1);
+    expect(midDrop?.fire).toBeLessThan(0.2);
+    expect(at(state, PHASES.stop.bounce).fire).toBeGreaterThan(0.3);
+    expect(at(state, PHASES.stop.bounce).fire).toBeLessThan(0.45);
+    expect(at(state, PHASES.stop.rebound).fire).toBeLessThan(0.7);
+    expect(at(state, PHASES.stop.fire + 360 + STEP_MS).fire).toBe(1);
     poses
       .map((pose) => pose.fire)
       .reduce((before, fire) => {
@@ -114,14 +122,14 @@ describe('stop: slam, draw in and wind up, bolts drop past level, bounce, dip ag
     expect(at(state, PHASES.stop.recoil + 90 + STEP_MS).recoil).toBe(0);
   });
 
-  // Round 13: by about 890 ms. Round 14: by about 750. Round 15: by about 670, the opening arc cut and a second dip added.
-  it('darkens the stage to 0.75 and has every part at rest by 800 ms', () => {
-    expect(at(state, 800).env).toBe(0.75);
-    const last = at(state, 800);
+  // Round 13: by about 890 ms. Round 14: by about 750. Round 15: by about 670. Round 16: by about 842, the arc back and a second dip after a deeper first.
+  it('darkens the stage to 0.75 and has every part at rest by 900 ms', () => {
+    expect(at(state, 900).env).toBe(0.75);
+    const last = at(state, 900);
     expect([last.boltDeg, last.leafDeg, last.fire, last.recoil]).toEqual([90, 0, 1, 0]);
     const settle = settleMsOf(state);
-    expect(settle).toBeGreaterThanOrEqual(600);
-    expect(settle).toBeLessThanOrEqual(800);
+    expect(settle).toBeGreaterThanOrEqual(800);
+    expect(settle).toBeLessThanOrEqual(900);
   });
 
   it('does not slam again, or recoil, when only the view changes', () => {
@@ -159,21 +167,24 @@ describe('proceed: pull back, swing out past the open angle and settle, fire alo
     expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
   });
 
-  // Round 15, lead decision: the glaze runs 240 ms from the leaves passing about 45 degrees, and the light
-  // waits until they are past 45 degrees and ramps in over the open (r14 strip prayer-result).
-  it('changes the glaze from 205 ms for 240 ms as the leaves pass about 45 degrees, and ramps the light in after them', () => {
+  // Round 16, lead decision: the glaze runs 200 ms from the leaves passing about 45 degrees, its chroma
+  // leading its value, and the light waits until the leaves are near 70 degrees and ramps in after the glaze has landed (r15 strip prayer-result).
+  it('changes the glaze from 205 ms for 200 ms as the leaves pass about 45 degrees, and ramps the light in after them', () => {
     const before = at(state, 204);
     expect([before.fire, before.beyond, before.spill]).toEqual([0, 0, 0]);
+    expect(RUNS.fire.proceed).toBe(200);
     expect(at(state, 200).leafDeg).toBeLessThan(45);
     expect(at(state, 212).leafDeg).toBeGreaterThan(45);
     expect(at(state, PHASES.proceed.light - 1).beyond).toBe(0);
-    expect(at(state, 325).fire).toBeCloseTo(0.5, 1);
-    expect(at(state, 445 + STEP_MS).fire).toBe(1);
-    // Ramped: under half up as the leaves reach their overshoot, most of the way by the back-swing, settling after it.
-    expect(at(state, 317).beyond).toBeLessThan(0.5);
-    expect(at(state, 317).beyond).toBeGreaterThan(0.35);
-    expect(at(state, 500).beyond).toBeGreaterThan(0.85);
-    expect(at(state, 650).beyond).toBeGreaterThan(0.97);
+    expect(at(state, PHASES.proceed.light).leafDeg).toBeGreaterThan(65);
+    expect(at(state, 305).fire).toBeCloseTo(0.5, 1);
+    expect(at(state, 405 + STEP_MS).fire).toBe(1);
+    // Ramped: under a third up at the leaves' overshoot, most of the way by the back-swing, still rising after it.
+    expect(at(state, 317).beyond).toBeLessThan(0.35);
+    expect(at(state, 317).beyond).toBeGreaterThan(0.15);
+    expect(at(state, 501).beyond).toBeGreaterThan(0.75);
+    expect(at(state, 501).beyond).toBeLessThan(0.9);
+    expect(at(state, 650).beyond).toBeGreaterThan(0.94);
     const end = trace(state).at(-1);
     expect([end?.fire, end?.beyond, end?.spill, end?.env]).toEqual([1, 1, 1, 1.15]);
     const lights = trace(state).map((pose) => pose.beyond);
@@ -211,28 +222,33 @@ describe('ask: shut, lift the token off its seat, drop it out past its stop and 
   });
 
   // Round 14, lead decision: a visible overshoot and settle on landing (r13 strip food-ask), the token riding on down its arm.
-  it('carries the arm past its stop by about 7 percent of its swing once, and settles it back onto the stop', () => {
+  it('carries the arm past its stop by about 9 percent of its swing once, and settles it back onto the stop', () => {
     const arms = trace(state).map((pose) => pose.arm);
     const landed = arms.findIndex((arm) => arm >= 1);
     expect(Math.abs(landed * STEP_MS - PHASES.ask.land)).toBeLessThanOrEqual(STEP_MS);
     const peak = Math.max(...arms);
-    // Round 15: about 13 percent, on a looser spring, so the run past and the settle back each hold a strip frame.
-    expect(peak).toBeGreaterThan(1.1);
-    expect(peak).toBeLessThan(1.15);
+    // Round 15: about 13 percent. Round 16: about 9, on damping 0.55, the run past read on one strip frame (armRunOn 16).
+    expect(peak).toBeGreaterThan(1.08);
+    expect(peak).toBeLessThan(1.11);
+    expect(Math.abs(arms.indexOf(peak) * STEP_MS - 609)).toBeLessThanOrEqual(10);
     // No rebound up off the stop: it comes back onto it from past it and stays near it.
     expect(Math.min(...arms.slice(landed))).toBeGreaterThan(0.97);
     expect(arms.at(-1)).toBe(1);
     expect(settleMsOf(state)).toBeLessThanOrEqual(1000);
   });
 
-  // Round 15, lead decision: from the lift for 240 ms, so the token goes blue as it leaves its seat and no grey medallion shows first.
-  it('fires the token alone, from the moment it tips out of its seat for 240 ms, and leaves the door, bolts and rig at rest', () => {
-    expect(PHASES.ask.fire).toBe(PHASES.ask.lift);
+  // Round 16, lead decision: the token drops white and takes its blue as it lands (r15 strip food-ask: "it changes
+  // colour at the top and then slides down"). The glaze starts just before the arm reaches its stop and runs 200 ms.
+  it('fires the token alone as it lands, for 200 ms, white through the drop, and leaves the door, bolts and rig at rest', () => {
+    expect(RUNS.fire.ask).toBe(200);
     expect(at(state, PHASES.ask.fire - STEP_MS).fire).toBe(0);
-    expect(at(state, PHASES.ask.fire - STEP_MS).arm).toBe(0);
-    expect(at(state, PHASES.ask.fire + 240 + STEP_MS).fire).toBe(1);
-    // Blue all through the drop.
-    expect(at(state, PHASES.ask.arm).fire).toBeGreaterThan(0.85);
+    // White through the lift and most of the drop.
+    expect(at(state, PHASES.ask.fire - STEP_MS).arm).toBeGreaterThan(0.85);
+    expect(at(state, PHASES.ask.fire).arm).toBeLessThan(1);
+    // On its stop it is already taking its blue, and blue by the overshoot.
+    expect(at(state, PHASES.ask.land).fire).toBeGreaterThan(0.05);
+    expect(at(state, 609).fire).toBeGreaterThan(0.3);
+    expect(at(state, PHASES.ask.fire + 200 + STEP_MS).fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
       expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);

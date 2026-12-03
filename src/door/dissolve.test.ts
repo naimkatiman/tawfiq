@@ -10,9 +10,9 @@ import { POSES } from '../contract/samples.poses';
 import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf, tokenTiltOf } from './assembly';
 import { ARM_SWING_DEG } from './dims';
 import { VIEWS } from './dims';
-import { dissolveFrame, doorDipAt, lightingOf, pulseAt } from './dissolve';
+import { dissolveFrame, doorDipAt, lightingOf, sheenAt } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
-import { ENV_INTENSITY, ROUNDEL_LIGHT, SEALED_GLAZE, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, ROUNDEL_LIGHT, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
@@ -34,7 +34,8 @@ describe('the sealed repeat dissolve', () => {
     expect(at(150).dissolve).toBe(1);
   });
 
-  it('stands the sealed door from the first frame and only tints its glaze, up to its calmer hue (rounds 7 and 10)', () => {
+  // Round 16, lead decision: no tint; the glaze holds its set chroma, so the last frame is the first (r14 strip sealed).
+  it('stands the sealed door from the first frame at its calmer hue and holds it, so the end frame is the start frame', () => {
     const end = settledPose(sealedStop);
     const chromas: number[] = [];
     for (const t of [0, 25, 50, 67, 75, 100, 125, 149]) {
@@ -45,12 +46,10 @@ describe('the sealed repeat dissolve', () => {
       expect(lighting.door).toEqual(lightingOf(end).door);
       chromas.push(chroma);
     }
-    // Round 10: from a muted orange, not a grey, which read as a disabled door (r09 strip sealed).
-    expect(chromas[0]).toBeCloseTo(SEALED_GLAZE.chroma * SEALED_GLAZE.tintFrom, 9);
-    expect(chromas[0]).toBeGreaterThan(0.4);
-    for (let i = 1; i < chromas.length; i += 1) expect(chromas[i]).toBeGreaterThan(chromas[i - 1] ?? 1);
-    // Eased out: most of the hue is up by the middle.
-    expect(dissolveFrame(at(75), looking).chroma).toBeGreaterThan(0.7 * SEALED_GLAZE.chroma);
+    for (const chroma of chromas) expect(chroma).toBe(SEALED_GLAZE.chroma);
+    // The first frame and the frame at rest draw the same door: the same glaze, the same light, no sheen on either.
+    const [first, last] = [dissolveFrame(at(0), looking), dissolveFrame(at(150), looking)];
+    expect([first.chroma, first.lighting.door, first.sheen?.strength ?? 0]).toEqual([last.chroma, last.lighting.door, 0]);
     // At rest the sealed glaze keeps less of its hue than the first answer, which keeps all of it.
     expect(dissolveFrame(at(400), looking).chroma).toBe(SEALED_GLAZE.chroma);
     expect(SEALED_GLAZE.chroma).toBeLessThan(1);
@@ -121,21 +120,29 @@ describe('the sealed finish dims the door and not the stage', () => {
 });
 
 // Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
-// Round 15, lead decision: a pulse in place, not a sheen that travels.
-describe('the sealed pulse', () => {
-  it('rises from nothing and returns to nothing within the 150 ms, and has no position to travel', () => {
-    expect(pulseAt(0).strength).toBeCloseTo(0, 9);
-    expect(pulseAt(1).strength).toBeCloseTo(0, 9);
-    expect(pulseAt(0.5).strength).toBeCloseTo(1, 9);
-    expect(Object.keys(pulseAt(0.5))).toEqual(['strength']);
+// Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
+// Round 16, lead decision: restored over the round 15 in-place pulse, at a higher peak.
+describe('the sealed sheen', () => {
+  it('crosses the bars once, left to right, rising and falling so it neither starts nor stops on them', () => {
+    expect(sheenAt(0).strength).toBeCloseTo(0, 9);
+    expect(sheenAt(1).strength).toBeCloseTo(0, 9);
+    expect(sheenAt(0.5).strength).toBeCloseTo(1, 9);
+    expect(sheenAt(0).centre).toBe(SHEEN.from);
+    expect(sheenAt(1).centre).toBe(SHEEN.to);
+    const centres = [0, 0.25, 0.5, 0.75, 1].map((d) => sheenAt(d).centre);
+    for (let i = 1; i < centres.length; i += 1) expect(centres[i]).toBeGreaterThan(centres[i - 1] ?? Infinity);
+    // The bars span about -0.82 to 0.82 across the view: the sheen starts and ends off them.
+    expect(SHEEN.from + SHEEN.halfWidth).toBeLessThan(-0.82);
+    expect(SHEEN.to - SHEEN.halfWidth).toBeGreaterThan(0.82);
+    expect(SHEEN.strength).toBeGreaterThan(0.42);
   });
 
-  it('rides on the sealed repeat while it tints, and on nothing else', () => {
+  it('rides on the sealed repeat, and on nothing else', () => {
     const frame = dissolveFrame(at(75), looking);
-    expect(frame.pulse?.strength).toBeGreaterThan(0.9);
+    expect(frame.sheen?.strength).toBeGreaterThan(0.9);
     expect(frame.pose.boltDeg).toBe(at(0).boltDeg);
-    expect(dissolveFrame(at(400), looking).pulse).toBeUndefined();
-    expect(dissolveFrame(settledPose(PROCEED), null).pulse).toBeUndefined();
+    expect(dissolveFrame(at(400), looking).sheen).toBeUndefined();
+    expect(dissolveFrame(settledPose(PROCEED), null).sheen).toBeUndefined();
   });
 });
 
@@ -153,6 +160,14 @@ describe('the token rides up its arm as it lifts out of its seat (round 5)', () 
     expect(tokenRiseOf(1.06)).toBeGreaterThan(0.5);
     const roll = (arm: number): number => tokenTiltOf(arm) - arm * ARM_SWING_DEG;
     expect(roll(1.06)).toBeCloseTo(roll(1), 9);
+  });
+
+  // Round 16, lead decision: it shows only a quarter of the arm's tip as it leaves the seat, so it stays a lit white disc (r14 strip food-ask).
+  it('tips the token only a little as it lifts, and back through face-on to the offered tilt as it drops', () => {
+    expect(MOVES.liftTip).toBe(0.25);
+    expect(tokenTiltOf(MOVES.armLift)).toBeCloseTo(MOVES.armLift * ARM_SWING_DEG * MOVES.liftTip, 9);
+    expect(tokenTiltOf(MOVES.armLift)).toBeLessThan(7);
+    expect(tokenTiltOf(1)).toBeCloseTo(ARM_SWING_DEG - 180, 9);
   });
 
   it('moves the token along its arm and never scales it', () => {

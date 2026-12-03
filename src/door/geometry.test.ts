@@ -166,6 +166,31 @@ describe('frame', () => {
     expect(outlineLoopsAt(frame, SPEC.frame.depth / 2, SPEC.baseBlock.height)).toBe(2);
   });
 
+  // Round 16, lead decision: the vacated seat is a lit shallow recess, not a flat grey stain (r15 S06, S22).
+  it('shades the seat floor under the lip on the key side and keeps it a light glaze', () => {
+    const position = frame.getAttribute('position');
+    const color = frame.getAttribute('color');
+    const floorZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
+    const key = (TOKEN_SEAT.recess.keyDeg * Math.PI) / 180;
+    let [keySide, farSide, centre] = [1, 0, 0];
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y, z] = [position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y, position.getZ(i)];
+      if (Math.abs(z - floorZ) > 1e-6 || Math.hypot(x, y) > TOKEN_SEAT.radius + 1e-6) continue;
+      const level = color.getX(i);
+      if (Math.hypot(x, y) < 1e-6) centre = level;
+      else if (Math.abs(Math.hypot(x, y) - TOKEN_SEAT.radius) < 1e-6) {
+        const toKey = Math.cos(Math.atan2(y, x) - key);
+        if (toKey > 0.95) keySide = Math.min(keySide, level);
+        if (toKey < -0.95) farSide = Math.max(farSide, level);
+      }
+    }
+    expect(centre).toBeCloseTo(TOKEN_SEAT.capTint, 6);
+    expect(keySide).toBeLessThan(centre * 0.6);
+    expect(farSide).toBeGreaterThanOrEqual(centre);
+    // A glaze, never a cut: above the tint at which the shader turns a cut matte (look.ts GLAZE.cut.from).
+    expect(keySide).toBeGreaterThan(0.5);
+  });
+
   it('steps the inner order back 0.12 from the face, between the doorway and its 0.10 offset', () => {
     const innerFace = frontHeightAt(frame, SPEC.doorway.halfWidth + 0.05, 1);
     close(innerFace ?? Number.NaN, SPEC.frame.depth / 2 - 0.12);

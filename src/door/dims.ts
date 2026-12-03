@@ -122,8 +122,17 @@ export const TOKEN_SEAT = {
    * there"). Its short wall falls into the seat's shade, a thin inner shadow round a floor of the
    * same glaze a step down: a seat, never the dark hole of round 12.
    */
-  capDepth: 0.012,
-  capTint: 0.9,
+  /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
+  capDepth: 0.02,
+  /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
+  capTint: 0.95,
+  /**
+   * Round 16, lead decision: the floor of the vacated seat lit as a shallow recess (geometry.ts
+   * `seatCap`). `shadow`: the share of the floor's value lost at the rim under the lip on the key's
+   * side, `keyDeg` (the upper left, the soft key), falling to `midShadow` at `mid` of the radius and
+   * nothing at the centre; `lit`: the value the rim gains on the far side, where the wall faces the key.
+   */
+  recess: { mid: 0.6, shadow: 0.45, midShadow: 0.14, lit: 0.05, keyDeg: 125 },
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -194,7 +203,7 @@ export const LEAF = {
    * as a bright strip down the seam (S03). The strip now stands behind that gap at every angle
    * up to the held one, and turns away edge on with its leaf when the doors open.
    */
-  /* Round 13: reach 0.22, from 0.16, so the seam stays closed up to the 29 degrees a stop opened to before its slam (round 15: it no longer opens). */
+  /* Round 13: reach 0.22, from 0.16, so the seam stays closed up to the 29 degrees a stop opened to before its slam (round 14: 44, with the doorway dark behind it, `BACKING`). */
   astragal: { reach: 0.22, under: 0.05, thickness: 0.012, gap: 0.002, headClear: 0.015, headSegments: 8 },
 } as const;
 
@@ -319,7 +328,8 @@ export const ROUNDEL = {
    * normal (about 27 degrees); `seat`: the share of its value the face loses at the rim, the inner
    * shadow of its seat, coming in from `seatFrom` of the radius.
    */
-  dome: { tilt: 0.5, seat: 0.22, seatFrom: 0.55 },
+  /* Round 16: seat 0.12, from 0.22, so the rim of the dome keeps its glyphs at 7:1 (r15 S05: 4.1:1). */
+  dome: { tilt: 0.5, seat: 0.12, seatFrom: 0.55 },
   /**
    * Round 15, lead decision: the roundel of the active mode stands this much further out of its
    * bezel than the other two (assembly.ts), a raised control; never by colour.
@@ -720,6 +730,17 @@ export const DIAL_RING = {
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
 } as const;
+
+/**
+ * Round 14, lead decision: a plane of Ink behind the doorway, in door space, drawn only while a
+ * stop opens its leaves over a camera image (assembly.ts). The leaves now swing open to 44
+ * degrees before the slam, and the seam between them parts by more than the astragal covers;
+ * through it the camera showed as a ghost (r12 strip food-stop). Behind the 44 degree sweep of
+ * the leaves (their back edge reaches about -0.61) and just behind the plinth's back edge, inside
+ * the frame's outline from the standard view, down to the floor so no sliver shows under it.
+ */
+/* Round 16, lead decision: restored with the stop's opening arc (motion.ts `MOVES.openDeg`). */
+export const BACKING = { z: -0.68, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;
