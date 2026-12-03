@@ -267,16 +267,22 @@ export function buildBeyond(): BufferGeometry {
   // The arcs of a pointed arch that is `rise` tall over `halfWidth`.
   const centre = (rise ** 2 - halfWidth ** 2) / (2 * halfWidth);
   const arch: Arch = { halfWidth, spring, radius: halfWidth + centre, centre };
-  const outline = archOutline(arch, far.arcSegments).map(([x, y]) => ({ x, y }));
+  // Round 18: the light inside the opening stops `far.rim.width` short of its edge (`inside`); the band
+  // out to the edge is its lit rim (`rim`), and the feather past it falls to nothing (`setBeyondRise`).
+  const inside = archOutline(offsetArch(arch, -far.rim.width), far.arcSegments).map(([x, y]) => ({ x, y }));
   const base = positions.length / 3;
-  positions.push(...outline.flatMap((p) => [p.x, p.y + floorY, far.z]));
-  indices.push(...fanIndices(outline).map((i) => i + base));
+  positions.push(...inside.flatMap((p) => [p.x, p.y + floorY, far.z]));
+  indices.push(...fanIndices(inside).map((i) => i + base));
+  const rim = positions.length / 3;
+  const outline = archOutline(arch, far.arcSegments);
+  positions.push(...outline.flatMap(([x, y]) => [x, y + floorY, far.z]));
+  indices.push(...featherIndices(inside.length, base, rim));
   // Round 17: its soft edge, a band round its sides and head out to the same arch moved out by
   // `far.feather`, its outer edge at nothing (`setBeyondRise`). Not along its foot, where the floor is.
   const ring = positions.length / 3;
   const outer = archOutline(offsetArch(arch, far.feather), far.arcSegments);
   positions.push(...outer.flatMap(([x, y]) => [x, y + floorY, far.z]));
-  indices.push(...featherIndices(outline.length, base, ring));
+  indices.push(...featherIndices(outline.length, rim, ring));
   const wallBase = positions.length / 3;
   positions.push(...corridorWalls(floorY, indices, wallBase));
   const geometry = flatGeometry(positions, Array.from({ length: positions.length / 3 }, () => 1), indices, [0, 0, 1]);
@@ -291,6 +297,7 @@ export function buildBeyond(): BufferGeometry {
   }
   for (let i = wallBase; i < positions.length / 3; i += 1) normal.setXYZ(i, -Math.sign(positions[i * 3] ?? 1), 0, 0);
   geometry.userData.floorVertices = base;
+  geometry.userData.rimVertices = rim;
   geometry.userData.featherVertices = ring;
   geometry.userData.wallVertices = wallBase;
   setBeyondRise(geometry, 0);
@@ -362,7 +369,25 @@ export function wallAlphaAt(t: number, h: number, rise = 0): number {
  * row also runs out to the floor's full width either side (`BEYOND.floor.wideNear`), the dim
  * floor beside the path.
  */
-const BEYOND_ACROSS = [-1, -(1 - BEYOND.floor.dial.softEdge), -(1 - BEYOND.floor.softEdge), 1 - BEYOND.floor.softEdge, 1 - BEYOND.floor.dial.softEdge, 1] as const;
+/* Round 18: and the runner's edges either side of the centre line and its middle (`BEYOND.floor.runner`). */
+const BEYOND_ACROSS = [
+  -1,
+  -(1 - BEYOND.floor.dial.softEdge),
+  -(1 - BEYOND.floor.softEdge),
+  -BEYOND.floor.runner.edge,
+  0,
+  BEYOND.floor.runner.edge,
+  1 - BEYOND.floor.softEdge,
+  1 - BEYOND.floor.dial.softEdge,
+  1,
+] as const;
+
+/** Round 18: the runner's light at a point, `t` of the way along the path (`BEYOND.floor.runner`). */
+function runnerAt(x: number, half: number, t: number): number {
+  const { alpha, edge, from } = BEYOND.floor.runner;
+  const across = 1 - Math.min(1, Math.abs(x) / (half * edge));
+  return alpha * across * smoothStep((t - from * 0.6) / (from * 0.4));
+}
 
 /** 0 at the path's edge, 1 from `soft` of its half width in, eased between. */
 const sideOf = (x: number, half: number, soft: number): number => 1 - smoothFall(0, soft, 1 - Math.abs(x) / half);
@@ -388,14 +413,17 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
   const besides = floor.besides * (1 - t);
   // Round 17: its sides fall over less of it toward the far opening, so it is lit out to the walls at the opening's foot.
   const soft = floor.softEdge + (floor.softEdgeFar - floor.softEdge) * t;
-  const standard = depth * (besides + (1 - besides) * sideOf(x, half, soft));
+  // Round 18: the runner down the middle, and the plinth's shade where the floor comes out from under it.
+  const { sill } = floor;
+  const shade = sill.floor + (1 - sill.floor) * smoothStep((t - sill.from) / (sill.to - sill.from));
+  const standard = (depth * (besides + (1 - besides) * sideOf(x, half, soft)) + runnerAt(x, half, t)) * shade;
   const f = Math.min(1, Math.max(0, facing));
   const { dial: seen } = floor;
   const reach = seen.turnedReach + (seen.reach - seen.turnedReach) * f ** 3;
   // Round 12: lit at the threshold, into shade, up again toward the far light, then gone behind the door.
   const d = floor.near - z;
   const dialRamp = d < seen.midAt ? seen.alphaNear + (seen.alphaMid - seen.alphaNear) * smoothStep(d / seen.midAt) : seen.alphaMid + (seen.alphaFar - seen.alphaMid) * smoothStep((d - seen.midAt) / (seen.farAt - seen.midAt));
-  const dial = dialRamp * smoothFall(Math.min(reach - seen.fade, reach * 0.5), reach, d) * sideOf(x, half, seen.softEdge);
+  const dial = (dialRamp + runnerAt(x, half, d / seen.reach)) * smoothFall(Math.min(reach - seen.fade, reach * 0.5), reach, d) * sideOf(x, half, seen.softEdge);
   return standard + (dial - standard) * r;
 }
 
@@ -408,6 +436,7 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
   const color = geometry.getAttribute('color');
   const floorVertices = Number(geometry.userData.floorVertices ?? 0);
   const featherVertices = Number(geometry.userData.featherVertices ?? position.count);
+  const rimVertices = Number(geometry.userData.rimVertices ?? featherVertices);
   const wallVertices = Number(geometry.userData.wallVertices ?? position.count);
   const { floor, walls } = BEYOND;
   const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
@@ -415,6 +444,8 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
     const alpha =
       i >= featherVertices && i < wallVertices
         ? 0
+        : i >= rimVertices && i < featherVertices
+        ? BEYOND.far.rim.alpha * (1 - Math.min(1, Math.max(0, rise)))
         : i >= wallVertices
         ? wallAlphaAt((position.getZ(i) - floor.near) / (floor.far - floor.near), (position.getY(i) - floorY) / walls.height, rise)
         : beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing);
@@ -597,7 +628,7 @@ export function buildGround(): BufferGeometry {
  * yaw. Round 12: every edge is hard (`DIAL_RING.edge`), and the ring carries its ticks.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone, level, inlay } = DIAL_RING;
+  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone, level, shadow: rim } = DIAL_RING;
   const y = GROUND.y + lift;
   const step = (2 * Math.PI) / segments;
   // Round 14: a neutral albedo in linear light, as a tint on the floor's own colour, channel by channel.
@@ -613,7 +644,9 @@ export function buildDialRing(): BufferGeometry {
     [edge, groove, 1],
     [edge + hard, neutral(level.lip), 1],
     [edge + lip, neutral(level.lip), 1],
-    [edge + lip + hard, neutral(level.lip), 0],
+    // Round 18: a tight dark contact shadow outside the lip, falling to nothing (dims `DIAL_RING.shadow`).
+    [edge + lip + hard, neutral(rim.level), rim.alpha],
+    [edge + lip + hard + rim.width, neutral(rim.level), 0],
   ];
   const positions: number[] = [];
   const colors: number[] = [];
@@ -661,24 +694,45 @@ export function buildDialRing(): BufferGeometry {
     // Seen from above, counter-clockwise.
     indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
   }
-  // Round 14: the porcelain inlay in the notch, drawn last so it lies over the groove, with a seam of
-  // groove all round it: a wedge pointing at the viewer (dims `DIAL_RING.inlay`). Round 15: its
-  // contact shadow first, then the wedge as a ridge, lit toward the key and shaded away from it.
-  const baseRadius = inner + inlay.baseInset;
-  const baseAngle = (inlay.baseDeg * Math.PI) / 180;
+  const geometry = new BufferGeometry();
+  const count = positions.length / 3;
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 1, 0]).flat(), 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 0]).flat(), 2));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/**
+ * Round 18, lead decision: the dial's pointer, a porcelain wedge on the floor in front of the plinth
+ * that turns with the door (assembly.ts), so it points along the door's facing; the door facing the
+ * qibla lays it into the ring's notch. Built along +z, the door's facing, about the plinth's centre
+ * (dims `DIAL_RING.inlay`): its contact shadow first, then the wedge as a ridge, lit toward the key
+ * and shaded away from it. Drawn with the ring's material, so it compiles nothing.
+ */
+export function buildDialPointer(): BufferGeometry {
+  const { lift, inlay } = DIAL_RING;
+  const y = GROUND.y + lift * 2;
+  const floor = new Color(PALETTE.ground);
+  const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
   const [left, right, mid, tip] = [
-    [-baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
-    [baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
-    [0, baseRadius * Math.cos(baseAngle)],
-    [0, outer + notch.depth - inlay.tipInset],
+    [-inlay.baseHalf, inlay.baseRadius],
+    [inlay.baseHalf, inlay.baseRadius],
+    [0, inlay.baseRadius],
+    [0, inlay.tipRadius],
   ] as const;
-  const shadow = positions.length / 3;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
   for (const [x, z] of [left, right, tip]) {
     positions.push(x + inlay.shadow.dx, y, z + inlay.shadow.dz);
     colors.push(...neutral(inlay.shadow.level), inlay.shadow.alpha);
   }
   // Seen from above, counter-clockwise.
-  indices.push(shadow, shadow + 2, shadow + 1);
+  indices.push(0, 2, 1);
   for (const [[a, b], value] of [
     [[left, mid], inlay.lit],
     [[mid, right], inlay.shade],

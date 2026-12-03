@@ -71,7 +71,14 @@ export const FINISH = {
    * the albedo, so the hue and the value of the lit face, is as it was. The stop keeps `fired` (S05
    * won round 16).
    */
-  glazed: { roughness: 0.46, clearcoat: 0.8, clearcoatRoughness: 0.2 },
+  /*
+   * Round 18, lead decision: every fired verdict takes the satin glaze and its coat grain, the stop and
+   * the ask as well as the proceed (r17 S05, S07, S13: "uniform saturated plastic"). The body rougher,
+   * 0.54 from 0.46, so its own wide sheen goes to a soft diffuse; the coat thinner and a little smoother,
+   * 0.7 at 0.15 from 0.8 at 0.2, so the highlight it leaves is a narrow line on the curves and not a
+   * broad plastic shine. The albedo, so the hue and value of the lit face, is as it was.
+   */
+  glazed: { roughness: 0.54, clearcoat: 0.7, clearcoatRoughness: 0.15 },
   /**
    * Round 17: how far the grain moves the fired coat's roughness either way on a proceed (fire.ts
    * `uCoatGrain`), so the satin is never one even sheen: a glazed ceramic, not a moulded part.
@@ -181,9 +188,15 @@ export interface GlazePath {
  * the green from 409 (L 0.620 C 0.130). Its first steps are lighter jade, under 30 ms long.
  */
 export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
-  proceed: { lightPower: 3, chromaPower: 0.45, hueLead: 0 },
+  /*
+   * Round 18, lead decision: lightPower 2 and chromaPower 0.8, from 3 and 0.45, over a 110 ms run, so the
+   * green blends in over two or three strip frames on the door-open beat (r17 strip prayer-result: "a
+   * hard cut on frame 5"): about 0.7 of the way at 250, 0.9 at 275, whole at 317.
+   */
+  proceed: { lightPower: 2, chromaPower: 0.8, hueLead: 0 },
   stop: { lightPower: 1.3, chromaPower: 0.15, hueLead: 0.3 },
-  ask: { lightPower: 2, chromaPower: 0.15, hueLead: 0 },
+  /* Round 18: lightPower 1.3, from 2, so the blue deepens evenly over the drop and is whole on contact (r17 strip food-ask). */
+  ask: { lightPower: 1.3, chromaPower: 0.15, hueLead: 0 },
 };
 
 /** The path of a glaze change that names no verdict: the stop's lightness and chroma, no hue lead. */
@@ -235,7 +248,14 @@ export const FIRE_TONE = {
    * The star inlays carry the hue a step lighter than the frame, so on a stop they stay a
    * light mark on the slate even beside the bolts, and the stop silhouette keeps them (G18).
    */
-  stars: 1.4,
+  /*
+   * Round 18, lead decision: the stars of a fired door a step darker than the frame and lower in
+   * chroma, 0.62 of the hue at 0.7 of its chroma, from 1.4 at full (r17 S05: "keep the bars orange,
+   * stars a step darker"; S13: "the inlays are high-chroma and noisy"), so the frame and the bars carry
+   * the verdict and the stars stay a quiet mark on the slate.
+   */
+  stars: 0.62,
+  starsChroma: 0.7,
 } as const;
 
 /**
@@ -278,12 +298,14 @@ export const GLAZE = {
    * the sides and the foot now stand a value under the lit crown, so its top face reads.
    */
   /* Round 16: edges 0.4, from 0.3, so the sides fall away under the lit crown (r15 S05: "darker sides"). */
-  fired: { foot: 0.56, edges: 0.4, returns: 0.48, saturate: 0.6 },
+  /* Round 18, lead decision: the shaded sides deeper, edges 0.52 and returns 0.62 from 0.4 and 0.48, foot 0.5 from 0.56: the same hue at a lower value (r17 S05, S07: "burnt sienna sides"). */
+  fired: { foot: 0.5, edges: 0.52, returns: 0.62, saturate: 0.6 },
   /**
    * Round 17, lead decision: a proceed's side returns a step deeper, 0.62 from 0.48, so its frame reads
    * as a glazed body with a lit face and shaded sides (r16 S13: "toy plastic"). The stop keeps `fired`.
    */
-  firedProceed: { foot: 0.56, edges: 0.4, returns: 0.62, saturate: 0.6 },
+  /* Round 18: edges 0.5 and returns 0.7, foot 0.5, for the same reason (r17 S13: "add a darker shaded side so it reads as a lit solid"). */
+  firedProceed: { foot: 0.5, edges: 0.5, returns: 0.7, saturate: 0.6 },
   /**
    * The sealed glaze under its dimmed rig: a gentler fall, so its foot does not sink into a
    * brown, and the weaker channels held further down, so the set colour stays the stop's orange
@@ -366,7 +388,11 @@ export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85
  * evenly over the whole view, and `centre` and `slant` are 0. Its peak is the round 16 sheen's, 0.7
  * from round 15's 0.5, and it rises and falls on an eased pulse (dissolve.ts `pulseAt`).
  */
-export const PULSE = { strength: 0.7, spread: 1000 } as const;
+/*
+ * Round 18, lead decision: brighter and shorter, 0.95 from 0.7 (1.1 read as a pale coral), with a one-frame hold at its peak, all
+ * inside the 150 ms (dissolve.ts `pulseAt`; r17 strip sealed: "very faint", "holds for several frames").
+ */
+export const PULSE = { strength: 0.95, spread: 1000 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
@@ -383,7 +409,12 @@ export const PULSE = { strength: 0.7, spread: 1000 } as const;
  * cast shadow onto the white frame, a sticker"). The shade is darker just past the token's rim and
  * gone within about 0.09 of it, so it reads as the token sitting on the frame, not as a haze.
  */
-export const TOKEN_SHADE = { strength: 0.85, radius: 0.34, drop: 0.05, aside: 0.03, landing: 0.22 } as const;
+/*
+ * Round 18, lead decision: tighter and darker still, strength 0.92 and radius 0.3, from 0.85 and 0.34,
+ * falling from full at `core` of its radius (fire.ts), so the landed token sits in a defined dark seat
+ * on the frame (r17 S06: "it looks stuck rather than seated").
+ */
+export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
@@ -623,6 +654,21 @@ export const QIBLA_CUE = { turned: 0.5, aligned: 1.7 } as const;
 export const DIAL_ROUNDELS = { light: 0.6 } as const;
 
 /**
+ * Round 18, lead decision: the ground of the dial view (S14, S14b). The pool of floor round the plinth
+ * read from above as a soft blue-grey halo round the ring, a glowing aura (r17 S14, S14b). On the dial
+ * view the floor takes `ground` of its colour, a darker ground, and the ring carries a tight dark
+ * contact shadow outside its lip (dims `DIAL_RING.shadow`).
+ */
+export const DIAL_GROUND = { ground: 0.28 } as const;
+
+/**
+ * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,
+ * a step lower (r17 S15: "the corridor pulls more attention than the door frame, drop it about 20%").
+ * The proceed corridor keeps its light (G17).
+ */
+export const ESTIMATE_BEYOND = 0.8;
+
+/**
  * Round 15, lead decision: the roundels by value and relief alone, never by colour. When the stage
  * knows the active mode (Stage `mode`), its roundel takes `active` of the light and stands raised
  * (dims `ROUNDEL.raised`), the other two `other`. On a verdict all three step back by `verdict` of
@@ -634,7 +680,12 @@ export const DIAL_ROUNDELS = { light: 0.6 } as const;
  * against the disc (r15 S05: "the dim is too strong"). The active roundel still leads by value and
  * relief, and every glyph stays at 7:1 or more against its disc.
  */
-export const ROUNDEL_LIGHT = { active: 1.12, other: 0.9, verdict: 0.1 } as const;
+/*
+ * Round 18, lead decision: `active` 1.25 and `other` 0.45, from 1.12 and 0.9 (r17 S02, S09: "all three
+ * discs look equally lit"). The active roundel reads lit and raised at a glance, the other two a clear
+ * step dimmer; value and relief only, and every glyph stays well over 3:1 against its disc.
+ */
+export const ROUNDEL_LIGHT = { active: 1.25, other: 0.45, verdict: 0.1 } as const;
 
 /** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
 export function qiblaCueOf(facing: number): number {

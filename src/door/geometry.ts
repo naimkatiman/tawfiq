@@ -36,7 +36,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialPointer, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -126,14 +126,19 @@ function seatCap(): MeshData {
     });
   const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint);
   const inner = ring(mid, (toKey) => TOKEN_SEAT.capTint * (1 - midShadow * Math.max(0, toKey)));
-  const rim = ring(1, (toKey) => TOKEN_SEAT.capTint * (1 - shadow * Math.max(0, toKey)) + lit * Math.max(0, -toKey));
+  const rim = ring(TOKEN_SEAT.seam.from, (toKey) => TOKEN_SEAT.capTint * (1 - shadow * Math.max(0, toKey)) + lit * Math.max(0, -toKey));
+  // Round 18, lead decision: a hairline seam round the floor's edge, where it meets the wall of the hole.
+  const seam = ring(1, () => TOKEN_SEAT.seam.level);
+  const band = (from: readonly number[], to: readonly number[]): void =>
+    to.forEach((point, i) => {
+      const next = (i + 1) % to.length;
+      const [a, b] = [from[i] ?? point, from[next] ?? point];
+      mesh.triangle(a, point, to[next] ?? point);
+      mesh.triangle(a, to[next] ?? point, b);
+    });
   inner.forEach((point, i) => mesh.triangle(centre, point, inner[(i + 1) % inner.length] ?? point));
-  rim.forEach((point, i) => {
-    const next = (i + 1) % rim.length;
-    const [a, b] = [inner[i] ?? point, inner[next] ?? point];
-    mesh.triangle(a, point, rim[next] ?? point);
-    mesh.triangle(a, rim[next] ?? point, b);
-  });
+  band(inner, rim);
+  band(rim, seam);
   return mesh.finish();
 }
 

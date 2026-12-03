@@ -125,7 +125,13 @@ export const TOKEN_SEAT = {
   /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
   capDepth: 0.02,
   /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
-  capTint: 0.95,
+  /*
+   * Round 18, lead decision: 0.55, from 0.95, a clearly darker shallow recess (r17 S06, strip food-ask:
+   * "the pale socket ghost looks like a rendering leftover"), with a hairline seam round its edge
+   * (`seam`): the floor's shade reaches `from` of the radius and the seam, at `level`, the edge.
+   */
+  capTint: 0.55,
+  seam: { from: 0.86, level: 0.16 },
   /**
    * Round 16, lead decision: the floor of the vacated seat lit as a shallow recess (geometry.ts
    * `seatCap`). `shadow`: the share of the floor's value lost at the rim under the lip on the key's
@@ -296,7 +302,12 @@ export const ARM = {
    * the crown's point, about 17 px over its seat at the top of the lift, from about 10 (r16 strip
    * food-ask: "the lift is tiny"), its top about 6 px under the draft line. It still never scales.
    */
-  rise: 0.16,
+  /*
+   * Round 18: 0.17, from 0.16. The lead asked for at least double round 16's 0.1; at 0.19 and 0.21 the
+   * lifted token's top ran into the draft line over the canvas (rendered), so the lift stops about 2 px
+   * under it. The vacated seat, now a darker recess (`TOKEN_SEAT`), shows the gap the token leaves.
+   */
+  rise: 0.17,
   bar: { width: 0.06, thickness: 0.022, embed: 0.03 },
   knuckle: { radius: 0.028, length: 0.11, segments: 12 },
 } as const;
@@ -337,7 +348,8 @@ export const ROUNDEL = {
    * Round 15, lead decision: the roundel of the active mode stands this much further out of its
    * bezel than the other two (assembly.ts), a raised control; never by colour.
    */
-  raised: 0.012,
+  /* Round 18: 0.028, from 0.012, so the active roundel reads raised at a glance (r17 S02, S09). */
+  raised: 0.028,
 } as const;
 
 /**
@@ -447,6 +459,21 @@ export const BEYOND = {
      */
     softEdgeFar: 0.14,
     /**
+     * Round 18, lead decision: a lit runner down the middle of the floor to the far opening (r17 S13,
+     * S15: "no clear perspective line pointing the way"). `alpha` is added to the floor's own light on
+     * its centre line and falls straight to nothing at `edge` of the path's half width either side
+     * (three columns). It comes in from `from` of the depth, past the contact shadow, so it leads the
+     * eye from the sill to the far arch. From the dial view it lies along the heading (S14b).
+     */
+    runner: { alpha: 0.16, edge: 0.34, from: 0.2 },
+    /**
+     * Round 18, lead decision: the floor runs on under the plinth's back edge, so the tiles do not
+     * stop at the sill (r17 S13). Where it comes out from behind the plinth, from the standard view
+     * about `from` of the depth, it lies in the plinth's shade, `floor` of its light, and is lit
+     * again by `to`: a contact shadow, not a cut.
+     */
+    sill: { from: 0.2, to: 0.32, floor: 0.3 },
+    /**
      * Round 9: the floor runs on either side of the path, out to these half widths, wider than
      * the doorway's view of it, at `besides` of the path's light. Beside a path over black the
      * doorway read as a stage set; over a dim floor the path reads as lit ground going away.
@@ -519,9 +546,16 @@ export const BEYOND = {
      * (`feather`) where it meets the dark, so it is an opening and not a grey card.
      */
     alphaBottom: 0.52,
-    alphaTop: 0.42,
-    /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. */
-    feather: 0.1,
+    /* Round 18: 0.36, from 0.42, so its lit rim (`rim`) stands clear of the light inside it. */
+    alphaTop: 0.36,
+    /**
+     * Round 18, lead decision: a crisp arch edge, a thin lit rim round its sides and head, value only
+     * (r17 S13, S15: "a soft grey blob with no edges, it reads as fog"). The light rises from the
+     * inside of the opening to `alpha` over the last `width` of it, in world units.
+     */
+    rim: { width: 0.035, alpha: 0.82 },
+    /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. Round 18: 0.012, from 0.1, a crisp edge. */
+    feather: 0.012,
   },
   /**
    * Round 13, lead decision: the corridor's side walls (geometry.stage.ts `corridorWalls`), one on
@@ -726,7 +760,14 @@ export const DIAL_RING = {
    * `gap` outside the lip and `width` across.
    */
   /* Round 15: 0.075 long and 0.016 wide, from 0.055 and 0.012, at level 0.22 (`level.tick`), so they are just visible at phone size (r14 S14). */
-  ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.075, width: 0.016 },
+  /* Round 18, lead decision: bolder and shorter, 0.05 long and 0.034 wide at level 0.28 (r17 S14: "thin, sparse hairlines"), still one every 10 degrees, no letter, no number, no north. */
+  ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034 },
+  /**
+   * Round 18, lead decision: a tight dark contact shadow round the outside of the ring, where the lit
+   * lip meets the floor (r17 S14, S14b: "replace the halo with a tight dark contact shadow under the
+   * ring"). `width` wide, from `alpha` at the lip to nothing, at the near-black `level` (linear).
+   */
+  shadow: { width: 0.11, alpha: 0.85, level: 0.003 },
   /**
    * Round 12: the ring is drawn round the front and the sides only, out to `reachDeg` either side
    * of the notch, and fades out from `fadeDeg`. Its far arc lies behind the plinth at every yaw but
@@ -734,8 +775,8 @@ export const DIAL_RING = {
    */
   reachDeg: 127.5,
   fadeDeg: 105,
-  /** Round 11: 48, from 64, so the lit lip's band fits the budget. */
-  segments: 48,
+  /** Round 11: 48, from 64, so the lit lip's band fits the budget. Round 18: 42, so its contact shadow band (`shadow`) fits it too. */
+  segments: 42,
   lift: 0.003,
   /**
    * Vertex values on the floor's colour: the groove, the lit bevel, the lit lip and the ticks. Above
@@ -749,7 +790,8 @@ export const DIAL_RING = {
    * 0.08 to 0.15 by channel); the ticks stay fine and dimmer than the lip.
    */
   tone: { groove: 0.12 },
-  level: { bevel: 0.2, lip: 0.3, tick: 0.22 },
+  /* Round 18: ticks 0.28, from 0.22, bolder and still under the lip. */
+  level: { bevel: 0.2, lip: 0.3, tick: 0.28 },
   /**
    * Round 14, lead decision: the qibla notch carries a porcelain inlay, a wedge set in the groove of
    * the notch with a dark seam of groove round it, pointing at the viewer (r13 S14b: "no qibla
@@ -763,7 +805,14 @@ export const DIAL_RING = {
    * away at `shade`, and a contact shadow lies under it, the same wedge moved `shadow.dx` and
    * `shadow.dz` away from the key and toward the viewer at `shadow.level` and `shadow.alpha`.
    */
-  inlay: { lit: 0.9, shade: 0.38, baseInset: 0.025, baseDeg: 11, tipInset: 0.035, shadow: { dx: 0.035, dz: 0.03, level: 0.004, alpha: 0.9 } },
+  /*
+   * Round 18, lead decision: the pointer turns with the door (assembly.ts `dialPointer`), so it points
+   * along the door's facing, and is larger (r17 S14: "the small white wedge is easy to miss; enlarge it
+   * and tie it to the door axis"). Its base stands `baseRadius` from the plinth's centre with a half
+   * width of `baseHalf`; its tip at `tipRadius`, the point of the ring's notch, so the door facing the
+   * qibla lays the pointer into the notch. The notch stays in the ring, fixed to the world.
+   */
+  inlay: { lit: 0.9, shade: 0.38, baseRadius: 1.2, baseHalf: 0.2, tipRadius: 1.79, shadow: { dx: 0.035, dz: 0.03, level: 0.004, alpha: 0.9 } },
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
 } as const;
@@ -777,7 +826,8 @@ export const DIAL_RING = {
  * the frame's outline from the standard view, down to the floor so no sliver shows under it.
  */
 /* Round 16, lead decision: restored with the stop's opening arc (motion.ts `MOVES.openDeg`). */
-export const BACKING = { z: -0.68, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as const;
+/* Round 18: -0.8, from -0.68, behind the wider 60 degree sweep (motion.ts `MOVES.openDeg`). */
+export const BACKING = { z: -0.8, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;

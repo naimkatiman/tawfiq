@@ -96,8 +96,19 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
  * back once, on one ease in and out (`sin²`): nothing at either end, so the last frame is the first
  * exactly, the peak at the middle, and nothing travels. It is light on the glaze: no part moves.
  */
+/*
+ * Round 18, lead decision: brighter and shorter (r17 strip sealed: "very faint", "the brightening holds
+ * for several frames"). Nothing over the first and last `PULSE_SHAPE.quiet` of the run, so the first
+ * frame is the last exactly; from there it climbs on a square to its peak, holds it over `hold` either
+ * side of the middle (one frame), and falls back the same way. Peak `PULSE.strength` (look.ts).
+ */
+const PULSE_SHAPE = { hold: 0.03, quiet: 0.2 } as const;
+
 export function pulseAt(dissolve: number): Pulse {
-  return { strength: Math.sin(Math.PI * clamp01(dissolve)) ** 2 };
+  const { hold, quiet } = PULSE_SHAPE;
+  const off = Math.max(0, Math.abs(clamp01(dissolve) - 0.5) - hold) / (0.5 - hold - quiet);
+  const rise = Math.max(0, 1 - off);
+  return { strength: rise * rise };
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });

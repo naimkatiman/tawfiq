@@ -37,6 +37,8 @@ export interface FireUniforms {
    * strength, its centre in door space (x, y) and its outer radius. Zero but on an ask.
    */
   readonly uTokenShade: { value: Vector4 };
+  /** Round 18: the share of the token shade's radius it stays full out to (look.ts `TOKEN_SHADE.core`). */
+  readonly uTokenCore: { value: number };
   /** Share of the room light (diffuse and reflected) a leaf receives. The Sun is left to its shadow. */
   readonly uLeafOcclusion: { value: number };
   /** Cuts and inlays, told by a dark vertex tint: the tint at which they start and are full, and how much room light they lose. */
@@ -129,6 +131,7 @@ export function createFireUniforms(): FireUniforms {
     uShadeSize: { value: new Vector4(0.1, 0.1, 0.6, 0) },
     uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
     uTokenShade: { value: new Vector4(0, 0, 0, 0.4) },
+    uTokenCore: { value: 0.45 },
     uLeafOcclusion: { value: 1 },
     uCut: { value: new Vector3(0.5, 0.15, 0) },
     uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
@@ -148,7 +151,7 @@ export function createFireUniforms(): FireUniforms {
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-17';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-18';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -181,6 +184,7 @@ uniform vec4 uShadeArch;
 uniform vec4 uShadeSize;
 uniform vec4 uBoltShade;
 uniform vec4 uTokenShade;
+uniform float uTokenCore;
 uniform float uLeafOcclusion;
 uniform vec3 uCut;
 uniform vec4 uGlazeRamp;
@@ -293,7 +297,7 @@ diffuseColor.rgb *= 1.0 - leafMark * max( uShade * max( jambShade, headShade ), 
 float frameBolt = ( 1.0 - leafMark ) * uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( 0.015, 0.09, boltDrop ) ) * step( abs( vFirePos.x ), uBoltReach );
 diffuseColor.rgb *= 1.0 - frameBolt;
 // Round 12: the offered token's contact shade, a soft disc a little below it on whatever stands behind.
-float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * 0.45, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
+float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * uTokenCore, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
 diffuseColor.rgb *= 1.0 - tokenShade;
 `;
 

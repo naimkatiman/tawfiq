@@ -4,7 +4,7 @@
  * verdict arrives (spec section 4.2). No React in this file: the same graph is posed by the
  * canvas and measured by the pixel gate.
  */
-import { type BufferGeometry, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
+import { type BufferGeometry, Color, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
 import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, FLOOR_SPILL, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
@@ -15,6 +15,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildDialPointer,
   buildDialRing,
   buildFloorSpill,
   buildFrame,
@@ -33,7 +34,9 @@ import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
-import { DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, GLAZE_CHANGE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
+import { DIAL_GROUND, DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, GLAZE_CHANGE, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
+
+const GROUND_COLOR = new Color(PALETTE.ground);
 import { MOVES } from './motion';
 import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
 import { buildSun, configureSun } from './rig';
@@ -41,7 +44,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, dialPointer: -0.5, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -64,6 +67,8 @@ export interface DoorRig {
   readonly ground: Mesh;
   /** Round 10: the ring engraved in the floor on the dial, fixed to the world with its notch at the qibla. */
   readonly dialRing: Mesh;
+  /** Round 18: the dial's pointer, turning with the door so it points along its facing (geometry.stage.ts `buildDialPointer`). */
+  readonly dialPointer: Mesh;
   readonly blob: Mesh;
   readonly beyond: Mesh;
   readonly spill: Mesh;
@@ -188,12 +193,15 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const ground = part(buildGround(), materials.ground, 'ground');
   const dialRing = part(buildDialRing(), materials.dialRing, 'dial-ring');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
-  const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
+  // Round 18: drawn with the ring's material, so it compiles nothing; it turns with the door's yaw only.
+  const dialPointer = part(buildDialPointer(), materials.dialRing, 'dial-pointer');
+  const shadowTurn = group('shadow-turn', 0, 0, 0, blob, dialPointer);
   backdrop.renderOrder = ORDER.backdrop;
   backing.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
   dialRing.renderOrder = ORDER.dialRing;
   blob.renderOrder = ORDER.blob;
+  dialPointer.renderOrder = ORDER.dialPointer;
   beyond.renderOrder = ORDER.beyond;
   spill.renderOrder = ORDER.spill;
   floorSpill.renderOrder = ORDER.floorSpill;
@@ -220,6 +228,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     backing,
     ground,
     dialRing,
+    dialPointer,
     blob,
     beyond,
     spill,
@@ -234,7 +243,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.dialPointer, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -246,7 +255,7 @@ export function setTier(rig: DoorRig, tier: Tier): void {
   for (const mesh of rig.meshes) {
     const solid = isSolid(rig, mesh);
     mesh.castShadow = mapped && solid;
-    mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing);
+    mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing || mesh === rig.dialPointer);
   }
 }
 
@@ -375,11 +384,15 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   for (const count of RAKAAT_COUNTS) rig.steps[count].visible = pose.steps?.count === count;
 
   const light = options.cameraBehind ? 0 : 1;
-  const shown: DoorPose = { ...pose, beyond: pose.beyond * light, spill: pose.spill * light };
+  const rise = riseShare(pose.camera);
+  // Round 18: the light beyond an unfired door is a step under the proceed's from the standard view (look.ts `ESTIMATE_BEYOND`).
+  const estimate = pose.hue === null ? ESTIMATE_BEYOND + (1 - ESTIMATE_BEYOND) * rise : 1;
+  const shown: DoorPose = { ...pose, beyond: pose.beyond * light * estimate, spill: pose.spill * light };
   rig.ground.visible = pose.ground && !options.cameraBehind;
   const reach = groundReach(pose.camera);
   rig.ground.scale.set(reach, 1, reach);
-  const rise = riseShare(pose.camera);
+  // Round 18: from the dial view the floor is a darker ground, with no light-coloured haze round the ring (look.ts `DIAL_GROUND`).
+  rig.materials.ground.color.copy(GROUND_COLOR).multiplyScalar(1 - (1 - DIAL_GROUND.ground) * rise);
   // Round 8: how nearly the door faces the viewer. Only the dial turns it, so elsewhere it is 1.
   const facing = dialFacingOf(pose.yawRad / DEG_TO_RAD) ?? 1;
   // Only a camera on its way to or from the dial view rewrites the floor's falloff.
@@ -418,6 +431,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
+  rig.dialPointer.visible = rig.dialRing.visible;
   // Round 15: on a verdict the roundels step back as the glaze comes in, or as the light of an unfired estimate does.
   const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
   const roundelLight = (1 - (1 - DIAL_ROUNDELS.light) * rise) * (1 - ROUNDEL_LIGHT.verdict * verdict);

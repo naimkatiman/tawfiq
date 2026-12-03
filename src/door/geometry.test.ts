@@ -11,6 +11,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildDialPointer,
   buildDialRing,
   buildFrame,
   buildGrain,
@@ -75,6 +76,7 @@ const solids: readonly (readonly [string, () => BufferGeometry])[] = [
 const flats: readonly (readonly [string, () => BufferGeometry])[] = [
   ['ground', buildGround],
   ['dial ring', buildDialRing],
+  ['dial pointer', buildDialPointer],
   ['blob', buildBlobQuad],
   ['beyond', buildBeyond],
   ['spill', buildSpill],
@@ -167,28 +169,39 @@ describe('frame', () => {
   });
 
   // Round 16, lead decision: the vacated seat is a lit shallow recess, not a flat grey stain (r15 S06, S22).
-  it('shades the seat floor under the lip on the key side and keeps it a light glaze', () => {
+  // Round 18, lead decision: a clearly darker recess with a hairline seam round its edge (r17 S06, strip food-ask).
+  it('shades the seat floor under the lip on the key side, a darker recess with a hairline seam at its edge', () => {
     const position = frame.getAttribute('position');
     const color = frame.getAttribute('color');
     const floorZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
     const key = (TOKEN_SEAT.recess.keyDeg * Math.PI) / 180;
-    let [keySide, farSide, centre] = [1, 0, 0];
+    const shadeRadius = TOKEN_SEAT.radius * TOKEN_SEAT.seam.from;
+    let [keySide, farSide, centre, seamMax, seamCount] = [1, 0, 0, 0, 0];
     for (let i = 0; i < position.count; i += 1) {
       const [x, y, z] = [position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y, position.getZ(i)];
       if (Math.abs(z - floorZ) > 1e-6 || Math.hypot(x, y) > TOKEN_SEAT.radius + 1e-6) continue;
       const level = color.getX(i);
-      if (Math.hypot(x, y) < 1e-6) centre = level;
-      else if (Math.abs(Math.hypot(x, y) - TOKEN_SEAT.radius) < 1e-6) {
+      const r = Math.hypot(x, y);
+      if (r < 1e-6) centre = level;
+      else if (Math.abs(r - shadeRadius) < 1e-6) {
         const toKey = Math.cos(Math.atan2(y, x) - key);
         if (toKey > 0.95) keySide = Math.min(keySide, level);
         if (toKey < -0.95) farSide = Math.max(farSide, level);
+      } else if (Math.abs(r - TOKEN_SEAT.radius) < 1e-6) {
+        seamMax = Math.max(seamMax, level);
+        seamCount += 1;
       }
     }
     expect(centre).toBeCloseTo(TOKEN_SEAT.capTint, 6);
+    // A clearly darker recess than the porcelain round it, never the dark hole of round 12.
+    expect(centre).toBeLessThan(0.7);
+    expect(centre).toBeGreaterThan(0.4);
     expect(keySide).toBeLessThan(centre * 0.6);
     expect(farSide).toBeGreaterThanOrEqual(centre);
-    // A glaze, never a cut: above the tint at which the shader turns a cut matte (look.ts GLAZE.cut.from).
-    expect(keySide).toBeGreaterThan(0.5);
+    // The seam: a hairline ring at the edge, darker than any of the floor.
+    expect(seamCount).toBe(TOKEN_SEAT.segments);
+    expect(seamMax).toBeCloseTo(TOKEN_SEAT.seam.level, 6);
+    expect(seamMax).toBeLessThan(keySide);
   });
 
   it('steps the inner order back 0.12 from the face, between the doorway and its 0.10 offset', () => {
@@ -452,6 +465,8 @@ describe('budget', () => {
       buildGround(),
       // Round 10: the ring in the floor, drawn on the dial.
       buildDialRing(),
+      // Round 18: its pointer, turning with the door.
+      buildDialPointer(),
       buildBlobQuad(),
       buildBeyond(),
       buildSpill(),
@@ -471,13 +486,14 @@ describe('the dial ring and the spill (round 14)', () => {
   };
 
   // Round 15, lead decision: a lit pointer, a ridge lit toward the key and shaded away from it, over its contact shadow.
-  it('sets a porcelain ridge in the notch, value only, inside the notch with a seam of groove round it and its shadow under it', () => {
-    const ring = buildDialRing();
-    const position = ring.getAttribute('position');
-    const color = ring.getAttribute('color');
-    const last = position.count - 1;
-    // The last two triangles are the ridge's halves: lit (left, middle, tip) and shaded (middle, right, tip).
-    const [left, mid, litTip, mid2, right, tip] = [last - 5, last - 4, last - 3, last - 2, last - 1, last];
+  // Round 18, lead decision: larger, and its own mesh turning with the door, its tip at the point of the ring's notch.
+  it('builds the pointer as a porcelain ridge along the door axis, value only, its tip in the notch and its shadow under it', () => {
+    const pointer = buildDialPointer();
+    const position = pointer.getAttribute('position');
+    const color = pointer.getAttribute('color');
+    expect(position.count).toBe(9);
+    // Its contact shadow first, then the ridge's halves: lit (left, middle, tip) and shaded (middle, right, tip).
+    const [left, mid, litTip, mid2, right, tip] = [3, 4, 5, 6, 7, 8];
     const halves = [
       [left, DIAL_RING.inlay.lit],
       [mid, DIAL_RING.inlay.lit],
@@ -487,33 +503,56 @@ describe('the dial ring and the spill (round 14)', () => {
       [tip, DIAL_RING.inlay.shade],
     ] as const;
     for (const [i, level] of halves) {
-      const [r, g, b] = albedoAt(ring, i);
+      const [r, g, b] = albedoAt(pointer, i);
       expect([r, g, b].map((v) => v.toFixed(4))).toEqual([level, level, level].map((v) => v.toFixed(4)));
       expect(color.getW(i)).toBe(1);
     }
     expect(DIAL_RING.inlay.lit).toBeGreaterThan(DIAL_RING.inlay.shade);
-    expect(position.getX(left)).toBeLessThan(0);
-    expect(position.getX(right)).toBeGreaterThan(0);
+    expect(position.getX(left)).toBeCloseTo(-DIAL_RING.inlay.baseHalf, 6);
+    expect(position.getX(right)).toBeCloseTo(DIAL_RING.inlay.baseHalf, 6);
     expect([position.getX(mid), position.getX(tip), position.getX(litTip)]).toEqual([0, 0, 0]);
+    // Along +z, the door's facing: from in front of the plinth out to the point of the notch, inside it.
+    expect(position.getZ(left)).toBeGreaterThan(PLINTH_FRONT_Z);
     expect(position.getZ(tip)).toBeLessThan(DIAL_RING.outer + DIAL_RING.notch.depth);
     expect(position.getZ(tip)).toBeGreaterThan(DIAL_RING.outer);
-    for (const i of [left, right]) {
-      expect(Math.hypot(position.getX(i), position.getZ(i))).toBeGreaterThan(DIAL_RING.inner);
-      expect(Math.hypot(position.getX(i), position.getZ(i))).toBeLessThan(DIAL_RING.outer);
-    }
+    // Larger than the round 17 wedge, which ran 0.3 from the groove to its tip.
+    expect(position.getZ(tip) - position.getZ(left)).toBeGreaterThan(0.45);
     // Before them, its contact shadow: the same wedge, dark, moved away from the key and toward the viewer.
-    for (const i of [last - 8, last - 7, last - 6]) {
-      expect(albedoAt(ring, i)[0]).toBeCloseTo(DIAL_RING.inlay.shadow.level, 6);
+    for (const i of [0, 1, 2]) {
+      expect(albedoAt(pointer, i)[0]).toBeCloseTo(DIAL_RING.inlay.shadow.level, 6);
       expect(color.getW(i)).toBeCloseTo(DIAL_RING.inlay.shadow.alpha, 6);
     }
-    expect(position.getX(last - 6)).toBeCloseTo(DIAL_RING.inlay.shadow.dx, 6);
-    expect(position.getZ(last - 6)).toBeCloseTo(position.getZ(tip) + DIAL_RING.inlay.shadow.dz, 6);
+    expect(position.getX(2)).toBeCloseTo(DIAL_RING.inlay.shadow.dx, 6);
+    expect(position.getZ(2)).toBeCloseTo(position.getZ(tip) + DIAL_RING.inlay.shadow.dz, 6);
+  });
+
+  // Round 18, lead decision: a tight dark contact shadow round the outside of the ring, in place of a light halo.
+  it('lays a dark contact shadow outside the lit lip that falls to nothing', () => {
+    const ring = buildDialRing();
+    const position = ring.getAttribute('position');
+    const color = ring.getAttribute('color');
+    const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
+    // Round every column outside the notch, where the outer edge is the groove's own.
+    const outer = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.edge;
+    const all = Array.from({ length: position.count }, (_, i) => i);
+    const starts = all.filter((i) => Math.abs(radiusOf(i) - outer) < 1e-5);
+    // Each column's next vertex is the shadow's far edge.
+    const ends = starts.map((i) => i + 1);
+    expect(starts.length).toBeGreaterThan(20);
+    for (const i of ends) expect(radiusOf(i)).toBeCloseTo(outer + DIAL_RING.shadow.width, 5);
+    for (const i of starts) {
+      expect(albedoAt(ring, i)[0]).toBeCloseTo(DIAL_RING.shadow.level, 6);
+      expect(color.getW(i)).toBeLessThanOrEqual(DIAL_RING.shadow.alpha + 1e-6);
+    }
+    expect(Math.max(...starts.map((i) => color.getW(i)))).toBeCloseTo(DIAL_RING.shadow.alpha, 6);
+    for (const i of ends) expect(color.getW(i)).toBe(0);
+    expect(DIAL_RING.shadow.level).toBeLessThan(0.01);
   });
 
   it('draws the lit lip, the bevel and the ticks as neutral greys, the lip brightest', () => {
     const ring = buildDialRing();
     const levels = new Set<string>();
-    for (let i = 0; i < ring.getAttribute('position').count - 9; i += 1) {
+    for (let i = 0; i < ring.getAttribute('position').count; i += 1) {
       const [r, g, b] = albedoAt(ring, i);
       if (r < 0.05) continue;
       expect(Math.abs(r - g)).toBeLessThan(1e-6);

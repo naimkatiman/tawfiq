@@ -45,8 +45,10 @@ describe('the glaze change', () => {
 
   // Round 14: the stop runs through the bars' drop, dip and bounce. Round 16: the proceed lands in 200 ms, its
   // chroma leading; the ask takes its blue in 200 ms as it lands.
-  it('runs 200 ms on a proceed, 360 on a stop and 200 on an ask', () => {
-    expect(RUNS.fire).toEqual({ proceed: 200, stop: 360, ask: 200 });
+  // Round 18, lead decision: the colour lands with the physical event: the stop's over the bars' drop to the lock
+  // (85 ms), the proceed's over two or three strip frames from the leaves passing 45 degrees (110), the ask's over the drop (130).
+  it('runs 110 ms on a proceed, 85 on a stop and 130 on an ask', () => {
+    expect(RUNS.fire).toEqual({ proceed: 110, stop: 85, ask: 130 });
     for (const hue of ['proceed', 'stop', 'ask'] as const) expect(GLAZE_CHANGE[hue].chromaPower).toBeLessThan(1);
   });
 

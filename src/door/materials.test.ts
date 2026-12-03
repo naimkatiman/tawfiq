@@ -237,7 +237,10 @@ describe('applyFinish', () => {
     expect([materials.bolts.uniforms.uFire.value, materials.token.uniforms.uFire.value, materials.stars.uniforms.uFire.value]).toEqual([1, 1, 1]);
     // The slate leaves stay slate.
     expect(materials.leaves.uniforms.uFire.value).toBe(0);
-    expect(hex(materials.stars.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.stars));
+    // Round 18: the stars a step darker than the frame and lower in chroma (look.ts `FIRE_TONE.starsChroma`).
+    expect(hex(materials.stars.uniforms.uFireColor.value)).toBe(hex(new Color(...firedColorOf('proceed', FIRE_TONE.stars, FIRE_TONE.starsChroma))));
+    expect(FIRE_TONE.stars).toBeLessThan(FIRE_TONE.door);
+    expect(FIRE_TONE.starsChroma).toBeLessThan(1);
     // A step off the door either way, so each part still parts from the face behind it.
     expect(hex(materials.bolts.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.bolts));
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0x009e73, FIRE_TONE.token));
@@ -308,13 +311,20 @@ describe('applyFinish', () => {
     for (const part of [materials.door, materials.leaves, materials.stars, materials.bolts]) expect(part.uniforms.uFire.value).toBe(0);
   });
 
-  it('gives a fired part the fired finish: roughness 0.38, clearcoat 1.0, clearcoat roughness 0.08', () => {
+  // Round 18, lead decision: the stop and the ask take the satin glaze and its coat grain too (r17 S05, S07: "uniform saturated plastic").
+  it('gives a fired stop and a fired ask the satin glaze: roughness 0.54, clearcoat 0.7, clearcoat roughness 0.15, the coat grained', () => {
+    for (const pose of [POSES.stop, POSES.ask]) {
+      const materials = createMaterials();
+      applyFinish(materials, pose, mid);
+      const { uniforms } = pose === POSES.stop ? materials.door : materials.token;
+      expect(uniforms.uFireRoughness.value).toBeCloseTo(0.54 + 0.06, 12);
+      expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.7, 0.15]);
+      expect(uniforms.uCoatGrain.value).toBe(0.14);
+    }
+    // The stop's sides fall a step deeper (look.ts `GLAZE.fired`).
     const materials = createMaterials();
     applyFinish(materials, POSES.stop, mid);
-    const { uniforms } = materials.door;
-    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.38 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
-    expect(uniforms.uCoatGrain.value).toBe(0);
+    expect(materials.door.uniforms.uFiredShade.value.toArray().map((v) => v.toFixed(2))).toEqual(['0.50', '0.52', '0.62', '0.60']);
   });
 
   // Round 17, lead decision: a proceed fires to a satin glaze, its coat moved by the grain, its sides and inner order deeper (r16 S13: "toy plastic").
@@ -322,12 +332,12 @@ describe('applyFinish', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.proceed, mid);
     const { uniforms } = materials.door;
-    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.46 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.8, 0.2]);
+    expect(uniforms.uFireRoughness.value).toBeCloseTo(0.54 + 0.06, 12);
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.7, 0.15]);
     expect(uniforms.uCoatGrain.value).toBe(0.14);
     // No lift of the crown or the edge: the lit face keeps #009E73 exactly.
     expect(uniforms.uFiredParts.value.toArray()).toEqual([0.2, 0, 0, 0.16]);
-    expect(uniforms.uFiredShade.value.z).toBeCloseTo(0.62, 12);
+    expect(uniforms.uFiredShade.value.z).toBeCloseTo(0.7, 12);
     expect(hex(uniforms.uFireColor.value)).toBe(hex(new Color(0x009e73)));
     // Back to rest, the grain leaves the coat.
     applyFinish(materials, POSES.rest, mid);

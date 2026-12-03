@@ -122,16 +122,22 @@ describe('the sealed finish dims the door and not the stage', () => {
 // Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
 // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen, at the sheen's peak.
 describe('the sealed pulse', () => {
-  it('brightens both bars in place and brings them back on one ease, nothing at either end', () => {
+  // Round 18, lead decision: brighter and shorter, a one-frame hold at the peak, inside the 150 ms (r17 strip sealed).
+  it('brightens both bars in place, quiet at both ends, up to a short held peak in the middle and back', () => {
     expect(pulseAt(0).strength).toBe(0);
-    expect(pulseAt(1).strength).toBeCloseTo(0, 12);
-    expect(pulseAt(0.5).strength).toBeCloseTo(1, 12);
-    // Rises to the middle and falls after it, with no second peak.
-    const strengths = Array.from({ length: 21 }, (_, i) => pulseAt(i / 20).strength);
-    for (let i = 1; i <= 10; i += 1) expect(strengths[i]).toBeGreaterThan(strengths[i - 1] ?? Infinity);
-    for (let i = 11; i <= 20; i += 1) expect(strengths[i]).toBeLessThan(strengths[i - 1] ?? -Infinity);
-    // As strong at its peak as the round 16 sheen (0.7), and even across the view: no band travels.
-    expect(PULSE.strength).toBe(0.7);
+    expect(pulseAt(1).strength).toBe(0);
+    // Nothing over the first and last fifth (30 ms each), so the first frame is the last exactly.
+    for (const d of [0.1, 0.2, 0.8, 0.9]) expect(pulseAt(d).strength).toBe(0);
+    // Held at its peak over about 9 ms either side of the middle, one frame.
+    for (const d of [0.475, 0.5, 0.525]) expect(pulseAt(d).strength).toBeCloseTo(1, 12);
+    expect(pulseAt(0.45).strength).toBeLessThan(0.9);
+    expect(pulseAt(0.55).strength).toBeLessThan(0.9);
+    // Rises to the peak and falls after it, with no second peak.
+    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(0.2 + (i * 0.27) / 12).strength);
+    for (let i = 1; i < strengths.length; i += 1) expect(strengths[i]).toBeGreaterThan(strengths[i - 1] ?? Infinity);
+    for (let i = 0; i <= 20; i += 1) expect(pulseAt(0.5 + i / 40).strength).toBeCloseTo(pulseAt(0.5 - i / 40).strength, 12);
+    // Brighter than the round 17 pulse (0.7), and even across the view: no band travels.
+    expect(PULSE.strength).toBe(0.95);
     expect(PULSE.spread).toBeGreaterThan(100);
   });
 
@@ -155,8 +161,9 @@ describe('the token rides up its arm as it lifts out of its seat (round 5)', () 
   // Round 14: past its stop the arm hangs nearly straight down, so the token runs on down its arm.
   it('runs the token on down its arm past the stop, keeping the offered plane', () => {
     expect(tokenRiseOf(1.06)).toBeCloseTo(0.06 * MOVES.armRunOn, 9);
-    // Round 17: the same drop below its place as round 16 (0.1 x 16 x 0.06) now that the rise is 0.16.
-    expect(ARM.rise * tokenRiseOf(1.06)).toBeCloseTo(0.096, 9);
+    // Round 18: a little deeper than the round 16 and 17 drop below its place (0.096 at 1.06): 0.17 x 12 x 0.06,
+    // so the quicker overshoot (motion.ts `SPRINGS.armDrop`, peak about 1.066) still drops it about as far.
+    expect(ARM.rise * tokenRiseOf(1.06)).toBeCloseTo(0.1224, 9);
     const roll = (arm: number): number => tokenTiltOf(arm) - arm * ARM_SWING_DEG;
     expect(roll(1.06)).toBeCloseTo(roll(1), 9);
   });

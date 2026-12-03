@@ -216,7 +216,9 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
   const firstTone = hue === null ? undefined : FIRED_PARTS[hue][part];
   // Round 12: on a sealed door the inlays stand off the slate by less and the bars carry less hue.
   const tone = firstTone !== undefined && sealed && part === 'stars' ? firstTone * SEALED_GLAZE.stars : firstTone;
-  const partChroma = sealed && part === 'bolts' ? chroma * SEALED_GLAZE.bolts : chroma;
+  // Round 18: the stars of a fired door carry less of the hue than the frame (look.ts `FIRE_TONE.starsChroma`).
+  const starChroma = part === 'stars' ? FIRE_TONE.starsChroma : 1;
+  const partChroma = (sealed && part === 'bolts' ? chroma * SEALED_GLAZE.bolts : chroma) * starChroma;
   const t = Math.min(1, Math.max(0, fire));
   if (hue === null || tone === undefined || t <= 0) {
     uniforms.uFire.value = 0;
@@ -296,7 +298,8 @@ export function leafOcclusionOf(leafDeg: number): number {
 export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: FinishOptions): void {
   const base = pose.sealed ? FINISH.sealed : FINISH.rest;
   // Round 17: a proceed fires to a satin glaze (look.ts `FINISH.glazed`), its coat moved by the grain.
-  const glazed = pose.hue === 'proceed' && !pose.sealed;
+  // Round 18, lead decision: every fired verdict does, the stop and the ask too.
+  const glazed = pose.hue !== null && !pose.sealed;
   const fired = pose.sealed ? FINISH.sealed : glazed ? FINISH.glazed : FINISH.fired;
   const doorLight = options.doorLight ?? FULL_LIGHT;
   const chroma = options.chroma ?? (pose.sealed ? SEALED_GLAZE.chroma : 1);
@@ -308,7 +311,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   }
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
   // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
-  const fall = pose.sealed ? GLAZE.firedSealed : glazed ? GLAZE.firedProceed : GLAZE.fired;
+  const fall = pose.sealed ? GLAZE.firedSealed : pose.hue === 'proceed' ? GLAZE.firedProceed : GLAZE.fired;
   const k = pose.hue === null ? finishAt(pose.fire) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
@@ -332,6 +335,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
     uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
     uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, TOKEN_LANDED.y - TOKEN_SHADE.drop, TOKEN_SHADE.radius);
+    uniforms.uTokenCore.value = TOKEN_SHADE.core;
   }
 
   for (const check of CHECKS) {

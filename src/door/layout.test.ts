@@ -246,7 +246,8 @@ describe('G16: the dial view', () => {
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
     // Round 7: the light through the doorway and on the floor is lit on the dial; it is light, not the door or the plinth.
-    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
+    // Round 18: the pointer is inlaid in the floor with the ring, not part of the door or the plinth.
+    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.dialPointer, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
     return boundsOf(camera, visibleMeshes(rig).filter((mesh) => !light.includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);
@@ -264,6 +265,16 @@ describe('G16: the dial view', () => {
     expect(box.left).toBeGreaterThanOrEqual(target.left - TOLERANCE);
     expect(box.right).toBeLessThanOrEqual(target.right + TOLERANCE);
     expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE);
+  });
+
+  // Round 18: the pointer turns with the door; turned to the clamp it points out to the side and stays inside the canvas.
+  it.each([0, 40, 85, -85])('keeps the pointer inside the canvas, clear of its edges, at a reading of %i degrees', (deltaDeg) => {
+    const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+    expect(rig.dialPointer.visible).toBe(true);
+    const box = boundsOf(camera, [rig.dialPointer]);
+    expect(box.left).toBeGreaterThanOrEqual(16);
+    expect(box.right).toBeLessThanOrEqual(width(CANVAS) - 16);
+    expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE + 40);
   });
 
   /** Turned 85 degrees, the far haunch of the frame arch is the highest point, so it sets the box top. */

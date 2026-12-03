@@ -230,8 +230,11 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
   const moved = (was: number, will: number, segments: readonly Segment[]): readonly Segment[] => (was === will ? [] : segments);
   const knock = rampTo(PHASES.stop.recoil, MOVES.recoil, RUNS.recoilOut);
   // Round 13: on a proceed the light eases onto its level and settles there; elsewhere it runs straight.
-  const lightTo = (level: number): readonly Segment[] =>
-    pose === 'proceed' ? [springTo(lightAt, level, SPRINGS.light, REST.unit)] : [rampTo(lightAt, level, RUNS.light)];
+  // Round 18: the light beyond a proceed comes up past its level and settles onto it (`SPRINGS.lightOut`).
+  const lightTo = (level: number, spring: Spring = SPRINGS.light): readonly Segment[] =>
+    pose === 'proceed' ? [springTo(lightAt, level, spring, REST.unit)] : [rampTo(lightAt, level, RUNS.light)];
+  // Round 18, lead decision: on a stop the room darkens with the glaze and is done on the lock: nothing darkens after it.
+  const rigRun = pose === 'stop' ? RUNS.fire.stop : RUNS.light;
 
   const segments: Partial<Record<Channel, readonly Segment[]>> = {
     leaf: moved(before.leafDeg, after.leafDeg, leafPlan(now, from, to, after.leafDeg, unbolting ? PHASES.unbolt.leaves : 0)),
@@ -262,10 +265,10 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
         : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
     ),
     fire: firePlan(before, after),
-    beyond: moved(before.beyond, after.beyond, lightTo(after.beyond)),
+    beyond: moved(before.beyond, after.beyond, lightTo(after.beyond, after.beyond > before.beyond ? SPRINGS.lightOut : SPRINGS.light)),
     spill: moved(before.spill, after.spill, lightTo(after.spill)),
-    env: moved(before.env, after.env, [rampTo(rigAt, after.env, RUNS.light)]),
-    sun: moved(before.sun, after.sun, [rampTo(rigAt, after.sun, RUNS.light)]),
+    env: moved(before.env, after.env, [rampTo(rigAt, after.env, rigRun)]),
+    sun: moved(before.sun, after.sun, [rampTo(rigAt, after.sun, rigRun)]),
     // The whole door is knocked back when the bolts have met, and returns.
     recoil: pose === 'stop' && before.boltDeg !== after.boltDeg ? [knock, rampAfter(knock, 0, RUNS.recoilBack)] : [],
     yaw: yawPlan(from, to, before, after),
