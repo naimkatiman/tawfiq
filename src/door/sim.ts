@@ -29,8 +29,6 @@ export const CHANNELS = [
   'dissolve',
   /** Round 26: the token standing proud of its seat while a question is open, 0 seated to 1 (poses.ts `DoorFrame.proud`). */
   'proud',
-  /** Cook round 34: the lens at home's drop, 0 the standard view's to 1 home's (layout.ts `lensDropOf`). */
-  'home',
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 

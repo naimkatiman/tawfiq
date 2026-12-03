@@ -7,7 +7,7 @@
 import { type BufferGeometry, type Mesh, PerspectiveCamera, Vector3 } from 'three';
 import type { Vec3 } from '../contract';
 import { CANVAS, height, width, type Box, type Point } from '../contract/stage';
-import { CAMERA, HOME_VIEW_DROP, VIEW_DROP, VIEWS, type View } from './dims';
+import { CAMERA, VIEW_DROP, VIEWS, type View } from './dims';
 
 export interface Viewport {
   readonly width: number;
@@ -51,19 +51,15 @@ export function sourceShare(view: View): number {
  * between two resting views has its aim point on the straight line between theirs (poses.ts `arcView`), so the share
  * of each resting view is the aim point's barycentric weight among the three aim points (y and z), and the drop moves
  * in step with the camera on every arc.
- *
- * Cook round 34: `home`, 0 to 1, moves the standard view's share of the drop to home's (dims `HOME_VIEW_DROP`), so on
- * the way to the dial or the source view the two eases add up and neither jumps.
  */
-export function lensDropOf(view: View, home = 0): number {
+export function lensDropOf(view: View): number {
   const [s, d, o] = [VIEWS.standard.lookAt, VIEWS.dial.lookAt, VIEWS.source.lookAt];
   const [y, z] = [view.lookAt[1], view.lookAt[2]];
   const area = (d[1] - s[1]) * (o[2] - s[2]) - (o[1] - s[1]) * (d[2] - s[2]);
   const toDial = ((y - s[1]) * (o[2] - s[2]) - (o[1] - s[1]) * (z - s[2])) / area;
   const toSource = ((d[1] - s[1]) * (z - s[2]) - (y - s[1]) * (d[2] - s[2])) / area;
-  const standard = VIEW_DROP.standard + Math.min(1, Math.max(0, home)) * (HOME_VIEW_DROP - VIEW_DROP.standard);
-  const drop = (1 - toDial - toSource) * standard + toDial * VIEW_DROP.dial + toSource * VIEW_DROP.source;
-  const drops = [...Object.values(VIEW_DROP), HOME_VIEW_DROP];
+  const drop = (1 - toDial - toSource) * VIEW_DROP.standard + toDial * VIEW_DROP.dial + toSource * VIEW_DROP.source;
+  const drops = Object.values(VIEW_DROP);
   // Rounded, so a resting view gets its own drop exactly and not a rounding error of it.
   return Math.round(Math.min(Math.max(...drops), Math.max(Math.min(...drops), drop)) * 1e6) / 1e6;
 }
@@ -93,22 +89,22 @@ function applyLens(camera: PerspectiveCamera, lens: Lens): void {
   camera.updateProjectionMatrix();
 }
 
-/** Moves a camera to a view and makes its matrices current, the lens's drop with them. `home` as in `lensDropOf`. */
-export function placeCamera(camera: PerspectiveCamera, view: View, home = 0): void {
+/** Moves a camera to a view and makes its matrices current, the lens's drop with them. */
+export function placeCamera(camera: PerspectiveCamera, view: View): void {
   camera.position.set(...view.position);
   camera.up.set(0, 1, 0);
   camera.lookAt(...view.lookAt);
   camera.updateMatrixWorld(true);
   const lens = lenses.get(camera) ?? { framing: null, drop: 0 };
-  const drop = lensDropOf(view, home);
+  const drop = lensDropOf(view);
   if (drop !== lens.drop) applyLens(camera, { ...lens, drop });
 }
 
 /** A camera of the door's lens standing at a view, for a canvas of the given size. */
-export function makeCamera(view: View, viewport: Viewport = REFERENCE_VIEWPORT, home = 0): PerspectiveCamera {
+export function makeCamera(view: View, viewport: Viewport = REFERENCE_VIEWPORT): PerspectiveCamera {
   const camera = new PerspectiveCamera(fitFov(viewport), viewport.width / viewport.height, CAMERA.near, CAMERA.far);
   frameCamera(camera, viewport, null);
-  placeCamera(camera, view, home);
+  placeCamera(camera, view);
   return camera;
 }
 

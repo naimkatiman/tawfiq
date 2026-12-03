@@ -26,13 +26,6 @@ describe('the mode of a screen', () => {
     for (const slug of ['home', 'food-look', 'food-lookup', 'food-type', 'food-stop', 'food-ask', 'sealed', 'source', 'qibla-find', 'prayer-result']) expect(asks(slug), slug).toBe(false);
   });
 
-  // Cook round 34, lead decision: home stands higher than every other screen, a source view opened from it included.
-  it('says home on the home screen only', () => {
-    const home = (slug: string): boolean | undefined => modeOfPhase(stateForSlug(slug).phase).home;
-    expect(home('home')).toBe(true);
-    for (const slug of SHOT_SLUGS.filter((slug) => slug !== 'home')) expect(home(slug), slug).toBe(false);
-  });
-
   it('answers for every shot state without throwing', () => {
     for (const slug of SHOT_SLUGS) expect(() => modeOf(slug)).not.toThrow();
   });

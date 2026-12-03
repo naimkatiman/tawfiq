@@ -127,8 +127,6 @@ export function valuesOfPose(pose: DoorPose): Values {
     dissolve: pose.dissolve,
     // Round 26: the contract's pose has no question; the token stands seated unless poses.ts says a question is open.
     proud: 0,
-    // Cook round 34: nor where the screen is; the lens stands at the standard drop unless poses.ts says it is home.
-    home: 0,
   };
 }
 

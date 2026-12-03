@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
-import { DOOR, FRAME, HOME_DOOR, ZONES } from '../src/contract/stage.ts';
+import { DOOR, FRAME, ZONES } from '../src/contract/stage.ts';
 
 // G17 (spec 4.3 and section 10).
 const PROCEED_OVER_HELD = 2.5;
@@ -273,8 +273,6 @@ const inset = (box, px) => ({ left: box.left + px, right: box.right - px, top: b
 // The doorway box from its spring line down: above it the box of a pointed arch holds the frame face in its corners.
 const DOORWAY = { ...inset(DOOR.doorway, DOORWAY_INSET_PX), top: DOOR.doorwaySpring };
 const PLINTH_BAND = { left: DOOR.doorway.left, right: DOOR.doorway.right, ...DOOR.plinthTop };
-// Cook round 34: home (S01) stands `HOME_LIFT` higher, so its resting plinth is read at `HOME_DOOR.plinthTop`.
-const HOME_PLINTH_BAND = { ...PLINTH_BAND, ...HOME_DOOR.plinthTop };
 const STAGE = { left: 0, right: FRAME.width, ...ZONES.stage };
 const BOLT_BAND = { ...DOORWAY, top: DOOR.boltsDown.bottom, bottom: DOOR.boltsDown.bottom + BOLT_BAND_PX };
 const LEAF_ABOVE = { ...DOORWAY, top: DOOR.boltsDown.top - LEAF_ABOVE_PX - BOLT_BAND_PX, bottom: DOOR.boltsDown.top - LEAF_ABOVE_PX };
@@ -290,12 +288,12 @@ async function loadStills(dir, ids) {
   return stills;
 }
 
-const each = (stills, read) => Object.fromEntries(Object.entries(stills).map(([id, still]) => [id, read(still, id)]));
+const each = (stills, read) => Object.fromEntries(Object.entries(stills).map(([id, still]) => [id, read(still)]));
 
 async function checkColour(dir) {
   const stills = await loadStills(dir, ['S01', 'S03', 'S05', ...OTHER_VERDICTS]);
   const doorway = each(stills, ({ image, scale }) => regionMean(image, DOORWAY, scale));
-  const plinth = each(stills, ({ image, scale }, id) => regionMean(image, id === 'S01' ? HOME_PLINTH_BAND : PLINTH_BAND, scale));
+  const plinth = each(stills, ({ image, scale }) => regionMean(image, PLINTH_BAND, scale));
   const stage = each(stills, ({ image, scale }) => regionMean(image, STAGE, scale));
   const verdict = judgeValues({ doorway, plinth, stage });
   console.log(verdict.line);

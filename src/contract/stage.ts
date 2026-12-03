@@ -181,43 +181,6 @@ export const DOOR = {
   dialFoot: 694,
 } as const;
 
-/**
- * Departure (cook round 34, lead decision): home has no headline, so its whole block, from the arch top to the foot of
- * the "Draft · sources" pill, is centred between the top bar's foot (y 91) and the bottom safe area (y 810), and not
- * hung under a headline that is not there (r33 S01: "about 120 to 130 px of dead black between the header and the
- * arch"). The picture stands `HOME_LIFT` higher than the standard view's, by a pure shift of the lens (src/door/dims.ts
- * `HOME_VIEW_DROP`): the same camera, scale, perspective and light. 28 is the most the canvas allows: the crown then
- * starts at y 180.7, two device px under the canvas top at 180, which nothing may cross. On entering any check the
- * picture eases down to the standard view's place as the headline comes in, and back up on the way home.
- */
-export const HOME_LIFT = 28;
-/** Home's drop of the lens, as the views' drops are given: section 5's y plus this. */
-export const HOME_DROP = STANDARD_DROP - HOME_LIFT;
-const up = (y: number): number => y - HOME_LIFT;
-
-/** The door, plinth and floor of S01: `DOOR`'s targets `HOME_LIFT` higher. x does not move. */
-export const HOME_DOOR = {
-  frame: { ...DOOR.frame, top: up(DOOR.frame.top), bottom: up(DOOR.frame.bottom) },
-  tokenSeat: { ...DOOR.tokenSeat, y: up(DOOR.tokenSeat.y) },
-  plinthTop: { top: up(DOOR.plinthTop.top), bottom: up(DOOR.plinthTop.bottom) },
-  plinthFront: { ...DOOR.plinthFront, top: up(DOOR.plinthFront.top), bottom: up(DOOR.plinthFront.bottom) },
-  roundels: DOOR.roundels.map((roundel) => ({ ...roundel, y: up(roundel.y) })) as readonly Disc[],
-  /** The floor in front of the plinth, the standard ground lifted with the picture. */
-  ground: { top: up(DOOR.ground.top), bottom: up(DOOR.ground.bottom) },
-} as const;
-
-/**
- * What S01 is centred in, and the foot of its block for equal air above and below: the arch top (`HOME_DOOR.frame.top`,
- * y 180; the crown starts at 180.7 on the stills) less the top bar's foot is the air above, and the pill's foot is
- * placed that far above the safe area. The crown's place is fixed by the canvas, so the pill takes up the rest.
- */
-export const HOME_CENTRE = {
-  above: ZONES.topBar.bottom,
-  below: FRAME.height - FRAME.safeBottom,
-  /** Where the foot of the pill (its 44 px hit row) lands for equal air: y 721. */
-  pillBottom: FRAME.height - FRAME.safeBottom - (up(DOOR.frame.top) - ZONES.topBar.bottom),
-} as const;
-
 /** Stage backdrop when no camera image is behind the door (section 3.3). */
 export const BACKDROP = {
   centre: { x: CENTRE_X, y: 420 },
@@ -279,11 +242,8 @@ export const QUESTION = {
 } as const;
 
 export const HOME = {
-  /**
-   * One label under each roundel, centred on that roundel's x. Cook round 28: moved down with the plinth. Cook round
-   * 34: up with home's picture (`HOME_LIFT`), y 652 to 670.
-   */
-  labels: text(up(down(672)), up(down(690)), 'small'),
+  /** One label under each roundel, centred on that roundel's x. Cook round 28: moved down with the plinth. */
+  labels: text(down(672), down(690), 'small'),
   /** The "Draft · sources" pill, centred on the frame. */
   pill: { top: 766, bottom: 798 },
   pillHitHeight: 44,

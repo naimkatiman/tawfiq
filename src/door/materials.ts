@@ -37,7 +37,6 @@ import {
   STEEL_FINISH,
   SUN,
   TIERS,
-  PIN_METAL,
   SEAL_PIN_SHADE,
   TOKEN_PROUD_SHADE,
   TOKEN_SHADE,
@@ -386,10 +385,8 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.
   materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? SEAL_PIN_SHADE.strength : 0, 0, BOLT.hinge.y - SEAL_PIN_SHADE.drop, SEAL_PIN_SHADE.radius);
   materials.bolts.uniforms.uTokenCore.value = SEAL_PIN_SHADE.core;
-  // The pin stands in the door and takes the door's light, so on the dimmed sealed rig it is lit metal, not a lamp.
-  // Cook round 34: polished steel (look.ts `PIN_METAL`).
-  setBase(materials.pin, PIN_METAL);
-  materials.pin.material.metalness = PIN_METAL.metalness;
+  // The pin stands in the door and takes the door's light, so on the dimmed sealed rig it is lit porcelain, not a lamp.
+  setBase(materials.pin, FINISH.rest);
   materials.pin.uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
 
   for (const check of CHECKS) {

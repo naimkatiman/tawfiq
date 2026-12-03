@@ -12,7 +12,6 @@ import {
   CENTRE_X,
   DOOR,
   FRAME,
-  HOME_DROP,
   LIMITS,
   LINE_WIDTH,
   PRAYER_WATCH,
@@ -256,13 +255,8 @@ export const TOP = {
  * Cook round 28 (lead decision): the plinth stands `STANDARD_DROP` lower and the labels and the pill follow it, 714 to
  * 758, so every gap under the plinth is round 27's.
  */
-/*
- * Cook round 34 (lead decision): home's picture stands `HOME_LIFT` (28) higher than the standard view's
- * (src/contract/stage.ts `HOME_DOOR`), and the labels and the pill rise with it, 686 to 730, so every gap under the
- * plinth is round 33's.
- */
 const HOME_LABEL_STEP = 4;
-const HOME_PILL_TOP = 706 + HOME_DROP;
+const HOME_PILL_TOP = 706 + STANDARD_DROP;
 export const HOME_PILL: Span = { top: HOME_PILL_TOP, bottom: HOME_PILL_TOP + LIMITS.minTouch };
 const HOME_LABEL_MID = HOME_PILL.top - HOME_LABEL_STEP - LIMITS.minTouch / 2;
 const HOME_LABEL_ROW = rows(HOME_LABEL_MID - TYPE_SET.lead.line / 2, 'lead');
