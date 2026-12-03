@@ -340,14 +340,15 @@ function corridorWalls(floorY: number, indices: number[], first: number): readon
   const positions: number[] = [];
   for (const side of [-1, 1] as const) {
     const start = first + positions.length / 3;
-    for (let row = 0; row <= floor.rows; row += 1) {
+    // Round 38: from `walls.fromRow`, where a wall first comes out from behind the jambs (dims `BEYOND.walls`).
+    for (let row = walls.fromRow; row <= floor.rows; row += 1) {
       const t = (row / floor.rows) ** floor.rowPower;
       const z = floor.near + (floor.far - floor.near) * t;
       const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
       for (const level of levels) positions.push(side * half, floorY + level * walls.height, z);
-      if (row === 0) continue;
+      if (row === walls.fromRow) continue;
       for (let level = 0; level + 1 < levels.length; level += 1) {
-        const a = start + (row - 1) * levels.length + level;
+        const a = start + (row - walls.fromRow - 1) * levels.length + level;
         const c = a + levels.length;
         // a and a + 1 are nearer the viewer than c and c + 1. Seen from the path, counter-clockwise.
         if (side < 0) indices.push(a, c, c + 1, a, c + 1, a + 1);
@@ -469,24 +470,27 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
  */
 export function buildSpill(): BufferGeometry {
   const y = DOOR_BASE_Y + SPILL.lift;
+  // Round 38: `runner`, the share of the corridor's runner each row carries (dims `SPILL.runner`).
   const rows = [
-    { z: -PLINTH.depth / 2 + PLINTH.topBevel, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
-    { z: FRAME_FRONT_Z, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
+    { z: -PLINTH.depth / 2 + PLINTH.topBevel, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear, runner: 1 },
+    { z: FRAME_FRONT_Z, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear, runner: 1 },
     // Round 14: held further out over the band in front of the threshold (dims `SPILL.alphaMid`).
-    { z: lerp(FRAME_FRONT_Z, PLINTH_FRONT_Z - PLINTH.topBevel, SPILL.midAt), half: lerp(SPILL.nearWidth, SPILL.farWidth, SPILL.midAt) / 2, alpha: SPILL.alphaMid },
-    { z: PLINTH_FRONT_Z - PLINTH.topBevel, half: SPILL.farWidth / 2, alpha: SPILL.alphaFar },
+    { z: lerp(FRAME_FRONT_Z, PLINTH_FRONT_Z - PLINTH.topBevel, SPILL.midAt), half: lerp(SPILL.nearWidth, SPILL.farWidth, SPILL.midAt) / 2, alpha: SPILL.alphaMid, runner: 0 },
+    { z: PLINTH_FRONT_Z - PLINTH.topBevel, half: SPILL.farWidth / 2, alpha: SPILL.alphaFar, runner: 0 },
   ];
   // Across: nothing, full, full, nothing, from `softSide` outside each edge to as far inside it.
-  const across = [-1, -1, 1, 1] as const;
-  const pad = [1, -1, -1, 1] as const;
-  const sideAlpha = [0, 1, 1, 0] as const;
+  // Round 38: and the runner's edges either side of the centre line and its middle, as shares of the half width.
+  const { runner } = SPILL;
+  const across = [-1, -1, -runner.edge, 0, runner.edge, 1, 1] as const;
+  const pad = [1, -1, 0, 0, 0, -1, 1] as const;
+  const sideAlpha = [0, 1, 1, 1, 1, 1, 0] as const;
   const positions: number[] = [];
   const alphas: number[] = [];
   const indices: number[] = [];
   rows.forEach((row, r) => {
     across.forEach((side, column) => {
-      positions.push(side * (row.half + (pad[column] ?? 0) * SPILL.softSide), y, row.z);
-      alphas.push(row.alpha * (sideAlpha[column] ?? 0));
+      positions.push(side * row.half + side * (pad[column] ?? 0) * SPILL.softSide, y, row.z);
+      alphas.push(row.alpha * (sideAlpha[column] ?? 0) + runner.alpha * row.runner * (1 - Math.min(1, Math.abs(side) / runner.edge)));
     });
     if (r > 0) {
       for (let column = 0; column + 1 < across.length; column += 1) {
