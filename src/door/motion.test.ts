@@ -19,10 +19,10 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
   const state = travel(HELD, STOP);
 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
-    // Round 42: the stop's slam from 130 and its slower drop (release 417, lock 550, deepest 633); the proceed's glaze from the
-    // first swing (130) to the overshoot peak, where the leaves start their seat (`settle` 317). The round 20 swing back is gone.
+    // Round 42: the stop's slam from 130 and its slower drop (release 417, lock 550, deepest 633). The proceed keeps round 20's
+    // timing (round 42's single overshoot and longer glaze lost its strip with all three critics).
     expect(PHASES.stop).toEqual({ open: 0, slam: 130, brace: 317, bolts: 417, fire: 417, recoil: 550, bounce: 633, trail: 25 });
-    expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 130, light: 250, settle: 317 });
+    expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 });
     // Round 21, lead decision: round 19's ask colour timing again, the glaze over the drop.
     expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 420, land: 550 });
   });
@@ -209,63 +209,56 @@ describe('proceed: pull back, swing out past the open angle and settle, fire alo
   });
 
   // Round 14, lead decision: an ease-out overshoot of about 9 degrees and a settle (r13 strip prayer-result).
-  // Round 19: about 15 past 72 and back about 3.5 short of it. Round 20: a swing back to about 61 (r30 to r40 strip prayer-result:
-  // "open, partly close and reopen", "wobble"). Round 42, lead decision: one small overshoot, about 9 past 72, and from its peak a
-  // critically damped seat onto 72 that never crosses it.
-  it('leaves fast, eases out about 9 degrees past 72 and seats onto 72 from above without crossing it', () => {
+  // Round 19, lead decision: about 15 past 72 and back about 3.5 short of it, an overshoot and settle the strip reads.
+  it('leaves fast, eases out about 15 degrees past 72 under the stop at 88, swings back short of 72 and settles on it', () => {
     const leaves = trace(state).map((pose) => pose.leafDeg);
     const peak = Math.max(...leaves);
     expect(PROCEED_STOP_DEG).toBe(88);
-    expect(peak).toBeGreaterThan(LEAF_DEG.proceed + 7);
-    expect(peak).toBeLessThan(LEAF_DEG.proceed + 11);
-    expect(Math.abs(leaves.indexOf(peak) * STEP_MS - PHASES.proceed.settle)).toBeLessThanOrEqual(STEP_MS);
+    expect(peak).toBeGreaterThan(LEAF_DEG.proceed + 13);
+    expect(peak).toBeLessThanOrEqual(PROCEED_STOP_DEG);
+    expect(Math.abs(leaves.indexOf(peak) * STEP_MS - 317)).toBeLessThanOrEqual(15);
     // Fast out, eased in: the 80 ms after the leaves pass 45 degrees cover more than the 80 after those.
-    const pass = leaves.findIndex((leaf) => leaf >= 45) * STEP_MS;
-    expect(at(state, pass + 80).leafDeg - at(state, pass).leafDeg).toBeGreaterThan(at(state, pass + 160).leafDeg - at(state, pass + 80).leafDeg);
-    // From the peak down onto 72: never rising again, never below 72.
+    const swing = PHASES.proceed.fire;
+    expect(at(state, swing + 80).leafDeg - at(state, swing).leafDeg).toBeGreaterThan(at(state, swing + 160).leafDeg - at(state, swing + 80).leafDeg);
+    // Round 20, lead decision: after the peak it swings back at least 10 degrees past 72 once (r19 strip prayer-result:
+    // "the last four frames look the same"), lowest near `PHASES.proceed.settle`, and seats onto 72 from there.
     const after = leaves.slice(leaves.indexOf(peak));
-    for (let i = 1; i < after.length; i += 1) expect(after[i]).toBeLessThanOrEqual((after[i - 1] ?? 0) + 1e-9);
-    expect(Math.min(...after)).toBe(LEAF_DEG.proceed);
-    // The seat reads over the strip: still about 6 past 72 at 359, about 2 past at 425.
-    expect(at(state, 359).leafDeg).toBeGreaterThan(LEAF_DEG.proceed + 5);
-    expect(at(state, 425).leafDeg).toBeGreaterThan(LEAF_DEG.proceed + 1.5);
+    const low = Math.min(...after);
+    expect(low).toBeLessThanOrEqual(LEAF_DEG.proceed - 10);
+    expect(low).toBeGreaterThan(LEAF_DEG.proceed - 14);
+    expect(Math.abs(leaves.indexOf(low) * STEP_MS - PHASES.proceed.settle)).toBeLessThanOrEqual(15);
+    // One swing back: from its lowest it rises onto 72 and never passes it again.
+    const rising = leaves.slice(leaves.indexOf(low));
+    for (let i = 1; i < rising.length; i += 1) expect(rising[i]).toBeGreaterThanOrEqual((rising[i - 1] ?? 0) - 1e-9);
+    expect(Math.max(...rising)).toBeLessThanOrEqual(LEAF_DEG.proceed);
     expect(leaves.at(-1)).toBe(LEAF_DEG.proceed);
     expect(settleMsOf(state)).toBeLessThanOrEqual(1000);
   });
 
-  // Round 20: the strip beats are distinct poses, each at least 3 degrees from the next. Round 42: the round 42 beats, five of
-  // them inside the glaze run at 0.4 of it or more.
+  // Round 20: the strip beats are distinct poses, each at least 3 degrees from the next.
   it('shows a distinct pose on each strip beat', () => {
-    const beats = [0, 33, 84, 209, 225, 242, 259, 284, 317, 359, 425, 800];
+    const beats = [0, 84, 175, 209, 250, 284, 317, 375, 430, 459, 530, 800];
     const angles = beats.map((ms) => at(state, ms).leafDeg);
     for (let i = 1; i < angles.length; i += 1) expect(Math.abs((angles[i] ?? 0) - (angles[i - 1] ?? 0)) + Math.abs(at(state, beats[i] ?? 0).fire - at(state, beats[i - 1] ?? 0).fire)).toBeGreaterThan(2);
-    const inRun = beats.map((ms) => at(state, ms).fire).filter((fire) => fire > 0 && fire < 1);
-    expect(inRun.length).toBeGreaterThanOrEqual(3);
-    for (const fire of inRun) expect(fire).toBeGreaterThanOrEqual(0.4);
   });
 
   // Round 16, lead decision: the glaze runs from the leaves passing about 45 degrees and the light waits until they are near
   // 70. Round 18: the glaze in 110 ms. Round 19, lead decision: the light, the spill and the room rise in one straight run,
   // whole by 410 (the ninth strip frame) and held, with no overshoot (r18 strip prayer-result: "flicker").
-  // Round 42, lead decision: the glaze starts with the leaves' first swing (130) and is whole on the overshoot peak (317), 187 ms
-  // (r30 to r40 strip prayer-result: "the white-to-green flip happens in one frame"), so five strip frames find it on its way.
-  it('changes the glaze from the first swing for 187 ms, whole at the overshoot peak, and brings the light up straight to 410 and holds it', () => {
-    const before = at(state, PHASES.proceed.swing - 1);
+  it('changes the glaze from 205 ms for 110 ms, whole at the overshoot peak, and brings the light up straight to 410 and holds it', () => {
+    const before = at(state, 204);
     expect([before.fire, before.beyond, before.spill]).toEqual([0, 0, 0]);
-    expect(RUNS.fire.proceed).toBe(187);
-    expect(PHASES.proceed.fire).toBe(PHASES.proceed.swing);
-    expect(PHASES.proceed.fire + RUNS.fire.proceed).toBe(PHASES.proceed.settle);
+    expect(RUNS.fire.proceed).toBe(110);
+    // Round 19: the looser swing passes 45 degrees at about 204, on the glaze's first step.
     expect(at(state, 195).leafDeg).toBeLessThan(45);
     expect(at(state, 212).leafDeg).toBeGreaterThan(45);
     expect(at(state, PHASES.proceed.light - 1).beyond).toBe(0);
     expect(at(state, PHASES.proceed.light).leafDeg).toBeGreaterThan(65);
-    // Part way on each strip frame of the swing, whole on the step of the peak.
-    expect(at(state, 209).fire).toBeGreaterThanOrEqual(0.4);
-    expect(at(state, 209).fire).toBeLessThan(0.45);
-    expect(at(state, 284).fire).toBeGreaterThan(0.75);
-    expect(at(state, 284).fire).toBeLessThan(0.9);
-    expect(at(state, PHASES.proceed.settle - 2).fire).toBeLessThan(1);
-    expect(at(state, PHASES.proceed.settle).fire).toBe(1);
+    expect(at(state, 250).fire).toBeGreaterThan(0.3);
+    expect(at(state, 250).fire).toBeLessThan(0.6);
+    expect(at(state, 275).fire).toBeGreaterThan(0.55);
+    expect(at(state, 275).fire).toBeLessThan(0.85);
+    expect(at(state, 315 + STEP_MS).fire).toBe(1);
     expect(RUNS.lightUp).toBe(160);
     const poses = trace(state);
     for (const channel of ['beyond', 'spill', 'env'] as const) {

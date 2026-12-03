@@ -53,7 +53,6 @@ export const LEAF_MAX_DEG = 89.5;
 /*
  * Round 19, lead decision: 88, so the looser swing (`SPRINGS.proceed`) runs about 15 degrees past 72 and
  * comes back short of it without striking the stop (r18 strip prayer-result: "no overshoot or settle").
- * Round 42: the swing peaks near 81 (`SPRINGS.proceed`), well under it.
  */
 export const PROCEED_STOP_DEG = 88;
 export const BOLT_DOWN_DEG = 90;
@@ -80,17 +79,15 @@ export const SPRINGS = {
    * overshoot or settle"). The leaves run about 15 degrees past 72 near 315, come back about 4 short of it
    * near 500 and settle onto it.
    */
+  proceed: { response: 0.34, zeta: 0.4 },
   /*
-   * Round 42, lead decision: damping 0.5, from 0.4 (r30 to r40 strip prayer-result: "the doors swing open, partly close and
-   * reopen, which reads as wobble"). The leaves run one small overshoot, about 9 degrees past 72, peaking near 81 on the step
-   * of 317 (`PHASES.proceed.settle`).
+   * Round 20, lead decision: the swing back reads (r19 strip prayer-result: "the last four frames look the
+   * same"). From the overshoot peak (`PHASES.proceed.back`) the leaves swing back past 72 on a loosely damped
+   * spring, about 11 degrees short of it at the bottom of the swing (`PHASES.proceed.settle`), and from
+   * there seat onto 72 on a critically damped one: one overshoot, one swing back, one settle.
+   * Round 42 tried one overshoot and a clean seat instead; it lost the proceed strip with all three critics, so this stays.
    */
-  proceed: { response: 0.34, zeta: 0.5 },
-  /*
-   * Round 20 swung the leaves back past 72 from the peak on a loose spring (`proceedBack`, damping 0.1) to about 61 and seated
-   * them from there. Round 42, lead decision: that swing back is gone. From the overshoot peak the leaves seat onto 72 on this
-   * critically damped spring and never cross it: about 78 at 359, 74 at 425, at rest by 575.
-   */
+  proceedBack: { response: 0.3, zeta: 0.1 },
   proceedSettle: { response: 0.26, zeta: 1 },
   /** The qibla estimate, leaves and camera together. */
   estimate: { response: 0.45, zeta: 1 },
@@ -236,7 +233,7 @@ export const PHASES = {
    * (`SPRINGS.proceedSettle`) and never cross it. At 0.4 of the run and on (209, 225, 242, 259, 284) the glaze holds at least
    * 0.98 of the green's chroma. The light runs from 250 to whole at 410 as in round 19. Every part is at rest by 575.
    */
-  proceed: { pullBack: 0, swing: 130, fire: 130, light: 250, settle: 317 },
+  proceed: { pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 },
   /**
    * Open, slam from 70 (the leaves land at about 150 and ring off the jambs). Round 12, lead
    * decision: one beat of anticipation before the lock, from bolts that kicked back at 120 while
@@ -430,7 +427,7 @@ export const RUNS = {
    * release (417) over the slower drop to the lock (550). The strip finds each change at 0.4 of its run or later on at least
    * three frames before the event: the proceed at 209, 225, 242, 259 and 284, the stop at 475, 500 and 525.
    */
-  fire: { proceed: 187, stop: 133, ask: 130 },
+  fire: { proceed: 110, stop: 133, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
