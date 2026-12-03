@@ -64,9 +64,12 @@ export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
  * step between the rows is 8 (round 17: 6), and the pair stands `FOOT_PAD` over the dock zone's
  * foot (810), so the way out ends at 802 with 42 px of the frame under it and does not sit on
  * the bottom edge. The gates' row (Back) stands on the way out's row.
+ * Cook round 20: the step is 12 and the pad 4, so the chip's row stays where it was (706 to 750)
+ * and the way out stands 4 px lower (758 to 806, 38 px of the frame under it): critics read the
+ * chip and the way out, 8 px apart, as one stack of two greys.
  */
-export const FOOT_STEP = 8;
-export const FOOT_PAD = 8;
+export const FOOT_STEP = 12;
+export const FOOT_PAD = 4;
 const FOOT_ROW = LIMITS.minTouch;
 export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_PAD - FOOT_ROW, bottom: ZONES.dock.bottom - FOOT_PAD };
 export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_ROW, bottom: FOOT_OUT.top - FOOT_STEP };
@@ -313,14 +316,17 @@ export const ASKED = {
  * tiles 30 px under the plinth (round 17: 22), so 8 to 12 px of Ink part them from the plinth's
  * floor shadow, and closes the label step from 6 to 4. Round 19 (lead decision): 26 px, so each
  * tile is about 100 px tall (98) and still stands 8 to 12 px of Ink clear of the floor shadow,
- * which ends near y 680 under the plinth.
+ * which ends near y 680 under the plinth. Round 20 (lead decision): both critics read the tiles
+ * as crowding the plinth, so they stand 34 px under it, 16 px of Ink clear of the floor shadow
+ * (the lead asked for 14 or more), and the room comes out of the tile, 90 px tall, and not out
+ * of the label step.
  * Round 17 (lead decision) draws the tiles larger and wider toward the margins, as the
  * reference's two cards are: each runs from a gutter to `ANSWER_GAP / 2` short of the axis
  * (164 by `ANSWER_TALL`, from section 5's 88 by 88 sockets centred 176 apart and round 16's
  * centred 152 apart), so the pair spans the same column as the foot of a verdict. Each answer's
  * picture (`ANSWER_GLYPH`) stands in the middle of its tile with a margin of Slate round it.
  */
-const ANSWER_AIR = 26;
+const ANSWER_AIR = 34;
 const LABEL_STEP = 4;
 const ANSWER_GAP = 14;
 const ANSWER_TALL = ZONES.dock.bottom - TYPE_SET.body.line - LABEL_STEP - (DOOR.plinthFront.bottom + ANSWER_AIR);
@@ -329,11 +335,11 @@ export const ANSWER_TILE = { width: (LINE_WIDTH - ANSWER_GAP) / 2, height: ANSWE
 export const ANSWER_GLYPH = 60;
 /**
  * Cook round 18 (lead decision): the two poses of S12 are drawn about 15% larger, so the figures
- * read at arm's length. Round 19 (lead decision): 84, and the figures fill more of their box
- * (answerGlyphs.tsx), so each pose is drawn about 30% larger than round 18's (the upright one
- * about 75 px tall, from 57), with about 11 px of the tile over and under it.
+ * read at arm's length (69). Round 19 drew them about 30% over that (84) and lost. Round 20 (lead
+ * decision): round 18's figures about 15% over round 18's box, 79 (69 by 1.15 is 79.35), so the
+ * upright one stands about 65 px tall in the 90 px tile, about 12 px of the tile over and under.
  */
-export const ANSWER_POSE = 84;
+export const ANSWER_POSE = 79;
 
 /** A tile and the label under it are one control: its box runs from the tile's top to the label's foot, on the side of the axis `socket` stands on. */
 export const answerBox = (socket: Box): Box => {

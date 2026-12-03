@@ -226,13 +226,14 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(EAR.seat).toBeLessThanOrEqual(44);
   });
 
-  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook rounds 17 to 19)', () => {
+  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook rounds 17 to 20)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
-    // About 100 px tall, clear of the plinth's floor shadow (it ends near y 680).
-    expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(96);
-    expect(ANSWER_TILE.height).toBeLessThanOrEqual(104);
+    // 88 to 92 px tall, 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680), the room taken from the tile (cook round 20).
+    expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(88);
+    expect(ANSWER_TILE.height).toBeLessThanOrEqual(92);
     for (const box of boxes) {
-      expect(box.top - DOOR.plinthFront.bottom).toBe(26);
+      expect(box.top - 680).toBeGreaterThanOrEqual(14);
+      expect(box.top - DOOR.plinthFront.bottom).toBe(34);
       expect(box.right - box.left).toBe(ANSWER_TILE.width);
       // The tile, a 4 px step, the 20 px label row.
       expect(box.bottom - box.top).toBe(ANSWER_TILE.height + 4 + TYPE.body.line);
@@ -246,15 +247,16 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(solid.right).toBe(FRAME.width - FRAME.gutter);
     expect(solid.left - hollow.right).toBe(ANSWER_TILE.gap);
     expect(ANSWER_TILE.width).toBeGreaterThan(QUESTION.hollowSocket.right - QUESTION.hollowSocket.left);
-    expect(ANSWER_TILE.height).toBeGreaterThan(88);
+    expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(88);
   });
 
-  it('keeps a margin of the tile round each picture, the poses of S12 drawn larger (cook rounds 17 to 19)', () => {
-    expect((ANSWER_TILE.height - ANSWER_GLYPH) / 2).toBeGreaterThanOrEqual(16);
-    // The pose's box nearly fills the tile; the figures inside it keep about 11 px of the tile over and under them.
-    expect((ANSWER_TILE.height - ANSWER_POSE) / 2).toBeGreaterThanOrEqual(6);
+  it('keeps a margin of the tile round each picture, the poses of S12 about 15% over round 18 (cook rounds 17 to 20)', () => {
+    expect((ANSWER_TILE.height - ANSWER_GLYPH) / 2).toBeGreaterThanOrEqual(15);
+    // The pose's box nearly fills the tile; the figures inside it keep about 12 px of the tile over and under them.
+    expect((ANSWER_TILE.height - ANSWER_POSE) / 2).toBeGreaterThanOrEqual(5);
     expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
-    expect(ANSWER_POSE / ANSWER_GLYPH).toBeCloseTo(1.4, 2);
+    // Round 18's 69, about 15% larger.
+    expect(ANSWER_POSE / 69).toBeCloseTo(1.15, 1);
   });
 });
 
@@ -276,15 +278,16 @@ describe('the draft line of a verdict (cook rounds 18 and 19)', () => {
   });
 });
 
-describe('the foot of a verdict (cook rounds 15, 17 and 18)', () => {
-  it('stands the chip row over the way out, gutter to gutter at the most, one 44 px height, 8 px apart, 8 px over the dock zone foot', () => {
+describe('the foot of a verdict (cook rounds 15, 17, 18 and 20)', () => {
+  it('stands the chip row over the way out, gutter to gutter at the most, one 44 px height, 12 px apart, 4 px over the dock zone foot, the chip row at 706', () => {
     for (const row of [FOOT_CHIP, FOOT_OUT]) {
       expect([row.left, row.right]).toEqual([FRAME.gutter, FRAME.width - FRAME.gutter]);
       expect(row.right - row.left).toBe(LINE_WIDTH);
       expect(row.bottom - row.top).toBe(44);
     }
-    expect(FOOT_STEP).toBe(8);
-    expect(FOOT_PAD).toBe(8);
+    expect(FOOT_STEP).toBe(12);
+    expect(FOOT_PAD).toBe(4);
+    expect(FOOT_CHIP.top).toBe(706);
     expect(FOOT_OUT.top - FOOT_CHIP.bottom).toBe(FOOT_STEP);
     expect(FOOT_OUT.bottom).toBe(ZONES.dock.bottom - FOOT_PAD);
     expect(FRAME.height - FOOT_OUT.bottom).toBeGreaterThan(FRAME.safeBottom);

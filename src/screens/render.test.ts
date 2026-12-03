@@ -198,10 +198,10 @@ describe('the document', () => {
     }
   });
 
-  it('sets the privacy words Small, the quiet line under a flat door and Porcelain under the dial, a caption under the instruction (S02, S14, cook rounds 9, 18 and 19)', () => {
+  it('sets the privacy words Small, Mist under a flat door and Porcelain under the dial, a caption under the instruction (S02, S14, cook rounds 9, 18, 19 and 20)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'sense' || model.note === null) continue;
-      const tone = model.screen === 'S14' ? '' : ' is-hush';
+      const tone = model.screen === 'S14' ? '' : ' is-mist';
       expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small${tone} tq-centre tq-one" style="[^"]*">${model.note}</p>`));
     }
   });

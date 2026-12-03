@@ -20,13 +20,16 @@
 }
 
 /*
- * Departure (cook round 19, lead decision): the source view's sheet casts a soft shadow up over
- * the Ink at its top edge, so it reads as a card raised over the scene and not as a flat slab
- * the door stands on. Ink only, no light, no colour: it darkens the floor under the plinth's
- * own shadow and stays under the door.
+ * Departure (cook round 20, lead decision): the source view's sheet shows its raised top edge
+ * by value alone, a 1 px Line highlight that follows its round corners and a top band a step
+ * lighter than the Slate (the Slate with 35% Line in it, about #333e45) that falls to the Slate
+ * over 32 px. Round 19's soft shadow
+ * up over the Ink did not show on the dark ground. No colour and no glow past the sheet.
  */
 .tq-slab[data-source] {
-  box-shadow: 0 calc(-10 * var(--u)) calc(28 * var(--u)) rgb(0 0 0 / 0.55);
+  border-top: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--slate), var(--line) 35%), var(--slate) calc(32 * var(--u)));
+  box-shadow: inset 0 1px 0 var(--line);
 }
 
 /* The slab runs on past the frame, so a taller phone shows no Ink under it, nor does the overshoot of its rise. */
@@ -94,16 +97,17 @@
 
 /*
  * The sound toggle is a 44 px seat, its whole target drawn (cook round 12; 36 in rounds 9 to
- * 11 read as small). Round 14 stands it beside the first source row. Cook round 19 (lead
- * decision): a filled container, the Line fill with no edge, so it reads as a control of its
- * own and not as a bare outline beside the row, its speaker about 20 px tall (a 28 px box).
- * On, the fill is Porcelain at a step over the Line and the glyph shows its wave.
+ * 11 read as small). Round 14 stands it beside the first source row, its speaker about 20 px
+ * tall (a 28 px box, cook round 19). Cook round 20 (lead decision): it is drawn as the row
+ * beside it is, the same 1 px Line edge round the same well a step under the Slate, so the
+ * pair reads as one style (round 19 filled it with the Line beside the outlined row). On, its
+ * edge is Porcelain and the glyph shows its wave.
  */
 .tq-icon.tq-slab-sound {
   flex: none;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--line);
+  background: rgb(var(--ink-rgb) / 0.35);
   color: var(--porcelain);
 }
 
@@ -165,11 +169,18 @@
   padding-right: calc((var(--row) + 12) * var(--u));
 }
 
-/* The facts of a source (its edition, grade, scope, school) stand as a quiet line under its row, not inside it (cook round 19). */
+/*
+ * The facts of a source (its edition, grade, scope, school) stand as a quiet line under its row,
+ * not inside it (cook round 19). Cook round 20 (lead decision): a caption tied to the row, 4 px
+ * under it and centred on it, not on the row and the toggle together (round 19 set it 6 px under
+ * on the left, where it floated).
+ */
 .tq-cites .tq-row-facts {
-  margin-top: calc(6 * var(--u));
-  padding: 0 calc(4 * var(--u));
+  margin-top: calc(4 * var(--u));
+  padding: 0 calc((var(--row) + 12) * var(--u)) 0 0;
   font-weight: var(--body-weight);
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* Three steps of space, so the groups read before the words do: text, sources, notes. */

@@ -11,21 +11,29 @@
  * Cook round 18 drew the hollow answer's picture a step lighter on an outline tile and the
  * solid one's on a filled tile; both critics read the filled tile as an answer already chosen.
  * Cook round 19 (lead decision): both tiles are one neutral tile and both pictures are drawn at
- * the one weight (`STROKE`), so the two answers differ by their picture alone. The two poses of
- * S12 are drawn larger (`ANSWER_POSE`), heavier (`POSE`) and filling more of their box.
+ * the one weight (`STROKE`), so the two answers differ by their picture alone.
+ * Cook round 20 (lead decision): the two poses of S12 are round 18's figures again (round 19's
+ * redraw lost: its pointed nose read as a beak and the prostrate head as a ball apart from the
+ * body), at round 18's `POSE` weight, drawn about 15% over round 18's size (`ANSWER_POSE`), and
+ * each centred optically in its tile (`Drawn`'s `shift`).
  */
 import type { ReactElement, ReactNode } from 'react';
 import type { Answer, QuestionId } from '../../contract';
 
 const STROKE = 2.75;
-const POSE = 3.5;
+const POSE = 3.25;
 
 /** The weight a picture is drawn at, and whether it is one of the two poses. */
 interface Drawing {
   readonly weight: number;
 }
 
-function Drawn({ children, weight, pose = false }: { readonly children: ReactNode; readonly weight: number; readonly pose?: boolean }) {
+/**
+ * A pose is drawn on the 24 px grid where its figure stands, and `shift` moves it, in grid px,
+ * so the middle of its ink (stroke included) lands on the middle of the box, a little low for
+ * the figure whose mass is low.
+ */
+function Drawn({ children, weight, pose = false, shift }: { readonly children: ReactNode; readonly weight: number; readonly pose?: boolean; readonly shift?: readonly [number, number] }) {
   return (
     <svg
       className={pose ? 'tq-glyph tq-answer is-pose' : 'tq-glyph tq-answer'}
@@ -38,7 +46,7 @@ function Drawn({ children, weight, pose = false }: { readonly children: ReactNod
       aria-hidden="true"
       focusable="false"
     >
-      {children}
+      {shift === undefined ? children : <g transform={`translate(${shift[0]} ${shift[1]})`}>{children}</g>}
     </svg>
   );
 }
@@ -97,34 +105,36 @@ function Reason({ weight }: Drawing) {
 
 /**
  * Still praying: a figure in prostration, low and long, its forehead, hands and shins on the
- * ground. The two figures stand on their own feet and shins and need no ground line (cook round
- * 17), so the low, long pose and the upright one part at a glance. Cook round 19 draws both to
- * fill their box, edge to edge across for the low one and top to foot for the upright one.
+ * ground line. Round 18's drawing (cook round 20, lead decision). Its ink runs x 0.4 to 23.6
+ * and y 5.9 to 21.6, so it moves 1.5 up: the middle of its ink a quarter px under the grid's.
  */
 function Prostrating({ weight }: Drawing) {
   return (
-    <Drawn weight={weight} pose>
-      <circle {...SOLID} cx="4.25" cy="17.6" r="3" />
-      <path d="M7.75 15.25L15.25 6l2.25 14.5h4.75" />
-      <path d="M10.5 12l-.5 8.5" />
+    <Drawn weight={weight} pose shift={[0, -1.5]}>
+      <circle {...SOLID} cx="4.75" cy="17.5" r="2.75" />
+      <path d="M7.75 15.75L14.75 7.5l2.5 12.5h4.75" />
+      <path d="M10 13l-.75 7" />
+      <path d="M2 20h7.25" />
     </Drawn>
   );
 }
 
 /**
  * After salam: one figure seated upright on its heels, facing left, its head turned over its
- * shoulder to the right to give the salam: the nose's point is the only mark beside the head
- * (cook round 19: round 18's round point read as a knot of hair).
- * Cook round 18 (lead decision) drops round 17's two sound arcs, which read as speaking.
+ * shoulder to the right to give the salam: the face's point is the only mark beside the head.
+ * Round 18's drawing (cook round 20, lead decision). Cook round 18 (lead decision) drops round
+ * 17's two sound arcs, which read as speaking. Its ink runs x 1.9 to 15.6 and y 1.75 to 21.6:
+ * it moves 2.75 right and a quarter down, so the middle of its ink stands half a px left of the
+ * axis, against the head and torso on its right, where its mass is.
  */
 function Salam({ weight }: Drawing) {
   return (
-    <Drawn weight={weight} pose>
-      <circle {...SOLID} cx="11" cy="4" r="3.1" />
-      <path {...SOLID} d="M13.5 3.2l2 1.8-2.2 1.1z" />
-      <path d="M11.25 9l1.25 9.5H4" />
-      <path d="M12.5 18.5l1.75 2.25H2.75" />
-      <path d="M11.6 11.75l-4.1 5" />
+    <Drawn weight={weight} pose shift={[2.75, 0.25]}>
+      <circle {...SOLID} cx="11.25" cy="4.5" r="2.75" />
+      <circle {...SOLID} cx="13.8" cy="5.5" r="0.95" />
+      <path d="M11.5 9l1 9H5" />
+      <path d="M12.5 18l1.5 2H3.5" />
+      <path d="M11.75 11.5l-3.75 4.75" />
     </Drawn>
   );
 }

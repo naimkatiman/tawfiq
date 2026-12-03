@@ -122,8 +122,8 @@ export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; rea
   return (
     <div className="tq-group">
       <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED_HEAD.title)} />
-      {/* The time is the new information: Porcelain at the strong weight, a step over the draft line under it (cook round 18; round 17 set it in Mist, and it read as a second grey note). */}
-      <FitLine text={model.time} className="tq-lead is-strong tq-centre tq-figures" style={at(SEALED_HEAD.time)} />
+      {/* The time is the new information: Porcelain at 90%, a step over the draft line under it (cook round 18; round 17 set it in Mist, and it read as a second grey note). Cook round 20: at the Lead's regular weight, not the strong one, so it no longer competes with the title over it. */}
+      <FitLine text={model.time} className="tq-lead is-clear tq-centre tq-figures" style={at(SEALED_HEAD.time)} />
       <DraftLine text={model.draft} />
       <Dock line={model.dock} chip={model.chip} out={model.leave} send={send} />
     </div>

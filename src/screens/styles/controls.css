@@ -149,13 +149,15 @@
 }
 
 /*
- * S02's way on with no camera (cook round 19, lead decision): a filled pill, the Line fill of
- * the way out with no lit edge, so it reads as the clear second way on under the door, and the
- * privacy words over it stay the quieter line.
+ * S02's way on with no camera (cook round 20, lead decision): an outline on the Ink, its 1 px
+ * edge Porcelain at 62% (about #9c9e9f on the Ink, a step brighter than the Line edge of a
+ * chip), its word Porcelain. Round 19's filled pill, the Line fill with no edge, read as
+ * disabled to both critics. It stays under the primary, whose edge is full Porcelain at 1.5 px.
  */
-.tq-pill.is-filled {
-  border-color: var(--line);
-  background: var(--line);
+.tq-pill.is-outlined {
+  border-color: rgb(var(--porcelain-rgb) / 0.62);
+  background: none;
+  color: var(--porcelain);
 }
 
 /*
@@ -246,9 +248,16 @@
   font-weight: var(--body-strong);
 }
 
+/*
+ * Cook round 20: critics on S04, S05, S07 and S13 read the way out, a flat Line fill, as the
+ * same grey as the chip. It is a step lighter (the Line with 10% Porcelain in it, about
+ * #57636a; Porcelain on it 5.6:1) with a 1 px lit top edge inside it (Porcelain at 22%): value
+ * only, no colour, no shadow, and still far under the fired door.
+ */
 .tq-pill.tq-foot.is-primary {
-  border-color: var(--line);
-  background: var(--line);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--line), var(--porcelain) 10%);
+  box-shadow: inset 0 1px 0 rgb(var(--porcelain-rgb) / 0.22);
 }
 
 /* The way out of a slab's foot (S16): its word centred in what the chip leaves, never narrower than its word and 10 px either side. */
