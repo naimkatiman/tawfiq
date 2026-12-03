@@ -159,8 +159,20 @@ describe('the document', () => {
     for (const { model, markup, label } of ALL) {
       expect(markup.includes('tq-wordmark'), label).toBe(model.screen === 'S01');
       expect(markup.includes('class="tq-top"'), label).toBe(model.screen !== 'S11');
-      if (model.top !== null) expect(markup, label).toContain(`data-privacy="${model.top.privacy}"`);
+      if (model.top !== null) expect(markup.includes('tq-indicator'), label).toBe(model.top.privacy === 'live');
     }
+  });
+
+  it('draws the top bar lens only while a camera or a sensor is live, and nothing in its place when off (cook round 33)', () => {
+    const lit = new Set<string>();
+    for (const { model, markup, label } of ALL) {
+      if (model.top === null) continue;
+      const lens = markup.includes('class="tq-at tq-indicator"');
+      expect(lens, label).toBe(model.top.privacy === 'live');
+      expect(markup, label).not.toContain('data-privacy="off"');
+      if (lens) lit.add(model.screen);
+    }
+    expect([...lit].sort()).toEqual(['S02', 'S10', 'S14']);
   });
 
   it('sets the chip over the way out on every verdict and sealed screen, a Small chip on its row, the way out the primary (cook rounds 15, 17 and 18)', () => {

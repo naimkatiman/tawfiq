@@ -71,14 +71,15 @@ export function LensGlyph({ live }: { readonly live: boolean }) {
 
 /**
  * The lens of the top bar (cook round 32): a status, drawn under the controls beside it. A 1 px
- * ring on its own 16 px grid, so the ring lands on whole pixels, round a pupil that is hollow
- * while nothing is live and filled while a camera or a sensor is (Porcelain, controls.css).
+ * ring on its own 16 px grid, so the ring lands on whole pixels, round a filled pupil. Since cook
+ * round 33 it is drawn only while a camera or a sensor is live, ring and pupil both lit
+ * (Porcelain, controls.css).
  */
-export function StatusLensGlyph({ live }: { readonly live: boolean }) {
+export function StatusLensGlyph() {
   return (
     <svg className="tq-lens" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true" focusable="false">
       <circle cx="8" cy="8" r="7.5" />
-      {live ? <circle className="tq-pupil" cx="8" cy="8" r="3.5" stroke="none" /> : <circle cx="8" cy="8" r="3" />}
+      <circle cx="8" cy="8" r="3.5" stroke="none" fill="currentColor" />
     </svg>
   );
 }

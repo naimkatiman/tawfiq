@@ -214,12 +214,23 @@ export const EAR = {
  * control, so it is drawn smaller and quieter than the controls round it: 16 px (round 11 to 31:
  * 14), a 1 px ring (round 31: 1.5 px) and no outline or target round it, on the bar's centre
  * line. S11's lens keeps round 11's drawing (`LENS`).
+ * Departure (cook round 33, lead decision): it is drawn only while a camera or a sensor is live
+ * (S02, S10, S14), as a phone's camera light is, ring and pupil in Porcelain. While nothing is
+ * live the bar has no lens and nothing in its place; section 5 drew a hollow ring there.
  */
 export const BAR_LENS = 16;
 
+/**
+ * Departure (cook round 33, lead decision): the close control's drawn circle starts on the
+ * gutter, x 24, as the language pill ends on it and the footer buttons keep it, so the bar's
+ * outer edges mirror about the frame centre. Its 44 px target runs 20 to 64. Section 5 and
+ * rounds 1 to 32: 12 to 56, which drew the circle from x 16, 8 px outside the gutter.
+ */
+const CLOSE_LEFT = FRAME.gutter - BAR_INSET;
+
 export const TOP = {
   wordmark: { ...ZONES.topBar, left: TOP_BAR.wordmarkX, right: CENTRE_X - GAP },
-  close: TOP_BAR.close,
+  close: { ...ZONES.topBar, left: CLOSE_LEFT, right: CLOSE_LEFT + LIMITS.minTouch },
   privacy: boxOfDisc({ ...TOP_BAR.privacy, diameter: BAR_LENS }),
   toggle: TOGGLE,
 } as const;

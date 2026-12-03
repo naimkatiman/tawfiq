@@ -90,16 +90,12 @@
 }
 
 /*
- * The lens in the top bar is a status, not a control: no outline and no target, the ring in Mist,
- * the pupil filled in Porcelain while live, so the live state is also the brighter one.
+ * The lens in the top bar is a status, not a control: no outline and no target. It is drawn only
+ * while a camera or a sensor is live (cook round 33), ring and pupil in Porcelain, so it reads lit.
  */
 .tq-indicator {
   display: block;
-  color: var(--mist);
-}
-
-.tq-pupil {
-  fill: var(--porcelain);
+  color: var(--porcelain);
 }
 
 /* S11's lens (round 11's drawing): Porcelain while live, Mist when off. */

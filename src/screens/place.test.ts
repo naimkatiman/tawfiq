@@ -246,6 +246,17 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(TOP.toggle.right).toBe(FRAME.width - FRAME.gutter);
   });
 
+  it('draws the close circle from the gutter, mirroring the language pill about the frame centre (cook round 33)', () => {
+    const inset = (44 - BAR_DRAWN) / 2;
+    const closeDrawnLeft = TOP.close.left + inset;
+    expect(closeDrawnLeft).toBe(FRAME.gutter);
+    expect([TOP.close.left, TOP.close.right]).toEqual([20, 64]);
+    expect([TOP.close.top, TOP.close.bottom]).toEqual([ZONES.topBar.top, ZONES.topBar.bottom]);
+    // The pill's outline runs the toggle's full width (controls.css), so its drawn right edge is the box's.
+    expect(closeDrawnLeft + TOP.toggle.right).toBe(FRAME.width);
+    expect(FOOT_OUT.left).toBe(FRAME.gutter);
+  });
+
   it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, each label inside its tile, the tiles on the dock zone foot (cook rounds 17 to 22)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
     // Round 21's tile, its 4 px step and its 20 px label row in one tile (cook round 22), 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680).
