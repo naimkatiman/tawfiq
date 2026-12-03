@@ -50,11 +50,14 @@ const clampRgb = (rgb: Rgb): Rgb => [unit(rgb[0]), unit(rgb[1]), unit(rgb[2])];
  * Round 7: a linear colour with its chroma scaled in Oklab, its lightness and hue kept: at 0 a
  * grey of the colour's own lightness. Scaled in linear RGB toward a grey of the same luminance
  * the stop hue swung toward pink on the way; in Oklab every step is the same orange, less of it.
+ * Round 14: `turn` turns the hue by that many radians, toward red when negative (look.ts
+ * `SEALED_GLAZE.turn`).
  */
-export function withChroma(rgb: Rgb, chroma: number): Rgb {
+export function withChroma(rgb: Rgb, chroma: number, turn = 0): Rgb {
   const c = unit(chroma);
   const lab = toLab(rgb);
-  return clampRgb(fromLab({ L: lab.L, a: lab.a * c, b: lab.b * c }));
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return clampRgb(fromLab({ L: lab.L, a: (lab.a * cos - lab.b * sin) * c, b: (lab.a * sin + lab.b * cos) * c }));
 }
 
 /** Oklab chroma of a linear colour. */
@@ -106,18 +109,21 @@ export function glazeAt(rest: Rgb, fired: Rgb, t: number, path: GlazePath = GLAZ
   if (u >= 1) return fired;
   const from = toLab(rest);
   const to = toLab(fired);
-  const { lightPower, chromaLead, hueLead } = path;
+  const { lightPower, chromaPower, hueLead } = path;
   const kl = easeOut(u, lightPower);
   const L = from.L + (to.L - from.L) * kl;
-  const kc = kl ** chromaLead;
+  const kc = kl ** chromaPower;
   const firedChroma = Math.hypot(to.a, to.b);
   if (firedChroma < 1e-6) return clampRgb(fromLab({ L, a: from.a * (1 - kc), b: from.b * (1 - kc) }));
   const turn = Math.atan2(to.b, to.a) + hueLead * (1 - kl);
   const dirA = Math.cos(turn);
   const dirB = Math.sin(turn);
   const C = gamutChroma(L, dirA, dirB, firedChroma * kc);
-  // The rest glaze's own faint cast goes as the verdict hue comes in.
-  return clampRgb(fromLab({ L, a: from.a * (1 - kc) + dirA * C, b: from.b * (1 - kc) + dirB * C }));
+  // The rest glaze's own faint cast goes as the verdict hue comes in. Round 14: or as the value
+  // falls, when that is sooner (a proceed's green follows its value), so the deepening porcelain is
+  // a neutral and not a cool tint of the rest glaze.
+  const cast = 1 - Math.max(kc, kl);
+  return clampRgb(fromLab({ L, a: from.a * cast + dirA * C, b: from.b * cast + dirB * C }));
 }
 
 /** How far the fired finish (roughness, clearcoat, the fired fall of value) has come at `t`. */

@@ -3,10 +3,11 @@
  * sockets, the roundels, the hollow steps, the ground disc, the contact shadow and the two
  * unlit surfaces that are the light through the doorway.
  */
-import { BufferGeometry, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
 import type { Check, RakaatCount } from '../contract';
 import {
   BACKDROP,
+  BACKING,
   BEYOND,
   BEZEL,
   BLOB,
@@ -26,12 +27,14 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { INLAY_TINT } from './look';
+import { INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
 
+type Rgb3 = readonly [number, number, number];
 const STAND_UP = new Matrix4().makeRotationX(-Math.PI / 2);
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const grey = (level: number): readonly [number, number, number] => [level, level, level];
 const NO_FIRE = (): readonly [number, number, number] => [0, 0, 0];
 /** How far a bezel is sunk into the plinth front, so no seam shows at its foot. */
@@ -375,6 +378,8 @@ export function buildSpill(): BufferGeometry {
   const rows = [
     { z: -PLINTH.depth / 2 + PLINTH.topBevel, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
     { z: FRAME_FRONT_Z, half: SPILL.nearWidth / 2, alpha: SPILL.alphaNear },
+    // Round 14: held further out over the band in front of the threshold (dims `SPILL.alphaMid`).
+    { z: lerp(FRAME_FRONT_Z, PLINTH_FRONT_Z - PLINTH.topBevel, SPILL.midAt), half: lerp(SPILL.nearWidth, SPILL.farWidth, SPILL.midAt) / 2, alpha: SPILL.alphaMid },
     { z: PLINTH_FRONT_Z - PLINTH.topBevel, half: SPILL.farWidth / 2, alpha: SPILL.alphaFar },
   ];
   // Across: nothing, full, full, nothing, from `softSide` outside each edge to as far inside it.
@@ -449,6 +454,12 @@ export function buildBackdrop(): BufferGeometry {
   const y = BACKDROP.height / 2;
   const z = BACKDROP.z;
   return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
+}
+
+/** Round 14: the dark behind the doorway while a stop opens over a camera image (dims `BACKING`), in door space. */
+export function buildBacking(): BufferGeometry {
+  const { z, halfWidth: x, top, bottom } = BACKING;
+  return flatGeometry([-x, bottom, z, x, bottom, z, x, top, z, -x, top, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
 }
 
 const smoothStep = (t: number): number => {
@@ -530,19 +541,23 @@ export function buildGround(): BufferGeometry {
  * yaw. Round 12: every edge is hard (`DIAL_RING.edge`), and the ring carries its ticks.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone } = DIAL_RING;
+  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone, level, inlay } = DIAL_RING;
   const y = GROUND.y + lift;
   const step = (2 * Math.PI) / segments;
-  // Radii, values and alphas across the ring, as a function of where its outer edge lies.
-  const bands = (edge: number): readonly (readonly [number, number, number])[] => [
-    [inner - bevel - hard, tone.bevel, 0],
-    [inner - bevel, tone.bevel, 1],
-    [inner, tone.bevel, 1],
-    [inner + hard, tone.groove, 1],
-    [edge, tone.groove, 1],
-    [edge + hard, tone.lip, 1],
-    [edge + lip, tone.lip, 1],
-    [edge + lip + hard, tone.lip, 0],
+  // Round 14: a neutral albedo in linear light, as a tint on the floor's own colour, channel by channel.
+  const floor = new Color(PALETTE.ground);
+  const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
+  const groove: Rgb3 = [tone.groove, tone.groove, tone.groove];
+  // Radii, tints and alphas across the ring, as a function of where its outer edge lies.
+  const bands = (edge: number): readonly (readonly [number, Rgb3, number])[] => [
+    [inner - bevel - hard, neutral(level.bevel), 0],
+    [inner - bevel, neutral(level.bevel), 1],
+    [inner, neutral(level.bevel), 1],
+    [inner + hard, groove, 1],
+    [edge, groove, 1],
+    [edge + hard, neutral(level.lip), 1],
+    [edge + lip, neutral(level.lip), 1],
+    [edge + lip + hard, neutral(level.lip), 0],
   ];
   const positions: number[] = [];
   const colors: number[] = [];
@@ -559,7 +574,7 @@ export function buildDialRing(): BufferGeometry {
     const fade = smoothFall(fadeFrom, fadeTo, Math.abs(angle));
     for (const [radius, value, alpha] of bands(edge)) {
       positions.push(radius * sin, y, radius * cos);
-      colors.push(value, value, value, alpha * fade);
+      colors.push(...value, alpha * fade);
     }
     if (i > -reach) {
       const column = i + reach;
@@ -584,12 +599,27 @@ export function buildDialRing(): BufferGeometry {
       for (const side of [-1, 1]) {
         const half = (side * width) / 2;
         positions.push(radius * sin + half * cos, y, radius * cos - half * sin);
-        colors.push(tone.tick, tone.tick, tone.tick, 1);
+        colors.push(...neutral(level.tick), 1);
       }
     }
     // Seen from above, counter-clockwise.
     indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
   }
+  // Round 14: the porcelain inlay in the notch, drawn last so it lies over the groove, with a seam of
+  // groove all round it: a wedge pointing at the viewer (dims `DIAL_RING.inlay`).
+  const baseRadius = inner + inlay.baseInset;
+  const baseAngle = (inlay.baseDeg * Math.PI) / 180;
+  const wedge = positions.length / 3;
+  for (const [x, z] of [
+    [-baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
+    [baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
+    [0, outer + notch.depth - inlay.tipInset],
+  ] as const) {
+    positions.push(x, y, z);
+    colors.push(...neutral(inlay.level), 1);
+  }
+  // Seen from above, counter-clockwise.
+  indices.push(wedge, wedge + 2, wedge + 1);
   const geometry = new BufferGeometry();
   const count = positions.length / 3;
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));

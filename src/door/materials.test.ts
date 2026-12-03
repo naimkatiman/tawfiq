@@ -8,7 +8,7 @@ import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, GLAZE_CHANGE, SEALED_GLAZE, SHEEN, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -236,7 +236,8 @@ describe('applyFinish', () => {
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       // Round 11: no front. The part is one colour of the change all over, and its finish is part way.
       expect(part.uniforms.uFire.value).toBe(1);
-      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5), 9);
+      // Round 14: along the stop's own path (look.ts GLAZE_CHANGE.stop).
+      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5, GLAZE_CHANGE.stop), 9);
     }
     // Half way the frame is a light orange: lighter than the fired glaze and red well ahead of blue.
     const half = materials.door.uniforms.uFireColor.value;
@@ -297,7 +298,7 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door to a matte-satin glaze, its hue at less chroma: roughness 0.72, clearcoat 0.3, clearcoat roughness 0.44 (round 12)', () => {
+  it('sets a sealed door to a matte-satin glaze, its hue at less chroma and turned back onto the stop: roughness 0.72, clearcoat 0.3, clearcoat roughness 0.44 (rounds 12, 14)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
@@ -305,7 +306,9 @@ describe('applyFinish', () => {
     // At rest a sealed door keeps its set, calmer chroma (look.ts SEALED_GLAZE): the same orange, less of it.
     const full = new Color(0xd55e00);
     const calm = uniforms.uFireColor.value;
-    expect(hex(calm)).toBe(hex(new Color(...withChroma([full.r, full.g, full.b], SEALED_GLAZE.chroma))));
+    expect(hex(calm)).toBe(hex(new Color(...withChroma([full.r, full.g, full.b], SEALED_GLAZE.chroma, SEALED_GLAZE.turn))));
+    // Round 14: turned toward red, never toward the yellow of a brown (r13 S07).
+    expect(SEALED_GLAZE.turn).toBeLessThan(0);
     expect(oklabL(calm)).toBeCloseTo(oklabL(full), 2);
     expect(calm.r > calm.g && calm.g > calm.b).toBe(true);
     expect(uniforms.uFireRoughness.value).toBeCloseTo(0.72 + 0.06, 12);
@@ -324,6 +327,16 @@ describe('applyFinish', () => {
     expect(material.roughness).toBeCloseTo(0.62 + 0.06, 12);
     expect(material.clearcoat).toBe(1);
     expect(uniforms.uFire.value).toBe(0);
+  });
+
+  // Round 14, lead decision: a light crosses the bars of a sealed repeat once; nothing moves.
+  it('lays the sealed sheen on the bars alone, as a uniform, and takes it off again', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.sealed, { ...mid, sheen: { strength: 0.5, centre: 0.2 } });
+    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([SHEEN.strength * 0.5, 0.2, SHEEN.halfWidth, SHEEN.slant]);
+    for (const part of [materials.door, materials.leaves, materials.stars, materials.token]) expect(part.uniforms.uSheen.value.x).toBe(0);
+    applyFinish(materials, POSES.sealed, mid);
+    expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);
   });
 
   it('tints a sealed glaze up from a grey of its own lightness, the hue kept, never paler (round 7)', () => {

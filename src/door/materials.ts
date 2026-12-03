@@ -30,6 +30,7 @@ import {
   PLINTH_FINISH,
   SEALED_GLAZE,
   SHADE,
+  SHEEN,
   STEEL_FINISH,
   SUN,
   TIERS,
@@ -194,11 +195,14 @@ function setBase(target: FiredMaterial, finish: Finish): void {
   target.material.clearcoatRoughness = finish.clearcoatRoughness;
 }
 
-/** The fired albedo of a part for a hue: the hue at the part's tone, at `chroma` of its chroma. */
-export function firedColorOf(hue: FireHue, tone: number, chroma: number): Rgb {
+/**
+ * The fired albedo of a part for a hue: the hue at the part's tone, at `chroma` of its chroma,
+ * turned by `turn` radians (round 14: a sealed door, look.ts `SEALED_GLAZE.turn`).
+ */
+export function firedColorOf(hue: FireHue, tone: number, chroma: number, turn = 0): Rgb {
   const color = new Color(HUE_HEX[hue]).multiplyScalar(tone);
   const toned: Rgb = [Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)];
-  return chroma < 1 ? withChroma(toned, chroma) : toned;
+  return chroma < 1 || turn !== 0 ? withChroma(toned, chroma, turn) : toned;
 }
 
 /**
@@ -218,7 +222,7 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
     return;
   }
   const rest = target.material.color;
-  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma), t, GLAZE_CHANGE[hue]);
+  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma, sealed ? SEALED_GLAZE.turn : 0), t, GLAZE_CHANGE[hue]);
   uniforms.uFire.value = 1;
   uniforms.uFireGloss.value = finishAt(t, GLAZE_CHANGE[hue]);
   uniforms.uFireColor.value.setRGB(r, g, b);
@@ -242,6 +246,14 @@ export interface FinishOptions {
   readonly qiblaCue?: number | undefined;
   /** Round 12: the light share of every roundel, below 1 toward the dial view (look.ts `DIAL_ROUNDELS`). */
   readonly roundelLight?: number | undefined;
+  /** Round 14: the sheen crossing the bars of a sealed repeat (dissolve.ts `sheenAt`); none when absent. */
+  readonly sheen?: Sheen | undefined;
+}
+
+/** Round 14: the sheen on the bars at one instant: its strength, 0 to 1 of `SHEEN.strength`, and where its middle is across the view. */
+export interface Sheen {
+  readonly strength: number;
+  readonly centre: number;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -294,6 +306,8 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, 0, 0);
+  const sheen = options.sheen;
+  materials.bolts.uniforms.uSheen.value.set(sheen === undefined ? 0 : SHEEN.strength * sheen.strength, sheen?.centre ?? 0, SHEEN.halfWidth, SHEEN.slant);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.

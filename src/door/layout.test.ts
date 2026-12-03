@@ -12,7 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
-import { DIAL_RING, GROUND, PLINTH } from './dims';
+import { DIAL_RING, GROUND, PLINTH, VIEWS } from './dims';
 import { groundAlphaAt } from './geometry.stage';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
 import { poseAt } from './poses';
@@ -323,6 +323,21 @@ describe('G16: the dial view', () => {
     }
     const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
     expect(projectPoint(camera, [0, 0, DIAL_RING.outer + DIAL_RING.notch.depth], VIEWPORT).y).toBeLessThan(VIEWPORT.height - 24);
+  });
+
+  // Round 14, lead decision: the camera tilted 15 degrees toward the front, so the door reads less squat, the ring still whole.
+  it('looks down at 25 degrees and keeps the whole ring, its ticks and its notch inside the canvas', () => {
+    const [x, y, z] = VIEWS.dial.position.map((value, i) => value - (VIEWS.dial.lookAt[i] ?? 0));
+    expect((Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI).toBeCloseTo(25, 1);
+    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
+    const outerMost = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.ticks.gap + DIAL_RING.ticks.length;
+    for (let deg = -DIAL_RING.reachDeg; deg <= DIAL_RING.reachDeg; deg += 2.5) {
+      const angle = (deg * Math.PI) / 180;
+      const point = projectPoint(camera, [outerMost * Math.sin(angle), 0, outerMost * Math.cos(angle)], VIEWPORT);
+      expect(point.x).toBeGreaterThan(24);
+      expect(point.x).toBeLessThan(VIEWPORT.width - 24);
+      expect(point.y).toBeLessThan(VIEWPORT.height - 24);
+    }
   });
 
   it('lays the path of light on the floor and fades it out inside the canvas at every reading (round 7)', { timeout: 30_000 }, () => {

@@ -275,8 +275,10 @@ export const ARM = {
   /**
    * Round 5: as it tips out of its seat the token rides this far up its arm, out of the seat's
    * rim, and slides back down as the arm swings it over. A move along a rail: it never scales.
+   * Round 14, lead decision: 0.1, from 0.06 (about 11 px, from 7), so the lift before the drop
+   * reads on a strip frame (r13 strip food-ask: "no anticipation").
    */
-  rise: 0.06,
+  rise: 0.1,
   bar: { width: 0.06, thickness: 0.022, embed: 0.03 },
   knuckle: { radius: 0.028, length: 0.11, segments: 12 },
 } as const;
@@ -473,7 +475,14 @@ export const BEYOND = {
  * leaves is lit too and no dark band lies across the foot of the doorway.
  */
 /* Round 13, lead decision: alphaNear 0.58, from 0.85, so the slate sill at the foot of an open door is lit stone and not a pale slab (r12 S13: "lime glow on the threshold", strip prayer-result: "bright floor slab"). */
-export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.58, alphaFar: 0, lift: 0.008, softSide: 0.12 } as const;
+/*
+ * Round 14, lead decision: `alphaMid` 0.42 at `midAt` 0.5 of the way from the frame front to the
+ * plinth front, from a straight fall from 0.58 to nothing. G17's plinth spill stood at 3.29 against
+ * its floor of 3 (r13). The light now holds further out over the band in front of the threshold and
+ * falls over the front half, so the sill itself is no brighter than round 13 and nothing lies past
+ * the plinth's edge (no halo).
+ */
+export const SPILL = { nearWidth: 1.4, farWidth: 1.9, alphaNear: 0.58, alphaMid: 0.42, midAt: 0.5, alphaFar: 0, lift: 0.008, softSide: 0.12 } as const;
 
 /**
  * Round 7: the light out of the doorway does not stop at the plinth's edge. It carries on over
@@ -566,7 +575,12 @@ export const GROUND = {
    * past the plinth on every side before it falls away, and still fades out inside the canvas.
    * `shadow` is the share of the Sun's mapped shadow left in the dial view (assembly.ts).
    */
-  rise: { from: 13, to: 36, squash: 0.85, shadow: 0.3 },
+  /*
+   * Round 14: from 16.5 to 24.5 degrees, from 13 to 36, with the dial camera lowered to 25 degrees
+   * (`VIEWS.dial`). The source view stands at 16 degrees and the standard view at 12.4, so neither
+   * takes any of the dial's floor (the source view took about 5% before).
+   */
+  rise: { from: 16.5, to: 24.5, squash: 0.85, shadow: 0.3 },
   /**
    * Round 6: the fall toward the viewer as seen from the dial view, in the floor's own units
    * (before the squash). From above, the straight fall of the standard view showed as a soft
@@ -651,10 +665,36 @@ export const DIAL_RING = {
    * Vertex values on the floor's colour: the groove, the lit bevel, the lit lip and the ticks. Above
    * 1 is lighter than the floor. Round 12: a darker groove, 0.12 from 0.2, and a brighter lip, 2.8 from 2.2.
    */
-  tone: { groove: 0.12, bevel: 3.4, lip: 2.8, tick: 2.2 },
+  /*
+   * Round 14, lead decision: the groove keeps its value on the floor's colour (`tone.groove`); the lit
+   * parts are now neutral albedos in linear light (`level`), each channel set against the floor's own,
+   * so they read as lit porcelain edges and not as a blue-grey line (r13 S14b: "the dial markings are
+   * barely visible"). The lip and the bevel come up about two and a half times (the r12 lip was about
+   * 0.08 to 0.15 by channel); the ticks stay fine and dimmer than the lip.
+   */
+  tone: { groove: 0.12 },
+  level: { bevel: 0.2, lip: 0.3, tick: 0.13 },
+  /**
+   * Round 14, lead decision: the qibla notch carries a porcelain inlay, a wedge set in the groove of
+   * the notch with a dark seam of groove round it, pointing at the viewer (r13 S14b: "no qibla
+   * marker on the ring"). Value only, the porcelain of the door (`level`, linear). Its base lies
+   * `baseInset` outside the groove's inner edge and `baseDeg` either side of the notch's point; its
+   * tip stands `tipInset` inside the notch's point.
+   */
+  inlay: { level: 0.62, baseInset: 0.025, baseDeg: 11, tipInset: 0.035 },
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
 } as const;
+
+/**
+ * Round 14, lead decision: a plane of Ink behind the doorway, in door space, drawn only while a
+ * stop opens its leaves over a camera image (assembly.ts). The leaves now swing open to 44
+ * degrees before the slam, and the seam between them parts by more than the astragal covers;
+ * through it the camera showed as a ghost (r12 strip food-stop). Behind the 44 degree sweep of
+ * the leaves (their back edge reaches about -0.61) and just behind the plinth's back edge, inside
+ * the frame's outline from the standard view, down to the floor so no sliver shows under it.
+ */
+export const BACKING = { z: -0.68, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;
@@ -719,7 +759,15 @@ export const VIEWS = {
    * notch stands about 45 px clear of the foot and the ring's sides about 40 px inside the canvas
    * edges, and the door and plinth stay inside their dial box at every yaw, about 6% smaller.
    */
-  dial: { position: [0, 7.571, 7.654], lookAt: [0, 1.4, 0.3] },
+  /*
+   * Round 14, lead decision: elevation 25 degrees at distance 9.9, from 40 at 9.6, looking at the
+   * same point: the camera tilted 15 degrees toward the front (r13 S14b: "the door is foreshortened
+   * into a squat shape, and the plinth icons are flattened"). Its uprights now show at about 0.91 of
+   * their height, from 0.77. The ring stays whole in the canvas: its sides stand about 40 px inside
+   * the canvas edges and the notch's point about 57 px above the canvas foot, and the door and
+   * plinth stay inside their dial box at every yaw (layout.test.ts).
+   */
+  dial: { position: [0, 5.584, 9.272], lookAt: [0, 1.4, 0.3] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

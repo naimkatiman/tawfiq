@@ -93,6 +93,14 @@ export interface FireUniforms {
    * the key is lifted, each channel held at 1 so the hue stays. (0, 0, 0, 0) leaves a part as it is.
    */
   readonly uFiredParts: { value: Vector4 };
+  /**
+   * Round 14: the sheen that crosses the bars of a sealed repeat (look.ts `SHEEN`), on the bolts
+   * only: x its strength, y the middle of its band across the view in view-space world units, z the
+   * band's half width, w its slant in x per unit of height. Light added in the part's own hue made
+   * bright, after the room and the Sun, so it is a light on the glaze and nothing moves. Zero strength
+   * leaves a part as it is.
+   */
+  readonly uSheen: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -121,11 +129,12 @@ export function createFireUniforms(): FireUniforms {
     uKeyAway: { value: new Vector4(0, 0, 1, 0) },
     uFiredShade: { value: new Vector4(1, 0, 0, 0) },
     uFiredParts: { value: new Vector4(0, 0, 0, 0) },
+    uSheen: { value: new Vector4(0, 0, 0.25, 0) },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-10';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-11';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -170,6 +179,7 @@ uniform vec2 uDoorLight;
 uniform vec4 uKeyAway;
 uniform vec4 uFiredShade;
 uniform vec4 uFiredParts;
+uniform vec4 uSheen;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -313,6 +323,11 @@ reflectedLight.directSpecular *= uDoorLight.y;
 	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x;
 	clearcoatSpecularDirect *= uDoorLight.y;
 #endif
+// Round 14: the sheen crossing the bars of a sealed repeat, a soft band of light across the view in
+// the glaze's own hue made bright. It fades toward faces turned away from the viewer.
+float sheenAcross = ( -vViewPosition.x - uSheen.w * vViewPosition.y - uSheen.y ) / max( uSheen.z, 0.0001 );
+vec3 sheenHue = diffuseColor.rgb / max( max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ), 0.0001 );
+reflectedLight.directSpecular += uSheen.x * exp( -sheenAcross * sheenAcross ) * max( normal.z, 0.0 ) * sheenHue;
 `;
 
 export const VERTEX_ANCHORS = ['#include <common>', '#include <begin_vertex>'] as const;

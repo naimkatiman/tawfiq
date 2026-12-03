@@ -220,9 +220,11 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       after.boltDeg,
       pose === 'stop'
         ? [
-            // Wound up away from the leaves, then dropped past level onto the stop pins and settled.
+            // Wound up away from the leaves, dropped past level, thrown back up short of it by the pins, seated.
             springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
             springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.boltDrop, REST.deg),
+            springTo(PHASES.stop.bounce, after.boltDeg, SPRINGS.boltBounce, REST.deg),
+            springTo(PHASES.stop.settle, after.boltDeg, SPRINGS.boltSettle, REST.deg),
           ]
         : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
     ),
@@ -231,9 +233,9 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       after.arm,
       pose === 'ask'
         ? [
-            // The token eases out of its seat, then the arm carries it over and down onto its stop.
+            // The token eases out of its seat, then the arm carries it over and down, past its stop and back onto it.
             springTo(PHASES.ask.lift, MOVES.armLift, SPRINGS.lift, REST.arm),
-            fallTo(PHASES.ask.arm, after.arm, FALLS.arm.accel, FALLS.arm.bounce, REST.arm),
+            springTo(PHASES.ask.arm, after.arm, SPRINGS.armDrop, REST.arm),
           ]
         : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
     ),

@@ -7,11 +7,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DoorPose } from '../contract';
 import { POSES } from '../contract/samples.poses';
-import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf } from './assembly';
+import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf, tokenTiltOf } from './assembly';
+import { ARM_SWING_DEG } from './dims';
 import { VIEWS } from './dims';
-import { dissolveFrame, doorDipAt, lightingOf } from './dissolve';
+import { dissolveFrame, doorDipAt, lightingOf, sheenAt } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
-import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
@@ -117,12 +118,44 @@ describe('the sealed finish dims the door and not the stage', () => {
   });
 });
 
+// Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
+describe('the sealed sheen', () => {
+  it('crosses the bars once, left to right, rising and falling so it neither starts nor stops on them', () => {
+    expect(sheenAt(0).strength).toBeCloseTo(0, 9);
+    expect(sheenAt(1).strength).toBeCloseTo(0, 9);
+    expect(sheenAt(0.5).strength).toBeCloseTo(1, 9);
+    expect(sheenAt(0).centre).toBe(SHEEN.from);
+    expect(sheenAt(1).centre).toBe(SHEEN.to);
+    const centres = [0, 0.25, 0.5, 0.75, 1].map((d) => sheenAt(d).centre);
+    for (let i = 1; i < centres.length; i += 1) expect(centres[i]).toBeGreaterThan(centres[i - 1] ?? Infinity);
+    // The bars span about -0.82 to 0.82 across the view: the sheen starts and ends off them.
+    expect(SHEEN.from + SHEEN.halfWidth).toBeLessThan(-0.82);
+    expect(SHEEN.to - SHEEN.halfWidth).toBeGreaterThan(0.82);
+  });
+
+  it('rides on the sealed repeat while it tints, and on nothing else', () => {
+    const frame = dissolveFrame(at(75), looking);
+    expect(frame.sheen?.strength).toBeGreaterThan(0.9);
+    expect(frame.pose.boltDeg).toBe(at(0).boltDeg);
+    expect(dissolveFrame(at(400), looking).sheen).toBeUndefined();
+    expect(dissolveFrame(settledPose(PROCEED), null).sheen).toBeUndefined();
+  });
+});
+
 describe('the token rides up its arm as it lifts out of its seat (round 5)', () => {
   it('is seated at rest and on its stop, and highest at the lift', () => {
     expect(tokenRiseOf(0)).toBe(0);
     expect(tokenRiseOf(MOVES.armLift)).toBe(1);
     expect(tokenRiseOf(1)).toBe(0);
     expect(tokenRiseOf(0.85)).toBe(0);
+  });
+
+  // Round 14: past its stop the arm hangs nearly straight down, so the token runs on down its arm.
+  it('runs the token on down its arm past the stop, keeping the offered plane', () => {
+    expect(tokenRiseOf(1.06)).toBeCloseTo(0.06 * MOVES.armRunOn, 9);
+    expect(tokenRiseOf(1.06)).toBeGreaterThan(0.5);
+    const roll = (arm: number): number => tokenTiltOf(arm) - arm * ARM_SWING_DEG;
+    expect(roll(1.06)).toBeCloseTo(roll(1), 9);
   });
 
   it('moves the token along its arm and never scales it', () => {

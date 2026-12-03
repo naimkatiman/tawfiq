@@ -123,31 +123,45 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * cut between two frames"), and still no pale frame (r11: "washed peach"). The glaze deepens into
  * the verdict: lightness falls steadily from the rest value to the fired one, by
  * `1 - (1 - t)^lightPower`, and chroma rises with it in the verdict hue, as the share of the fall
- * done raised to `chromaLead`, so chroma leads and no frame is a pastel, a beige or a grey. Each
+ * done raised to `chromaPower`, so chroma leads and no frame is a pastel, a beige or a grey. Each
  * frame is darker and more saturated than the one before (glaze.test.ts measures every step in
  * Oklab: the stop frame never drops under C 0.06 once it is under L 0.85). `hueLead`: on a stop the
  * light end of the path leans toward amber by this many radians and comes back to the vermilion as
  * it deepens, because a light vermilion is a salmon pink (rendered at 25 ms: sRGB 249 181 149).
+ *
+ * Round 14: `chromaPower` is the exponent on the share of the fall done that gives the share of
+ * the chroma. Under 1 chroma leads the fall of lightness (a stop: a saturated light amber deepening
+ * to the vermilion, never a beige); over 1 it follows it (a proceed: the porcelain first deepens
+ * toward the green's value as a cool grey, then takes the green, never a pale mint).
  */
 export interface GlazePath {
   readonly lightPower: number;
-  readonly chromaLead: number;
+  readonly chromaPower: number;
   readonly hueLead: number;
 }
 
 /*
- * Per verdict. The proceed falls in lightness sooner (`lightPower` 3.5) and its chroma comes in sooner
- * still (`chromaLead` 0.1): a light jade green read as a washed mint (rendered 50 ms in at power 2:
- * sRGB 131 242 194). The ask goes from the grey token to a pale blue.
+ * Per verdict. Round 13: the proceed fell in lightness sooner (`lightPower` 3.5) and its chroma came in
+ * sooner still (0.1), since a light jade green read as a washed mint (sRGB 131 242 194 at 50 ms).
+ *
+ * Round 14, lead decision. Proceed: lightness leads and chroma follows (`lightPower` 3,
+ * `chromaPower` 4), so the porcelain first deepens to the green's value as a neutral (sRGB 177 182
+ * 182 at 15% of the run, 167 175 173 at 20%), takes a little green past a third (121 161 144 at 40%)
+ * and is the green only in its last third; r13 strip prayer-result read a pale mint flash at power
+ * 3.5, and a round 14 trial at 1.8 and 2.2 still read a pale sage at 30%. Stop: the same
+ * chroma-led path as round 13, eased out more gently (`lightPower` 1.3, from 2) and leaning further
+ * toward amber at its light end (`hueLead` 0.3), over a 360 ms run that starts as the bars drop
+ * (motion.ts `PHASES.stop.fire`), so the strip shows a light amber orange (254 178 108 at 15%), a
+ * mid orange (239 134 52 at 50%) and the vermilion, and no frame steps from white to the end colour.
  */
 export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
-  proceed: { lightPower: 3.5, chromaLead: 0.1, hueLead: 0 },
-  stop: { lightPower: 2, chromaLead: 0.15, hueLead: 0.2 },
-  ask: { lightPower: 2, chromaLead: 0.15, hueLead: 0 },
+  proceed: { lightPower: 3, chromaPower: 4, hueLead: 0 },
+  stop: { lightPower: 1.3, chromaPower: 0.15, hueLead: 0.3 },
+  ask: { lightPower: 2, chromaPower: 0.15, hueLead: 0 },
 };
 
 /** The path of a glaze change that names no verdict: the stop's lightness and chroma, no hue lead. */
-export const GLAZE_PATH: GlazePath = { lightPower: 2, chromaLead: 0.15, hueLead: 0 };
+export const GLAZE_PATH: GlazePath = { lightPower: 2, chromaPower: 0.15, hueLead: 0 };
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -271,8 +285,27 @@ export const GLAZE = {
  * orange (the hue held in Oklab, never a brown), clearly less of it, darker under its dimmed rig
  * and matte-satin (FINISH.sealed). `stars`: the share of their tone the inlays keep, so they stand
  * off the slate by less; `bolts`: the share of the door's chroma the bars keep.
+ *
+ * Round 14, lead decision: chroma 0.88, from 0.76, and `turn` -0.1 radians. The sealed orange read
+ * browner than the stop's end pose (r13 S07, strip sealed). Measured in the r13 stills, its Oklab
+ * hue stood about 6 degrees toward yellow of the stop's (crown 51 against 45, foot 47 against 40):
+ * its gentler fall of value (`GLAZE.firedSealed`) does not redden the deep parts as the stop's does,
+ * and its chroma was a quarter down at a lower value. It is now turned back onto the stop's hue
+ * and keeps more of its chroma; the dimmed rig keeps it the darker, calmer one (G18).
  */
-export const SEALED_GLAZE = { chroma: 0.76, tintFrom: 0.85, stars: 0.74, bolts: 0.85 } as const;
+export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, tintFrom: 0.85, stars: 0.74, bolts: 0.85 } as const;
+
+/**
+ * Round 14, lead decision: the acknowledgement of a sealed repeat (S07). Critics could not see
+ * anything answer the repeated tap (r13 strip sealed). One soft sheen of light crosses the bars
+ * once, left to right, during the 150 ms tint: a light on the glaze and not a moving part, so the
+ * no-travel, no-vibration rule holds. `strength`: its peak, added to the bars' light in their own
+ * hue made bright (fire.ts `uSheen`); `halfWidth`: the half width of the band, in view-space world
+ * units; `from` and `to`: where its middle starts and ends across the view (the bars span about
+ * -0.82 to 0.82); `slant`: how far it leans, in x per unit of height. Its strength rises and falls
+ * over the run (dissolve.ts `sheenAt`), so it never starts or stops on the bars.
+ */
+export const SHEEN = { strength: 0.42, halfWidth: 0.26, from: -1.25, to: 1.25, slant: 0.35 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
