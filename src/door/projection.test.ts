@@ -5,8 +5,8 @@
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../contract';
-import { CANVAS, height, width } from '../contract/stage';
-import { VIEW_DROP, VIEWS } from './dims';
+import { CANVAS, HOME_LIFT, height, width } from '../contract/stage';
+import { HOME_VIEW_DROP, VIEW_DROP, VIEWS } from './dims';
 import { fitFov, frameCamera, lensDropOf, makeCamera, placeCamera, projectBounds, projectPoint } from './layout';
 import { arcView } from './poses';
 
@@ -48,6 +48,25 @@ describe('projectBounds and the camera', () => {
       const b = projectPoint(level, point, VIEWPORT);
       expect(a.x).toBeCloseTo(b.x, 6);
       expect(a.y - b.y).toBeCloseTo(VIEW_DROP.standard, 6);
+    }
+  });
+
+  // Cook round 34, lead decision: home's picture is the standard view's lifted, a pure shift of the lens.
+  it('lifts the standard view by HOME_LIFT at home, as a pure shift, and only on the standard view', () => {
+    expect(HOME_VIEW_DROP).toBe(VIEW_DROP.standard - HOME_LIFT);
+    expect(lensDropOf(VIEWS.standard, 1)).toBe(HOME_VIEW_DROP);
+    expect(lensDropOf(VIEWS.standard, 0.5)).toBeCloseTo((VIEW_DROP.standard + HOME_VIEW_DROP) / 2, 6);
+    expect(lensDropOf(VIEWS.dial, 1)).toBe(0);
+    expect(lensDropOf(VIEWS.source, 1)).toBe(0);
+    for (const t of [0.25, 0.5, 0.75]) expect(lensDropOf(arcView(VIEWS.standard, VIEWS.source, t), 1)).toBeCloseTo(HOME_VIEW_DROP * (1 - t), 6);
+    const home = makeCamera(VIEWS.standard, VIEWPORT, 1);
+    const standard = makeCamera(VIEWS.standard, VIEWPORT);
+    expect(home.fov).toBe(standard.fov);
+    for (const point of [[0, 3.76, 0.175], [-1.3, 0, 0.6], [0.7, 2.11, -0.045]] as const) {
+      const a = projectPoint(home, point, VIEWPORT);
+      const b = projectPoint(standard, point, VIEWPORT);
+      expect(a.x).toBeCloseTo(b.x, 6);
+      expect(b.y - a.y).toBeCloseTo(HOME_LIFT, 6);
     }
   });
 

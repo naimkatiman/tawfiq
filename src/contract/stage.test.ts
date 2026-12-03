@@ -19,6 +19,10 @@ import {
   FOOD_LOOK,
   FRAME,
   HOME,
+  HOME_CENTRE,
+  HOME_DOOR,
+  HOME_DROP,
+  HOME_LIFT,
   LIMITS,
   LINE_WIDTH,
   PRAYER_START,
@@ -27,6 +31,7 @@ import {
   SCRIM,
   SEALED,
   SOURCE,
+  STANDARD_DROP,
   TOP_BAR,
   TOP_PANEL,
   TYPE,
@@ -170,11 +175,24 @@ describe('door targets', () => {
   it('meet the floors gate G16 names', () => {
     expect(DOOR.plinthTop.bottom - DOOR.plinthTop.top).toBeGreaterThanOrEqual(LIMITS.minPlinthBand);
     for (const roundel of DOOR.roundels) expect(roundel.diameter).toBeGreaterThanOrEqual(LIMITS.minTouch);
-    expect(HOME.labels.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom);
+    // Cook round 34: the S01 labels hang under home's plinth, which stands HOME_LIFT higher.
+    expect(HOME.labels.top).toBeGreaterThanOrEqual(HOME_DOOR.plinthFront.bottom);
     expect(inside(DOOR.dial, CANVAS)).toBe(true);
     // Cook round 23: the dial's lowest mark stands under the door and plinth, inside the canvas with a few px to spare.
     expect(DOOR.dialFoot).toBeGreaterThan(DOOR.dial.bottom);
     expect(DOOR.dialFoot).toBeLessThanOrEqual(CANVAS.bottom - 8);
+  });
+
+  // Cook round 34, lead decision: home's picture is the standard one lifted, its crown still inside the canvas.
+  it('lift every home target by HOME_LIFT, x unmoved, the crown inside the canvas', () => {
+    expect(HOME_DROP).toBe(STANDARD_DROP - HOME_LIFT);
+    expect(DOOR.frame.top - HOME_DOOR.frame.top).toBe(HOME_LIFT);
+    expect(HOME_DOOR.frame.left).toBe(DOOR.frame.left);
+    expect(DOOR.plinthFront.bottom - HOME_DOOR.plinthFront.bottom).toBe(HOME_LIFT);
+    expect(DOOR.ground.bottom - HOME_DOOR.ground.bottom).toBe(HOME_LIFT);
+    HOME_DOOR.roundels.forEach((roundel, i) => expect((DOOR.roundels[i]?.y ?? 0) - roundel.y).toBe(HOME_LIFT));
+    expect(HOME_DOOR.frame.top).toBeGreaterThanOrEqual(CANVAS.top);
+    expect(HOME_CENTRE.pillBottom).toBe(721);
   });
 
   it('convert to canvas coordinates by the canvas origin only', () => {

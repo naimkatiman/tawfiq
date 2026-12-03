@@ -336,11 +336,15 @@ const SEAL_PIN_KEY = [-0.57, 0.82] as const;
  * shade where it enters the bars. The fire coordinate is door space.
  */
 export function buildSealPin(): BufferGeometry {
-  const { radius, proud, edge, edgeSegments, dome, root, rootTint, segments, keyLift, keyShade } = SEAL_PIN;
+  const { radius, proud, edge, edgeSegments, dome, root, rootTint, segments, keyLift, keyPower, keyShade } = SEAL_PIN;
   const flat = radius - edge;
+  // Cook round 34: the dome is shaded as the cap of a sphere, so its rim already turns toward the key and the edge's
+  // normals carry on from there: the key's mirror lands where the dome meets the edge, on the upper left.
+  const capRim = Math.asin(flat / ((flat * flat + dome * dome) / (2 * dome)));
   const rounding = Array.from({ length: edgeSegments + 1 }, (_, i) => {
     const angle = (Math.PI / 2) * (i / edgeSegments);
-    return { r: flat + edge * Math.sin(angle), z: proud - edge + edge * Math.cos(angle), nr: Math.sin(angle), nz: Math.cos(angle) };
+    const turned = capRim + (Math.PI / 2 - capRim) * (i / edgeSegments);
+    return { r: flat + edge * Math.sin(angle), z: proud - edge + edge * Math.cos(angle), nr: Math.sin(turned), nz: Math.cos(turned) };
   });
   const head = revolve(
     [{ r: 0, z: proud + dome, nr: 0, nz: 1 }, ...rounding, { r: radius, z: -root, nr: 1, nz: 0 }],
@@ -351,7 +355,8 @@ export function buildSealPin(): BufferGeometry {
     const v = i - (i % 3);
     if ((head.positions[v + 2] ?? 0) < proud - edge - 1e-6) return value * rootTint;
     const facing = (head.normals[v] ?? 0) * SEAL_PIN_KEY[0] + (head.normals[v + 1] ?? 0) * SEAL_PIN_KEY[1];
-    return value * (1 + keyLift * Math.max(0, facing) - keyShade * Math.max(0, -facing));
+    // Cook round 34: a metal mirrors by its albedo, so the lift is narrowed to the side that faces the key.
+    return value * (1 + keyLift * Math.max(0, facing) ** keyPower - keyShade * Math.max(0, -facing));
   });
   return toGeometry({ ...head, colors }, (x, y) => [x, y + BOLT.hinge.y, 0]);
 }

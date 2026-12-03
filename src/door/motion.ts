@@ -168,6 +168,12 @@ export const SPRINGS = {
    * when the question closes, in about 200 ms with no overshoot (dims `TOKEN_PROUD`).
    */
   proud: { response: 0.24, zeta: 1 },
+  /**
+   * Cook round 34, lead decision: the lens easing between home's drop and the standard view's as the screen leaves home
+   * or comes back to it (dims `HOME_VIEW_DROP`), critically damped, so it never runs past either: 98.6% of the way in
+   * 300 ms, the time the headline takes to come in, and at rest by about 420 ms.
+   */
+  home: { response: 0.3, zeta: 1 },
 } as const satisfies Readonly<Record<string, Spring>>;
 
 /**

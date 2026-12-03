@@ -35,8 +35,8 @@ export const PALETTE = {
   /** Round 3: under the larger key the spec's #C9CED3 hinge barrels read as white bars; a darker steel stays hardware. */
   steel: 0x8f989e,
   pressed: 0xeef1f1,
-  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all. Round 32: 0x7a7a7a, from 0xa8a8a8, so the 1.5 times head and its lit edge read by relief and keep G18. Round 33: 0x6a6a6a, so G18 holds with the tighter `SEAL_PIN_SHADE`. */
-  pin: 0x6a6a6a,
+  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all. Round 32: 0x7a7a7a, from 0xa8a8a8, so the 1.5 times head and its lit edge read by relief and keep G18. Round 33: 0x6a6a6a, so G18 holds with the tighter `SEAL_PIN_SHADE`. Cook round 34: 0xa0a0a0, the reflectance of polished steel (`PIN_METAL`): a metal's value is what it mirrors, so its face reads darker than round 33's and only the key's glint is bright. */
+  pin: 0xa0a0a0,
 } as const;
 
 /** Green and vermilion mean a ruling was applied. Blue means the app declined (L21). */
@@ -448,6 +448,15 @@ export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, drop: 0.035, as
  * from 0.9). The pin is a step darker to keep G18 (`PALETTE.pin`).
  */
 export const SEAL_PIN_SHADE = { strength: 0.95, radius: 0.09, core: 0.9, drop: 0.016 } as const;
+
+/**
+ * Cook round 34, lead decision (r33 S07: "the sealed state differs from S05 only by a small grey knob; give it a lit
+ * metal finish"): the sealed pin's head is polished steel and not porcelain. A metal takes its value from what it
+ * mirrors, so the key catches its upper-left dome and edge as one small bright point, the brightest on the door, and
+ * its face, turned to the dark room in front, reads darker. `roughness` is before the grain's (`FINISH.grainRoughness`).
+ * Neutral: the pin's albedo (`PALETTE.pin`) is a grey. Uniforms only, the same program (G15).
+ */
+export const PIN_METAL = { roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0.8 } as const satisfies Finish & { readonly metalness: number };
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the

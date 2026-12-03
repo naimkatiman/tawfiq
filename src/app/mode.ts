@@ -42,5 +42,9 @@ export function checkOfPhase(phase: Phase): Check | null {
   }
 }
 
-/** What a screen tells the door: its check, and whether it asks a question (a source view over one does not). */
-export const modeOfPhase = (phase: Phase): StageMode => ({ check: checkOfPhase(phase), asking: phase.at === 'question' });
+/**
+ * What a screen tells the door: its check, whether it asks a question (a source view over one does not), and, cook
+ * round 34, whether it is home, where the picture stands higher (a source view opened from home is not: it has its own
+ * framing).
+ */
+export const modeOfPhase = (phase: Phase): StageMode => ({ check: checkOfPhase(phase), asking: phase.at === 'question', home: phase.at === 'home' });

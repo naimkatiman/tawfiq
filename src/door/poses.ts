@@ -87,10 +87,16 @@ function stillOf(setting: DoorSetting, end: DoorPose, hue: FireHue | null, viewF
  */
 const proudOf = (setting: DoorSetting, asking: boolean): number => (asking && hueOf(setting.stance) === null && settledPose(setting).arm === 0 ? 1 : 0);
 
+/**
+ * Cook round 34, lead decision: at home the lens stands at home's drop (dims `HOME_VIEW_DROP`), the picture higher, as
+ * home has no headline. Only the screen knows it is home (Stage `mode.home`), as only it knows a question is open.
+ */
+const homeOf = (home: boolean): number => (home ? 1 : 0);
+
 /** A door standing in a setting, with nothing in motion. */
-function standing(setting: DoorSetting, asking = false): Sim {
+function standing(setting: DoorSetting, asking = false, home = false): Sim {
   const end = settledPose(setting);
-  const tracks = { ...tracksAt(valuesOfPose(end)), proud: trackAt(proudOf(setting, asking)) };
+  const tracks = { ...tracksAt(valuesOfPose(end)), proud: trackAt(proudOf(setting, asking)), home: trackAt(homeOf(home)) };
   return { step: 0, tracks, plan: emptyPlan(), still: stillOf(setting, end, end.hue, end.camera) };
 }
 
@@ -107,9 +113,9 @@ function dissolves(from: DoorSetting, to: DoorState): boolean {
 }
 
 /** The end pose from the first step, under a cross-dissolve that runs for 150 ms. Nothing travels, the token's stand included. */
-function dissolving(to: DoorState, step: number, asking: boolean): Sim {
+function dissolving(to: DoorState, step: number, asking: boolean, home: boolean): Sim {
   const end = settledPose(to);
-  const tracks = { ...tracksAt(valuesOfPose(end)), dissolve: trackAt(0), proud: trackAt(proudOf(to, asking)) };
+  const tracks = { ...tracksAt(valuesOfPose(end)), dissolve: trackAt(0), proud: trackAt(proudOf(to, asking)), home: trackAt(homeOf(home)) };
   const plan = delayPlan(planOf({ dissolve: [rampTo(0, 1, RUNS.dissolve)] }), step);
   return { step, tracks, plan, still: stillOf(to, end, end.hue, end.camera) };
 }
@@ -120,12 +126,18 @@ function proudPlan(now: number, to: DoorSetting, asking: boolean): Plan {
   return planOf({ proud: now === target ? [] : [springTo(0, target, SPRINGS.proud, REST.unit)] });
 }
 
+/** The lens easing to home's drop or away from it, or nothing when it already stands where the screen puts it. */
+function homePlan(now: number, home: boolean): Plan {
+  const target = homeOf(home);
+  return planOf({ home: now === target ? [] : [springTo(0, target, SPRINGS.home, REST.unit)] });
+}
+
 /** Redirects a simulation toward a new state, from wherever its channels are now. */
-function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean): Sim {
-  if (dissolves(from, to)) return dissolving(to, sim.step, asking);
+function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean, home: boolean): Sim {
+  if (dissolves(from, to)) return dissolving(to, sim.step, asking, home);
   const end = settledPose(to);
   const travel = planTravel(valuesOf(sim.tracks), from, to);
-  const next = delayPlan({ ...travel, proud: proudPlan(sim.tracks.proud.x, to, asking).proud }, sim.step);
+  const next = delayPlan({ ...travel, proud: proudPlan(sim.tracks.proud.x, to, asking).proud, home: homePlan(sim.tracks.home.x, home).home }, sim.step);
   const laid = overlay(sim.tracks, sim.plan, next);
   const cameraMoves = next.view.length > 0;
   const tracks = cameraMoves ? { ...laid.tracks, view: trackAt(0) } : laid.tracks;
@@ -139,8 +151,8 @@ function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean): 
  * The simulation of a state at its first instant: standing in the setting it comes from. `asking` is true while a
  * question is open (Stage `mode.asking`); the setting a state comes from is never one, so its token starts seated.
  */
-export function startSim(state: DoorState, asking = false): Sim {
-  return state.from === null ? standing(state, asking) : redirect(standing(state.from), state.from, state, asking);
+export function startSim(state: DoorState, asking = false, home = false): Sim {
+  return state.from === null ? standing(state, asking, home) : redirect(standing(state.from), state.from, state, asking, home);
 }
 
 export function advance(sim: Sim): Sim {
@@ -196,13 +208,15 @@ export interface DoorFrame {
   readonly trailDeg: number;
   /** Round 26: how far the token stands proud of its seat while a question is open, 0 seated to 1 (dims `TOKEN_PROUD`). */
   readonly proud: number;
+  /** Cook round 34: how far the lens stands at home's drop, 0 the standard view's to 1 home's (layout.ts `lensDropOf`). */
+  readonly home: number;
 }
 
-export const frameOf = (sim: Sim): DoorFrame => ({ pose: poseOf(sim), trailDeg: sim.tracks.boltTrail.x, proud: sim.tracks.proud.x });
+export const frameOf = (sim: Sim): DoorFrame => ({ pose: poseOf(sim), trailDeg: sim.tracks.boltTrail.x, proud: sim.tracks.proud.x, home: sim.tracks.home.x });
 
-/** The door, its trailing bar and its token's stand `tMs` milliseconds after `doorState` was asked for. */
-export const frameAt = (doorState: DoorState, tMs: number, asking = false): DoorFrame =>
-  frameOf(run(startSim(doorState, asking), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
+/** The door, its trailing bar, its token's stand and its lens `tMs` milliseconds after `doorState` was asked for. */
+export const frameAt = (doorState: DoorState, tMs: number, asking = false, home = false): DoorFrame =>
+  frameOf(run(startSim(doorState, asking, home), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
 
 /**
  * The door `tMs` milliseconds after `doorState` was asked for. Pure. A time that is negative
@@ -223,13 +237,13 @@ export interface Live {
   readonly target: DoorState;
 }
 
-export function startLive(state: DoorState, asking = false): Live {
-  return { sim: startSim(state, asking), remainderS: 0, target: state };
+export function startLive(state: DoorState, asking = false, home = false): Live {
+  return { sim: startSim(state, asking, home), remainderS: 0, target: state };
 }
 
 /** Sends a live door toward a new state. Its moving parts carry on from where they are. */
-export function retarget(live: Live, state: DoorState, asking = false): Live {
-  return { sim: redirect(live.sim, live.target, state, asking), remainderS: 0, target: state };
+export function retarget(live: Live, state: DoorState, asking = false, home = false): Live {
+  return { sim: redirect(live.sim, live.target, state, asking, home), remainderS: 0, target: state };
 }
 
 /** Advances a live door by one frame of `frameS` seconds, in whole fixed steps. */

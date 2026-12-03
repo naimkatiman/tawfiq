@@ -3,7 +3,7 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
+import { DOOR, FRAME, HOME, HOME_CENTRE, HOME_DOOR, HOME_DROP, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
 import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
@@ -444,7 +444,7 @@ describe('home as drawn', () => {
   it('names the three doors in one Lead row a little under the plinth, near the top section 5 gives the labels (cook round 18)', () => {
     const mid = (HOME_LABEL.hit.top + HOME_LABEL.hit.bottom) / 2;
     expect(Math.abs(mid - (HOME.labels.top + TYPE.lead.line / 2))).toBeLessThanOrEqual(4);
-    expect(mid - TYPE.lead.line / 2).toBeGreaterThan(DOOR.plinthFront.bottom + 4);
+    expect(mid - TYPE.lead.line / 2).toBeGreaterThan(HOME_DOOR.plinthFront.bottom + 4);
     expect(HOME_LABEL.hit.bottom - HOME_LABEL.hit.top).toBe(44);
   });
 
@@ -452,10 +452,20 @@ describe('home as drawn', () => {
     expect(HOME_PILL.bottom - HOME_PILL.top).toBe(DOCK_ROW.bottom - DOCK_ROW.top);
     // Round 18's chip row, 706 to 750; the verdicts' foot moved for its own rhythm in cook round 21 and the home stays.
     // Cook round 28: the plinth stands 8 lower and the home group follows it, 714 to 758.
-    expect([HOME_PILL.top, HOME_PILL.bottom]).toEqual([706 + STANDARD_DROP, 750 + STANDARD_DROP]);
+    // Cook round 34: home's picture stands 28 higher and the group rises with it, 686 to 730.
+    expect([HOME_PILL.top, HOME_PILL.bottom]).toEqual([706 + HOME_DROP, 750 + HOME_DROP]);
+    expect([HOME_PILL.top, HOME_PILL.bottom]).toEqual([686, 730]);
     const pillHit = HOME_PILL;
     expect(pillHit.top).toBeGreaterThanOrEqual(HOME_LABEL.hit.bottom);
     expect(HOME_PILL.top - HOME_LABEL.hit.bottom).toBeLessThanOrEqual(8);
     expect(pillHit.bottom).toBeLessThanOrEqual(ZONES.dock.bottom);
+  });
+
+  it('keeps round 33 gaps under the plinth: the labels and the pill rise with the picture, x and size unchanged (cook round 34)', () => {
+    const r33Pill = 706 + STANDARD_DROP;
+    expect(HOME_PILL.top - HOME_DOOR.plinthFront.bottom).toBe(r33Pill - DOOR.plinthFront.bottom);
+    expect(HOME_LABEL.hit.top - HOME_DOOR.plinthFront.bottom).toBe(r33Pill - 4 - 44 - DOOR.plinthFront.bottom);
+    expect(HOME_DOOR.roundels.map((roundel) => roundel.x)).toEqual(DOOR.roundels.map((roundel) => roundel.x));
+    expect(HOME_PILL.bottom).toBeLessThanOrEqual(HOME_CENTRE.below);
   });
 });

@@ -101,7 +101,7 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number, home: number): void => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
@@ -114,7 +114,8 @@ export function Scene(props: SceneProps) {
     const outgoing = pose.dissolve < DISSOLVE.swap && dissolvingFrom.current !== null && !pose.sealed;
     const tokenProud = outgoing ? 0 : proud;
     applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud });
-    placeCamera(camera, frame.pose.camera);
+    // Cook round 34: the lens's share of home's drop is the screen's and not the door's, so a dissolve leaves it alone.
+    placeCamera(camera, frame.pose.camera, home);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
 
@@ -127,7 +128,7 @@ export function Scene(props: SceneProps) {
     frameCamera(camera, { width: size.width, height: size.height }, latest.current.stageBox);
     driver.current ??= startDriver(latest.current.source, { reducedMotion: latest.current.reducedMotion });
     const first = tick(driver.current, performance.now());
-    show(first.pose, null, first.trailDeg, first.proud);
+    show(first.pose, null, first.trailDeg, first.proud, first.home);
 
     const compiling = performance.now();
     // r187 compiles for invisible meshes too, and gathers only visible lights: the Sun is on.
@@ -231,7 +232,7 @@ export function Scene(props: SceneProps) {
     }
     const pressing = press.current !== null && !press.current.press.settled;
 
-    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg, ticked.proud);
+    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg, ticked.proud, ticked.home);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;

@@ -8,7 +8,7 @@
  * The door plane is z 0: the frame extrusion is centred on it.
  */
 import type { Check, Vec3 } from '../contract';
-import { STANDARD_DROP } from '../contract/stage';
+import { HOME_DROP, STANDARD_DROP } from '../contract/stage';
 
 /** A pointed arch: two arcs of one radius, each centred `centre` across the axis, above a spring line. */
 export interface Arch {
@@ -328,7 +328,9 @@ export const SEAL_PIN = {
   rootTint: 0.35,
   segments: 16,
   keyLift: 3,
-  keyShade: 0.5,
+  /** Cook round 34: the lift narrowed to the side facing the key (its cosine to this power), and the far side 0.85 darker, from 0.5, for the steel head (look.ts `PIN_METAL`). */
+  keyPower: 4,
+  keyShade: 0.85,
 } as const;
 
 export const ARM = {
@@ -1121,6 +1123,14 @@ export type ViewName = keyof typeof VIEWS;
  * (layout.ts `lensDropOf`).
  */
 export const VIEW_DROP = { standard: STANDARD_DROP, dial: 0, source: 0 } as const satisfies Readonly<Record<ViewName, number>>;
+
+/**
+ * Cook round 34, lead decision: home's drop of the lens, -20 px (contract `HOME_DROP`), the standard view's picture 28 px
+ * higher, so the S01 block is centred between the top bar and the safe area. It is not a view: the camera stands where
+ * the standard view puts it and only the lens shifts, by the `home` channel (poses.ts `homeOf`) over the standard
+ * view's share of the drop (layout.ts `lensDropOf`).
+ */
+export const HOME_VIEW_DROP = HOME_DROP;
 
 /** The qibla reading turns the door by at most this, either way (S14). */
 export const DIAL_CLAMP_DEG = 85;

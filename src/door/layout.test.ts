@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { type MeshBasicMaterial, PerspectiveCamera, Vector3, type Mesh } from 'three';
 import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../contract';
 import { STANCES } from '../contract/samples';
-import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
+import { CANVAS, CENTRE_X, DOOR, HOME, HOME_CENTRE, HOME_DOOR, LIMITS, SOURCE, ZONES, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
 import { DIAL_RING, GROUND, PLINTH, VIEWS } from './dims';
 import { groundAlphaAt } from './geometry.stage';
@@ -154,11 +154,6 @@ describe('G16: the standard view', () => {
     });
   });
 
-  it('keeps the S01 labels clear of the plinth front', () => {
-    const plinthBox = boundsOf(rest.camera, [plinth]);
-    expect(plinthBox.bottom + CANVAS.top).toBeLessThanOrEqual(HOME.labels.top);
-  });
-
   it('lays the floor opaque under the plinth and in the ground box, and fades it out by the foot of the canvas', () => {
     // Under the plinth, where the contact shadow lies, the floor is opaque. Round 31, lead decision: the floor is an
     // ellipse round the plinth as the camera sees it (dims `GROUND.pool`), so the plinth's front corners stand at its
@@ -179,6 +174,54 @@ describe('G16: the standard view', () => {
     const color = rest.rig.ground.geometry.getAttribute('color');
     const position = rest.rig.ground.geometry.getAttribute('position');
     for (let i = 0; i < position.count; i += 37) expect(color.getW(i)).toBeCloseTo(groundAlphaAt(position.getX(i), position.getZ(i)), 6);
+  });
+});
+
+// Cook round 34, lead decision: home's picture is the standard view's, lifted by a pure shift of the lens.
+describe('G16: home', () => {
+  const rig = buildDoorRig('mid');
+  const pose = poseAt(setting(STANCES.rest), 0);
+  applyPose(rig, pose, { tier: 'mid', cameraBehind: false, pressed: null });
+  const camera = makeCamera(pose.camera, VIEWPORT, 1);
+  const frame = rig.root.getObjectByName('frame') as Mesh;
+  const plinth = rig.root.getObjectByName('plinth') as Mesh;
+
+  it('lands the frame on its box, its crown inside the canvas', () => {
+    const box = boundsOf(camera, [frame], abovePlinth);
+    nearBox(box, toCanvas(HOME_DOOR.frame));
+    expect(box.top).toBeGreaterThan(0);
+  });
+
+  it('lands the plinth front, the token seat and the roundels on their targets', () => {
+    const front = boundsOf(camera, [plinth], (_x, y) => y <= 0.56 - 0.03 + 1e-6);
+    const target = toCanvas(HOME_DOOR.plinthFront);
+    near(front.left, target.left);
+    near(front.right, target.right);
+    near(front.bottom, target.bottom);
+    near(boundsOf(camera, [plinth], (_x, y) => y >= 0.56 - 1e-6).bottom, toCanvas({ ...HOME_DOOR.plinthFront, ...HOME_DOOR.plinthTop }).bottom);
+    const token = boundsOf(camera, [rig.tokens.hollow]);
+    near((token.top + token.bottom) / 2, HOME_DOOR.tokenSeat.y - CANVAS.top);
+    (['food', 'prayer', 'qibla'] as const).forEach((check, i) => {
+      const roundel = boundsOf(camera, [rig.roundels[check]], (_x, _y, z) => z >= 0);
+      near((roundel.top + roundel.bottom) / 2, (HOME_DOOR.roundels[i]?.y ?? 0) - CANVAS.top);
+    });
+  });
+
+  it('keeps the S01 labels clear of the plinth front', () => {
+    expect(boundsOf(camera, [plinth]).bottom + CANVAS.top).toBeLessThanOrEqual(HOME.labels.top);
+  });
+
+  it('starts the floor in its box and has it gone by the foot of the canvas', () => {
+    const along = Array.from({ length: 300 }, (_, i) => 0.6 + i * 0.01).map((z) => ({ z, y: projectPoint(camera, [0, 0, z], VIEWPORT).y }));
+    const atBoxTop = along.find((point) => point.y >= HOME_DOOR.ground.top - CANVAS.top);
+    expect(groundAlphaAt(0, atBoxTop?.z ?? Number.NaN)).toBeGreaterThan(0.8);
+    const atFoot = along.find((point) => point.y >= VIEWPORT.height - 1);
+    expect(atFoot === undefined ? 0 : groundAlphaAt(0, atFoot.z)).toBe(0);
+  });
+
+  it('centres the block between the top bar and the safe area when the pill ends on its mark', () => {
+    expect(HOME_CENTRE.above).toBe(ZONES.topBar.bottom);
+    expect(HOME_DOOR.frame.top - HOME_CENTRE.above).toBe(HOME_CENTRE.below - HOME_CENTRE.pillBottom);
   });
 });
 

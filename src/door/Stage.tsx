@@ -26,11 +26,13 @@ export type { FrameSample, StageReport } from './Scene';
 /**
  * Round 16: what the screen tells the door that its state cannot: the check the screen belongs to, whose roundel
  * stands raised and leads the other two by value. Round 26: and whether a question is open, when the token stands
- * proud of its seat, as if ready to be held out (poses.ts `proudOf`).
+ * proud of its seat, as if ready to be held out (poses.ts `proudOf`). Cook round 34: and whether it is home, where the
+ * picture stands higher (dims `HOME_VIEW_DROP`). Left out, it is not.
  */
 export interface StageMode {
   readonly check: Check | null;
   readonly asking: boolean;
+  readonly home?: boolean | undefined;
 }
 
 /** What to show: a pose as it is, or a state. A state with `timeMs` is frozen at that time. */
@@ -105,11 +107,12 @@ export function Stage(props: StageProps) {
   const { pose, state, timeMs } = props;
   const mode = props.mode?.check ?? (state === undefined ? null : modeOf(state));
   const asking = props.mode?.asking ?? false;
+  const home = props.mode?.home ?? false;
   const source = useMemo<StageSource | null>(() => {
     if (pose !== undefined) return { kind: 'pose', pose };
     if (state === undefined) return null;
-    return timeMs === undefined ? { kind: 'live', state, asking } : { kind: 'frozen', state, timeMs, asking };
-  }, [pose, state, timeMs, asking]);
+    return timeMs === undefined ? { kind: 'live', state, asking, home } : { kind: 'frozen', state, timeMs, asking, home };
+  }, [pose, state, timeMs, asking, home]);
 
   const handleReady = useCallback(
     (report: StageReport): void => {
