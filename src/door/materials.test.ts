@@ -186,7 +186,8 @@ describe('materials at rest (section 4.2)', () => {
       expect([hex(unlit.color), unlit.toneMapped, unlit.opacity, unlit.transparent]).toEqual(['f7f6f2', false, 0, true]);
     }
     expect(materials.blob.opacity).toBe(BLOB.opacity);
-    expect(BLOB.opacity).toBe(0.8);
+    // Round 35: whole, from 0.8, so the occlusion line reaches black (textures.ts `CONTACT`).
+    expect(BLOB.opacity).toBe(1);
     expect(materials.blobTexture.colorSpace).toBe('srgb');
   });
 
@@ -200,16 +201,44 @@ describe('materials at rest (section 4.2)', () => {
       return data[(Math.min(height - 1, Math.floor(v * height)) * width + Math.min(width - 1, Math.floor(u * width))) * 4 + 3] ?? -1;
     };
     const front = PLINTH.depth / 2;
+    // Between two roundels, where no bezel stands over the floor.
+    const between = (ROUNDEL.x.prayer + ROUNDEL.x.qibla) / 2;
     expect(alphaAt(0, 0)).toBe(255);
     // The line: full at the foot of the plinth front, a clear step down a short way out.
-    expect(alphaAt(0, front + 0.005)).toBeGreaterThan(220);
-    expect(alphaAt(0, front + 0.005) - alphaAt(0, front + 0.09)).toBeGreaterThan(50);
+    expect(alphaAt(between, front + 0.005)).toBeGreaterThan(220);
+    expect(alphaAt(between, front + 0.005) - alphaAt(between, front + 0.09)).toBeGreaterThan(50);
     // The ellipse: still a soft shade past the line, falling toward the quad's edge.
-    expect(alphaAt(0, front + 0.09)).toBeGreaterThan(100);
-    expect(alphaAt(0, front + 0.4)).toBeLessThan(alphaAt(0, front + 0.09));
+    expect(alphaAt(between, front + 0.09)).toBeGreaterThan(100);
+    expect(alphaAt(between, front + 0.4)).toBeLessThan(alphaAt(between, front + 0.09));
     expect(alphaAt(BLOB.width / 2 - 0.01, 0)).toBeLessThan(5);
     expect(alphaAt(0, BLOB.z + BLOB.depth / 2 - 0.01)).toBeLessThan(5);
     expect(alphaAt(0, BLOB.z - BLOB.depth / 2 + 0.01)).toBeLessThan(5);
+  });
+
+  // Round 35, lead decision: the ground contact reads at a glance (r21 to r34: "a faint smudge on flat black"). From the
+  // standard view a world unit of floor is about 53 px deep in front of the plinth and 115 px across beside it.
+  it('lays a black line about 2.5 px wide all round the plinth foot, under the bezels too, and a band of about 10 px past it', () => {
+    const { data, width, height } = materials.blobTexture.image as { data: Uint8Array; width: number; height: number };
+    const alphaAt = (x: number, z: number): number => {
+      const u = x / BLOB.width + 0.5;
+      const v = (z - BLOB.z) / BLOB.depth + 0.5;
+      return data[(Math.min(height - 1, Math.floor(v * height)) * width + Math.min(width - 1, Math.floor(u * width))) * 4 + 3] ?? -1;
+    };
+    const [front, side] = [PLINTH.depth / 2, PLINTH.width / 2];
+    const between = (ROUNDEL.x.prayer + ROUNDEL.x.qibla) / 2;
+    // In front: black for about 1.5 px (0.03), stepped down by 3 px (0.06), the band gone by about 13 px (0.25).
+    expect(alphaAt(between, front + 0.02)).toBeGreaterThanOrEqual(250);
+    expect(alphaAt(between, front + 0.06)).toBeLessThan(190);
+    expect(alphaAt(between, front + 0.06)).toBeGreaterThan(100);
+    expect(alphaAt(between, front + 0.15)).toBeGreaterThan(30);
+    expect(alphaAt(between, front + 0.25)).toBeLessThan(15);
+    // Under each bezel the line stands out past the floor the bezel hides, and only there.
+    for (const at of Object.values(ROUNDEL.x)) expect(alphaAt(at, front + 0.08)).toBeGreaterThanOrEqual(250);
+    expect(alphaAt(between, front + 0.08)).toBeLessThan(190);
+    // Beside the plinth, on the side away from the cast shadow: black for about 1.5 px, the band gone by about 13 px.
+    expect(alphaAt(-(side + 0.012), 0)).toBeGreaterThanOrEqual(250);
+    expect(alphaAt(-(side + 0.03), 0)).toBeLessThan(200);
+    expect(alphaAt(-(side + 0.03), 0) - alphaAt(-(side + 0.115), 0)).toBeGreaterThan(80);
   });
 });
 

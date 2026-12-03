@@ -727,6 +727,14 @@ export const FLOOR_TONE = { roughness: 0.95, color: 0x28292b } as const;
 export const FLOOR_CAST = { strength: 0.7, size: 0.3, samples: 4 } as const;
 
 /**
+ * Cook round 35, lead decision: the floor in front of the plinth catches the key (r34 S01, critic 1: "a soft floor
+ * gradient that catches the key light"), so the contact shadow (textures.ts `CONTACT`) falls into a floor a step
+ * lighter than the dark around it. From the standard view its value rises by `lift` from `from` to `to` along z, the
+ * plinth's front half to its front; behind it, where the doorway sees the floor (G17), nothing changes. Value only.
+ */
+export const FLOOR_KEY = { lift: 0.4, from: 0.2, to: 0.6 } as const;
+
+/**
  * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,
  * a step lower (r17 S15: "the corridor pulls more attention than the door frame, drop it about 20%").
  * The proceed corridor keeps its light (G17).

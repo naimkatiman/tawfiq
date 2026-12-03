@@ -6,7 +6,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
 import type { Check, RakaatCount } from '../contract';
 import {
-  BACKDROP,
   BACKING,
   BEYOND,
   BEZEL,
@@ -33,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { ENV_LIGHTS, FLOOR_CAST, INLAY_TINT, PALETTE } from './look';
+import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -550,14 +549,6 @@ export function buildFloorSpill(): BufferGeometry {
   return flatGeometry(positions, alphas, indices, [0, 1, 0]);
 }
 
-/** The Ink plane far behind everything, facing the viewer. */
-export function buildBackdrop(): BufferGeometry {
-  const x = BACKDROP.width / 2;
-  const y = BACKDROP.height / 2;
-  const z = BACKDROP.z;
-  return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
-}
-
 /**
  * Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in the coordinates of the
  * doorway at the back of the frame; assembly.ts lays it on its plane. Round 22: one outline of the doorway for each
@@ -734,9 +725,12 @@ export function setGroundRise(geometry: BufferGeometry, rise: number): void {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const cast = geometry.userData.cast as readonly number[];
-  const share = FLOOR_CAST.strength * (1 - Math.min(1, Math.max(0, rise)));
+  const standard = 1 - Math.min(1, Math.max(0, rise));
+  const share = FLOOR_CAST.strength * standard;
   for (let i = 0; i < position.count; i += 1) {
-    const value = 1 - share * (cast[i] ?? 0);
+    // Round 35: the floor in front of the plinth a step lighter from the standard view (look.ts `FLOOR_KEY`).
+    const lift = 1 + FLOOR_KEY.lift * standard * (1 - smoothFall(FLOOR_KEY.from, FLOOR_KEY.to, position.getZ(i)));
+    const value = (1 - share * (cast[i] ?? 0)) * lift;
     color.setXYZW(i, value, value, value, groundAlphaAt(position.getX(i), position.getZ(i), rise));
   }
   color.needsUpdate = true;

@@ -757,8 +757,11 @@ export const GROUND = {
    * Round 31: 0.95, from 1.12: on the centre line the rim in front of the pool (`pool`), about y 689, so the floor has
    * gone by the middle of the label row, and the floor at the plinth's foot is a little under whole (about 0.84), which
    * keeps the rise out of the contact line gentler than round 30's.
+   * Round 35, lead decision: 1.1, from 0.95, so the contact shadow (textures.ts `CONTACT`) has a floor to fall into: on
+   * the centre line it is whole at the plinth's foot, about 0.76 at the end of the shadow's band (y 684) and gone by
+   * y 697, before a caption's capitals; round 31's rim came at the band's own end, so the band fell into the Ink.
    */
-  frontTo: 0.95,
+  frontTo: 1.1,
   /**
    * Round 31, lead decision: the standard view's floor is an ellipse round the plinth as the camera sees it (r30, S01,
    * S05, S07, S09, S12, S15: "the floor pool behind the plinth ends in a hard horizontal edge at the label row; feather
@@ -769,8 +772,11 @@ export const GROUND = {
    * out to `core` of the way to its rim. About 230 px either side of the centre, so it has nearly gone at the canvas
    * sides, and 160 px from rim to rim down the centre line: lit round the plinth's back corners and under its front
    * middle, gone to the Ink by its front corners, its rim an arc under the plinth.
+   * Round 35: `across` 1.95, from 2.06, and `core` 0.7, from 0.6, with `frontTo`: whole further out and a little
+   * narrower, so the floor holds under the whole plinth front (about 0.87 at x 100 and 290 at the foot, from 0.42) and
+   * still stands at its rim at the front corners (under 0.1) and is gone in front of them, its back corners whole.
    */
-  pool: { across: 2.06, widest: -0.35, back: -4.5, core: 0.6 },
+  pool: { across: 1.95, widest: -0.35, back: -4.5, core: 0.7 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
   /*
    * Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`.
@@ -1022,8 +1028,6 @@ export const FEED_SHADE = {
   minLeafDeg: 6,
 } as const;
 
-/** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
-export const BACKDROP = { z: -26, width: 200, height: 140 } as const;
 
 /** The contact shadow under the plinth. */
 /*
@@ -1037,13 +1041,19 @@ export const BLOB = {
   depth: 2.9,
   y: 0.004,
   z: 0.06,
-  opacity: 0.8,
+  opacity: 1,
   /**
    * Round 6: from the dial view the thrown shadow is held to a trace (GROUND.rise.shadow), so
    * the contact shadow alone grounds the plinth and is drawn stronger there (S14b).
    */
-  dialOpacity: 0.8,
-  textureSize: 256,
+  dialOpacity: 1,
+  /*
+   * Round 35: opacity whole on both views, from 0.8, so the occlusion line under the plinth reaches black, the softer
+   * terms carrying their own strength (textures.ts `CONTACT`); 512 texels across, from 256, so the line along the
+   * plinth's sides, about 2.5 px wide, is laid over two texels or more. Deep, 256 already lay a texel under 1 px.
+   */
+  textureSize: 512,
+  textureRows: 256,
 } as const;
 
 /** Grain tiles once per this many world units. */

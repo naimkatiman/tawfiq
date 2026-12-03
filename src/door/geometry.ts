@@ -37,7 +37,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBackdrop, buildBacking, buildBeyond, buildFeedShade, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBacking, buildBeyond, buildFeedShade, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 

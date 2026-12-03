@@ -249,7 +249,7 @@ describe('G16: the dial view', () => {
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
     // Round 7: the light through the doorway and on the floor is lit on the dial; it is light, not the door or the plinth.
-    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
+    const light = [rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
     return boundsOf(camera, visibleMeshes(rig).filter((mesh) => !light.includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);

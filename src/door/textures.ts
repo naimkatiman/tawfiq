@@ -12,7 +12,7 @@ import {
   SRGBColorSpace,
   UnsignedByteType,
 } from 'three';
-import { BEYOND, BLOB, PLINTH } from './dims';
+import { BEYOND, BLOB, PLINTH, ROUNDEL } from './dims';
 import { FINISH } from './look';
 
 export const GRAIN = {
@@ -221,11 +221,23 @@ export function buildFlags(look: { readonly jointValue: number; readonly stoneLo
  * `ambient`, a short soft shade just past it. `cast`, a short soft shadow thrown away from the key (look.ts
  * `ENV_LIGHTS.key`, front left above): the outline moved `shift` toward the back right, its shade falling to
  * nothing `reach` past it. Value only.
+ *
+ * Cook round 35, lead decision: the ground contact reads at a glance (r21 to r34, S01 to S15: "a faint smudge on flat
+ * black, the object floats"). From the standard view (dims `VIEWS.standard`) a world unit of floor is about 115 px
+ * across and 53 px deep just in front of the plinth, so each reach is given across (`side`) and deep (`front`):
+ * `line` is black out to about 2.5 px on the screen all round and steps down over its last `edge`; `ambient` falls
+ * from `strength` at the line to nothing about 14 px out, steeply first (`falloff`), a band of about 10 px darker
+ * than the floor it falls into (dims `GROUND.pool`, look.ts `FLOOR_KEY`). Both are measured
+ * from the plinth's outline, which under each roundel stands out by the floor its slate bezel (dims `BEZEL`) hides
+ * from the standard view, `bezel`: `depth` at the roundel's centre, nothing `halfWidth` either side, a parabola. So the
+ * line shows the same 2.5 px below a bezel as below the plinth front. The quad's opacity is now whole (dims `BLOB`),
+ * so `cast` is the round 21 cast at its old 0.8 opacity.
  */
 export const CONTACT = {
-  line: { reach: 0.03, strength: 1, falloff: 1.5, squash: 0.3 },
-  ambient: { reach: 0.1, strength: 0.55, squash: 0.45 },
-  cast: { reach: 0.4, strength: 0.5, shift: [0.12, -0.14] },
+  line: { side: 0.021, front: 0.05, edge: 0.4, strength: 1 },
+  ambient: { side: 0.115, front: 0.26, strength: 0.65, falloff: 1.2 },
+  cast: { reach: 0.4, strength: 0.4, shift: [0.12, -0.14] },
+  bezel: { depth: 0.07, halfWidth: 0.127 },
 } as const;
 
 /**
@@ -233,36 +245,50 @@ export const CONTACT = {
  * over the soft ellipse under it. It is colour data, so it carries the sRGB tag.
  */
 export function buildBlob(): DataTexture {
-  const size = BLOB.textureSize;
-  const data = new Uint8Array(size * size * 4);
+  const [size, rows] = [BLOB.textureSize, BLOB.textureRows];
+  const data = new Uint8Array(size * rows * 4);
   const halfX = PLINTH.width / 2 - PLINTH.cornerRadius;
   const halfZ = PLINTH.depth / 2 - PLINTH.cornerRadius;
   const { line, ambient, cast } = CONTACT;
   // How far a point lies outside the plinth's rounded outline, its depth counted at `squash` of a width.
   const outside = (wx: number, wz: number, squash: number): number => {
-    const [dx, dz] = [Math.max(0, Math.abs(wx) - halfX), Math.max(0, Math.abs(wz) - halfZ)];
-    const corner = Math.hypot(dx, dz) - PLINTH.cornerRadius;
+    const dx = Math.max(0, Math.abs(wx) - halfX);
+    const dz = Math.max(0, Math.abs(wz) - halfZ);
+    // Round 35: square roots, not `Math.hypot`, so the 512 texture is laid in a few ms at startup.
+    const length = Math.sqrt(dx * dx + dz * dz);
+    const corner = length - PLINTH.cornerRadius;
     if (corner <= 0) return 0;
     // Scale the depth part of the distance only, so the side and the front each keep their own reach.
-    return Math.hypot(dx * (corner / Math.hypot(dx, dz)), dz * squash * (corner / Math.hypot(dx, dz)));
+    return (corner / length) * Math.sqrt(dx * dx + dz * squash * dz * squash);
   };
   const ease = (t: number): number => {
     const u = Math.min(1, Math.max(0, t));
     return 1 - u * u * (3 - 2 * u);
   };
   const [shiftX, shiftZ] = cast.shift;
-  for (let y = 0; y < size; y += 1) {
+  const worldX = (x: number): number => (((x + 0.5) / size) * 2 - 1) * (BLOB.width / 2);
+  // Round 35: how far the outline stands out of the plinth front in each column, under a roundel's bezel.
+  const { depth, halfWidth } = CONTACT.bezel;
+  const bezel = Array.from({ length: size }, (_, x) =>
+    Math.max(...Object.values(ROUNDEL.x).map((at) => depth * Math.max(0, 1 - ((worldX(x) - at) / halfWidth) ** 2))),
+  );
+  // Past this from the plinth's box every term is nothing (the cast's reach and shift are the longest), so those
+  // texels stay clear without being measured.
+  const clear = cast.reach + Math.hypot(shiftX, shiftZ);
+  for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const wx = (((x + 0.5) / size) * 2 - 1) * (BLOB.width / 2);
+      const wx = worldX(x);
       // The texture is centred on the quad, which stands BLOB.z in front of the plinth's centre.
-      const wz = (((y + 0.5) / size) * 2 - 1) * (BLOB.depth / 2) + BLOB.z;
-      const tight = line.strength * (1 - Math.min(1, outside(wx, wz, line.squash) / line.reach)) ** line.falloff;
-      const near = ambient.strength * ease(outside(wx, wz, ambient.squash) / ambient.reach);
+      const wz = (((y + 0.5) / rows) * 2 - 1) * (BLOB.depth / 2) + BLOB.z;
+      if (Math.abs(wx) - PLINTH.width / 2 > clear || Math.abs(wz) - PLINTH.depth / 2 > clear) continue;
+      const held = wz > 0 ? Math.max(0, wz - (bezel[x] ?? 0)) : wz;
+      const tight = line.strength * ease((outside(wx, held, line.side / line.front) / line.side - (1 - line.edge)) / line.edge);
+      const near = ambient.strength * (1 - Math.min(1, outside(wx, held, ambient.side / ambient.front) / ambient.side)) ** ambient.falloff;
       const thrown = cast.strength * ease(outside(wx - shiftX, wz - shiftZ, 1) / cast.reach);
       data[(y * size + x) * 4 + 3] = Math.round((1 - (1 - tight) * (1 - near) * (1 - thrown)) * BYTE);
     }
   }
-  const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+  const texture = new DataTexture(data, size, rows, RGBAFormat, UnsignedByteType);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.colorSpace = SRGBColorSpace;

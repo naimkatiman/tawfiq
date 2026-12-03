@@ -10,7 +10,6 @@ import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_S
 import {
   buildArm,
   buildAstragal,
-  buildBackdrop,
   buildBacking,
   buildBeyond,
   buildBlobQuad,
@@ -67,8 +66,6 @@ export interface DoorRig {
   readonly sealPin: Mesh;
   readonly roundels: Readonly<Record<Check, Mesh>>;
   readonly steps: Readonly<Record<RakaatCount, Mesh>>;
-  /** Flat Ink behind everything on the Ink stage, so the floor fades into the stage colour. */
-  readonly backdrop: Mesh;
   /** Round 14: Ink behind the doorway while a stop opens over a camera image (dims `BACKING`). Round 16: restored. */
   readonly backing: Mesh;
   /** Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in door space. */
@@ -204,13 +201,11 @@ export function buildDoorRig(tier: Tier): DoorRig {
   // Turn first, then tip: the tip axes stay with the screen while the door turns under them.
   turn.rotation.order = 'YXZ';
 
-  const backdrop = part(buildBackdrop(), materials.backdrop, 'backdrop');
   const ground = part(buildGround(), materials.ground, 'ground');
   const dialRing = part(buildDialRing(), materials.dialRing, 'dial-ring');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
   // Round 19: the round 18 pointer is gone; the door is the needle and the notch is fixed to the world.
   const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
-  backdrop.renderOrder = ORDER.backdrop;
   backing.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
   dialRing.renderOrder = ORDER.dialRing;
@@ -220,7 +215,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
   floorSpill.renderOrder = ORDER.floorSpill;
 
   const sun = buildSun(tier);
-  const root = group('door-root', 0, 0, 0, backdrop, ground, dialRing, shadowTurn, turn, sun, sun.target);
+  const root = group('door-root', 0, 0, 0, ground, dialRing, shadowTurn, turn, sun, sun.target);
 
   const meshes: Mesh[] = [];
   root.traverse((object) => {
@@ -238,7 +233,6 @@ export function buildDoorRig(tier: Tier): DoorRig {
     sealPin,
     roundels,
     steps,
-    backdrop,
     backing,
     feedShade,
     ground,
@@ -257,7 +251,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.feedShade, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backing, rig.feedShade, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -444,7 +438,6 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
     rig.beyond.userData.facing = facing;
   }
   rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
-  rig.backdrop.visible = onInk;
   // Round 14: while a stop opens its leaves over a camera image, before its bars move and its glaze
   // changes, the doorway behind the parting seam is dark and never shows the camera (dims `BACKING`).
   rig.backing.visible = options.cameraBehind && pose.hue === 'stop' && !pose.sealed && pose.fire === 0 && pose.boltDeg <= 0 && pose.leafDeg > 0;

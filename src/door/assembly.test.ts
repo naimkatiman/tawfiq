@@ -11,7 +11,7 @@ import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
 import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
 import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
-import { DIAL_GROUND, FLOOR_CAST, FLOOR_TONE, PALETTE } from './look';
+import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_TONE, PALETTE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -43,7 +43,7 @@ describe('the dark behind the doorway as a stop opens over a camera image', () =
 
   it('is drawn with the backdrop material, so it compiles nothing, and casts no shadow', () => {
     const rig = buildDoorRig('high');
-    expect(rig.backing.material).toBe(rig.backdrop.material);
+    expect(rig.backing.material).toBe(rig.materials.backdrop);
     expect([rig.backing.castShadow, rig.backing.receiveShadow]).toEqual([false, false]);
   });
 });
@@ -158,6 +158,27 @@ describe('the floor plane', () => {
     for (let i = 0; i < color.count; i += 1) expect(color.getY(i)).toBe(color.getX(i));
     applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), mid);
     expect(Math.min(...values())).toBe(1);
+    expect(Math.max(...values())).toBe(1);
+  });
+
+  // Round 35, lead decision: the contact shadow falls into a floor (r34 S01: "a faint smudge on flat black").
+  it('holds the floor under the whole plinth front, a step lighter there, and nowhere else lighter', () => {
+    // Whole at the foot across the front, still most of the way at the end of the shadow's band (about 13 px out).
+    for (const x of [0, 0.43, 0.83]) expect(groundAlphaAt(x, 0.6)).toBeGreaterThan(0.85);
+    expect(groundAlphaAt(0, 0.85)).toBeGreaterThan(0.7);
+    expect(groundAlphaAt(0.83, 0.72)).toBeGreaterThan(0.5);
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
+    const color = rig.ground.geometry.getAttribute('color');
+    const position = rig.ground.geometry.getAttribute('position');
+    for (let i = 0; i < color.count; i += 1) {
+      const [x, z, value] = [position.getX(i), position.getZ(i), color.getX(i)];
+      const cast = 1 - FLOOR_CAST.strength * floorCastAt(x, z);
+      // In front of the plinth's foot row the floor's value, cast shadow and all, is lifted by the whole of `FLOOR_KEY.lift`.
+      if (z > FLOOR_KEY.to + 0.01) expect(value).toBeCloseTo(cast * (1 + FLOOR_KEY.lift), 5);
+      // Behind its front half nothing is lifted, so the floor the doorway sees (G17) keeps its value.
+      if (z <= FLOOR_KEY.from) expect(value).toBeCloseTo(cast, 5);
+    }
   });
 
   it('takes the mapped shadow of the Sun from the dial view only', () => {
@@ -183,8 +204,6 @@ describe('the floor plane', () => {
     const landed = posedOver(stop, 1200);
     expect(landed.ground.visible).toBe(true);
     expect(landed.materials.ground.opacity).toBe(1);
-    // The Ink plane stays away: the still shows round the floor.
-    expect(landed.backdrop.visible).toBe(false);
     const firing = posedOver(stop, 500);
     expect(firing.materials.ground.opacity).toBeGreaterThan(0);
     expect(firing.materials.ground.opacity).toBeLessThan(1);
