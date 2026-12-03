@@ -226,17 +226,16 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(EAR.seat).toBeLessThanOrEqual(44);
   });
 
-  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook rounds 17 to 20)', () => {
+  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, each label inside its tile, the tiles on the dock zone foot (cook rounds 17 to 22)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
-    // 88 to 92 px tall, 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680), the room taken from the tile (cook round 20).
-    expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(88);
-    expect(ANSWER_TILE.height).toBeLessThanOrEqual(92);
+    // Round 21's tile, its 4 px step and its 20 px label row in one tile (cook round 22), 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680).
+    expect(ANSWER_TILE.height).toBe(90 + 4 + TYPE.body.line);
     for (const box of boxes) {
       expect(box.top - 680).toBeGreaterThanOrEqual(14);
       expect(box.top - DOOR.plinthFront.bottom).toBe(34);
       expect(box.right - box.left).toBe(ANSWER_TILE.width);
-      // The tile, a 4 px step, the 20 px label row.
-      expect(box.bottom - box.top).toBe(ANSWER_TILE.height + 4 + TYPE.body.line);
+      // One tile, one target: the box is the tile.
+      expect(box.bottom - box.top).toBe(ANSWER_TILE.height);
       expect(box.bottom).toBe(ZONES.dock.bottom);
       expect(box.bottom).toBeLessThanOrEqual(FRAME.height - FRAME.safeBottom);
     }
@@ -250,10 +249,10 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(88);
   });
 
-  it('keeps a margin of the tile round each picture, the poses of S12 about 15% over round 18 (cook rounds 17 to 20)', () => {
-    expect((ANSWER_TILE.height - ANSWER_GLYPH) / 2).toBeGreaterThanOrEqual(15);
-    // The pose's box nearly fills the tile; the figures inside it keep about 12 px of the tile over and under them.
-    expect((ANSWER_TILE.height - ANSWER_POSE) / 2).toBeGreaterThanOrEqual(5);
+  it('keeps a margin of the tile round each picture and its label, the poses of S12 about 15% over round 18 (cook rounds 17 to 22)', () => {
+    // The picture, the label's 4 px step (2 px into a pose's own air) and its row, centred in the tile with room over and under.
+    expect((ANSWER_TILE.height - ANSWER_GLYPH - 4 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(12);
+    expect((ANSWER_TILE.height - ANSWER_POSE + 2 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(8);
     expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
     // Round 18's 69, about 15% larger.
     expect(ANSWER_POSE / 69).toBeCloseTo(1.15, 1);

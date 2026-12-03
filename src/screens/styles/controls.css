@@ -149,22 +149,24 @@
 }
 
 /*
- * S02's way on with no camera (cook round 19, lead decision): a filled pill, the Line fill of
- * the way out with no lit edge, so it reads as the clear second way on under the door, and the
- * privacy words over it stay the quieter line. Cook round 21: round 20's outline lost to this
- * fill side by side, so it is back as round 19 drew it.
+ * S02's way on with no camera (cook round 20, lead decision): an outline on the Ink, its 1 px
+ * edge Porcelain at 62% (about #9c9e9f on the Ink, a step brighter than the Line edge of a
+ * chip), its word Porcelain. Cook round 22: round 21's filled pill lost to this outline side by
+ * side, so it is back as round 20 drew it.
  */
-.tq-pill.is-filled {
-  border-color: var(--line);
-  background: var(--line);
+.tq-pill.is-outlined {
+  border-color: rgb(var(--porcelain-rgb) / 0.62);
+  background: none;
+  color: var(--porcelain);
 }
 
 /*
- * The corners of S02 where the code goes (cook round 19, lead decision): value only, Porcelain
- * at a low alpha, drawn over the camera image inside the door's opening. No glow, no motion.
+ * The corners of S02 where the code goes (cook rounds 19 and 22, lead decisions): value only,
+ * drawn over the camera image inside the door's opening. No glow, no motion. Round 22 draws
+ * them as a scanner frame: Porcelain at 85%, heavier arms with round ends (`SCAN`).
  */
 .tq-scan {
-  color: rgb(var(--porcelain-rgb) / 0.55);
+  color: rgb(var(--porcelain-rgb) / 0.85);
   pointer-events: none;
 }
 
@@ -255,10 +257,17 @@
  * #57636a; Porcelain on it 5.6:1) with a 1 px lit top edge inside it (Porcelain at 22%): value
  * only, no colour, no shadow, and still far under the fired door.
  */
+/*
+ * Departure (cook round 22, lead decision): both critics still read that grey as a disabled
+ * button on every verdict and sealed repeat. The way out is a clearly enabled neutral fill:
+ * Porcelain with its word in Ink (about 18:1), no hue, no edge and no shadow, at the same 44 px
+ * height and 22 px corners. Colour still means a ruling only; the chip over it stays the quiet
+ * outline.
+ */
 .tq-pill.tq-foot.is-primary {
   border-color: transparent;
-  background: color-mix(in srgb, var(--line), var(--porcelain) 10%);
-  box-shadow: inset 0 1px 0 rgb(var(--porcelain-rgb) / 0.22);
+  background: var(--porcelain);
+  color: var(--ink);
 }
 
 /* The way out of a slab's foot (S16): its word centred in what the chip leaves, never narrower than its word and 10 px either side. */
@@ -320,39 +329,44 @@
 
 /* ---- The two answers ---- */
 
+/*
+ * The tile is the answer's whole target (`ANSWER_TILE`, cook round 22, lead decision): Slate
+ * with the 1 px Line edge, its picture over its label inside it, as the reference's cards are.
+ * Rounds 17 to 21 set the label under the tile, and both critics read the two apart. Picture and
+ * label stand as one group centred down the tile; the label takes the air the picture had.
+ */
 .tq-socket {
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: opacity var(--out-ms) linear;
-}
-
-/* The tile: the answer's seat (`ANSWER_TILE`). Both answers' pictures sit in the same footprint. */
-.tq-well {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 100%;
-  height: calc(var(--tile) * var(--u));
+  justify-content: center;
   border: 1px solid var(--line);
   border-radius: calc(24 * var(--u));
   background: var(--slate);
   color: var(--porcelain);
+  transition: opacity var(--out-ms) linear;
+}
+
+/* The picture's seat inside the tile. Both answers' pictures sit in the same footprint. */
+.tq-well {
+  display: grid;
+  flex: none;
+  place-items: center;
 }
 
 /*
  * Cook round 19 (lead decision): both tiles are one neutral tile, Slate with the 1 px Line edge,
  * until one is pressed, and the answers differ by their picture alone. Round 18 drew the solid
  * answer's tile filled and the hollow one's as an outline, and both critics read the filled tile
- * as the answer already chosen. The pressed tile takes the way out's Line fill and a Porcelain
- * edge for the moment before the verdict, and the other steps back (below).
+ * as the answer already chosen. The pressed tile takes the Line fill and a Porcelain edge for
+ * the moment before the verdict, and the other steps back (below).
  */
-.tq-socket[data-picked='this'] > .tq-well {
+.tq-socket[data-picked='this'] {
   border-color: var(--porcelain);
   background: var(--line);
 }
 
-/* The answer's picture at `ANSWER_GLYPH` (cook round 17), with a margin of the tile round it. */
+/* The answer's picture at `ANSWER_GLYPH` (cook round 17). */
 .tq-well > .tq-answer {
   width: calc(var(--glyph) * var(--u));
   height: calc(var(--glyph) * var(--u));
@@ -360,18 +374,25 @@
   transition: transform var(--press-ms) var(--press-ease);
 }
 
-/* The two poses of S12 at `ANSWER_POSE` (cook rounds 18 and 19). */
+/* The two poses of S12 at `ANSWER_POSE` (cook rounds 18 and 20). */
 .tq-well > .tq-answer.is-pose {
   width: calc(var(--pose) * var(--u));
   height: calc(var(--pose) * var(--u));
 }
 
-/* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */
+/*
+ * The label under the picture, inside the tile. A glyph's box holds about 7 px of its own air
+ * under its ink, so the label stands 4 px under it; a pose's box holds about 6 px, and the label
+ * comes 2 px into it, so the figure keeps its size and the pair still centres in 114 px.
+ */
 .tq-socket-label {
-  display: grid;
-  flex: 1;
-  place-items: end center;
+  display: block;
+  margin-top: calc(4 * var(--u));
   white-space: nowrap;
+}
+
+.tq-well:has(> .is-pose) + .tq-socket-label {
+  margin-top: calc(-2 * var(--u));
 }
 
 /* Once one is released, the other steps back. The answer cannot be changed. */

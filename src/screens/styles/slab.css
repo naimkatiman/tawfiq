@@ -174,13 +174,16 @@
  * not inside it (cook round 19). Cook round 20 (lead decision): a caption tied to the row, 4 px
  * under it and centred on it, not on the row and the toggle together (round 19 set it 6 px under
  * on the left, where it floated).
+ * Cook round 22 (lead decision): both critics read the centred line as floating off the text
+ * grid. It is plain secondary text on the verse's own margin, the 24 px gutter, 6 px under the
+ * row, left aligned, and keeps the row's right edge.
  */
 .tq-cites .tq-row-facts {
-  margin-top: calc(4 * var(--u));
+  margin-top: calc(6 * var(--u));
   padding: 0 calc((var(--row) + 12) * var(--u)) 0 0;
   font-weight: var(--body-weight);
-  text-align: center;
-  text-wrap: balance;
+  text-align: start;
+  text-wrap: pretty;
 }
 
 /* Three steps of space, so the groups read before the words do: text, sources, notes. */
@@ -192,9 +195,14 @@
   margin-top: calc(16 * var(--u));
 }
 
-/* The source view's text starts a little nearer the slab's edge: the quote is the slab's headline, its source row one short step under it (cook round 15). */
+/*
+ * The source view's text starts a little nearer the slab's edge: the quote is the slab's
+ * headline, its source row one short step under it (cook round 15). Departure (cook round 22,
+ * lead decision): 24 px over the quote (round 15: 14), so the verse no longer starts at the
+ * sheet's lit edge.
+ */
 .tq-slab[data-source] > .tq-slab-pane {
-  padding-top: calc(14 * var(--u));
+  padding-top: calc(24 * var(--u));
 }
 
 .tq-slab[data-source] .tq-governing + .tq-rows {

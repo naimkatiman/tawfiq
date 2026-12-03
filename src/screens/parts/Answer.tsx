@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
 import { QUESTION, type Box } from '../../contract/stage';
 import { at, vars, type Style } from '../place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, EAR, SEALED_HEAD, VERDICT_HEAD, answerBox } from '../targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ASKED, EAR, SEALED_HEAD, VERDICT_HEAD, answerBox } from '../targets';
 import { AnswerGlyph } from './answerGlyphs';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
@@ -15,7 +15,7 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 
 const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
-const TILE = vars({ '--tile': ANSWER_TILE.height, '--glyph': ANSWER_GLYPH, '--pose': ANSWER_POSE });
+const TILE = vars({ '--glyph': ANSWER_GLYPH, '--pose': ANSWER_POSE });
 
 interface SocketProps {
   readonly questionId: QuestionId;
@@ -28,11 +28,12 @@ interface SocketProps {
 }
 
 /**
- * A tile and its label: one control. The tile shows the answer as a picture (`AnswerGlyph`),
- * and the two tiles share one footprint, one fill and one edge until one is pressed (cook round
- * 19, lead decision: round 18's filled tile for the solid answer read as preselected), so the
- * answers differ by their picture alone. The answer commits on `click`, which a finger that slid
- * off never sends (L16).
+ * A tile with its picture and its label inside it: one control, one target (cook round 22, lead
+ * decision; the label stood under the tile in rounds 17 to 21). The tile shows the answer as a
+ * picture (`AnswerGlyph`), and the two tiles share one footprint, one fill and one edge until
+ * one is pressed (cook round 19, lead decision: round 18's filled tile for the solid answer read
+ * as preselected), so the answers differ by their picture alone. The answer commits on `click`,
+ * which a finger that slid off never sends (L16).
  */
 function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
   return (

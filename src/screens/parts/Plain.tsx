@@ -59,7 +59,7 @@ const SCAN_PATH = (() => {
 /** Where the code goes, inside the door's opening (S02): four corners, value only, no words (cook round 19). */
 function ScanCorners() {
   return (
-    <svg className="tq-at tq-scan" style={at(SCAN.box)} viewBox={`0 0 ${SCAN_W} ${SCAN_H}`} fill="none" stroke="currentColor" strokeWidth={SCAN.stroke} strokeLinecap="round" aria-hidden="true" focusable="false">
+    <svg className="tq-at tq-scan" style={at(SCAN.box)} viewBox={`0 0 ${SCAN_W} ${SCAN_H}`} fill="none" stroke="currentColor" strokeWidth={SCAN.stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <path d={SCAN_PATH} />
     </svg>
   );
@@ -82,9 +82,9 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are the quiet line (`--hush`), a step under the pill's Porcelain word (cook round 19, lead decision; round 20's Mist lost to it side by side, cook round 21). */}
       <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(dock.note)} />
       {model.link === null ? null : (
-        // The way on with no camera: a filled pill, the clearer second way on (cook round 19; an outline from round 13, and round 20's outline lost to the fill, cook round 21), its words at the Body size.
+        // The way on with no camera: an outlined pill with a lit edge and its Porcelain word at the Body size (cook round 20; round 21's filled pill lost to it side by side, cook round 22), a step under the primary.
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
-          <button type="button" className="tq-pill tq-body is-strong tq-hug is-filled" onClick={() => send({ type: 'typeNumber' })}>
+          <button type="button" className="tq-pill tq-body is-strong tq-hug is-outlined" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>

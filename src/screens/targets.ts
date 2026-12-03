@@ -144,8 +144,14 @@ const SECOND_ROW = QUESTION.question.top;
  */
 export const LENS = 14;
 
-/** Right aligned on the gutter, with room for either language's name ("English" is 53 px at the Small size). */
-const TOGGLE_WIDTH = 64;
+/**
+ * Right aligned on the gutter, with room for either language's name ("English" is 53 px at the
+ * Small size). Departure (cook round 22): 56 px (rounds 11 to 21: 64), so frame Q's ear, which
+ * stands just before it (`EAR`), comes 8 px nearer the word it sits beside and reads as one
+ * group with it, not as a third mark floating between the lens and the toggle (both critics, S03
+ * and S12).
+ */
+const TOGGLE_WIDTH = 56;
 const TOGGLE: Box = { ...ZONES.topBar, left: RIGHT_EDGE - TOGGLE_WIDTH, right: RIGHT_EDGE };
 
 /**
@@ -261,6 +267,10 @@ export const SENSE = {
  * from `SCAN_DROP` under the doorway's spring line down, 4 high for every 5 across, which holds
  * a code held up to the door (the stand-in's label lands at about x 142 to 248, y 412 to 496).
  * `arm` is each corner's reach along an edge and `radius` its round.
+ * Departure (cook round 22, lead decision): the corners read as a scanner frame, not as thin
+ * brackets: 22 px arms (round 19: 16), a 3.5 px stroke (2.5) with round ends, a 6 px round (5),
+ * Porcelain at 85% (55%, `.tq-scan`). Both critics still found round 21's corners hard to see
+ * over the camera image. The box is unchanged.
  */
 const SCAN_INSET = 12;
 const SCAN_DROP = 4;
@@ -268,9 +278,9 @@ const SCAN_WIDTH = DOOR.lookingOpening - 2 * SCAN_INSET;
 const SCAN_TOP = DOOR.doorwaySpring + SCAN_DROP;
 export const SCAN = {
   box: { left: CENTRE_X - SCAN_WIDTH / 2, right: CENTRE_X + SCAN_WIDTH / 2, top: SCAN_TOP, bottom: SCAN_TOP + (SCAN_WIDTH * 4) / 5 },
-  arm: 16,
-  radius: 5,
-  stroke: 2.5,
+  arm: 22,
+  radius: 6,
+  stroke: 3.5,
 } as const;
 
 /** The two slots of a dock row that holds two pills and no chip (S02's gate, S17, S26): Back on the right half, the other way on from the left gutter. */
@@ -345,10 +355,17 @@ export const ASKED = {
  * centred 152 apart), so the pair spans the same column as the foot of a verdict. Each answer's
  * picture (`ANSWER_GLYPH`) stands in the middle of its tile with a margin of Slate round it.
  */
+/*
+ * Departure (cook round 22, lead decision): one tile is one target, as the reference's cards
+ * are. Each label stands inside its tile under the picture, where rounds 17 to 21 set it 4 px
+ * under the tile, and both critics read the label and what it names as two things. The tile
+ * keeps the footprint of round 21's tile and label (34 px under the plinth to the dock zone's
+ * foot, 114 tall, 164 wide), so the plinth gap does not change and the label takes the air the
+ * picture had round it (`.tq-socket`). The pictures keep their round 18 and 20 sizes.
+ */
 const ANSWER_AIR = 34;
-const LABEL_STEP = 4;
 const ANSWER_GAP = 14;
-const ANSWER_TALL = ZONES.dock.bottom - TYPE_SET.body.line - LABEL_STEP - (DOOR.plinthFront.bottom + ANSWER_AIR);
+const ANSWER_TALL = ZONES.dock.bottom - (DOOR.plinthFront.bottom + ANSWER_AIR);
 export const ANSWER_TILE = { width: (LINE_WIDTH - ANSWER_GAP) / 2, height: ANSWER_TALL, gap: ANSWER_GAP } as const;
 /** The answer's picture, on the 24 px grid of the glyphs at this size. */
 export const ANSWER_GLYPH = 60;
@@ -356,11 +373,11 @@ export const ANSWER_GLYPH = 60;
  * Cook round 18 (lead decision): the two poses of S12 are drawn about 15% larger, so the figures
  * read at arm's length (69). Round 19 drew them about 30% over that (84) and lost. Round 20 (lead
  * decision): round 18's figures about 15% over round 18's box, 79 (69 by 1.15 is 79.35), so the
- * upright one stands about 65 px tall in the 90 px tile, about 12 px of the tile over and under.
+ * upright one stands about 65 px tall (round 20: in the 90 px tile; round 22: over its label in the 114 px tile).
  */
 export const ANSWER_POSE = 79;
 
-/** A tile and the label under it are one control: its box runs from the tile's top to the label's foot, on the side of the axis `socket` stands on. */
+/** A tile and the label inside it are one control: its box is the tile, on the side of the axis `socket` stands on. */
 export const answerBox = (socket: Box): Box => {
   const left = (socket.left + socket.right) / 2 < CENTRE_X;
   return {
