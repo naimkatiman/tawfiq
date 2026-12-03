@@ -76,17 +76,10 @@ export const DOCK_HALF = (LINE_WIDTH - DOCK_GAP) / 2;
  * from the line to the chip; at 844 tall the stack is 2 px short, so the line's descenders stand
  * 10 px over the chip, the space taken from that gap last, as asked.
  */
-/*
- * Departure (cook round 39, lead decision): the foot is two groups, not one stack of near-equal gaps. The dock line
- * and the chip are one group, the chip about 8 px under the line; the way out stands apart on its row over the safe
- * area, `FOOT_STEP` (20) under the chip. The group hangs `GROUP_AIR` (16) under the floor shadow. At 844 tall the
- * band from the shadow (680) to the way out (766) is 86 px, and the line (14 px of ink), the 8, the 20 and the 16 leave
- * the chip 28 of it, so the chip is drawn 28 px tall (section 5 and round 21: 36) and keeps its 44 px target.
- */
-export const FOOT_STEP = 20;
+export const FOOT_STEP = 10;
 export const FOOT_PAD = 0;
 const FOOT_ROW = LIMITS.minTouch;
-const FOOT_CHIP_DRAWN = 28;
+const FOOT_CHIP_DRAWN = 36;
 export const FOOT_CHIP_HIT = LIMITS.minTouch;
 export const FOOT_OUT: Box = { left: FRAME.gutter, right: RIGHT_EDGE, top: ZONES.dock.bottom - FOOT_PAD - FOOT_ROW, bottom: ZONES.dock.bottom - FOOT_PAD };
 export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOOT_CHIP_DRAWN, bottom: FOOT_OUT.top - FOOT_STEP };
@@ -103,15 +96,9 @@ export const FOOT_CHIP: Box = { ...FOOT_OUT, top: FOOT_OUT.top - FOOT_STEP - FOO
  * 662) and on round 28's (680 under 670). Its value is unchanged, so the bare chip keeps its row (705): the verdict's
  * foot is anchored to the safe area and does not follow the plinth down, 25 px of Ink clear of the shadow.
  */
-/*
- * Departure (cook round 39, lead decision): with no line the chip is the whole group and takes the group's place, its
- * top `GROUP_AIR` under the floor shadow where a line's capitals start, so no empty band opens between the plinth and
- * the chip; the way out keeps its row, the air over it wider than a captioned verdict's 20.
- */
 const FLOOR_SHADOW_REACH = 10;
 export const FLOOR_SHADOW_FOOT = DOOR.plinthFront.bottom + FLOOR_SHADOW_REACH;
-export const GROUP_AIR = 16;
-const BARE_CHIP_TOP = FLOOR_SHADOW_FOOT + GROUP_AIR;
+const BARE_CHIP_TOP = Math.round((FLOOR_SHADOW_FOOT + FOOT_OUT.top - FOOT_CHIP_DRAWN) / 2);
 export const FOOT_CHIP_BARE: Box = { ...FOOT_CHIP, top: BARE_CHIP_TOP, bottom: BARE_CHIP_TOP + FOOT_CHIP_DRAWN };
 /*
  * Departure (cook round 25, lead decision): round 23 stood the way out 16 px in from each gutter
@@ -133,10 +120,8 @@ export const DOCK_ROW: Box = FOOT_OUT;
  * Cook round 21 (lead decision): the line stands on the foot of its band, `CAPTION_STEP` of box
  * over the foot's top row (about 10 px of ink under its descenders), so one row starts its
  * capitals 16 px under the floor shadow and a second row grows up toward the plinth.
- * Cook round 39: the line keeps its row (692 to 712) and the chip rises to it, so the step is 6 of box: measured on
- * the round 39 stills, 7.3 px from the line's descenders to the chip's edge and 10 from its baseline.
  */
-export const CAPTION_STEP = 6;
+export const CAPTION_STEP = 8;
 export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront.bottom, bottom: (hasChip ? FOOT_CHIP : FOOT_OUT).top - CAPTION_STEP });
 
 /**

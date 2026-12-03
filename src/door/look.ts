@@ -526,22 +526,6 @@ export const LEAF_RELIEF = {
   sealed: 0.9,
 } as const;
 
-/**
- * Round 39, lead decision: the stars give up their contrast as a leaf turns toward edge-on (r38 S04, S13, S15: "thin
- * door leaves at steep angles show their stars as smeared grey / specks / grey noise"; earlier, "green star decals on
- * grey leaves are small and noisy at phone size"). Read from the leaf's normal in view space (fire.ts `uEdgeOn`), so
- * the whole leaf fades as one: a leaf at `fromDeg` or less to the view keeps its stars exactly as they were, and one
- * at `toDeg` or more, within 25 degrees of edge-on, takes the leaf's own finish and relief in full and goes `tone` of
- * the way to its albedo, so each star keeps only an even trace of its tone and the open leaf reads as one quiet panel
- * under its lit rail. At 0.9 with the relief kept at a tenth, the thin walls and lit chamfers that were left read as
- * scratches (measured, round 39); the relief goes whole and only the tone stays. `tone` is 0.5 and not more because the
- * porcelain stars of S04's open leaves light its doorway: at 0.75 G17's proceed over held fell to 2.92 (r38 3.25), at
- * 0.5 it is 3.04. Each star keeps half its step off the slate as one flat value, with no edge. Between the two the fade is smooth.
- * A shut leaf stands about 12 degrees to the standard view and a held one about 27, so neither moves; a proceed's
- * leaf at 72 stands at about 72. Uniforms only: no program, call or triangle is added.
- */
-export const STAR_EDGE_ON = { fromDeg: 45, toDeg: 65, tone: 0.5 } as const;
-
 export interface EnvLight {
   readonly position: Vec3;
   readonly size: readonly [width: number, height: number];

@@ -7,10 +7,10 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL, VIEWS } from './dims';
+import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FINISH, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, STAR_EDGE_ON, environmentOf } from './look';
-import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, starEdgeOnOf, type DoorMaterials, type FiredMaterial } from './materials';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
 function oklabL(c: Color): number {
@@ -614,75 +614,5 @@ describe('the relief of the leaves and their stars (round 37)', () => {
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.leaves.uniforms.uLowerLift.value.x).toBeCloseTo(stopLeaf * LEAF_RELIEF.sealed, 12);
     expect(materials.leaves.uniforms.uEdgeKey.value.x).toBeCloseTo(LEAF_RELIEF.leaf.catch * LEAF_RELIEF.sealed, 12);
-  });
-});
-
-describe('the stars on a leaf turned toward edge-on (round 39)', () => {
-  const { fragmentShader } = ShaderLib.physical;
-  /** How squarely a leaf at `leafDeg` faces the standard camera: its normal's z in view space. */
-  const standardFacing = (leafDeg: number): number => {
-    const [px, py, pz] = VIEWS.standard.position;
-    const [lx, ly, lz] = VIEWS.standard.lookAt;
-    const forward = [lx - px, ly - py, lz - pz];
-    const length = Math.hypot(forward[0] ?? 0, forward[1] ?? 0, forward[2] ?? 0);
-    // The leaf turns about its upright hinge, so its normal is (sin, 0, cos); the camera stands on the centre line.
-    return Math.cos((leafDeg * Math.PI) / 180) * (-(forward[2] ?? 0) / length);
-  };
-
-  it("fades a star by the leaf's angle to the view: none face-on, shut or held, whole within 25 degrees of edge-on", () => {
-    expect(STAR_EDGE_ON.toDeg).toBe(65);
-    expect(starEdgeOnOf(1)).toBe(0);
-    expect(starEdgeOnOf(standardFacing(0))).toBe(0);
-    expect(starEdgeOnOf(standardFacing(24))).toBe(0);
-    expect(starEdgeOnOf(Math.cos((STAR_EDGE_ON.fromDeg * Math.PI) / 180))).toBe(0);
-    expect(starEdgeOnOf(Math.cos((STAR_EDGE_ON.toDeg * Math.PI) / 180))).toBeCloseTo(1, 12);
-    // A proceed's and an estimate's leaves, open at 72, are faded whole.
-    expect(starEdgeOnOf(standardFacing(72))).toBe(1);
-    // Smooth and one way between, and blind to which side the leaf faces.
-    let last = 0;
-    for (let deg = 0; deg <= 90; deg += 1) {
-      const fade = starEdgeOnOf(Math.cos((deg * Math.PI) / 180));
-      expect(fade).toBeGreaterThanOrEqual(last);
-      last = fade;
-    }
-    expect(starEdgeOnOf(-0.5)).toBe(starEdgeOnOf(0.5));
-  });
-
-  it('reads the leaf normal in view space and leaves every step untouched while the fade is zero', () => {
-    const vertex = patchVertex(ShaderLib.physical.vertexShader);
-    expect(vertex).toContain('vLeafFace = normalMatrix * vec3( 0.0, 0.0, 1.0 );');
-    const fragment = patchFragment(fragmentShader);
-    for (const uniform of ['uniform vec4 uEdgeOn;', 'uniform vec3 uEdgeOnColor;', 'uniform vec4 uEdgeOnFinish;']) expect(fragment).toContain(uniform);
-    // Every line that changes the shading for the fade is behind the guard, so a shut door renders as it did.
-    const steps = fragment.split('\n').filter((line) => /\bedgeOn/.test(line) && /=/.test(line) && !line.includes('float edgeOn ='));
-    for (const line of steps) {
-      const guarded = line.includes('if ( edgeOn > 0.0 )') || /^\s+(vec3 edgeOnFace|normal|nonPerturbedNormal|clearcoatNormal|material\.clearcoat)/.test(line);
-      expect(guarded, line).toBe(true);
-    }
-    // The coat's normal follows the leaf face too, before the lights are summed.
-    expect(fragment.indexOf('clearcoatNormal = normalize( mix( clearcoatNormal')).toBeLessThan(fragment.indexOf('#include <lights_fragment_begin>'));
-  });
-
-  it("turns the fade on for the stars alone and gives them the leaf's albedo, finish and lift, in every pose", () => {
-    const materials = createMaterials();
-    for (const pose of everyPose) {
-      applyFinish(materials, pose, mid);
-      for (const part of [materials.door, materials.leaves, materials.token, materials.bolts, materials.steps, materials.pin, ...Object.values(materials.roundels)]) {
-        expect(part.uniforms.uEdgeOn.value.x).toBe(0);
-      }
-      const { uEdgeOn, uEdgeOnColor, uEdgeOnFinish } = materials.stars.uniforms;
-      expect(uEdgeOn.value.x).toBe(1);
-      expect(uEdgeOn.value.y).toBeGreaterThan(uEdgeOn.value.z);
-      expect(uEdgeOn.value.w).toBe(materials.leaves.uniforms.uLowerLift.value.x);
-      expect(hex(uEdgeOnColor.value)).toBe(hex(materials.leaves.material.color));
-      const finish = pose.sealed ? FINISH.sealed : FINISH.leafRest;
-      expect(uEdgeOnFinish.value.x).toBeCloseTo(finish.roughness + FINISH.grainRoughness, 12);
-      expect(uEdgeOnFinish.value.y).toBeCloseTo(Math.max(finish.clearcoat, 0.0001), 1);
-      expect(uEdgeOnFinish.value.z).toBe(finish.clearcoatRoughness);
-      expect(uEdgeOnFinish.value.w).toBe(STAR_EDGE_ON.tone);
-    }
-    // The leaf's material keeps the finish the fade copies: its own roughness is the same number.
-    applyFinish(materials, POSES.rest, mid);
-    expect(materials.leaves.material.roughness).toBeCloseTo(materials.stars.uniforms.uEdgeOnFinish.value.x, 12);
   });
 });

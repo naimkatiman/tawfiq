@@ -80,9 +80,9 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
 
 /** The dock line stands on the foot of the band between the plinth and the foot's top row (cook round 21), so a second row grows up toward the plinth. */
 const DOCK_LINE_AT = { chip: at(dockLineBand(true)), bare: at(dockLineBand(false)) } as const;
-/** The chip of a verdict's foot is drawn 28 px tall and takes a press over 44 (cook rounds 21 and 39). */
+/** The chip of a verdict's foot is drawn 36 px tall and takes a press over 44 (cook round 21). */
 const CHIP_AT: Style = { ...at(FOOT_CHIP), ...reach(FOOT_CHIP_HIT, FOOT_CHIP) };
-/** With no dock line over it, the chip takes the group's place under the floor shadow (cook round 39; centred under it in round 26). */
+/** With no dock line over it, the chip is centred between the floor shadow and the way out (cook round 26). */
 const BARE_CHIP_AT: Style = { ...at(FOOT_CHIP_BARE), ...reach(FOOT_CHIP_HIT, FOOT_CHIP_BARE) };
 /** The way out, gutter to gutter on its row (cook round 25 restores round 22; round 23 inset it 16 px). */
 const OUT_AT: Style = at(FOOT_OUT);

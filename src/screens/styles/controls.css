@@ -237,8 +237,6 @@
  * at the Body size, and both critics read it as a second button of the way out's rank.
  * Cook round 21 draws the chip 36 px tall, as section 5 did, with its 44 px target kept by
  * `reach()`, so the stack under the plinth keeps one rhythm (`FOOT_CHIP` in targets.ts).
- * Cook round 39 draws it 28 px tall, tied 8 px under the dock line with the way out 20 px
- * under it, so the foot reads as two groups (`FOOT_STEP`, `GROUP_AIR` in targets.ts).
  */
 .tq-chip.tq-cite.tq-foot {
   right: calc(var(--gutter) * var(--u));
