@@ -461,8 +461,6 @@ describe('budget', () => {
       buildAstragal(),
       buildBolt(),
       buildBolt(),
-      // Round 26: the sealed pin through the meeting bars.
-      buildSealPin(),
       buildSteel(),
       buildArm(),
       buildToken(true),
@@ -471,13 +469,15 @@ describe('budget', () => {
       buildRoundel('prayer'),
       buildRoundel('qibla'),
       buildGround(),
-      // Round 10: the ring in the floor, drawn on the dial.
-      buildDialRing(),
       buildBlobQuad(),
       buildBeyond(),
       buildSpill(),
     ];
-    const total = drawn.reduce((sum, geometry) => sum + triangleTotal(geometry), 0);
+    // Round 10: the ring in the floor, drawn only on the dial with a reading. Round 26: the pin through the meeting bars,
+    // drawn only on a sealed stop. Round 27: no frame shows both (assembly.ts), so a frame carries the larger of the two.
+    const ring = triangleTotal(buildDialRing());
+    const pin = triangleTotal(buildSealPin());
+    const total = drawn.reduce((sum, geometry) => sum + triangleTotal(geometry), 0) + Math.max(ring, pin);
     expect(total).toBeLessThanOrEqual(SPEC.triangles);
     expect(total).toBeGreaterThan(4000);
   });

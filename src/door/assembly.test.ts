@@ -114,6 +114,18 @@ describe('the scene as drawn', () => {
     expect(trianglesDrawn(rig)).toBeLessThanOrEqual(10_500 * 1.15);
   });
 
+  // Round 27: the dial ring and the sealed pin are never drawn in one frame (the geometry budget counts the larger).
+  it('never draws the dial ring and the sealed pin together', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 40, hint: false }), 3000), mid);
+    expect(rig.dialRing.visible).toBe(true);
+    expect(rig.sealPin.visible).toBe(false);
+    const sealed = buildDoorRig('mid');
+    applyPose(sealed, poseAt(standing(SEALED_STOP), 1200), mid);
+    expect(sealed.sealPin.visible).toBe(true);
+    expect(sealed.dialRing.visible).toBe(false);
+  });
+
   it('mounts every mesh from the first frame and only ever toggles visibility', () => {
     const { rig } = posed(setting(STANCES.rest));
     const before = rig.meshes.map((mesh) => mesh.uuid);
