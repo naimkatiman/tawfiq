@@ -16,6 +16,8 @@ import {
   DOORWAY,
   FEED_SHADE,
   FLOOR_SPILL,
+  FRAME,
+  FRAME_BACK_Z,
   FRAME_FRONT_Z,
   GRAIN_TILE,
   GROUND,
@@ -30,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { INLAY_TINT, PALETTE } from './look';
+import { ENV_LIGHTS, FLOOR_CAST, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -630,32 +632,99 @@ export function groundAlphaAt(x: number, z: number, rise = 0): number {
   const curveFrom = mix(GROUND.frontCurve.from, GROUND.dial.curveFrom);
   const beside = Math.max(0, Math.abs(x) - curveFrom);
   const bend = mix(GROUND.frontCurve.bend, GROUND.dial.bend);
-  return smoothFall(0, 1, distance) * smoothFall(mix(GROUND.frontFrom, GROUND.dial.frontFrom), mix(GROUND.frontTo, GROUND.dial.frontTo), z + bend * beside * beside);
+  const toward = z + bend * beside * beside;
+  // Round 30: the floor seen only through the doorway keeps the round 21 plane's light (`GROUND.throughDoorway`).
+  const kept = GROUND.throughDoorway;
+  const far = Math.hypot(Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / kept.side, Math.max(0, -z - GROUND.footprint.halfZ) / kept.back);
+  const doorway = kept.share * smoothFall(0, 1, far) * smoothFall(kept.halfX, kept.halfX + kept.edge, Math.abs(x)) * smoothFall(-kept.full, -kept.from, -z);
+  // Round 30: from the standard view the fall toward the viewer is steepest at the plinth's foot and eases out to
+  // nothing at the canvas foot, so the floor in front thins away instead of ending as a lit band (`GROUND.frontEase`).
+  const front = (1 - r) * (1 - clamp01((toward - GROUND.frontFrom) / (GROUND.frontTo - GROUND.frontFrom))) ** GROUND.frontEase;
+  const pool = smoothFall(0, 1, distance) * (front + r * smoothFall(GROUND.dial.frontFrom, GROUND.dial.frontTo, toward));
+  return Math.max(pool, (1 - r) * doorway);
+}
+
+const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
+
+/** Round 30: the height of the door frame's outline at `x` above its base: the jambs, then the pointed arch. */
+function frameHeightAt(x: number): number {
+  const { halfWidth, spring, radius, centre } = FRAME.arch;
+  if (Math.abs(x) > halfWidth) return -1;
+  return spring + Math.sqrt(Math.max(0, radius * radius - (Math.abs(x) + centre) ** 2));
+}
+
+/** Whether the segment from a point of the floor to a point of the key passes through the plinth or the door frame. */
+function hidden(x: number, z: number, light: readonly [number, number, number]): boolean {
+  const [lx, ly, lz] = light;
+  // The plinth: the slab test on its box.
+  const halfX = PLINTH.width / 2;
+  const halfZ = PLINTH.depth / 2;
+  let near = 0;
+  let far = 1;
+  for (const [from, to, low, high] of [[x, lx, -halfX, halfX], [0, ly, 0, PLINTH.height], [z, lz, -halfZ, halfZ]] as const) {
+    const step = to - from;
+    if (Math.abs(step) < 1e-9) {
+      if (from < low || from > high) far = -1;
+      continue;
+    }
+    const [a, b] = [(low - from) / step, (high - from) / step];
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  if (near <= far) return true;
+  // The door frame, its leaves shut in it: its front and back faces.
+  for (const face of [FRAME_FRONT_Z, FRAME_BACK_Z]) {
+    const t = (face - z) / (lz - z);
+    if (t <= 0 || t >= 1) continue;
+    const [hx, hy] = [x + (lx - x) * t, ly * t - DOOR_BASE_Y];
+    if (hy >= 0 && hy <= frameHeightAt(hx)) return true;
+  }
+  return false;
+}
+
+/**
+ * Round 30: how much of the key (look.ts `ENV_LIGHTS.key`, front left above) the plinth and the door frame hide from a
+ * point of the floor, 0 to 1: the share of a grid of points over `FLOOR_CAST.size` of the key's area. So the shadow
+ * falls away from the key, back and to the right, soft as an area light throws it.
+ */
+export function floorCastAt(x: number, z: number): number {
+  const { position, size } = ENV_LIGHTS.key;
+  const { samples } = FLOOR_CAST;
+  let blocked = 0;
+  for (let i = 0; i < samples; i += 1) {
+    for (let j = 0; j < samples; j += 1) {
+      const [u, v] = [((i + 0.5) / samples - 0.5) * size[0] * FLOOR_CAST.size, ((j + 0.5) / samples - 0.5) * size[1] * FLOOR_CAST.size];
+      if (hidden(x, z, [position[0] + u, position[1] + v, position[2]])) blocked += 1;
+    }
+  }
+  return blocked / (samples * samples);
 }
 
 /**
  * Round 6: lays the floor's falloff for a camera that has risen `rise` of the way to the dial
  * view (assembly.ts). Only the alpha of each vertex changes: no buffer is replaced.
+ * Round 30: and the value of each, the cast shadow (`floorCastAt`) from the standard view, gone on the dial.
  */
 export function setGroundRise(geometry: BufferGeometry, rise: number): void {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
-  for (let i = 0; i < position.count; i += 1) color.setW(i, groundAlphaAt(position.getX(i), position.getZ(i), rise));
+  const cast = geometry.userData.cast as readonly number[];
+  const share = FLOOR_CAST.strength * (1 - Math.min(1, Math.max(0, rise)));
+  for (let i = 0; i < position.count; i += 1) {
+    const value = 1 - share * (cast[i] ?? 0);
+    color.setXYZW(i, value, value, value, groundAlphaAt(position.getX(i), position.getZ(i), rise));
+  }
   color.needsUpdate = true;
 }
 
 /** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */
 export function buildGround(): BufferGeometry {
-  const { near, farStep } = GROUND;
-  // Round 21: coarse outside the round 10 grid, where the plane falls slowly.
-  const outer: number[] = [];
-  for (let x = GROUND.halfWidth; x > near.halfWidth + 1e-9; x -= farStep) outer.push(x);
-  const xs: number[] = outer.map((x) => -x);
-  for (let x = -near.halfWidth; x <= near.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
-  xs.push(...outer.toReversed());
+  const xs: number[] = [];
+  for (let x = -GROUND.halfWidth; x <= GROUND.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
   const zs: number[] = [];
-  for (let z = GROUND.back; z < near.back - 1e-9; z += farStep) zs.push(z);
-  for (let z = near.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
+  // Round 21: coarse behind `near`, where only the floor seen through the doorway lies and it falls slowly.
+  for (let z = GROUND.back; z < GROUND.near.back - 1e-9; z += GROUND.farStep) zs.push(z);
+  for (let z = GROUND.near.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
   // The fall toward the viewer is laid finely out to where the farther of its two views ends.
   const frontEnd = Math.max(GROUND.frontTo, GROUND.dial.frontTo);
   for (let z = GROUND.frontFrom; z <= frontEnd + 1e-9; z += GROUND.stepFront) zs.push(z);
@@ -676,7 +745,10 @@ export function buildGround(): BufferGeometry {
       indices.push(at(row + 1, column), at(row, column + 1), at(row, column));
     }
   }
-  return flatGeometry(positions, alphas, indices, [0, 1, 0]);
+  const geometry = flatGeometry(positions, alphas, indices, [0, 1, 0]);
+  geometry.userData.cast = zs.flatMap((z) => xs.map((x) => floorCastAt(x, z)));
+  setGroundRise(geometry, 0);
+  return geometry;
 }
 
 /**

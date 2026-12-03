@@ -3,14 +3,15 @@
  * which meshes show, and that a pose only ever moves and toggles what was mounted at the start.
  */
 import { describe, expect, it } from 'vitest';
-import type { Mesh } from 'three';
+import { Color, type Mesh } from 'three';
 import { STANCES } from '../contract/samples';
 import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './fixture';
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
 import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
-import { feedShadeOutlines, groundAlphaAt } from './geometry.stage';
+import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
+import { DIAL_GROUND, FLOOR_CAST, FLOOR_TONE, PALETTE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -88,22 +89,89 @@ describe('the shade round the opening over a camera image', () => {
   });
 });
 
-// Round 21, lead decision: a floor plane that falls toward a horizon, not a lit pool round the plinth (r20: "a halo").
+// Round 21, lead decision: a floor plane, not a lit pool round the plinth (r20: "a halo"). Round 30, lead decision: a
+// floor that is seen, opaque and darker, gone to the Ink well inside the canvas, with a shadow cast on it away from the key.
 describe('the floor plane', () => {
-  it('runs far behind the plinth from the standard view and draws in to the pool on the dial', () => {
-    expect(groundAlphaAt(0, -6)).toBeGreaterThan(0.2);
-    expect(groundAlphaAt(0, -6, 1)).toBe(0);
+  it('falls to the Ink behind the plinth from the standard view and draws in to the pool on the dial', () => {
+    expect(groundAlphaAt(1.6, -2)).toBeGreaterThan(0.2);
+    expect(groundAlphaAt(1.6, -4)).toBe(0);
+    expect(groundAlphaAt(0, -4.1, 1)).toBe(0);
+    // Behind the door, seen only through the doorway, the round 21 plane's light stays (dims `GROUND.throughDoorway`).
+    expect(groundAlphaAt(0, -8)).toBeGreaterThan(0);
+    expect(groundAlphaAt(0, -4)).toBeGreaterThan(groundAlphaAt(0, -8));
+    expect(groundAlphaAt(0, -8)).toBeLessThanOrEqual(GROUND.throughDoorway.share);
+    expect(groundAlphaAt(GROUND.throughDoorway.halfX + GROUND.throughDoorway.edge, -8)).toBe(0);
+    expect(groundAlphaAt(0, -8, 1)).toBe(0);
     // Gone before the grid ends, every way.
     expect(groundAlphaAt(GROUND.halfWidth, 0)).toBe(0);
+    expect(groundAlphaAt(GROUND.halfWidth, 0, 1)).toBe(0);
     expect(groundAlphaAt(0, GROUND.back)).toBe(0);
+    expect(groundAlphaAt(0, GROUND.back, 1)).toBe(0);
   });
 
-  it('lies a faint step over the Ink from the standard view and whole on the dial', () => {
+  it('is laid whole in a neutral grey from the standard view and is the darker dial ground there', () => {
     const rig = buildDoorRig('mid');
     applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
-    expect(rig.materials.ground.opacity).toBeLessThan(0.3);
+    const { color, opacity } = rig.materials.ground;
+    expect(opacity).toBe(1);
+    expect(color.getHexString()).toBe(new Color(FLOOR_TONE.color).getHexString());
+    // Value only: no channel more than 3 levels from another in sRGB.
+    const [r, g, b] = [color.r, color.g, color.b].map((c) => Math.round(new Color(c, c, c).convertLinearToSRGB().r * 255));
+    expect(Math.max(r ?? 0, g ?? 0, b ?? 0) - Math.min(r ?? 0, g ?? 0, b ?? 0)).toBeLessThanOrEqual(3);
     applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), mid);
-    expect(rig.materials.ground.opacity).toBeCloseTo(1, 6);
+    expect(rig.materials.ground.opacity).toBe(1);
+    expect(rig.materials.ground.color.getHexString()).toBe(new Color(PALETTE.ground).multiplyScalar(DIAL_GROUND.ground).getHexString());
+  });
+
+  it('carries a shadow cast back and to the right, away from the key, and none on the dial', () => {
+    // Behind the door, right of it, in its shadow; the mirror point on the left is lit, and so is the floor in front.
+    expect(floorCastAt(1.6, -2)).toBeGreaterThan(0.5);
+    expect(floorCastAt(-1.6, -2)).toBe(0);
+    expect(floorCastAt(0, 1)).toBe(0);
+    const rig = buildDoorRig('mid');
+    const values = (): readonly number[] => {
+      const color = rig.ground.geometry.getAttribute('color');
+      return Array.from({ length: color.count }, (_, i) => color.getX(i));
+    };
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
+    expect(Math.min(...values())).toBeCloseTo(1 - FLOOR_CAST.strength, 1);
+    // Neutral: each vertex takes value only.
+    const color = rig.ground.geometry.getAttribute('color');
+    for (let i = 0; i < color.count; i += 1) expect(color.getY(i)).toBe(color.getX(i));
+    applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), mid);
+    expect(Math.min(...values())).toBe(1);
+  });
+
+  it('takes the mapped shadow of the Sun from the dial view only', () => {
+    const rig = buildDoorRig('high');
+    const high = { ...mid, tier: 'high' } as const;
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), high);
+    expect(rig.ground.receiveShadow).toBe(false);
+    applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), high);
+    expect(rig.ground.receiveShadow).toBe(true);
+    applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), mid);
+    expect(rig.ground.receiveShadow).toBe(false);
+  });
+
+  it('lies under a stop over a camera still as its glaze comes in, never over a looking or proceeding door', () => {
+    const overCamera = { ...mid, cameraBehind: true } as const;
+    const posedOver = (state: Parameters<typeof poseAt>[0], tMs: number): DoorRig => {
+      const rig = buildDoorRig('mid');
+      applyPose(rig, poseAt(state, tMs), overCamera);
+      return rig;
+    };
+    const stop = travel(HELD, STOP);
+    expect(posedOver(stop, 0).ground.visible).toBe(false);
+    const landed = posedOver(stop, 1200);
+    expect(landed.ground.visible).toBe(true);
+    expect(landed.materials.ground.opacity).toBe(1);
+    // The Ink plane stays away: the still shows round the floor.
+    expect(landed.backdrop.visible).toBe(false);
+    const firing = posedOver(stop, 500);
+    expect(firing.materials.ground.opacity).toBeGreaterThan(0);
+    expect(firing.materials.ground.opacity).toBeLessThan(1);
+    expect(posedOver(standing(LOOKING), 1200).ground.visible).toBe(false);
+    expect(posedOver(standing(settingOf(STANCES.proceed, { backing: 'camera' })), 1200).ground.visible).toBe(false);
   });
 });
 

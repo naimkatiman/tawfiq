@@ -37,7 +37,8 @@ import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
 import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 
-const GROUND_COLOR = new Color(PALETTE.ground);
+const FLOOR_COLOR = new Color(FLOOR_TONE.color);
+const DIAL_FLOOR_COLOR = new Color(PALETTE.ground).multiplyScalar(DIAL_GROUND.ground);
 import { BOLT_DOWN_DEG, MOVES } from './motion';
 
 /** Round 26: the sealed pin stands only through bars that are down on their pins, to within this. */
@@ -414,13 +415,21 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 18: the light beyond an unfired door is a step under the proceed's from the standard view (look.ts `ESTIMATE_BEYOND`).
   const estimate = pose.hue === null ? ESTIMATE_BEYOND + (1 - ESTIMATE_BEYOND) * rise : 1;
   const shown: DoorPose = { ...pose, beyond: pose.beyond * light * estimate, spill: pose.spill * light };
-  rig.ground.visible = pose.ground && !options.cameraBehind;
+  const onInk = pose.ground && !options.cameraBehind;
+  // Round 30, lead decision: a stop over a camera still stands on the floor too, with its leaves shut and its doorway
+  // never open on the still. The floor comes in with the glaze, so it lands with the verdict and never pops.
+  const stopOverStill = options.cameraBehind && pose.hue === 'stop' && !pose.sealed && pose.fire > 0;
+  rig.ground.visible = onInk || stopOverStill;
   const reach = groundReach(pose.camera);
   rig.ground.scale.set(reach, 1, reach);
   // Round 18: from the dial view the floor is a darker ground, with no light-coloured haze round the ring (look.ts `DIAL_GROUND`).
-  rig.materials.ground.color.copy(GROUND_COLOR).multiplyScalar(1 - (1 - DIAL_GROUND.ground) * rise);
-  // Round 21: and from the standard view a faint step over the Ink, whole again on the dial (look.ts `FLOOR_TONE`).
-  rig.materials.ground.opacity = FLOOR_TONE.opacity + (1 - FLOOR_TONE.opacity) * rise;
+  // Round 30: from the standard view it is laid whole in its own neutral grey (look.ts `FLOOR_TONE`).
+  rig.materials.ground.color.copy(FLOOR_COLOR).lerp(DIAL_FLOOR_COLOR, rise);
+  rig.materials.ground.opacity = onInk ? 1 : pose.fire;
+  // Round 30: the Sun's mapped shadow lies on the floor from the dial view only (its trace, `shadowIntensityOf`). From the
+  // standard view the plinth's lay beside it as a hard dark wedge thrown toward the key; the floor carries the shadow cast
+  // away from the key instead (look.ts `FLOOR_CAST`), on every tier. A uniform: it compiles nothing.
+  rig.ground.receiveShadow = TIERS[options.tier].shadowMap && rise >= 1;
   // Round 8: how nearly the door faces the viewer. Only the dial turns it, so elsewhere it is 1.
   const facing = dialFacingOf(pose.yawRad / DEG_TO_RAD) ?? 1;
   // Only a camera on its way to or from the dial view rewrites the floor's falloff.
@@ -435,7 +444,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
     rig.beyond.userData.facing = facing;
   }
   rig.materials.blob.opacity = BLOB.opacity + (BLOB.dialOpacity - BLOB.opacity) * rise;
-  rig.backdrop.visible = rig.ground.visible;
+  rig.backdrop.visible = onInk;
   // Round 14: while a stop opens its leaves over a camera image, before its bars move and its glaze
   // changes, the doorway behind the parting seam is dark and never shows the camera (dims `BACKING`).
   rig.backing.visible = options.cameraBehind && pose.hue === 'stop' && !pose.sealed && pose.fire === 0 && pose.boltDeg <= 0 && pose.leafDeg > 0;

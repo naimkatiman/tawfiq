@@ -703,8 +703,22 @@ export const DIAL_GROUND = { ground: 0.28 } as const;
  * step is even across the canvas: a floor the contact shadow and the door's shadow fall on, never a light haze.
  * It comes up to whole as the camera rises to the dial view, which keeps its own darker ground (`DIAL_GROUND`).
  * Value only. The dial ring keeps its finish.
+ *
+ * Round 30, lead decision: a floor that is seen (r21 to r29: "a flat near-black void, no floor plane"). At 0.22 the
+ * step was about L* 4 over the Ink and nobody saw it. The floor is now laid whole in `color`, a neutral grey a little
+ * cool of the key's warmth so it renders without hue, about L* 12 to 15 round the plinth's foot, and its falloff (dims
+ * `GROUND.plane`) takes it back to the Ink well inside the canvas. From the dial view it is the round 18 ground.
  */
-export const FLOOR_TONE = { opacity: 0.22, roughness: 0.95 } as const;
+export const FLOOR_TONE = { roughness: 0.95, color: 0x28292b } as const;
+
+/**
+ * Round 30, lead decision: the shadow the door and plinth cast on the floor, away from the key (`ENV_LIGHTS.key`, front
+ * left above), so the floor is proven by a shadow on it. Baked into the floor's vertex values (geometry.stage.ts
+ * `floorCastAt`), not mapped, so it is the same on every tier: the share of `samples` by `samples` points over `size` of
+ * the key's area that the plinth and the door frame hide from a point of the floor, which darkens that point by
+ * `strength` of its light. Neutral: it takes value only. Gone on the dial view, which keeps its own ground.
+ */
+export const FLOOR_CAST = { strength: 0.7, size: 0.3, samples: 4 } as const;
 
 /**
  * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,

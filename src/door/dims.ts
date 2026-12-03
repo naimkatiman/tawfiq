@@ -714,23 +714,44 @@ export const GROUND = {
    * Seen past the door's sides it is the back field's faint fall from the floor up into the Ink. As the camera
    * rises to the dial view the fall comes in to `fall`, the round 10 pool.
    */
-  plane: { side: 4.6, back: 11 },
+  /*
+   * Round 30, lead decision: a floor the plinth stands on (r21 to r29, S01, S05, S07, S13, S15: "the plinth floats on
+   * a flat near-black void"). Laid over the Ink at 0.22, the round 21 plane was a step of about L* 4 spread evenly to
+   * the canvas sides and went unseen. Now it is opaque and darker (look.ts `FLOOR_TONE`), and falls to the Ink 1.4
+   * beside the footprint and 3.2 behind it, from 4.6 and 11: a step lighter round the plinth's foot that has gone to
+   * the Ink about half way up the door, with no line where it ends.
+   */
+  plane: { side: 1.4, back: 3.2 },
+  /**
+   * Round 30: behind the door, where only the doorway sees it, the floor keeps the light the round 21 plane had there, so
+   * the corridor of a proceed shows the same floor through its far end and the doorway's value (G17) does not move: the
+   * round 21 plane's fall (`side`, `back`) at `share` of the floor's opacity, in a band `halfX` either side of the centre
+   * line that eases out over `edge`, from `from` behind. The door frame hides it from the standard view everywhere else.
+   */
+  throughDoorway: { side: 4.6, back: 11, share: 0.26, halfX: 0.75, edge: 0.45, from: -0.65, full: -1.2 },
   /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. Round 10: 1.2, from 1.3, so it is gone a little before the canvas foot. */
   /* Round 15: 0.8 to 1.3, from 0.62 to 1.2, so a strip of floor lies lit in front of the plinth and its contact line reads on it (r14 S01). */
-  frontFrom: 0.8,
+  /* Round 30: 0.6 to 1.12, from 0.8 to 1.2: the fall in front runs the whole way from the plinth's foot and is gone a few px above the canvas foot. */
+  frontFrom: 0.6,
   /* Round 28: 1.2, from 1.3, so the floor is still gone by the canvas foot with the standard view's picture 8 px lower (`VIEW_DROP`). */
-  frontTo: 1.2,
+  frontTo: 1.12,
+  /** Round 30: the fall in front of the standard view is `(1 - t) ** frontEase` over `frontFrom` to `frontTo`, from a smooth step. */
+  frontEase: 2,
   /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
   frontCurve: { from: 1.3, bend: 0.3 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
-  /* Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`. */
-  halfWidth: 6,
+  /*
+   * Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`.
+   * Round 30: 3.12 across, from 6, where both the shorter plane and the dial's pool have fallen to nothing, and 0.48 across,
+   * from 0.72, so the cast shadow on it (look.ts `FLOOR_CAST`) is laid smoothly. The far rows stay for the floor seen
+   * through the doorway (`throughDoorway`), two of them, and the scene keeps its triangle budget.
+   */
+  halfWidth: 3.12,
   back: -12,
-  near: { halfWidth: 3.6, back: -4.4 },
-  farStep: 2.4,
-  /** Grid steps: coarse across and behind, fine in front where the floor falls off quickly. */
-  /* Round 21: 0.72, from 0.6, to keep the whole scene in its triangle budget with the plane's far rows. */
-  stepX: 0.72,
+  near: { back: -4.4 },
+  farStep: 3.8,
+  /** Grid steps: across and behind, and fine in front where the floor falls off quickly. */
+  stepX: 0.48,
   stepBack: 0.6,
   stepFront: 0.12,
   /**
