@@ -17,7 +17,6 @@ import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL,
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
-  DIAL_ROUNDELS,
   ENV_LIGHTS,
   FINISH,
   FIRE_TONE,
@@ -281,8 +280,6 @@ export interface FinishOptions {
   readonly roundelLight?: number | undefined;
   /** Round 16: how much more room light the roundels take than the stage, so a darkened stop stage does not dim their glyphs below 7:1. */
   readonly roundelRoom?: number | undefined;
-  /** Round 41: how far the camera has risen to the dial view, 0 to 1, for the roundels' lit upper lip (look.ts `DIAL_ROUNDELS`); 0 when absent. */
-  readonly dialRise?: number | undefined;
   /** Round 15: the active mode, whose roundel leads by value (look.ts `ROUNDEL_LIGHT`); null when the stage does not know it. */
   readonly mode?: Check | null | undefined;
   /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
@@ -423,8 +420,6 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     // Round 22: the active roundel, standing raised, carries its lit lip and its contact line; a held one does not.
     const rim = mode === check && press === 0 ? 1 : 0;
     roundel.uniforms.uRim.value.set(ROUNDEL_RIM.lip * rim, ROUNDEL.radius * ROUNDEL_RIM.from, ROUNDEL.radius, ROUNDEL_RIM.contact * rim);
-    // Round 41: seen from above, every disc keeps a lit upper lip, so it reads as a disc (look.ts `DIAL_ROUNDELS`).
-    roundel.uniforms.uUpperLip.value.set(DIAL_ROUNDELS.lip * (options.dialRise ?? 0), DIAL_ROUNDELS.lipFrom, DIAL_ROUNDELS.upFrom, DIAL_ROUNDELS.upTo);
   }
 
   materials.beyond.opacity = pose.beyond;
