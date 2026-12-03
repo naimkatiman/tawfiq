@@ -157,8 +157,7 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
       return [
         leaf(PHASES.proceed.pullBack, now.leaf - MOVES.pullBackDeg, SPRINGS.anticipate),
         springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
-        // Round 20: from the peak a loose swing back past the open angle, and from its lowest the seat onto it.
-        springTo(wait + PHASES.proceed.back, target, SPRINGS.proceedBack, REST.deg, LEAF_OPEN_STOP),
+        // Round 42: from the overshoot peak the leaves seat onto the open angle on a critically damped spring, never crossing it.
         springTo(wait + PHASES.proceed.settle, target, SPRINGS.proceedSettle, REST.deg, LEAF_OPEN_STOP),
       ];
     case 'stop':

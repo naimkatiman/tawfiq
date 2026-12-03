@@ -193,8 +193,8 @@ describe('travel: start, end and time', () => {
           // Round 4: on a stop the bolts kick back off the slam of the leaves before they drop.
           expect(pose.boltDeg).toBeGreaterThanOrEqual(MOVES.boltBraceDeg - 0.5);
           // Round 12: they drop past level and settle back onto the pins. Round 13: by about 20 degrees.
-          // Round 16: a heavier first impact, by about 27 (motion.ts SPRINGS.boltDrop).
-          expect(pose.boltDeg).toBeLessThanOrEqual(120);
+          // Round 16: a heavier first impact, by about 27 (motion.ts SPRINGS.boltDrop). Round 42: about 31.
+          expect(pose.boltDeg).toBeLessThanOrEqual(122);
           expect(pose.fire).toBeGreaterThanOrEqual(0);
           expect(pose.fire).toBeLessThanOrEqual(1);
         }

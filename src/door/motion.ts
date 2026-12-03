@@ -8,7 +8,8 @@ import { QUIET_MOTION_MS } from '../contract';
 
 /** Round 12: the bolt drop's spring response, in seconds (`SPRINGS.boltDrop`). Round 14: 0.26, from 0.3. */
 /* Round 23, lead decision: 0.36, so the drop from the wound pose to the lock runs 117 ms and the colour floods over all of it (`RUNS.fire.stop`). */
-const BOLT_DROP_RESPONSE = 0.36;
+/* Round 42, lead decision: 0.42, so the drop runs 133 ms and three strip frames (475, 500, 525) find the colour on its way to the lock. */
+const BOLT_DROP_RESPONSE = 0.42;
 
 export interface Spring {
   readonly response: number;
@@ -52,6 +53,7 @@ export const LEAF_MAX_DEG = 89.5;
 /*
  * Round 19, lead decision: 88, so the looser swing (`SPRINGS.proceed`) runs about 15 degrees past 72 and
  * comes back short of it without striking the stop (r18 strip prayer-result: "no overshoot or settle").
+ * Round 42: the swing peaks near 81 (`SPRINGS.proceed`), well under it.
  */
 export const PROCEED_STOP_DEG = 88;
 export const BOLT_DOWN_DEG = 90;
@@ -78,14 +80,17 @@ export const SPRINGS = {
    * overshoot or settle"). The leaves run about 15 degrees past 72 near 315, come back about 4 short of it
    * near 500 and settle onto it.
    */
-  proceed: { response: 0.34, zeta: 0.4 },
   /*
-   * Round 20, lead decision: the swing back reads (r19 strip prayer-result: "the last four frames look the
-   * same"). From the overshoot peak (`PHASES.proceed.back`) the leaves swing back past 72 on a loosely damped
-   * spring, about 11 degrees short of it at the bottom of the swing (`PHASES.proceed.settle`), and from
-   * there seat onto 72 on a critically damped one: one overshoot, one swing back, one settle.
+   * Round 42, lead decision: damping 0.5, from 0.4 (r30 to r40 strip prayer-result: "the doors swing open, partly close and
+   * reopen, which reads as wobble"). The leaves run one small overshoot, about 9 degrees past 72, peaking near 81 on the step
+   * of 317 (`PHASES.proceed.settle`).
    */
-  proceedBack: { response: 0.3, zeta: 0.1 },
+  proceed: { response: 0.34, zeta: 0.5 },
+  /*
+   * Round 20 swung the leaves back past 72 from the peak on a loose spring (`proceedBack`, damping 0.1) to about 61 and seated
+   * them from there. Round 42, lead decision: that swing back is gone. From the overshoot peak the leaves seat onto 72 on this
+   * critically damped spring and never cross it: about 78 at 359, 74 at 425, at rest by 575.
+   */
   proceedSettle: { response: 0.26, zeta: 1 },
   /** The qibla estimate, leaves and camera together. */
   estimate: { response: 0.45, zeta: 1 },
@@ -120,7 +125,11 @@ export const SPRINGS = {
    * and a second smaller settle"). The drop dips about 27 degrees past level (damping 0.38, from 0.47);
    * the bounce is damped harder (0.3, from 0.18) so the throw back up stays about 10 short of level.
    */
-  boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.38 },
+  /*
+   * Round 42, lead decision: damping 0.34, from 0.38, and the slower response above (r30 to r40 strip food-stop: "the bars
+   * land with little visible overshoot or settle"). The leading bar dips about 31 degrees past level, to 120.8 at 633.
+   */
+  boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.34 },
 
   /*
    * Round 15, lead decision: one more damped bounce before the seat (r14 strip food-stop: "the V
@@ -135,7 +144,11 @@ export const SPRINGS = {
    * damped spring, over two strip frames (about 104 then 95 degrees) and seat: no bounce back past level
    * and no second dip (round 15's `boltBounce` and `boltRebound` are gone).
    */
-  boltSettle: { response: 0.2, zeta: 1 },
+  /*
+   * Round 42, lead decision: response 0.16, from 0.2. From the deeper dip the leading bar is about 103 at 675 and 95 at 717
+   * (the two settle frames), and the pair is at rest by 875, inside the 900 of the strip.
+   */
+  boltSettle: { response: 0.16, zeta: 1 },
   /**
    * The token easing out of its seat before the arm drops it out.
    * Round 17, lead decision: response 0.26, from 0.16, with a longer rise (dims `ARM.rise`). At 0.16 the
@@ -215,7 +228,15 @@ export const PHASES = {
    * look the same"). The swing peaks near 87 at about 315 (`back`); from there the leaves swing back past 72
    * to their lowest, about 61.3, at `settle`, and seat onto 72 from it (`SPRINGS.proceedBack`, `proceedSettle`).
    */
-  proceed: { pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 },
+  /*
+   * Round 42, lead decision: one overshoot and a clean seat (r30 to r40 strip prayer-result: "open, partly close and reopen";
+   * "the white-to-green flip happens in one frame"). The leaves pull in to about 12 by 84 and swing from 130; the glaze starts
+   * with that first swing (`fire`, the same step) and runs 187 ms (`RUNS.fire.proceed`) to the overshoot peak, where it is
+   * whole: about 81 on the step of 317 (`settle`). From there the leaves seat onto 72 on a critically damped spring
+   * (`SPRINGS.proceedSettle`) and never cross it. At 0.4 of the run and on (209, 225, 242, 259, 284) the glaze holds at least
+   * 0.98 of the green's chroma. The light runs from 250 to whole at 410 as in round 19. Every part is at rest by 575.
+   */
+  proceed: { pullBack: 0, swing: 130, fire: 130, light: 250, settle: 317 },
   /**
    * Open, slam from 70 (the leaves land at about 150 and ring off the jambs). Round 12, lead
    * decision: one beat of anticipation before the lock, from bolts that kicked back at 120 while
@@ -301,7 +322,16 @@ export const PHASES = {
    * first reaches level), where the door dips. The leading bar is deepest at 117.2 near `bounce` (617), the trailing one
    * 25 ms later; every part is at rest by 900. Round 23's timeline shifted by 117 ms (14 steps) after its slam.
    */
-  stop: { open: 0, slam: 160, brace: 342, bolts: 442, fire: 442, recoil: 559, bounce: 617, trail: 25 },
+  /*
+   * Round 42, lead decision: a longer colour run and a deeper dip that settles over two strip frames (r30 to r40 strip
+   * food-stop: "the white-to-orange change is a hard cut between two frames", "little visible overshoot or settle"), inside
+   * the same 900. The leaves open to about 59.4 by `slam` (130, from 160), land near 242 and are seated from 292; the shut
+   * white door stands still to `brace` (317). The bars are wound (about -8.6) by `bolts` (417) and released; the glaze runs
+   * from that release over the whole slower drop, 133 ms (`RUNS.fire.stop`), to the lock (`recoil` 550, the step the leading
+   * bar first reaches level), where the door dips. The leading bar is deepest at 120.8 at `bounce` (633), the trailing one
+   * 25 ms later; it is about 103 at 675 and 95 at 717, and every part is at rest by 875.
+   */
+  stop: { open: 0, slam: 130, brace: 317, bolts: 417, fire: 417, recoil: 550, bounce: 633, trail: 25 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -395,7 +425,12 @@ export const RUNS = {
    * value after the lock.
    */
   /* Round 25: the same 117 ms run, from 442 to the lock at 559 (0.4, 0.6, 0.8 and 1.0 of the run fall near 489, 512, 536 and 559). */
-  fire: { proceed: 110, stop: 117, ask: 130 },
+  /*
+   * Round 42, lead decision: proceed 187, from the leaves' first swing (130) to the overshoot peak (317); stop 133, from the
+   * release (417) over the slower drop to the lock (550). The strip finds each change at 0.4 of its run or later on at least
+   * three frames before the event: the proceed at 209, 225, 242, 259 and 284, the stop at 475, 500 and 525.
+   */
+  fire: { proceed: 187, stop: 133, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
