@@ -97,9 +97,10 @@
   color: var(--porcelain);
 }
 
+/* Cook round 18: the glyph's box is 24 px, so the speaker it draws stands about 20 px tall. */
 .tq-slab-sound > .tq-glyph {
-  width: calc(22 * var(--u));
-  height: calc(22 * var(--u));
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
 }
 
 .tq-slab[data-source] > .tq-slab-foot {

@@ -88,15 +88,20 @@
   color: var(--mist);
 }
 
-/* The draft line of a verdict and a sealed repeat (`--hush`). */
+/*
+ * The privacy words under an instrument at work (S02, S10, S14): Porcelain at 90% (#dfe1e1 on
+ * Ink), a step over Mist (cook round 18, where a critic read them as small grey text), and
+ * still under the Porcelain title and pill.
+ */
+.is-clear {
+  color: rgb(var(--porcelain-rgb) / 0.9);
+}
+
+/* The draft line of a verdict and a sealed repeat, and the dock line of its foot (`--hush`). */
 .is-hush {
   color: var(--hush);
 }
 
-/* The dock line of a verdict, the note of its foot (`--quiet`). */
-.is-quiet {
-  color: var(--quiet);
-}
 
 /*
  * The draft line under a verdict's rest line: Small in Mist at the Body weight (500), not 600,

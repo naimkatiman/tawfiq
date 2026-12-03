@@ -194,26 +194,33 @@
 }
 
 /*
- * The foot of a verdict (cook rounds 15 and 17, lead decisions): the chip over the way out, two
- * rows of one width and one height on one grid (`FOOT_CHIP`, `FOOT_OUT`), their words centred
- * at the Body size on one line. The pair has one primary: the way out is the one filled pill, a
- * solid Line fill (Porcelain on it 7.24:1) with no lit edge, so it stays far under the fired
- * door and carries no verdict colour; the chip is an outline on the Line edge over the Ink, its
- * words at the Body weight under the way out's strong weight. Round 15 drew both on Slate with
- * the way out's Porcelain edge as the only difference, and both critics read the pair as equal.
+ * The foot of a verdict (cook rounds 15, 17 and 18, lead decisions): the chip over the way out,
+ * one height (`FOOT_CHIP`, `FOOT_OUT`). The pair has one primary: the way out is the one filled
+ * pill, gutter to gutter, a solid Line fill (Porcelain on it 7.24:1) with no lit edge, so it
+ * stays far under the fired door and carries no verdict colour. Round 18 draws the chip as a
+ * quiet pill as wide as its words, centred on the axis between the row's gutters: an outline on
+ * the Line edge over the Ink, its words Small in Mist at the Body weight on one line, a step
+ * under the way out's Porcelain at the strong weight. Rounds 15 to 17 drew it gutter to gutter
+ * at the Body size, and both critics read it as a second button of the way out's rank.
  */
 .tq-chip.tq-cite.tq-foot {
+  right: calc(var(--gutter) * var(--u));
   justify-content: center;
-  width: calc(var(--w) * var(--u));
+  width: max-content;
   min-width: 0;
-  padding: 0 calc(16 * var(--u));
+  max-width: calc(var(--column) * var(--u));
+  margin: 0 auto;
+  padding: 0 calc(14 * var(--u)) 0 calc(18 * var(--u));
   border-color: var(--line);
   background: none;
+  color: var(--mist);
+  font-weight: var(--body-weight);
 }
 
 .tq-foot.tq-cite > .tq-chevron {
   width: calc(16 * var(--u));
   height: calc(16 * var(--u));
+  color: var(--hush);
 }
 
 .tq-pill.tq-foot {
@@ -304,12 +311,32 @@
   color: var(--porcelain);
 }
 
-/* The answer's picture at `ANSWER_GLYPH` (cook round 17), with a margin of Slate round it inside the tile. */
+/*
+ * Cook round 18 (lead decision): the two answers differ in fill, as the ring and the disc do.
+ * The hollow answer's tile is an outline on the Line edge over the Ink; the solid answer's is a
+ * filled tone, the way out's Line fill with no lit edge (Porcelain on it 7.24:1). Both pictures
+ * are Porcelain: the hollow one is drawn a step lighter (answerGlyphs.tsx), never greyer.
+ */
+.tq-socket[data-answer='hollow'] > .tq-well {
+  background: none;
+}
+
+.tq-socket[data-answer='solid'] > .tq-well {
+  background: var(--line);
+}
+
+/* The answer's picture at `ANSWER_GLYPH` (cook round 17), with a margin of the tile round it. */
 .tq-well > .tq-answer {
   width: calc(var(--glyph) * var(--u));
   height: calc(var(--glyph) * var(--u));
   /* Released: back to size on the door's own press spring. */
   transition: transform var(--press-ms) var(--press-ease);
+}
+
+/* The two poses of S12 at `ANSWER_POSE`, about 15% larger (cook round 18). */
+.tq-well > .tq-answer.is-pose {
+  width: calc(var(--pose) * var(--u));
+  height: calc(var(--pose) * var(--u));
 }
 
 /* The label stands on the foot of the control, a step under its socket (`answerBox`), not against it. */
@@ -354,6 +381,18 @@
 }
 
 /* ---- Filmed build: the stair stacks of S09 ---- */
+
+/*
+ * "Already prayed" on S09 (cook round 18, lead decision): the lesser action, its words alone in
+ * Mist with no edge and no fill, so the seat of stairs over it is the one control that reads
+ * as a choice. Its 44 px target stays as wide as the stairs.
+ */
+.tq-pill.is-lesser {
+  border-color: transparent;
+  background: none;
+  color: var(--mist);
+  font-weight: var(--body-weight);
+}
 
 /* The seat of the stacks: one Slate button with the 1 px Line edge (S09). */
 .tq-seat {
@@ -422,12 +461,10 @@
 
 /* ---- The dock line and what steps back after 8 s ---- */
 
+/* Centred in its band (`dockLineBand`), across and down: one row or two keep equal air over and under them (cook round 18). */
 .tq-dockline {
-  position: absolute;
-  left: calc(var(--gutter) * var(--u));
-  bottom: calc((var(--fh) - var(--b)) * var(--u));
-  width: calc(var(--column) * var(--u));
-  max-height: calc(2 * var(--body-line) * var(--u));
+  display: grid;
+  align-content: center;
   overflow: hidden;
   /* Centred, as the key phrase and the draft line above the door are: one axis for every line of a verdict (cook round 11). */
   text-align: center;

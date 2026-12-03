@@ -19,18 +19,13 @@
    */
   --mist: #c8cfd2;
   /*
-   * The quiet line (cook round 13): 3.1's own Mist, #a7b0b5, 8.72:1 on Ink, kept for the dock
-   * line of a verdict alone (the caveat, the maxim, the reviewer line), so it sits a step under
-   * the rest line and the chip and the action row leads. Dimmed to 80% after 8 s it still reads
-   * at 6:1.
+   * The quiet line (cook round 13): 3.1's own Mist, #a7b0b5, 8.72:1 on Ink, for the draft line
+   * and the dock line of a verdict (the caveat, the maxim, the reviewer line), a step under the
+   * rest line. Cook round 18 (lead decision) lifts the dock line back to it from round 17's
+   * #98a1a6, where a critic read the caveat of S15 and the reviewer line of S04 as low grey.
+   * Dimmed to 80% after 8 s it still reads at 6:1.
    */
   --hush: #a7b0b5;
-  /*
-   * The note of the foot (cook round 17, lead decision): the dock line (the caveat, the maxim,
-   * the reviewer line) takes a step under the draft line's --hush, 7.32:1 on Ink, so it never
-   * reads as a second draft line, and stands on the foot it belongs to (`dockLineFoot`).
-   */
-  --quiet: #98a1a6;
   /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
   --stage-centre: #1a2228;
   --stage-proceed: #065743;

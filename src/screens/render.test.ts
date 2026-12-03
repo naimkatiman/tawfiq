@@ -162,13 +162,13 @@ describe('the document', () => {
     }
   });
 
-  it('sets the chip over the way out on every verdict and sealed screen, both placed rows, the way out the primary (cook rounds 15 and 17)', () => {
+  it('sets the chip over the way out on every verdict and sealed screen, a Small chip on its row, the way out the primary (cook rounds 15, 17 and 18)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'verdict' && model.layout !== 'sealed') continue;
-      if (model.chip !== null) expect(markup, label).toContain('class="tq-chip tq-cite tq-at tq-foot tq-body"');
+      if (model.chip !== null) expect(markup, label).toContain('class="tq-chip tq-cite tq-small tq-at tq-foot"');
       expect(markup, label).toContain('class="tq-at tq-pill tq-body tq-foot is-primary"');
       expect(markup, label).not.toContain('tq-dock"');
-      if (model.dock !== null) expect(markup, label).toContain('class="tq-dockline tq-body is-quiet tq-dimmable"');
+      if (model.dock !== null) expect(markup, label).toContain('class="tq-at tq-dockline tq-body is-hush tq-dimmable"');
     }
   });
 
@@ -187,18 +187,21 @@ describe('the document', () => {
       const wells = [...markup.matchAll(/<span class="tq-well">(.*?)<\/span>/g)].map((match) => match[1] ?? '');
       expect(wells, label).toHaveLength(2);
       for (const well of wells) {
-        expect(well, label).toMatch(/^<svg class="tq-glyph tq-answer"[^>]*aria-hidden="true"/);
+        expect(well, label).toMatch(/^<svg class="tq-glyph tq-answer( is-pose)?"[^>]*aria-hidden="true"/);
         expect(well, label).not.toMatch(/<text/);
       }
       expect(wells[0], label).not.toBe(wells[1]);
+      // The hollow answer is an outline and the solid one a filled tone (cook round 18).
+      expect(markup.indexOf('data-answer="hollow"'), label).toBeGreaterThan(-1);
+      expect(markup.indexOf('data-answer="solid"'), label).toBeGreaterThan(markup.indexOf('data-answer="hollow"'));
       expect(markup.includes('aria-label="Listen"') || markup.includes('aria-label="Dengar"'), label).toBe(model.speak !== null);
     }
   });
 
-  it('sets the privacy words Small in the lifted Mist, a caption under the instruction (S02, S14, cook round 9)', () => {
+  it('sets the privacy words Small, a step over Mist, a caption under the instruction (S02, S14, cook rounds 9 and 18)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'sense' || model.note === null) continue;
-      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small is-mist tq-centre tq-one" style="[^"]*">${model.note}</p>`));
+      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small is-clear tq-centre tq-one" style="[^"]*">${model.note}</p>`));
     }
   });
 

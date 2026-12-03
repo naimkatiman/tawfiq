@@ -68,12 +68,17 @@ export function LensGlyph({ live }: { readonly live: boolean }) {
   );
 }
 
-/** Hollow while sound is off, solid with a wave while it is on: the same two forms as the ring and the disc. */
+/**
+ * Hollow while sound is off, solid with a wave while it is on: the same two forms as the ring and
+ * the disc. Cook round 18 (lead decision): the speaker is drawn about 20 px tall at a 2.25 px line
+ * (round 17's stood 11 px tall at 2 px inside its seat and read as tiny and thin), centred while
+ * off, and moved left to leave its wave room while on.
+ */
 export function SpeakerGlyph({ on }: { readonly on: boolean }) {
   return (
-    <Glyph>
-      <path d="M4.5 9.75h3L12 6.25v11.5l-4.5-3.5h-3z" fill={on ? 'currentColor' : 'none'} />
-      {on ? <path d="M15.5 9a4.25 4.25 0 0 1 0 6M18 6.75a7.5 7.5 0 0 1 0 10.5" /> : null}
-    </Glyph>
+    <svg className="tq-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={on ? 'M2.5 8.75h4L13 3.5v17l-6.5-5.25h-4z' : 'M5.5 8.75h4L16 3.5v17l-6.5-5.25h-4z'} fill={on ? 'currentColor' : 'none'} />
+      {on ? <path d="M16.75 8.75a4.5 4.5 0 0 1 0 6.5M19.5 6a8.25 8.25 0 0 1 0 12" /> : null}
+    </svg>
   );
 }

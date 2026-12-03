@@ -4,8 +4,8 @@
  */
 import type { AppEvent, Chip as ChipModel, DockLine } from '../../contract';
 import { height } from '../../contract/stage';
-import { at, vars, type Style } from '../place';
-import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_OUT, dockLineFoot } from '../targets';
+import { at, type Style } from '../place';
+import { DOCK_HALF, DRAFT_ROW, FOOT_CHIP, FOOT_OUT, dockLineBand } from '../targets';
 import { ChevronGlyph } from './glyphs';
 import { useFitChip } from './hooks';
 import { Hyphened, cx } from './text';
@@ -40,10 +40,11 @@ const CITE: Style = { ...FOOT_PILL, '--half': DOCK_HALF };
 
 /**
  * The citation chip: one tappable line whose status after the dot is never cut, because that
- * is where the word draft is. In a verdict's foot it is a full row of its own (`FOOT_CHIP`),
- * as wide as the way out under it, its words at the Body size on one line (cook rounds 15 and
- * 17). In the foot of a slab (S16) it is as wide as its words at the Small size, never narrower
- * than half its row, and Close takes what it leaves.
+ * is where the word draft is. In a verdict's foot it stands on a row of its own (`FOOT_CHIP`),
+ * a quiet pill as wide as its words at the Small size, centred over the way out and never wider
+ * than the row (cook round 18; rounds 15 to 17 drew it as wide as the way out). In the foot of a
+ * slab (S16) it is as wide as its words at the Small size, never narrower than half its row, and
+ * Close takes what it leaves.
  */
 export function Chip({ chip, send, foot = false }: { readonly chip: ChipModel; readonly send: Send; readonly foot?: boolean }) {
   const cut = chip.text.lastIndexOf(CHIP_JOIN);
@@ -55,7 +56,7 @@ export function Chip({ chip, send, foot = false }: { readonly chip: ChipModel; r
     <button
       ref={ref}
       type="button"
-      className={cx('tq-chip tq-cite', foot ? 'tq-at tq-foot tq-body' : 'tq-small')}
+      className={cx('tq-chip tq-cite tq-small', foot && 'tq-at tq-foot')}
       style={foot ? CHIP_AT : CITE}
       onClick={() => send({ type: 'openSource', focus: chip.opens })}
     >
@@ -77,8 +78,8 @@ export function WayOut({ label, onPress }: { readonly label: string; readonly on
   );
 }
 
-/** The dock line stands on its bottom edge, so a line that needs two rows grows upward and the rows under it stay put. */
-const DOCK_LINE_FOOT = { chip: vars({ '--b': dockLineFoot(true) }), bare: vars({ '--b': dockLineFoot(false) }) } as const;
+/** The dock line is centred in the band between the plinth and the foot's top row, so one row or two keep equal air above and below. */
+const DOCK_LINE_AT = { chip: at(dockLineBand(true)), bare: at(dockLineBand(false)) } as const;
 const CHIP_AT: Style = at(FOOT_CHIP);
 const OUT_AT: Style = at(FOOT_OUT);
 
@@ -91,16 +92,17 @@ interface DockProps {
 }
 
 /**
- * One line, then two rows on one grid (cook rounds 15 and 17): the chip over the way out, both
- * gutter to gutter and one height, on every verdict and sealed screen. The way out is the one
- * filled pill of the foot and the chip an outline, so the pair has one primary; with no chip
- * the way out keeps its own row. The line is the foot's quiet note, a step over its top row.
+ * One line, then two rows (cook rounds 15, 17 and 18): the chip over the way out, one height, on
+ * every verdict and sealed screen. The way out is the one filled pill of the foot, gutter to
+ * gutter; the chip is a content-width outline on the Line edge with Mist words, so the pair has
+ * one primary. With no chip the way out keeps its own row. The line is the foot's quiet note,
+ * centred between the plinth and the foot's top row.
  */
 export function Dock({ line, chip, out, send }: DockProps) {
   return (
     <>
       {line === null ? null : (
-        <p className="tq-dockline tq-body is-quiet tq-dimmable" style={chip === null ? DOCK_LINE_FOOT.bare : DOCK_LINE_FOOT.chip}>
+        <p className="tq-at tq-dockline tq-body is-hush tq-dimmable" style={chip === null ? DOCK_LINE_AT.bare : DOCK_LINE_AT.chip}>
           {line.text}
         </p>
       )}

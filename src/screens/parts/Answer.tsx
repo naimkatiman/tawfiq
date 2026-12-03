@@ -4,9 +4,9 @@
  */
 import { useState } from 'react';
 import type { Answer, ModelOf, QuestionId } from '../../contract';
-import { QUESTION, SEALED, VERDICT, type Box } from '../../contract/stage';
+import { QUESTION, type Box } from '../../contract/stage';
 import { at, vars, type Style } from '../place';
-import { ANSWER_GLYPH, ANSWER_TILE, ASKED, EAR, answerBox } from '../targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, EAR, SEALED_HEAD, VERDICT_HEAD, answerBox } from '../targets';
 import { AnswerGlyph } from './answerGlyphs';
 import { Dock, DraftLine, type Send } from './controls';
 import { EarGlyph } from './glyphs';
@@ -15,7 +15,7 @@ import { FilledLine, FitHeading, FitLine, cx } from './text';
 
 const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
-const TILE = vars({ '--tile': ANSWER_TILE.height, '--glyph': ANSWER_GLYPH });
+const TILE = vars({ '--tile': ANSWER_TILE.height, '--glyph': ANSWER_GLYPH, '--pose': ANSWER_POSE });
 
 interface SocketProps {
   readonly questionId: QuestionId;
@@ -29,8 +29,10 @@ interface SocketProps {
 
 /**
  * A tile and its label: one control. The tile shows the answer as a picture (`AnswerGlyph`),
- * and the two tiles share one footprint and one weight so neither draws the eye. The answer
- * commits on `click`, which a finger that slid off never sends (L16).
+ * and the two tiles share one footprint. Cook round 18 (lead decision): they differ in fill as
+ * the ring and the disc do, the hollow answer an outline and the solid one a filled tone
+ * (`data-answer`, controls.css), so the two answers do not read as twins. The answer commits on
+ * `click`, which a finger that slid off never sends (L16).
  */
 function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
   return (
@@ -38,6 +40,7 @@ function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProp
       type="button"
       className="tq-at tq-socket"
       style={{ ...at(answerBox(box)), ...TILE }}
+      data-answer={answer}
       data-picked={picked === null ? undefined : picked === answer ? 'this' : 'other'}
       disabled={picked !== null}
       onClick={() => onAnswer(answer)}
@@ -71,9 +74,9 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
       >
         <FilledLine value={model.question} />
       </h1>
-      {/* The question leads. The product name and the draft line under it are one quieter group; the name gives way with an ellipsis like any record phrase. */}
+      {/* The question leads, and the product name is bound to it as its last row, at the strong weight in Mist (cook round 18). The draft line stands a step apart. The name gives way with an ellipsis like any record phrase. */}
       {model.subject === null ? null : (
-        <p className="tq-at tq-body is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
+        <p className="tq-at tq-body is-strong is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
           <span className="tq-filled">
             <span className="tq-filled-item">{model.subject}</span>
           </span>
@@ -107,8 +110,8 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
   return (
     // After 8 s the rest and the dock line step back. The key, the chip and the draft line never do.
     <div className="tq-group" data-dimmed={model.dimmed}>
-      <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT.key)} />
-      {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT.rest)} />}
+      <FitHeading text={model.key} className="tq-key tq-centre" style={at(VERDICT_HEAD.key)} />
+      {model.rest === null ? null : <FitLine text={model.rest} className="tq-line is-mist tq-centre tq-dimmable" style={at(VERDICT_HEAD.rest)} />}
       <DraftLine text={model.draft} />
       <Dock line={model.dock} chip={model.chip} out={model.done} send={send} />
     </div>
@@ -118,8 +121,9 @@ export function Verdict({ model, send }: { readonly model: ModelOf<'verdict'>; r
 export function Sealed({ model, send }: { readonly model: ModelOf<'sealed'>; readonly send: Send }) {
   return (
     <div className="tq-group">
-      <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED.title)} />
-      <FitLine text={model.time} className="tq-lead is-mist tq-centre tq-figures" style={at(SEALED.time)} />
+      <FitHeading text={model.title} className="tq-sealed tq-centre" style={at(SEALED_HEAD.title)} />
+      {/* The time is the new information: Porcelain at the strong weight, a step over the draft line under it (cook round 18; round 17 set it in Mist, and it read as a second grey note). */}
+      <FitLine text={model.time} className="tq-lead is-strong tq-centre tq-figures" style={at(SEALED_HEAD.time)} />
       <DraftLine text={model.draft} />
       <Dock line={model.dock} chip={model.chip} out={model.leave} send={send} />
     </div>

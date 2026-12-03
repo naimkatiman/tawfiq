@@ -46,11 +46,12 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   const dock = model.screen === 'S14' ? SENSE.dial : SENSE.flat;
   return (
     <>
-      <FitHeading text={model.instruction} className="tq-line tq-centre" style={at(SENSE.instruction)} />
+      {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. */}
+      <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />
       {/* The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline). */}
       <Passing text={model.hint} className="tq-lead is-mist tq-centre tq-one" style={at(SENSE.hint)} />
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
-      <Passing text={model.note} className="tq-small is-mist tq-centre tq-one" style={at(dock.note)} />
+      <Passing text={model.note} className="tq-small is-clear tq-centre tq-one" style={at(dock.note)} />
       {model.link === null ? null : (
         // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed, its words at the Body size (cook round 13).
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
@@ -80,7 +81,7 @@ export function Gate({ model, send }: { readonly model: ModelOf<'gate'>; readonl
           {model.title}
         </h1>
       ) : (
-        <FitHeading text={model.title} className="tq-line tq-centre" style={at(GATE.line)} />
+        <FitHeading text={model.title} className="tq-question tq-centre" style={at(GATE.line)} />
       )}
       {action === null ? null : action.act === 'consent' ? (
         // Nothing is requested before this tap, and the tap itself opens the browser prompts (L24).
@@ -135,7 +136,7 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
   return (
     <>
       {/* The screen's title, where every instruction stands. It names the seat of stairs under the door. */}
-      <FitHeading id="tq-film" text={model.film} className="tq-line tq-centre" style={at(START.title)} />
+      <FitHeading id="tq-film" text={model.film} className="tq-question tq-centre" style={at(START.title)} />
       {/* One seat, three segments: the three ways to film a prayer are one control. */}
       <div className="tq-at tq-seat tq-stairs" style={{ ...at(START.stairs), ...SEAT }} role="group" aria-labelledby="tq-film">
         {COUNTS.map((count) => (
@@ -145,8 +146,8 @@ export function Start({ model, send }: { readonly model: ModelOf<'start'>; reado
           </button>
         ))}
       </div>
-      {/* The other way on: a plain secondary pill on the stairs' axis, on the foot row where Done stands on a verdict. */}
-      <button type="button" className="tq-at tq-pill tq-body is-strong is-secondary" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
+      {/* The other way on, and the lesser action: its words alone on the stairs' axis, on the dock zone's foot (cook round 18). */}
+      <button type="button" className="tq-at tq-pill tq-body is-lesser" style={at(START.prayed)} onClick={() => send({ type: 'alreadyPrayed' })}>
         {model.prayed}
       </button>
     </>
