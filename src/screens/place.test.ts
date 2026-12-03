@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -231,7 +231,19 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(EAR.box.right - EAR.box.left).toBe(44);
     expect(EAR.box.right).toBeLessThan(TOP.toggle.left);
     expect(EAR.box.left).toBeGreaterThan(TOP.privacy.right + 22);
-    expect(EAR.seat).toBeLessThanOrEqual(44);
+  });
+
+  it('pairs the ear with the language word, their 36 px outlines 12 px apart, every control a 44 px target on the bar centre line (cook round 32)', () => {
+    const inset = (44 - BAR_DRAWN) / 2;
+    expect(TOP.toggle.left - (EAR.box.right - inset)).toBe(12);
+    const middle = (box: { readonly top: number; readonly bottom: number }) => (box.top + box.bottom) / 2;
+    for (const box of [TOP.close, EAR.box, TOP.toggle]) {
+      expect(box.bottom - box.top).toBe(44);
+      expect(middle(box)).toBe(TOP_BAR.privacy.y);
+    }
+    expect(EAR.box.right - EAR.box.left).toBe(44);
+    expect(TOP.close.right - TOP.close.left).toBe(44);
+    expect(TOP.toggle.right).toBe(FRAME.width - FRAME.gutter);
   });
 
   it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, each label inside its tile, the tiles on the dock zone foot (cook rounds 17 to 22)', () => {
@@ -407,9 +419,11 @@ describe('the source view (cook rounds 15, 18 and 19)', () => {
   });
 });
 
-describe('the privacy mark (cook round 11)', () => {
-  it('is a 14 px lens on the centre section 5 gives the dot', () => {
-    expect(TOP.privacy.right - TOP.privacy.left).toBe(LENS);
+describe('the privacy mark (cook rounds 11 and 32)', () => {
+  it('is a 16 px lens on the centre section 5 gives the dot, smaller than the 36 px outline of the controls beside it', () => {
+    expect(TOP.privacy.right - TOP.privacy.left).toBe(BAR_LENS);
+    expect(BAR_LENS).toBeLessThan(BAR_DRAWN);
+    expect(LENS).toBe(14);
     expect((TOP.privacy.top + TOP.privacy.bottom) / 2).toBe(TOP_BAR.privacy.y);
     expect((TOP.privacy.left + TOP.privacy.right) / 2).toBe(TOP_BAR.privacy.x);
   });

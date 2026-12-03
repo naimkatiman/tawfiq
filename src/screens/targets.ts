@@ -180,31 +180,47 @@ const SECOND_ROW = QUESTION.question.top;
 export const LENS = 14;
 
 /**
- * Right aligned on the gutter, with room for either language's name ("English" is 53 px at the
- * Small size). Departure (cook round 22): 56 px (rounds 11 to 21: 64), so frame Q's ear, which
- * stands just before it (`EAR`), comes 8 px nearer the word it sits beside and reads as one
- * group with it, not as a third mark floating between the lens and the toggle (both critics, S03
- * and S12).
+ * Departure (cook round 32, lead decision): the top bar's controls take one quiet treatment. The
+ * close mark, the ear and the language word are each a 44 px target on the bar's centre line
+ * (y 69), drawn in Mist inside the same quiet outline: a 1 px Line edge with no fill, 36 px
+ * tall, a circle round a glyph and a pill round the word (`BAR_DRAWN`). Section 5 drew them bare
+ * and round 31 drew the close mark in Porcelain. Both critics had read the word as plain text
+ * and asked for a pill outline, and read the ear as crowding it.
+ *
+ * The toggle is a pill `TOGGLE_WIDTH` wide on the gutter, the word centred in it ("English" is
+ * about 53 px at the Small size, "Melayu" 48), 44 px tall (section 5's `langHitHeight`). Rounds
+ * 22 to 31: 56 px, the word right aligned and bare.
  */
-const TOGGLE_WIDTH = 56;
+export const BAR_DRAWN = 36;
+const BAR_INSET = (LIMITS.minTouch - BAR_DRAWN) / 2;
+const TOGGLE_WIDTH = 80;
 const TOGGLE: Box = { ...ZONES.topBar, left: RIGHT_EDGE - TOGGLE_WIDTH, right: RIGHT_EDGE };
 
 /**
  * Departure (cook round 12, lead decision): the ear that speaks frame Q's question stands in the
  * top bar, its 44 px target just before the language toggle, where section 5 set it at
  * (195, 746) between the answers and round 11 beside the draft line, off the axis of the
- * words. The question group keeps the axis to itself. `seat` is the round Slate seat drawn
- * inside the target.
+ * words. The question group keeps the axis to itself.
+ * Cook round 32: the ear and the word are a pair, their outlines `GAP` (12) apart, so the ear's
+ * 44 px target ends 8 px before the toggle's (round 31: 4 px, and a bare ear 28 px from the word).
  */
+const EAR_RIGHT = TOGGLE.left - GAP + BAR_INSET;
 export const EAR = {
-  box: { ...ZONES.topBar, left: TOGGLE.left - 4 - LIMITS.minTouch, right: TOGGLE.left - 4 },
-  seat: 32,
+  box: { ...ZONES.topBar, left: EAR_RIGHT - LIMITS.minTouch, right: EAR_RIGHT },
 } as const;
+
+/**
+ * Departure (cook round 32, lead decision): the lens in the top bar is a status and not a
+ * control, so it is drawn smaller and quieter than the controls round it: 16 px (round 11 to 31:
+ * 14), a 1 px ring (round 31: 1.5 px) and no outline or target round it, on the bar's centre
+ * line. S11's lens keeps round 11's drawing (`LENS`).
+ */
+export const BAR_LENS = 16;
 
 export const TOP = {
   wordmark: { ...ZONES.topBar, left: TOP_BAR.wordmarkX, right: CENTRE_X - GAP },
   close: TOP_BAR.close,
-  privacy: boxOfDisc({ ...TOP_BAR.privacy, diameter: LENS }),
+  privacy: boxOfDisc({ ...TOP_BAR.privacy, diameter: BAR_LENS }),
   toggle: TOGGLE,
 } as const;
 

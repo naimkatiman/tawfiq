@@ -14,7 +14,7 @@ import { useFitFilled } from './hooks';
 import { FilledLine, FitHeading, FitLine, cx } from './text';
 
 const LEADING: Style = { '--leading': ASKED.leading };
-const EAR_AT: Style = { ...at(EAR.box), '--ear': EAR.seat };
+const EAR_AT: Style = at(EAR.box);
 const TILE = vars({ '--glyph': ANSWER_GLYPH, '--pose': ANSWER_POSE });
 
 interface SocketProps {
@@ -95,10 +95,8 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
        * round 9 at the end of the question, round 11 beside the draft line).
        */}
       {model.speak === null ? null : (
-        <button type="button" className="tq-at tq-ear" style={EAR_AT} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
-          <span className="tq-ear-seat">
-            <EarGlyph />
-          </span>
+        <button type="button" className="tq-at tq-icon tq-quiet" style={EAR_AT} aria-label={model.speak} onClick={() => send({ type: 'speak' })}>
+          <EarGlyph />
         </button>
       )}
       <Socket questionId={model.questionId} answer="hollow" label={model.hollow} box={QUESTION.hollowSocket} picked={picked} onAnswer={onAnswer} />

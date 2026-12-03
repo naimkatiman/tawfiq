@@ -57,13 +57,28 @@ export function EarGlyph() {
 /**
  * The privacy mark (cook round 11): a lens, an outer ring round a pupil. The pupil is filled
  * while a camera or a sensor is live and empty when off, the same two forms as the disc and the
- * ring. Drawn on its own 14 px grid, so its strokes land on whole pixels at the frame unit.
+ * ring. Drawn on its own 14 px grid, so its strokes land on whole pixels at the frame unit. Since
+ * cook round 32 it is S11's lens only; the top bar draws `StatusLensGlyph`.
  */
 export function LensGlyph({ live }: { readonly live: boolean }) {
   return (
     <svg className="tq-lens" viewBox="0 0 14 14" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
       <circle cx="7" cy="7" r="6.25" strokeWidth="1.5" />
       <circle cx="7" cy="7" r={live ? 2.75 : 2.4} strokeWidth={live ? 0 : 1.2} fill={live ? 'currentColor' : 'none'} />
+    </svg>
+  );
+}
+
+/**
+ * The lens of the top bar (cook round 32): a status, drawn under the controls beside it. A 1 px
+ * ring on its own 16 px grid, so the ring lands on whole pixels, round a pupil that is hollow
+ * while nothing is live and filled while a camera or a sensor is (Porcelain, controls.css).
+ */
+export function StatusLensGlyph({ live }: { readonly live: boolean }) {
+  return (
+    <svg className="tq-lens" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="7.5" />
+      {live ? <circle className="tq-pupil" cx="8" cy="8" r="3.5" stroke="none" /> : <circle cx="8" cy="8" r="3" />}
     </svg>
   );
 }

@@ -52,35 +52,57 @@
   height: calc(44 * var(--u));
 }
 
-/*
- * Frame Q's ear, in the top bar before the language toggle (cook round 12): a 44 px target
- * holding the 32 px seat, so the question group under it keeps the frame's axis alone.
- */
-.tq-ear {
-  display: grid;
-  place-items: center;
-}
-
-.tq-ear-seat {
-  display: grid;
-  place-items: center;
-  width: calc(var(--ear) * var(--u));
-  height: calc(var(--ear) * var(--u));
-}
+/* ---- Top bar ---- */
 
 /*
- * Cook round 15: the ear stands bare in the top bar, drawn as the close mark beside it is, with
- * no seat. Round 14's outlined seat read as a highlighted ring nobody explained, and the old ear
- * inside it as a help mark.
+ * The top bar's controls (cook round 32): the close mark, frame Q's ear and the language word
+ * take one quiet treatment. Each is a 44 px target on the bar's centre line, in Mist, inside the
+ * same quiet outline: a 1 px Line edge with no fill, 36 px tall (`BAR_DRAWN`), a circle round a
+ * glyph and a pill round the word. Both glyphs are drawn 22 px, so their strokes match.
  */
-.tq-ear-seat > .tq-glyph {
+.tq-quiet {
+  color: var(--mist);
+}
+
+.tq-quiet::before {
+  content: '';
+  position: absolute;
+  inset: calc(4 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: calc(18 * var(--u));
+  pointer-events: none;
+}
+
+.tq-quiet > .tq-glyph {
   width: calc(22 * var(--u));
   height: calc(22 * var(--u));
 }
 
-/* ---- Top bar ---- */
+/* The word's pill runs the toggle's width; the 44 px target is the 36 px pill and 4 px over and under it. */
+.tq-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-/* The lens fills its box: Porcelain while live, Mist when off, so the live state is also the brighter one. */
+.tq-toggle.tq-quiet::before {
+  inset: calc(4 * var(--u)) 0;
+}
+
+/*
+ * The lens in the top bar is a status, not a control: no outline and no target, the ring in Mist,
+ * the pupil filled in Porcelain while live, so the live state is also the brighter one.
+ */
+.tq-indicator {
+  display: block;
+  color: var(--mist);
+}
+
+.tq-pupil {
+  fill: var(--porcelain);
+}
+
+/* S11's lens (round 11's drawing): Porcelain while live, Mist when off. */
 .tq-privacy {
   display: block;
   color: var(--mist);
@@ -94,13 +116,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.tq-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--mist);
 }
 
 /* ---- Pills, the chip, the one button ---- */
