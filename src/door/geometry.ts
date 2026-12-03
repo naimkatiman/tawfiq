@@ -327,13 +327,16 @@ export function buildBolt(): BufferGeometry {
   return toGeometry(boltMesh(), (x, y) => [y - BOLT.hinge.x, BOLT.hinge.y - x, 0]);
 }
 
+/** Round 32: the soft key as the pin's edge sees it, up and to the left (fire.ts `firedToKey`). */
+const SEAL_PIN_KEY = [-0.57, 0.82] as const;
+
 /**
  * Round 26: the porcelain pin of a sealed stop (dims `SEAL_PIN`), about the point where the two bars meet, its face
  * toward the viewer: a low domed head, a rounded edge that takes the key, and a short wall whose root falls into
  * shade where it enters the bars. The fire coordinate is door space.
  */
 export function buildSealPin(): BufferGeometry {
-  const { radius, proud, edge, edgeSegments, dome, root, rootTint, segments } = SEAL_PIN;
+  const { radius, proud, edge, edgeSegments, dome, root, rootTint, segments, keyLift, keyShade } = SEAL_PIN;
   const flat = radius - edge;
   const rounding = Array.from({ length: edgeSegments + 1 }, (_, i) => {
     const angle = (Math.PI / 2) * (i / edgeSegments);
@@ -343,8 +346,13 @@ export function buildSealPin(): BufferGeometry {
     [{ r: 0, z: proud + dome, nr: 0, nz: 1 }, ...rounding, { r: radius, z: -root, nr: 1, nz: 0 }],
     { segments, uvTile: GRAIN_TILE },
   );
-  // Its root falls into shade where it meets the bars.
-  const colors = head.colors.map((value, i) => ((head.positions[i - (i % 3) + 2] ?? 0) < proud - edge - 1e-6 ? value * rootTint : value));
+  // Its root falls into shade where it meets the bars. Round 32: the edge is lit toward the key and shaded away from it.
+  const colors = head.colors.map((value, i) => {
+    const v = i - (i % 3);
+    if ((head.positions[v + 2] ?? 0) < proud - edge - 1e-6) return value * rootTint;
+    const facing = (head.normals[v] ?? 0) * SEAL_PIN_KEY[0] + (head.normals[v + 1] ?? 0) * SEAL_PIN_KEY[1];
+    return value * (1 + keyLift * Math.max(0, facing) - keyShade * Math.max(0, -facing));
+  });
   return toGeometry({ ...head, colors }, (x, y) => [x, y + BOLT.hinge.y, 0]);
 }
 

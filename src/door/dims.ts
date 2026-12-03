@@ -311,8 +311,25 @@ export const TOKEN_PROUD = { forward: 0.09 } as const;
  * meeting point of the two bars, so a repeat reads as already locked at a glance. A short peg head `radius` across,
  * standing `proud` of the bars' front face with a rounded edge `edge` deep (the lit edge) and a low dome, its root sunk
  * `root` into the bars and shaded to `rootTint`. Porcelain with no hue; the bars keep the exact stop colour.
+ *
+ * Round 32, lead decision (r30 S07: "the silver bolt on the bar is tiny and low-contrast, so sealed is not
+ * distinguishable from S05 at a glance"): the head 1.5 times across (radius 0.081, from 0.054), standing prouder
+ * (0.058, from 0.042) on a rounder edge (0.03, from 0.018; dome 0.012, from 0.008), still no more segments. Its rounded edge is lit where it turns to the key on the
+ * upper left, by `keyLift` on the albedo (the same direction as the frame's bevel lift, fire.ts `firedToKey`), and
+ * falls `keyShade` deeper where it turns away, so it reads by relief and not by a lighter value (G18).
  */
-export const SEAL_PIN = { radius: 0.054, proud: 0.042, edge: 0.018, edgeSegments: 2, dome: 0.008, root: 0.006, rootTint: 0.35, segments: 16 } as const;
+export const SEAL_PIN = {
+  radius: 0.081,
+  proud: 0.058,
+  edge: 0.03,
+  edgeSegments: 2,
+  dome: 0.012,
+  root: 0.006,
+  rootTint: 0.35,
+  segments: 16,
+  keyLift: 3,
+  keyShade: 0.5,
+} as const;
 
 export const ARM = {
   /** Hinge to token centre. If people cannot name the ask pose this grows to 0.45 before anything else changes (G19). */

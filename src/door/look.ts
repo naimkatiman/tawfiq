@@ -35,8 +35,8 @@ export const PALETTE = {
   /** Round 3: under the larger key the spec's #C9CED3 hinge barrels read as white bars; a darker steel stays hardware. */
   steel: 0x8f989e,
   pressed: 0xeef1f1,
-  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all, at about the roundels' value. */
-  pin: 0xa8a8a8,
+  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all. Round 32: 0x7a7a7a, from 0xa8a8a8, so the 1.5 times head and its lit edge read by relief and keep G18. */
+  pin: 0x7a7a7a,
 } as const;
 
 /** Green and vermilion mean a ruling was applied. Blue means the app declined (L21). */
@@ -441,8 +441,10 @@ export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, drop: 0.035, as
 /**
  * Round 26, lead decision: the contact shade of the sealed pin (dims `SEAL_PIN`) on the two bars round it, the same
  * ring on the bars' glaze (fire.ts `uTokenShade`), a little under the pin. The bars' hue is untouched elsewhere.
+ * Round 32: wider with the 1.5 times pin (radius 0.16, from 0.1; strength 0.9, from 0.8; core 0.55, from 0.6; drop
+ * 0.016, from 0.012), so the bars read as shaded round a peg that stands off them.
  */
-export const SEAL_PIN_SHADE = { strength: 0.8, radius: 0.1, core: 0.6, drop: 0.012 } as const;
+export const SEAL_PIN_SHADE = { strength: 0.9, radius: 0.16, core: 0.55, drop: 0.016 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
