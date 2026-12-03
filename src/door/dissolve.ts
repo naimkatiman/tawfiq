@@ -21,8 +21,8 @@
  */
 import type { DoorPose } from '../contract';
 import { sourceShare } from './layout';
-import { ENV_INTENSITY, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
-import type { Sheen } from './materials';
+import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
+import type { Pulse } from './materials';
 import { DISSOLVE } from './motion';
 
 /** Rendered light: `scene.environmentIntensity` and the Sun's intensity. */
@@ -46,8 +46,8 @@ export interface DissolveFrame {
    * at 0 the glaze is a grey of the hue's own luminance, so the value holds while the hue comes up.
    */
   readonly chroma: number;
-  /** Round 14: the sheen crossing the bars of a sealed repeat while it tints, or none. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 15: the in-place pulse of the bars of a sealed repeat while it tints, or none. */
+  readonly pulse?: Pulse | undefined;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -91,13 +91,12 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
 }
 
 /**
- * Round 14, lead decision: the sheen of a sealed repeat `d` of the way through its 150 ms (look.ts
- * `SHEEN`). Its middle crosses the view once from left to right at an even pace; its strength rises
- * and falls with it, so it neither starts nor stops on the bars.
+ * Round 15, lead decision: the pulse of a sealed repeat `d` of the way through its 150 ms (look.ts
+ * `PULSE`). Both bars brighten in place and come back once: it rises from nothing and returns to
+ * nothing within the run, and nothing travels.
  */
-export function sheenAt(dissolve: number): Sheen {
-  const d = clamp01(dissolve);
-  return { strength: Math.sin(Math.PI * d), centre: lerp(SHEEN.from, SHEEN.to, d) };
+export function pulseAt(dissolve: number): Pulse {
+  return { strength: Math.sin(Math.PI * clamp01(dissolve)) };
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });
@@ -126,7 +125,7 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
   // Round 10: from `tintFrom` of its set chroma, not from grey: the first frame read as a disabled door (r09 strip sealed).
   if (pose.sealed) {
     const { chroma, tintFrom } = SEALED_GLAZE;
-    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: chroma * (tintFrom + (1 - tintFrom) * (1 - (1 - d) ** 4)), sheen: sheenAt(d) };
+    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: chroma * (tintFrom + (1 - tintFrom) * (1 - (1 - d) ** 4)), pulse: pulseAt(d) };
   }
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;

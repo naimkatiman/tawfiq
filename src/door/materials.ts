@@ -21,16 +21,16 @@ import {
   FINISH,
   FIRE_TONE,
   GLAZE,
-  GLAZE_CHANGE,
   GROUND_FINISH,
   MODEL,
   HUE_HEX,
   MIN_CLEARCOAT,
   PALETTE,
   PLINTH_FINISH,
+  PULSE,
+  ROUNDEL_LIGHT,
   SEALED_GLAZE,
   SHADE,
-  SHEEN,
   STEEL_FINISH,
   SUN,
   TIERS,
@@ -222,9 +222,9 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
     return;
   }
   const rest = target.material.color;
-  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma, sealed ? SEALED_GLAZE.turn : 0), t, GLAZE_CHANGE[hue]);
+  const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma, sealed ? SEALED_GLAZE.turn : 0), t);
   uniforms.uFire.value = 1;
-  uniforms.uFireGloss.value = finishAt(t, GLAZE_CHANGE[hue]);
+  uniforms.uFireGloss.value = finishAt(t);
   uniforms.uFireColor.value.setRGB(r, g, b);
   uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
   uniforms.uFireClearcoat.value = clearcoatOf(finish);
@@ -244,16 +244,17 @@ export interface FinishOptions {
   readonly chroma?: number | undefined;
   /** Round 9: the light share of the qibla roundel on the dial (look.ts `QIBLA_CUE`); 1 everywhere else. */
   readonly qiblaCue?: number | undefined;
-  /** Round 12: the light share of every roundel, below 1 toward the dial view (look.ts `DIAL_ROUNDELS`). */
+  /** Round 12: the light share of every roundel, below 1 toward the dial view (look.ts `DIAL_ROUNDELS`). Round 15: and on a verdict (look.ts `ROUNDEL_LIGHT`). */
   readonly roundelLight?: number | undefined;
-  /** Round 14: the sheen crossing the bars of a sealed repeat (dissolve.ts `sheenAt`); none when absent. */
-  readonly sheen?: Sheen | undefined;
+  /** Round 15: the active mode, whose roundel leads by value (look.ts `ROUNDEL_LIGHT`); null when the stage does not know it. */
+  readonly mode?: Check | null | undefined;
+  /** Round 15: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
+  readonly pulse?: Pulse | undefined;
 }
 
-/** Round 14: the sheen on the bars at one instant: its strength, 0 to 1 of `SHEEN.strength`, and where its middle is across the view. */
-export interface Sheen {
+/** Round 15: the pulse on the bars at one instant: its strength, 0 to 1 of `PULSE.strength`. */
+export interface Pulse {
   readonly strength: number;
-  readonly centre: number;
 }
 
 const FULL_LIGHT = { env: 1, sun: 1 } as const;
@@ -301,13 +302,13 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
   // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
   const fall = pose.sealed ? GLAZE.firedSealed : GLAZE.fired;
-  const k = pose.hue === null ? finishAt(pose.fire) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
+  const k = finishAt(pose.fire);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   const parts = pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, 0, 0);
-  const sheen = options.sheen;
-  materials.bolts.uniforms.uSheen.value.set(sheen === undefined ? 0 : SHEEN.strength * sheen.strength, sheen?.centre ?? 0, SHEEN.halfWidth, SHEEN.slant);
+  // Round 15: an even band far wider than the view, so the light lies on both bars alike and nothing travels.
+  materials.bolts.uniforms.uSheen.value.set(PULSE.strength * (options.pulse?.strength ?? 0), 0, PULSE.spread, 0);
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.
@@ -334,7 +335,9 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     roundel.material.roughness = rest.roughness + (FINISH.pressed.roughness - rest.roughness) * press + FINISH.grainRoughness;
     roundel.material.clearcoat = clearcoatOf(rest) + (FINISH.pressed.clearcoat - clearcoatOf(rest)) * press;
     roundel.material.clearcoatRoughness = rest.clearcoatRoughness + (FINISH.pressed.clearcoatRoughness - rest.clearcoatRoughness) * press;
-    const cue = (check === 'qibla' ? (options.qiblaCue ?? 1) : 1) * (options.roundelLight ?? 1);
+    const mode = options.mode ?? null;
+    const lead = mode === null ? 1 : mode === check ? ROUNDEL_LIGHT.active : ROUNDEL_LIGHT.other;
+    const cue = (check === 'qibla' ? (options.qiblaCue ?? 1) : 1) * (options.roundelLight ?? 1) * lead;
     roundel.uniforms.uDoorLight.value.set(cue, cue);
   }
 

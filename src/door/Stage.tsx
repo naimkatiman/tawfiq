@@ -18,6 +18,7 @@ import { CAMERA, VIEWS } from './dims';
 import type { StageSource } from './driver';
 import { TIERS, type Tier } from './look';
 import { shotDpr, startDpr, steppedDpr } from './rig';
+import { modeOf } from './plan';
 import { Scene, type FrameSample, type StageReport } from './Scene';
 
 export type { FrameSample, StageReport } from './Scene';
@@ -36,6 +37,11 @@ export type StageProps = StageWhat & {
   readonly reducedMotion?: boolean | undefined;
   /** Shot mode: draw at the device pixel ratio, up to 3, and never step it down. */
   readonly shot?: boolean | undefined;
+  /**
+   * Round 15: the screen's active mode, whose roundel stands raised and leads the other two by
+   * value. Left out, the door reads it from the state where the state says it (plan.ts `modeOf`).
+   */
+  readonly mode?: Check | null | undefined;
   /** Perf mode only: where the stage zone sits inside a full-bleed canvas. */
   readonly stageBox?: Box | undefined;
   readonly onPress?: ((check: Check) => void) | undefined;
@@ -87,6 +93,7 @@ export function Stage(props: StageProps) {
   const dpr = shot ? shotDpr(devicePixelRatio()) : (stepped ?? startDpr(tier, devicePixelRatio()));
 
   const { pose, state, timeMs } = props;
+  const mode = props.mode ?? (state === undefined ? null : modeOf(state));
   const source = useMemo<StageSource | null>(() => {
     if (pose !== undefined) return { kind: 'pose', pose };
     if (state === undefined) return null;
@@ -135,6 +142,7 @@ export function Stage(props: StageProps) {
           tier={tier}
           probeTier={askedTier === 'auto'}
           cameraBehind={cameraBehind}
+          mode={mode}
           reducedMotion={reducedMotion}
           stageBox={stageBox}
           onTier={setTier}

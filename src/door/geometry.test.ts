@@ -11,7 +11,6 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
-  buildBacking,
   buildDialRing,
   buildFrame,
   buildGrain,
@@ -28,7 +27,7 @@ import {
   mirrorLeaf,
 } from './geometry';
 import { Color } from 'three';
-import { BACKING, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_SEAT } from './dims';
+import { BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_SEAT } from './dims';
 import { PALETTE } from './look';
 import { FIRE_ATTRIBUTE } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -431,8 +430,6 @@ describe('budget', () => {
       buildBlobQuad(),
       buildBeyond(),
       buildSpill(),
-      // Round 14: the dark behind the doorway while a stop opens over a camera image.
-      buildBacking(),
     ];
     const total = drawn.reduce((sum, geometry) => sum + triangleTotal(geometry), 0);
     expect(total).toBeLessThanOrEqual(SPEC.triangles);
@@ -440,7 +437,7 @@ describe('budget', () => {
   });
 });
 
-describe('the dial ring, the spill and the backing (round 14)', () => {
+describe('the dial ring and the spill (round 14)', () => {
   const floor = new Color(PALETTE.ground);
   /** The albedo a vertex renders: its tint on the floor's colour, channel by channel. */
   const albedoAt = (geometry: BufferGeometry, i: number): readonly [number, number, number] => {
@@ -448,42 +445,58 @@ describe('the dial ring, the spill and the backing (round 14)', () => {
     return [color.getX(i) * floor.r, color.getY(i) * floor.g, color.getZ(i) * floor.b];
   };
 
-  it('sets a porcelain wedge in the notch, value only, inside the notch with a seam of groove round it', () => {
+  // Round 15, lead decision: a lit pointer, a ridge lit toward the key and shaded away from it, over its contact shadow.
+  it('sets a porcelain ridge in the notch, value only, inside the notch with a seam of groove round it and its shadow under it', () => {
     const ring = buildDialRing();
     const position = ring.getAttribute('position');
+    const color = ring.getAttribute('color');
     const last = position.count - 1;
-    // The wedge is the last triangle: two base corners in the groove and a tip toward the viewer.
-    const wedge = [last - 2, last - 1, last];
-    for (const i of wedge) {
+    // The last two triangles are the ridge's halves: lit (left, middle, tip) and shaded (middle, right, tip).
+    const [left, mid, litTip, mid2, right, tip] = [last - 5, last - 4, last - 3, last - 2, last - 1, last];
+    const halves = [
+      [left, DIAL_RING.inlay.lit],
+      [mid, DIAL_RING.inlay.lit],
+      [litTip, DIAL_RING.inlay.lit],
+      [mid2, DIAL_RING.inlay.shade],
+      [right, DIAL_RING.inlay.shade],
+      [tip, DIAL_RING.inlay.shade],
+    ] as const;
+    for (const [i, level] of halves) {
       const [r, g, b] = albedoAt(ring, i);
-      expect(r).toBeCloseTo(DIAL_RING.inlay.level, 6);
-      expect(g).toBeCloseTo(DIAL_RING.inlay.level, 6);
-      expect(b).toBeCloseTo(DIAL_RING.inlay.level, 6);
-      expect(ring.getAttribute('color').getW(i)).toBe(1);
+      expect([r, g, b].map((v) => v.toFixed(4))).toEqual([level, level, level].map((v) => v.toFixed(4)));
+      expect(color.getW(i)).toBe(1);
     }
-    const tip = position.getZ(last);
-    expect(position.getX(last)).toBe(0);
-    expect(tip).toBeLessThan(DIAL_RING.outer + DIAL_RING.notch.depth);
-    expect(tip).toBeGreaterThan(DIAL_RING.outer);
-    for (const i of [last - 2, last - 1]) {
+    expect(DIAL_RING.inlay.lit).toBeGreaterThan(DIAL_RING.inlay.shade);
+    expect(position.getX(left)).toBeLessThan(0);
+    expect(position.getX(right)).toBeGreaterThan(0);
+    expect([position.getX(mid), position.getX(tip), position.getX(litTip)]).toEqual([0, 0, 0]);
+    expect(position.getZ(tip)).toBeLessThan(DIAL_RING.outer + DIAL_RING.notch.depth);
+    expect(position.getZ(tip)).toBeGreaterThan(DIAL_RING.outer);
+    for (const i of [left, right]) {
       expect(Math.hypot(position.getX(i), position.getZ(i))).toBeGreaterThan(DIAL_RING.inner);
       expect(Math.hypot(position.getX(i), position.getZ(i))).toBeLessThan(DIAL_RING.outer);
     }
-    const index = ring.getIndex();
-    expect([index?.getX((index?.count ?? 0) - 3), index?.getX((index?.count ?? 0) - 2), index?.getX((index?.count ?? 0) - 1)]).toEqual([last - 2, last, last - 1]);
+    // Before them, its contact shadow: the same wedge, dark, moved away from the key and toward the viewer.
+    for (const i of [last - 8, last - 7, last - 6]) {
+      expect(albedoAt(ring, i)[0]).toBeCloseTo(DIAL_RING.inlay.shadow.level, 6);
+      expect(color.getW(i)).toBeCloseTo(DIAL_RING.inlay.shadow.alpha, 6);
+    }
+    expect(position.getX(last - 6)).toBeCloseTo(DIAL_RING.inlay.shadow.dx, 6);
+    expect(position.getZ(last - 6)).toBeCloseTo(position.getZ(tip) + DIAL_RING.inlay.shadow.dz, 6);
   });
 
-  it('draws the lit lip, the bevel and the ticks as neutral greys, the lip brightest and the ticks finest', () => {
+  it('draws the lit lip, the bevel and the ticks as neutral greys, the lip brightest', () => {
     const ring = buildDialRing();
     const levels = new Set<string>();
-    for (let i = 0; i < ring.getAttribute('position').count - 3; i += 1) {
+    for (let i = 0; i < ring.getAttribute('position').count - 9; i += 1) {
       const [r, g, b] = albedoAt(ring, i);
       if (r < 0.05) continue;
       expect(Math.abs(r - g)).toBeLessThan(1e-6);
       expect(Math.abs(g - b)).toBeLessThan(1e-6);
       levels.add(r.toFixed(3));
     }
-    expect([...levels].toSorted()).toEqual([DIAL_RING.level.tick, DIAL_RING.level.bevel, DIAL_RING.level.lip].map((level) => level.toFixed(3)));
+    expect([...levels].toSorted()).toEqual([DIAL_RING.level.tick, DIAL_RING.level.bevel, DIAL_RING.level.lip].map((level) => level.toFixed(3)).toSorted());
+    expect(DIAL_RING.level.lip).toBeGreaterThan(Math.max(DIAL_RING.level.tick, DIAL_RING.level.bevel));
   });
 
   it('holds the spill over the band in front of the threshold and lets it fall to nothing at the plinth edge', () => {
@@ -497,13 +510,6 @@ describe('the dial ring, the spill and the backing (round 14)', () => {
     expect(SPILL.alphaMid).toBeLessThan(SPILL.alphaNear);
   });
 
-  it('stands the backing behind the swept leaves and the plinth, inside the doorway reveal', () => {
-    const backing = buildBacking();
-    const position = backing.getAttribute('position');
-    for (let i = 0; i < position.count; i += 1) expect(position.getZ(i)).toBeCloseTo(BACKING.z, 6);
-    expect(BACKING.z).toBeLessThan(-PLINTH.depth / 2);
-    expect(triangleTotal(backing)).toBe(2);
-  });
 });
 
 describe('grain', () => {

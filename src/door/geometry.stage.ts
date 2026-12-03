@@ -7,7 +7,6 @@ import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vec
 import type { Check, RakaatCount } from '../contract';
 import {
   BACKDROP,
-  BACKING,
   BEYOND,
   BEZEL,
   BLOB,
@@ -133,7 +132,36 @@ export function buildRoundel(check: Check): BufferGeometry {
     0,
     -ROUNDEL.stem.length,
   );
-  return toGeometry(mergeMeshes([base, face, stem]), NO_FIRE);
+  return toGeometry(mergeMeshes([base, domed(face), stem]), NO_FIRE);
+}
+
+/**
+ * Round 15, lead decision: the roundel's face is a shallow porcelain dome seated in its bezel, not
+ * a flat sticker (r14 S01, S02, S05, S06, S07, S14, S14b: "flat white stickers, no bevel, unlit").
+ * The face's normals roll outward toward its rim (`ROUNDEL.dome.tilt` at the rim), so the key from
+ * the upper left lights its upper half and its lower half turns away into shade, under the same
+ * light as the plinth face it sits on, on the tilted dial plinth too. Toward the rim the glaze darkens
+ * by `ROUNDEL.dome.seat`, the inner shadow where the dome meets its seat. The glyph cuts and the
+ * rim bevel keep their own normals.
+ */
+function domed(face: MeshData): MeshData {
+  const { tilt, seat, seatFrom } = ROUNDEL.dome;
+  const normals = [...face.normals];
+  const colors = [...face.colors];
+  for (let i = 0; i < face.positions.length; i += 3) {
+    const onFace = Math.abs((face.positions[i + 2] ?? 0) - ROUNDEL.thickness) < 1e-6 && (face.normals[i + 2] ?? 0) > 0.999;
+    if (!onFace) continue;
+    const [x, y] = [(face.positions[i] ?? 0) / ROUNDEL.radius, (face.positions[i + 1] ?? 0) / ROUNDEL.radius];
+    const length = Math.hypot(x * tilt, y * tilt, 1);
+    normals[i] = (x * tilt) / length;
+    normals[i + 1] = (y * tilt) / length;
+    normals[i + 2] = 1 / length;
+    const shade = 1 - seat * smoothStep((Math.hypot(x, y) - seatFrom) / (1 - seatFrom));
+    colors[i] = (colors[i] ?? 1) * shade;
+    colors[i + 1] = (colors[i + 1] ?? 1) * shade;
+    colors[i + 2] = (colors[i + 2] ?? 1) * shade;
+  }
+  return { ...face, normals, colors };
 }
 
 /**
@@ -456,12 +484,6 @@ export function buildBackdrop(): BufferGeometry {
   return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
 }
 
-/** Round 14: the dark behind the doorway while a stop opens over a camera image (dims `BACKING`), in door space. */
-export function buildBacking(): BufferGeometry {
-  const { z, halfWidth: x, top, bottom } = BACKING;
-  return flatGeometry([-x, bottom, z, x, bottom, z, x, top, z, -x, top, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
-}
-
 const smoothStep = (t: number): number => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
@@ -606,20 +628,34 @@ export function buildDialRing(): BufferGeometry {
     indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
   }
   // Round 14: the porcelain inlay in the notch, drawn last so it lies over the groove, with a seam of
-  // groove all round it: a wedge pointing at the viewer (dims `DIAL_RING.inlay`).
+  // groove all round it: a wedge pointing at the viewer (dims `DIAL_RING.inlay`). Round 15: its
+  // contact shadow first, then the wedge as a ridge, lit toward the key and shaded away from it.
   const baseRadius = inner + inlay.baseInset;
   const baseAngle = (inlay.baseDeg * Math.PI) / 180;
-  const wedge = positions.length / 3;
-  for (const [x, z] of [
+  const [left, right, mid, tip] = [
     [-baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
     [baseRadius * Math.sin(baseAngle), baseRadius * Math.cos(baseAngle)],
+    [0, baseRadius * Math.cos(baseAngle)],
     [0, outer + notch.depth - inlay.tipInset],
-  ] as const) {
-    positions.push(x, y, z);
-    colors.push(...neutral(inlay.level), 1);
+  ] as const;
+  const shadow = positions.length / 3;
+  for (const [x, z] of [left, right, tip]) {
+    positions.push(x + inlay.shadow.dx, y, z + inlay.shadow.dz);
+    colors.push(...neutral(inlay.shadow.level), inlay.shadow.alpha);
   }
   // Seen from above, counter-clockwise.
-  indices.push(wedge, wedge + 2, wedge + 1);
+  indices.push(shadow, shadow + 2, shadow + 1);
+  for (const [[a, b], value] of [
+    [[left, mid], inlay.lit],
+    [[mid, right], inlay.shade],
+  ] as const) {
+    const half = positions.length / 3;
+    for (const [x, z] of [a, b, tip]) {
+      positions.push(x, y, z);
+      colors.push(...neutral(value), 1);
+    }
+    indices.push(half, half + 2, half + 1);
+  }
   const geometry = new BufferGeometry();
   const count = positions.length / 3;
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));

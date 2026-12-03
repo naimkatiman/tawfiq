@@ -49,6 +49,8 @@ export interface SceneProps {
   /** Time a hidden first frame with the shadow map on, and settle the tier from it. */
   readonly probeTier: boolean;
   readonly cameraBehind: boolean;
+  /** Round 15: the active mode, whose roundel leads by value and relief; null when not known. */
+  readonly mode: Check | null;
   readonly reducedMotion: boolean;
   /** Where the stage zone sits inside a canvas larger than it, or null when the canvas is the stage zone. */
   readonly stageBox: Box | null;
@@ -106,7 +108,7 @@ export function Scene(props: SceneProps) {
       dissolvingFrom.current = shown.current ?? (source.kind !== 'pose' && source.state.from !== null ? settledPose(source.state.from) : null);
     }
     const frame = dissolveFrame(pose, dissolvingFrom.current);
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, pressed, lighting: frame.lighting, chroma: frame.chroma, sheen: frame.sheen });
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
@@ -187,6 +189,11 @@ export function Scene(props: SceneProps) {
     frameCamera(camera, { width: size.width, height: size.height }, props.stageBox);
     invalidate();
   }, [camera, size.width, size.height, props.stageBox, props.cameraBehind, invalidate]);
+
+  // Round 15: a change of mode moves a roundel and its light: one frame.
+  useEffect(() => {
+    invalidate();
+  }, [props.mode, invalidate]);
 
   // A press ends wherever the pointer is lifted, on the canvas or off it.
   useEffect(() => {

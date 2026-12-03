@@ -81,7 +81,12 @@ export const FINISH = {
    * the edges, so it is still a glaze, and the door reads at rest.
    */
   /* Round 12: roughness 0.72 under a coat of 0.3 at 0.44, from 0.66 under 0.5 at 0.32, so the set glaze holds no crisp highlight (r11 S07). */
-  sealed: { roughness: 0.72, clearcoat: 0.3, clearcoatRoughness: 0.44 },
+  /*
+   * Round 15, lead decision: a coat of 0.5 at 0.3, from 0.3 at 0.44, so the crown of the set door keeps
+   * a soft highlight of the key (r14 S07: "the arch top loses its highlight, so the object reads dull").
+   * The body stays matte-satin and the rig dimmed, so it is still the calmer, darker door (G18).
+   */
+  sealed: { roughness: 0.72, clearcoat: 0.5, clearcoatRoughness: 0.3 },
   /** A roundel under the thumb, and the one left flush on its socket. */
   pressed: { roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.08 },
   /** The grain moves the roughness by this much either way. */
@@ -107,61 +112,18 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
 
 /**
  * Round 11, lead decision: the glaze change (glaze.ts), in place of the travelling front of
- * section 3.4. Four rounds of tuning a front (its edge, band and ragged grain) were still read
- * as a hard wipe band, a scan line or a progress bar. Each fired part now changes as a whole
- * along a high-chroma path.
+ * section 3.4. Four rounds of tuning a front read as a wipe band, a scan line or a progress bar;
+ * each fired part now changes as a whole. Rounds 12 to 14 tuned a path per verdict (a chroma lead
+ * on the stop with a lean toward amber, a value lead on the proceed), and the critics read a stop
+ * that popped from a light amber and a proceed that passed through a washed grey-green (r14 strips).
  *
- * Round 12, lead decision: no light tint on the way (r11 strip food-stop: a washed peach before
- * the orange). The change runs straight from rest toward the fired colour, eased out: lightness
- * by `1 - (1 - t)^lightPower`, chroma faster by `1 - (1 - t)^chromaPower`. At 1/120 s steps the
- * first step (8 ms) is the only light one; the second is already an orange (Oklab L 0.72, C 0.13
- * against the fired 0.62 and 0.17; the ask blue L 0.63 against 0.47), and the rest of the run
- * deepens it onto the fired colour. The fired finish and the fired fall of value come in on the
- * lightness ease.
- *
- * Round 13, lead decision: an arc of about 240 ms the strip can see, not a cut (r12 strips: "a hard
- * cut between two frames"), and still no pale frame (r11: "washed peach"). The glaze deepens into
- * the verdict: lightness falls steadily from the rest value to the fired one, by
- * `1 - (1 - t)^lightPower`, and chroma rises with it in the verdict hue, as the share of the fall
- * done raised to `chromaPower`, so chroma leads and no frame is a pastel, a beige or a grey. Each
- * frame is darker and more saturated than the one before (glaze.test.ts measures every step in
- * Oklab: the stop frame never drops under C 0.06 once it is under L 0.85). `hueLead`: on a stop the
- * light end of the path leans toward amber by this many radians and comes back to the vermilion as
- * it deepens, because a light vermilion is a salmon pink (rendered at 25 ms: sRGB 249 181 149).
- *
- * Round 14: `chromaPower` is the exponent on the share of the fall done that gives the share of
- * the chroma. Under 1 chroma leads the fall of lightness (a stop: a saturated light amber deepening
- * to the vermilion, never a beige); over 1 it follows it (a proceed: the porcelain first deepens
- * toward the green's value as a cool grey, then takes the green, never a pale mint).
+ * Round 15, lead decision: one rule for stop, proceed and ask. Lightness and chroma ride the same
+ * ease-out curve, `1 - (1 - t)^GLAZE_EASE`, in the verdict hue (glaze.ts `glazeAt`): a straight
+ * line in Oklab. A quarter of the way through its run a change is 58% of the way, a third 70%, a
+ * half 88%, and the rest settles onto the exact Okabe-Ito value. The fired finish follows the same
+ * curve.
  */
-export interface GlazePath {
-  readonly lightPower: number;
-  readonly chromaPower: number;
-  readonly hueLead: number;
-}
-
-/*
- * Per verdict. Round 13: the proceed fell in lightness sooner (`lightPower` 3.5) and its chroma came in
- * sooner still (0.1), since a light jade green read as a washed mint (sRGB 131 242 194 at 50 ms).
- *
- * Round 14, lead decision. Proceed: lightness leads and chroma follows (`lightPower` 3,
- * `chromaPower` 4), so the porcelain first deepens to the green's value as a neutral (sRGB 177 182
- * 182 at 15% of the run, 167 175 173 at 20%), takes a little green past a third (121 161 144 at 40%)
- * and is the green only in its last third; r13 strip prayer-result read a pale mint flash at power
- * 3.5, and a round 14 trial at 1.8 and 2.2 still read a pale sage at 30%. Stop: the same
- * chroma-led path as round 13, eased out more gently (`lightPower` 1.3, from 2) and leaning further
- * toward amber at its light end (`hueLead` 0.3), over a 360 ms run that starts as the bars drop
- * (motion.ts `PHASES.stop.fire`), so the strip shows a light amber orange (254 178 108 at 15%), a
- * mid orange (239 134 52 at 50%) and the vermilion, and no frame steps from white to the end colour.
- */
-export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
-  proceed: { lightPower: 3, chromaPower: 4, hueLead: 0 },
-  stop: { lightPower: 1.3, chromaPower: 0.15, hueLead: 0.3 },
-  ask: { lightPower: 2, chromaPower: 0.15, hueLead: 0 },
-};
-
-/** The path of a glaze change that names no verdict: the stop's lightness and chroma, no hue lead. */
-export const GLAZE_PATH: GlazePath = { lightPower: 2, chromaPower: 0.15, hueLead: 0 };
+export const GLAZE_EASE = 3;
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -296,16 +258,16 @@ export const GLAZE = {
 export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, tintFrom: 0.85, stars: 0.74, bolts: 0.85 } as const;
 
 /**
- * Round 14, lead decision: the acknowledgement of a sealed repeat (S07). Critics could not see
- * anything answer the repeated tap (r13 strip sealed). One soft sheen of light crosses the bars
- * once, left to right, during the 150 ms tint: a light on the glaze and not a moving part, so the
- * no-travel, no-vibration rule holds. `strength`: its peak, added to the bars' light in their own
- * hue made bright (fire.ts `uSheen`); `halfWidth`: the half width of the band, in view-space world
- * units; `from` and `to`: where its middle starts and ends across the view (the bars span about
- * -0.82 to 0.82); `slant`: how far it leans, in x per unit of height. Its strength rises and falls
- * over the run (dissolve.ts `sheenAt`), so it never starts or stops on the bars.
+ * Round 14, lead decision: the acknowledgement of a sealed repeat (S07), a sheen that crossed the
+ * bars once. Round 15, lead decision: it read as a decorative shimmer that ran too long (r14 strip
+ * sealed). Now both bars brighten in place together and come back, once, inside the 150 ms tint:
+ * light in the bars' own hue made bright, rising and falling with `sin(pi d)` (dissolve.ts
+ * `pulseAt`), the same over every bar face that looks at the viewer. Nothing moves and nothing
+ * travels. `strength`: its peak (fire.ts `uSheen`), stronger than the round 14 sheen's 0.42 so it
+ * is seen; `spread`: the band half width the shader is given, wide enough that the pulse is even
+ * across the view.
  */
-export const SHEEN = { strength: 0.42, halfWidth: 0.26, from: -1.25, to: 1.25, slant: 0.35 } as const;
+export const PULSE = { strength: 0.5, spread: 1000 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
@@ -496,7 +458,8 @@ export const ENV_INTENSITY = { rest: 1.0, proceed: 1.15, stop: 0.75, sealed: 0.4
  */
 export const ENV_RESPONSE: readonly (readonly [level: number, intensity: number])[] = [
   [0, 0],
-  [0.4, 0.33],
+  /* Round 15: 0.46, from 0.33, the fill of the sealed door, so its lower half and bars are not a muddy brown-black (r14 S07). */
+  [0.4, 0.46],
   [0.75, 0.62],
   [1, 1],
   [1.15, 1.35],
@@ -552,6 +515,14 @@ export const QIBLA_CUE = { turned: 0.5, aligned: 1.7 } as const;
  * back to this share and leave the ring and the door to lead. The qibla cue rides on top of it.
  */
 export const DIAL_ROUNDELS = { light: 0.6 } as const;
+
+/**
+ * Round 15, lead decision: the roundels by value and relief alone, never by colour. When the stage
+ * knows the active mode (Stage `mode`), its roundel takes `active` of the light and stands raised
+ * (dims `ROUNDEL.raised`), the other two `other`. On a verdict all three step back by `verdict` of
+ * their light as the glaze comes in (or the light through an unfired estimate), so the verdict leads.
+ */
+export const ROUNDEL_LIGHT = { active: 1.15, other: 0.72, verdict: 0.42 } as const;
 
 /** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
 export function qiblaCueOf(facing: number): number {

@@ -3,12 +3,12 @@
  * front travelling across the door were read as a wipe band, a scan line or a progress bar.
  * Now each fired part changes as a whole, on the physical event, along one path of colour.
  *
- * The path runs in Oklab, straight from the rest glaze toward the fired colour (round 12). Its
- * hue is the verdict's from the first step, its chroma never falls and its lightness never rises
- * above the rest, so no frame passes through a pale tint, a low-chroma warm tone (beige, tan)
- * after the first step, or toward black.
+ * The path runs in Oklab, straight from the rest glaze to the fired colour (round 15). Its hue is
+ * the verdict's from the first step, its chroma never falls and its lightness never rises above
+ * the rest, so no frame passes through a pale tint, a low-chroma warm tone (beige, tan), or
+ * toward black.
  */
-import { GLAZE_PATH, type GlazePath } from './look';
+import { GLAZE_EASE } from './look';
 
 export type Rgb = readonly [number, number, number];
 
@@ -84,49 +84,44 @@ function gamutChroma(L: number, dirA: number, dirB: number, wanted: number): num
   return low;
 }
 
-/** Fast at first, then slowing: struck by the event, then settling onto the fired colour. */
-const easeOut = (t: number, power: number): number => 1 - (1 - unit(t)) ** power;
+/**
+ * Round 15, lead decision: the one curve of every glaze change (look.ts `GLAZE_EASE`), fast at
+ * first and slow to settle, struck by the event and then settling onto the fired colour.
+ */
+export const glazeEase = (t: number): number => 1 - (1 - unit(t)) ** GLAZE_EASE;
 
 /**
  * The colour of a fired part `t` of the way through its change, 0 at rest and 1 fired, in
  * linear RGB. `rest` is the part's unfired albedo, `fired` its fired one.
  *
- * Round 12, lead decision: straight from rest toward the fired colour, with no light tint
- * between (r11 strip food-stop: "the door goes pale before it goes orange"). Lightness falls from
- * the rest value to the fired one, never above the rest; chroma, in the verdict hue, rises faster
- * than lightness falls, held inside sRGB at each lightness.
- *
- * Round 13, lead decision: the glaze deepening (look.ts `GLAZE_CHANGE`). Lightness falls steadily
- * over the whole run and chroma rises with it, leading it, so the strip shows the change in
- * progress over two or three frames and every one of them is a deeper, more saturated step of the
- * verdict's own colour. `hueLead`, in radians, turns the light end of the path toward yellow and
- * comes back to the verdict hue as the lightness falls: a light vermilion is a salmon, a light
- * amber is a glaze going orange (look.ts `GLAZE_CHANGE`).
+ * Round 15, lead decision: one rule for stop, proceed and ask (r14 strips: a washed grey-green
+ * proceed mid-frame, a stop that popped from a light amber). Lightness and chroma move together
+ * along the same ease (`glazeEase`), in the verdict hue from the first step: the colour runs on a
+ * straight line in Oklab from the rest glaze to the fired colour, so a step `k` of the way has `k`
+ * of the fired chroma at `k` of the fall of lightness. No step is paler or greyer than the one
+ * before it, none leans toward another hue, and a third of the way through the run the glaze is
+ * already about 70% of the way there: a vivid mid tone of the verdict, never a washed one. The
+ * rest glaze's own faint cast leaves along the same line. Chroma is held inside sRGB at each
+ * lightness.
  */
-export function glazeAt(rest: Rgb, fired: Rgb, t: number, path: GlazePath = GLAZE_PATH): Rgb {
+export function glazeAt(rest: Rgb, fired: Rgb, t: number): Rgb {
   const u = unit(t);
   if (u <= 0) return rest;
   if (u >= 1) return fired;
   const from = toLab(rest);
   const to = toLab(fired);
-  const { lightPower, chromaPower, hueLead } = path;
-  const kl = easeOut(u, lightPower);
-  const L = from.L + (to.L - from.L) * kl;
-  const kc = kl ** chromaPower;
+  const k = glazeEase(u);
+  const L = from.L + (to.L - from.L) * k;
   const firedChroma = Math.hypot(to.a, to.b);
-  if (firedChroma < 1e-6) return clampRgb(fromLab({ L, a: from.a * (1 - kc), b: from.b * (1 - kc) }));
-  const turn = Math.atan2(to.b, to.a) + hueLead * (1 - kl);
-  const dirA = Math.cos(turn);
-  const dirB = Math.sin(turn);
-  const C = gamutChroma(L, dirA, dirB, firedChroma * kc);
-  // The rest glaze's own faint cast goes as the verdict hue comes in. Round 14: or as the value
-  // falls, when that is sooner (a proceed's green follows its value), so the deepening porcelain is
-  // a neutral and not a cool tint of the rest glaze.
-  const cast = 1 - Math.max(kc, kl);
-  return clampRgb(fromLab({ L, a: from.a * cast + dirA * C, b: from.b * cast + dirB * C }));
+  const cast = { a: from.a * (1 - k), b: from.b * (1 - k) };
+  if (firedChroma < 1e-6) return clampRgb(fromLab({ L, ...cast }));
+  const dirA = to.a / firedChroma;
+  const dirB = to.b / firedChroma;
+  const C = gamutChroma(L, dirA, dirB, firedChroma * k);
+  return clampRgb(fromLab({ L, a: cast.a + dirA * C, b: cast.b + dirB * C }));
 }
 
-/** How far the fired finish (roughness, clearcoat, the fired fall of value) has come at `t`. */
-export function finishAt(t: number, path: GlazePath = GLAZE_PATH): number {
-  return easeOut(t, path.lightPower);
+/** How far the fired finish (roughness, clearcoat, the fired fall of value) has come at `t`: the same ease. */
+export function finishAt(t: number): number {
+  return glazeEase(t);
 }

@@ -185,33 +185,40 @@ export function buildFlags(): DataTexture {
   return tile(data, size);
 }
 
-/** How the contact shadow falls off outside the plinth footprint. */
+/**
+ * How the contact shadow falls off outside the plinth footprint. Round 15, lead decision: two terms
+ * (r14 S01: "only a faint haze, no real contact shadow, so the door hovers"). `line`: a tight dark
+ * occlusion line where the plinth meets the ground, full at the plinth's edge and gone `reach`
+ * outside it. `soft`: a soft elliptical falloff under the plinth, full over its footprint and
+ * eased to nothing at an ellipse `spreadX` and `spreadZ` beyond its half sizes, from `from` of
+ * that ellipse out. Both are dark; there is no light ring anywhere in it.
+ */
 export const CONTACT = {
-  /** World units from the plinth edge to where the shadow is gone: the margin the quad leaves. */
-  reach: Math.min(BLOB.width - PLINTH.width, BLOB.depth - PLINTH.depth) / 2,
-  /** Alpha right at the plinth edge, and the exponent of its fall: a dark line at the foot, then a soft tail. */
-  edge: 1,
-  falloff: 2.2,
+  line: { reach: 0.07, strength: 1, falloff: 2 },
+  soft: { strength: 0.62, spreadX: 1.0, spreadZ: 0.75, from: 0.55 },
 } as const;
 
 /**
- * The contact shadow: black, with an alpha that is full under the plinth and falls off with
- * the distance from its footprint, so the shadow hugs all four sides of the plinth. The old
- * round falloff had already faded to 5% at the plinth's own edge and left it floating. It is
- * color data, so it carries the sRGB tag.
+ * The contact shadow: black, with an alpha that is the tight line along the plinth's foot laid
+ * over the soft ellipse under it. It is colour data, so it carries the sRGB tag.
  */
 export function buildBlob(): DataTexture {
   const size = BLOB.textureSize;
   const data = new Uint8Array(size * size * 4);
   const halfX = PLINTH.width / 2 - PLINTH.cornerRadius;
   const halfZ = PLINTH.depth / 2 - PLINTH.cornerRadius;
+  const { line, soft } = CONTACT;
+  const ellipse = { x: PLINTH.width / 2 + soft.spreadX, z: PLINTH.depth / 2 + soft.spreadZ };
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const wx = (((x + 0.5) / size) * 2 - 1) * (BLOB.width / 2);
-      const wz = (((y + 0.5) / size) * 2 - 1) * (BLOB.depth / 2);
+      // The texture is centred on the quad, which stands BLOB.z in front of the plinth's centre.
+      const wz = (((y + 0.5) / size) * 2 - 1) * (BLOB.depth / 2) + BLOB.z;
       const outside = Math.max(0, Math.hypot(Math.max(0, Math.abs(wx) - halfX), Math.max(0, Math.abs(wz) - halfZ)) - PLINTH.cornerRadius);
-      const fade = (1 - Math.min(1, outside / CONTACT.reach)) ** CONTACT.falloff;
-      data[(y * size + x) * 4 + 3] = Math.round(CONTACT.edge * fade * BYTE);
+      const tight = line.strength * (1 - Math.min(1, outside / line.reach)) ** line.falloff;
+      const e = Math.min(1, Math.max(0, (Math.hypot(wx / ellipse.x, wz / ellipse.z) - soft.from) / (1 - soft.from)));
+      const wide = soft.strength * (1 - e * e * (3 - 2 * e));
+      data[(y * size + x) * 4 + 3] = Math.round((1 - (1 - tight) * (1 - wide)) * BYTE);
     }
   }
   const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);

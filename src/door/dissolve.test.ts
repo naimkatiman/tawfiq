@@ -10,9 +10,9 @@ import { POSES } from '../contract/samples.poses';
 import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf, tokenTiltOf } from './assembly';
 import { ARM_SWING_DEG } from './dims';
 import { VIEWS } from './dims';
-import { dissolveFrame, doorDipAt, lightingOf, sheenAt } from './dissolve';
+import { dissolveFrame, doorDipAt, lightingOf, pulseAt } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
-import { ENV_INTENSITY, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
+import { ENV_INTENSITY, ROUNDEL_LIGHT, SEALED_GLAZE, SUN, environmentOf } from './look';
 import { DISSOLVE, MOVES } from './motion';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
@@ -114,31 +114,28 @@ describe('the sealed finish dims the door and not the stage', () => {
     const light = rig.materials.door.uniforms.uDoorLight.value;
     expect(light.x).toBeCloseTo(environmentOf(ENV_INTENSITY.sealed), 5);
     expect(light.y).toBeCloseTo(SUN.sealedIntensity / SUN.intensity, 5);
-    expect(rig.materials.roundels.food.uniforms.uDoorLight.value.toArray()).toEqual([1, 1]);
+    // Round 15: the roundels step back on a verdict (look.ts ROUNDEL_LIGHT), on the sealed door as on the first stop.
+    const roundelLight = (1 - ROUNDEL_LIGHT.verdict).toFixed(6);
+    expect(rig.materials.roundels.food.uniforms.uDoorLight.value.toArray().map((v) => v.toFixed(6))).toEqual([roundelLight, roundelLight]);
   });
 });
 
 // Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
-describe('the sealed sheen', () => {
-  it('crosses the bars once, left to right, rising and falling so it neither starts nor stops on them', () => {
-    expect(sheenAt(0).strength).toBeCloseTo(0, 9);
-    expect(sheenAt(1).strength).toBeCloseTo(0, 9);
-    expect(sheenAt(0.5).strength).toBeCloseTo(1, 9);
-    expect(sheenAt(0).centre).toBe(SHEEN.from);
-    expect(sheenAt(1).centre).toBe(SHEEN.to);
-    const centres = [0, 0.25, 0.5, 0.75, 1].map((d) => sheenAt(d).centre);
-    for (let i = 1; i < centres.length; i += 1) expect(centres[i]).toBeGreaterThan(centres[i - 1] ?? Infinity);
-    // The bars span about -0.82 to 0.82 across the view: the sheen starts and ends off them.
-    expect(SHEEN.from + SHEEN.halfWidth).toBeLessThan(-0.82);
-    expect(SHEEN.to - SHEEN.halfWidth).toBeGreaterThan(0.82);
+// Round 15, lead decision: a pulse in place, not a sheen that travels.
+describe('the sealed pulse', () => {
+  it('rises from nothing and returns to nothing within the 150 ms, and has no position to travel', () => {
+    expect(pulseAt(0).strength).toBeCloseTo(0, 9);
+    expect(pulseAt(1).strength).toBeCloseTo(0, 9);
+    expect(pulseAt(0.5).strength).toBeCloseTo(1, 9);
+    expect(Object.keys(pulseAt(0.5))).toEqual(['strength']);
   });
 
   it('rides on the sealed repeat while it tints, and on nothing else', () => {
     const frame = dissolveFrame(at(75), looking);
-    expect(frame.sheen?.strength).toBeGreaterThan(0.9);
+    expect(frame.pulse?.strength).toBeGreaterThan(0.9);
     expect(frame.pose.boltDeg).toBe(at(0).boltDeg);
-    expect(dissolveFrame(at(400), looking).sheen).toBeUndefined();
-    expect(dissolveFrame(settledPose(PROCEED), null).sheen).toBeUndefined();
+    expect(dissolveFrame(at(400), looking).pulse).toBeUndefined();
+    expect(dissolveFrame(settledPose(PROCEED), null).pulse).toBeUndefined();
   });
 });
 

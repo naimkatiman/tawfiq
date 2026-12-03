@@ -7,8 +7,9 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
+import { BLOB, PLINTH } from './dims';
 import { finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, GLAZE_CHANGE, SEALED_GLAZE, SHEEN, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, GLAZE, PULSE, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -180,18 +181,31 @@ describe('materials at rest (section 4.2)', () => {
       // Round 5: a step warmer than Porcelain (look.ts `light`), near white so no share of it over Ink comes near beige.
       expect([hex(unlit.color), unlit.toneMapped, unlit.opacity, unlit.transparent]).toEqual(['f7f6f2', false, 0, true]);
     }
-    expect(materials.blob.opacity).toBe(0.55);
+    expect(materials.blob.opacity).toBe(BLOB.opacity);
+    expect(BLOB.opacity).toBe(0.8);
     expect(materials.blobTexture.colorSpace).toBe('srgb');
   });
 
-  it('holds the contact shadow full under the plinth footprint and lets it fall to nothing at the edge of its quad', () => {
+  // Round 15, lead decision: a tight occlusion line at the plinth's foot over a soft ellipse (r14 S01: "the door hovers").
+  it('holds the contact shadow full at the plinth foot, a tight dark line over a soft ellipse, and nothing at the edge of its quad', () => {
     const { data, width, height } = materials.blobTexture.image as { data: Uint8Array; width: number; height: number };
-    const alphaAt = (u: number, v: number): number => data[(Math.floor(v * height) * width + Math.floor(u * width)) * 4 + 3] ?? -1;
-    expect(alphaAt(0.5, 0.5)).toBe(255);
-    // The plinth's long edge: 2.6 of the 3.7 wide quad, so its right edge is at u 0.85.
-    expect(alphaAt(0.5 + 1.25 / 3.7, 0.5)).toBeGreaterThan(200);
-    expect(alphaAt(0.995, 0.5)).toBeLessThan(5);
-    expect(alphaAt(0.5, 0.005)).toBeLessThan(5);
+    // x and z in world units about the plinth's centre; the quad stands BLOB.z in front of it.
+    const alphaAt = (x: number, z: number): number => {
+      const u = x / BLOB.width + 0.5;
+      const v = (z - BLOB.z) / BLOB.depth + 0.5;
+      return data[(Math.min(height - 1, Math.floor(v * height)) * width + Math.min(width - 1, Math.floor(u * width))) * 4 + 3] ?? -1;
+    };
+    const front = PLINTH.depth / 2;
+    expect(alphaAt(0, 0)).toBe(255);
+    // The line: full at the foot of the plinth front, a clear step down a short way out.
+    expect(alphaAt(0, front + 0.005)).toBeGreaterThan(220);
+    expect(alphaAt(0, front + 0.005) - alphaAt(0, front + 0.09)).toBeGreaterThan(50);
+    // The ellipse: still a soft shade past the line, falling toward the quad's edge.
+    expect(alphaAt(0, front + 0.09)).toBeGreaterThan(100);
+    expect(alphaAt(0, front + 0.4)).toBeLessThan(alphaAt(0, front + 0.09));
+    expect(alphaAt(BLOB.width / 2 - 0.01, 0)).toBeLessThan(5);
+    expect(alphaAt(0, BLOB.z + BLOB.depth / 2 - 0.01)).toBeLessThan(5);
+    expect(alphaAt(0, BLOB.z - BLOB.depth / 2 + 0.01)).toBeLessThan(5);
   });
 });
 
@@ -236,8 +250,8 @@ describe('applyFinish', () => {
     for (const part of [materials.door, materials.stars, materials.bolts, materials.token]) {
       // Round 11: no front. The part is one colour of the change all over, and its finish is part way.
       expect(part.uniforms.uFire.value).toBe(1);
-      // Round 14: along the stop's own path (look.ts GLAZE_CHANGE.stop).
-      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5, GLAZE_CHANGE.stop), 9);
+      // Round 15: along the one curve of every verdict (look.ts GLAZE_EASE).
+      expect(part.uniforms.uFireGloss.value).toBeCloseTo(finishAt(0.5), 9);
     }
     // Half way the frame is a light orange: lighter than the fired glaze and red well ahead of blue.
     const half = materials.door.uniforms.uFireColor.value;
@@ -298,7 +312,7 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([1, 0.08]);
   });
 
-  it('sets a sealed door to a matte-satin glaze, its hue at less chroma and turned back onto the stop: roughness 0.72, clearcoat 0.3, clearcoat roughness 0.44 (rounds 12, 14)', () => {
+  it('sets a sealed door to a matte-satin glaze, its hue at less chroma and turned back onto the stop: roughness 0.72, clearcoat 0.5, clearcoat roughness 0.3 (rounds 12, 14, 15)', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const { material, uniforms } = materials.door;
@@ -312,7 +326,8 @@ describe('applyFinish', () => {
     expect(oklabL(calm)).toBeCloseTo(oklabL(full), 2);
     expect(calm.r > calm.g && calm.g > calm.b).toBe(true);
     expect(uniforms.uFireRoughness.value).toBeCloseTo(0.72 + 0.06, 12);
-    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.3, 0.44]);
+    // Round 15: a coat of 0.5 at 0.3, from 0.3 at 0.44, so the crown keeps a soft key highlight (r14 S07).
+    expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.5, 0.3]);
     expect(material.roughness).toBeCloseTo(0.72 + 0.06, 12);
     expect(uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.sealedParts.inner, GLAZE.sealedParts.bevel, 0, 0]);
     // Round 12: the bars carry less of the hue and the inlays stand off the slate by less than on the first stop.
@@ -329,11 +344,12 @@ describe('applyFinish', () => {
     expect(uniforms.uFire.value).toBe(0);
   });
 
-  // Round 14, lead decision: a light crosses the bars of a sealed repeat once; nothing moves.
-  it('lays the sealed sheen on the bars alone, as a uniform, and takes it off again', () => {
+  // Round 15, lead decision: both bars brighten in place and come back; nothing moves and nothing travels.
+  it('lays the sealed pulse on the bars alone, as an even band far wider than the view, and takes it off again', () => {
     const materials = createMaterials();
-    applyFinish(materials, POSES.sealed, { ...mid, sheen: { strength: 0.5, centre: 0.2 } });
-    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([SHEEN.strength * 0.5, 0.2, SHEEN.halfWidth, SHEEN.slant]);
+    applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 0.5 } });
+    expect(materials.bolts.uniforms.uSheen.value.toArray()).toEqual([PULSE.strength * 0.5, 0, PULSE.spread, 0]);
+    expect(PULSE.spread).toBeGreaterThan(100);
     for (const part of [materials.door, materials.leaves, materials.stars, materials.token]) expect(part.uniforms.uSheen.value.x).toBe(0);
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.bolts.uniforms.uSheen.value.x).toBe(0);

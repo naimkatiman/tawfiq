@@ -3,7 +3,7 @@
  * This is the motion table of spec section 3.4 written as rules. `settledPose` is the other
  * half: where every channel rests in a setting, the state table of section 4.3.
  */
-import { CHECKS, hueOf, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
+import { CHECKS, hueOf, type Check, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
 import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
 import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialFacingOf, dialLightOf } from './look';
 import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
@@ -45,6 +45,25 @@ function lightOf(stance: DoorStance): number {
   if (stance.pose === 'estimate') return 1;
   if (stance.pose === 'dial') return dialLightOf(stance.deltaDeg);
   return stance.pose === 'proceed' && stance.light ? 1 : 0;
+}
+
+/**
+ * Round 15: the mode a setting shows, when the setting alone says so: the roundel held flush, the
+ * dial and the estimate (qibla), the hollow steps (prayer) or the open viewfinder (food). Null
+ * otherwise: a held, proceed, stop or ask door is the same for food and for prayer, and only the
+ * screen knows which (Stage `mode`).
+ */
+export function modeOf(setting: DoorSetting): Check | null {
+  if (setting.roundel !== null) return setting.roundel;
+  switch (setting.stance.pose) {
+    case 'dial':
+    case 'estimate':
+      return 'qibla';
+    case 'looking':
+      return 'food';
+    default:
+      return setting.steps === null ? null : 'prayer';
+  }
 }
 
 export function viewOf(setting: DoorSetting): View {
@@ -136,10 +155,9 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
         springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
       ];
     case 'stop':
-      // Brace open, then slam: the leaves fall onto the jambs and ring off them. Round 12: then
-      // they draw in a touch as the bolts wind up, and are drawn shut under the dropping bars.
+      // Slam: the leaves fall onto the jambs and ring off them. Round 12: then they draw in a touch
+      // as the bolts wind up, and are drawn shut under the dropping bars. Round 15: no opening arc first.
       return [
-        leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate),
         fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg),
         leaf(PHASES.stop.pull, target + MOVES.pullInDeg, SPRINGS.anticipate),
         leaf(PHASES.stop.seat, target, SPRINGS.anticipate),
@@ -220,10 +238,12 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       after.boltDeg,
       pose === 'stop'
         ? [
-            // Wound up away from the leaves, dropped past level, thrown back up short of it by the pins, seated.
+            // Wound up away from the leaves, dropped past level, thrown back up short of it by the pins,
+            // past level again a little (round 15), seated.
             springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
             springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.boltDrop, REST.deg),
             springTo(PHASES.stop.bounce, after.boltDeg, SPRINGS.boltBounce, REST.deg),
+            springTo(PHASES.stop.rebound, after.boltDeg, SPRINGS.boltRebound, REST.deg),
             springTo(PHASES.stop.settle, after.boltDeg, SPRINGS.boltSettle, REST.deg),
           ]
         : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
