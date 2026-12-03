@@ -1,5 +1,5 @@
 {
-  "$comment": "Shot list of spec section 5, read by scripts/shots.mjs and scripts/value-check.mjs. t is the door time in ms (poseAt). A settled t is past the longest settle of its pose: ask settles at 950 ms; prayer-framing and qibla-find act their hint up to three times and settle near 5.2 s. poseAt steps at 1/120 s and floors t, so each time below is the first whole ms of the step it names. Mid-fire frames are the step where the fire channel reads 0.5 on the src/door/motion.ts timeline (PHASES, RUNS.fire). Round 13: every run is 240 ms and no step reads 0.5 exactly, so each mid-fire frame is the step at fire 0.483 (the next reads 0.517): stop 516.7 (fire from 400), proceed 350 (fire from 230), ask 633.3 (fire from 520). Strip frames, one per beat, each the first step the beat shows on: proceed (round 13: pull 0, swing 130, light 180, fire 230): start, pulled in to 11 and held (133.3), swing under way and the first light through the doorway (191.7, beyond 0.03), first glaze step with the leaves near 50 (241.7, fire 0.03), mid swing (283.3), leaves on the 75.5 peak and fire half (350), fired (the first step at fire 1, 475), settled at 72 (675); stop (round 13: open 5, pull and brace 200, bolts 290, seat 320, fire and recoil 400): start, open peak at 28.3 (66.7), slam landed and ringing (150), leaves drawn in and bolts wound up to -15 (283.3), bars mid-drop at 42 degrees (350), bar overshoot peak at 110 degrees (450, fire 0.21), fire half with the bars at 98 coming back (516.7, fire 0.48), fired with the bars 3 degrees short of level (641.7, the first step at fire 1; undershoot 86.3 at 616.7, at rest by 884); ask (round 13: lift 200, arm 420, fire 520, land 634): start, leaves shutting, token lifted and holding, arm mid-drop and the first glaze step (525, fire 0.03), token lands on its stop at fire half (633.3), rebound low (716.7, arm 0.818), back on its stop and fired (808.3; fire 1 from 758.3), settled (950); look-to-lock even steps of the one lock spring to rest; sealed steps across the 150 ms chroma tint of the sealed door (no swap since round 7; 67 and 75 kept for comparison with earlier rounds).",
+  "$comment": "Shot list of spec section 5, read by scripts/shots.mjs and scripts/value-check.mjs. t is the door time in ms (poseAt). A settled t is past the longest settle of its pose: ask settles at 975 ms (round 14); prayer-framing and qibla-find act their hint up to three times and settle near 5.2 s. poseAt steps at 1/120 s and floors t, so each time below is the first whole ms of the step it names. Mid-fire frames are the step where the fire channel reads 0.5 on the src/door/motion.ts timeline (PHASES, RUNS.fire), or the step just below it when no step reads 0.5. Round 14: stop 566.7 (fire 0.488; fire from 390 for 360 ms), proceed 358.3 (fire 0.500; from 205 for 300 ms), ask 583.3 (fire 0.483; from 470 for 240 ms). Strips: 12 frames since round 14 (two rows of six), one per beat, each the first step the beat shows on. Stop (round 14: open 0, slam 160, pull and brace 310, bolts and fire 390, bounce 540, settle 620): start at 24, opening arc (34, 36.5), open top at 44 (159), slam landed (242), leaves drawn in and bars wound to -14.7 just before the drop (392, fire 0), bars mid-drop at 42 (442, fire 0.14), bars first past level at 90.9 and recoil (484, fire 0.26), dip deepest at 107.6 (534, fire 0.40), coming back through 95.7 (575, fire 0.51), bounce top at 81.5 (617, fire 0.63), rising onto the pins at 88.8 (684, fire 0.81), seated and fired (750). Proceed (round 14: pull 0, swing 130, light 180, fire 205): start, pulled in to 12 (84), swing under way (159, 18.7), first light through the doorway (192, 38), first glaze step (217, 53, fire 0.03), 69 (250, fire 0.14), 79 (292, fire 0.28), overshoot peak at 81 (317, fire 0.36), fire half (359, 79), coming back (450, 72, fire 0.81), back-swing low at 70.7 and fired (509, fire 1), settled at 72 (675). Ask (round 14: lift 200, arm 420, fire 470, land 567): start, leaves shutting (100), shut (200), token lifted (300), lift held before the drop (417), drop under way (450, arm 0.30), mid-drop and the first glaze step (475, arm 0.50, fire 0.03), arm 0.81 (517), lands on its stop (567, fire 0.41), overshoot peak at 1.067 (617, fire 0.62), coming back and fired (709, 1.024, fire 1), settled (975). Look-to-lock: even steps of the one lock spring to rest (the round 13 eight plus 17, 42, 67 and 100). Sealed: steps across the 150 ms dissolve with the sheen (round 14) peaking at 75 (the round 13 eight plus 17, 42, 84 and 117).",
   "viewport": { "width": 390, "height": 844 },
   "deviceScaleFactor": 3,
   "geolocation": { "latitude": 3.0661, "longitude": 101.602 },
@@ -37,9 +37,9 @@
     { "id": "S06b", "slug": "food-ask-pending", "t": 1200, "kind": "variant", "compare": false },
     { "id": "S12b", "slug": "prayer-sure", "t": 1200, "kind": "variant", "compare": false },
     { "id": "S14b", "slug": "qibla-aligned", "t": 1200, "kind": "variant", "compare": true },
-    { "id": "F01", "slug": "food-stop", "t": 517, "kind": "midfire", "compare": false },
-    { "id": "F02", "slug": "prayer-result", "t": 350, "kind": "midfire", "compare": false },
-    { "id": "F03", "slug": "food-ask", "t": 634, "kind": "midfire", "compare": false },
+    { "id": "F01", "slug": "food-stop", "t": 567, "kind": "midfire", "compare": false },
+    { "id": "F02", "slug": "prayer-result", "t": 359, "kind": "midfire", "compare": false },
+    { "id": "F03", "slug": "food-ask", "t": 584, "kind": "midfire", "compare": false },
     { "id": "S05-ms", "slug": "food-stop-ms", "t": 1200, "kind": "malay", "lang": "ms", "compare": false },
     { "id": "S03-ms", "slug": "food-question-ms", "t": 1200, "kind": "malay", "lang": "ms", "compare": false }
   ],
@@ -49,11 +49,11 @@
     "item": "longest"
   },
   "strips": [
-    { "name": "proceed", "slug": "prayer-result", "t": [0, 134, 192, 242, 284, 350, 475, 675] },
-    { "name": "stop", "slug": "food-stop", "t": [0, 67, 150, 284, 350, 450, 517, 642] },
-    { "name": "ask", "slug": "food-ask", "t": [0, 100, 300, 525, 634, 717, 809, 950] },
-    { "name": "look-to-lock", "slug": "food-lookup", "t": [0, 25, 50, 84, 125, 167, 209, 250] },
-    { "name": "sealed", "slug": "sealed", "t": [0, 25, 50, 67, 75, 100, 125, 150] }
+    { "name": "proceed", "slug": "prayer-result", "t": [0, 84, 159, 192, 217, 250, 292, 317, 359, 450, 509, 675] },
+    { "name": "stop", "slug": "food-stop", "t": [0, 34, 159, 242, 392, 442, 484, 534, 575, 617, 684, 750] },
+    { "name": "ask", "slug": "food-ask", "t": [0, 100, 200, 300, 417, 450, 475, 517, 567, 617, 709, 975] },
+    { "name": "look-to-lock", "slug": "food-lookup", "t": [0, 17, 25, 42, 50, 67, 84, 100, 125, 167, 209, 250] },
+    { "name": "sealed", "slug": "sealed", "t": [0, 17, 25, 42, 50, 67, 75, 84, 100, 117, 125, 150] }
   ],
   "clip": { "fromMs": 0, "toMs": 1000, "fps": 60 }
 }

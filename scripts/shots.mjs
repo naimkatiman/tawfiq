@@ -27,7 +27,9 @@ const DEFAULT_BASE = 'http://localhost:4173';
 const READY_TIMEOUT_MS = 30_000;
 /** Layout rounds to whole pixels in places: one pixel is rounding, not overflow. */
 const FIT_SLACK_PX = 1;
-const STRIP_FRAMES = 8;
+/** Round 14, lead decision: 12 frames, from 8, so a 50 ms overshoot has a frame; laid out as two rows of six. */
+const STRIP_FRAMES = 12;
+const STRIP_COLUMNS = 6;
 /** Each strip tile and each clip frame is scaled to this width, so a sheet stays a viewable file. */
 const STRIP_TILE_WIDTH = 585;
 const CLIP_WIDTH = 780;
@@ -332,7 +334,7 @@ async function strips(context, config, args, outDir, tally) {
   if (chosen.length === 0) throw new Error(`No strip named ${args.strip.join(', ')}`);
   for (const strip of chosen) {
     const file = join(outDir, `strip-${strip.slug}.png`);
-    const output = ['-vf', `scale=${STRIP_TILE_WIDTH}:-2,tile=${STRIP_FRAMES}x1`, '-frames:v', '1'];
+    const output = ['-vf', `scale=${STRIP_TILE_WIDTH}:-2,tile=${STRIP_COLUMNS}x${STRIP_FRAMES / STRIP_COLUMNS}`, '-frames:v', '1'];
     await sequence(context, args, tally, { slug: strip.slug, times: strip.t, file, output });
     console.log(`strip ${strip.name} ${strip.slug} t=${strip.t.join(',')} -> ${file}`);
   }
