@@ -94,14 +94,25 @@ export const dockLineBand = (hasChip: boolean): Span => ({ top: DOOR.plinthFront
  * repeat stands `HEAD_DROP` lower than section 5 (key 104 to 142 where it gives 96 to 134),
  * with more air under the top bar. The key phrase and the rest line stay 4 px apart, one group.
  * The draft line stands on one row, y 175 to 189, in a box only as tall as its words (Small, 14 px).
+ *
+ * Cook round 19 (lead decision): the draft row is placed from the door, `DRAFT_AIR` of box over
+ * the arch's top (about 12 px of ink), and every headline group ends on it, so the gap over the
+ * draft line is one gap on every question and verdict screen and the gap under it one gap too.
+ * The rest line of a verdict is a Line row (20 px in 26), which leaves about 4 px more air under
+ * its words than the sealed time's Lead row and the question's leading do, so a verdict's
+ * headline group stands `VERDICT_DROP` (11) lower than section 5 and its rest row ends on the
+ * draft row's top: about 6 px of ink between a descender and the draft line's capitals, as on
+ * S03 and S07 (round 18 left 10 on S05). The sealed repeat keeps round 18's `HEAD_DROP`.
  */
+const DRAFT_AIR = 11;
 const HEAD_DROP = 8;
 export const DRAFT_STEP = 3;
-const drop = (span: Span): Span => ({ top: span.top + HEAD_DROP, bottom: span.bottom + HEAD_DROP });
-export const VERDICT_HEAD = { key: drop(VERDICT.key), rest: drop(VERDICT.rest) } as const;
-export const SEALED_HEAD = { title: drop(SEALED.title), time: drop(SEALED.time) } as const;
-const DRAFT_TOP = VERDICT_HEAD.rest.bottom + DRAFT_STEP;
-export const DRAFT_ROW: Span = { top: DRAFT_TOP, bottom: DRAFT_TOP + TYPE_SET.small.size };
+const DRAFT_BOTTOM = DOOR.frame.top - DRAFT_AIR;
+export const DRAFT_ROW: Span = { top: DRAFT_BOTTOM - TYPE_SET.small.size, bottom: DRAFT_BOTTOM };
+const VERDICT_DROP = DRAFT_ROW.top - VERDICT.rest.bottom;
+const drop = (span: Span, by: number): Span => ({ top: span.top + by, bottom: span.bottom + by });
+export const VERDICT_HEAD = { key: drop(VERDICT.key, VERDICT_DROP), rest: drop(VERDICT.rest, VERDICT_DROP) } as const;
+export const SEALED_HEAD = { title: drop(SEALED.title, HEAD_DROP), time: drop(SEALED.time, HEAD_DROP) } as const;
 export const VERDICT_DRAFT: Span = DRAFT_ROW;
 
 /** Frame Q starts its question at this row. Every screen with one instruction starts it here too. */
@@ -221,6 +232,25 @@ export const SENSE = {
   dial: senseDock(SENSE_FOOT.dial),
 } as const;
 
+/**
+ * Cook round 19 (lead decision): S02 marks where the code goes with four quiet corners inside the
+ * door's opening and no words. The box is placed from the stage targets: as wide as the looking
+ * opening less `SCAN_INSET` a side, so the corners stand clear of the leaves at 88 degrees, and
+ * from `SCAN_DROP` under the doorway's spring line down, 4 high for every 5 across, which holds
+ * a code held up to the door (the stand-in's label lands at about x 142 to 248, y 412 to 496).
+ * `arm` is each corner's reach along an edge and `radius` its round.
+ */
+const SCAN_INSET = 12;
+const SCAN_DROP = 4;
+const SCAN_WIDTH = DOOR.lookingOpening - 2 * SCAN_INSET;
+const SCAN_TOP = DOOR.doorwaySpring + SCAN_DROP;
+export const SCAN = {
+  box: { left: CENTRE_X - SCAN_WIDTH / 2, right: CENTRE_X + SCAN_WIDTH / 2, top: SCAN_TOP, bottom: SCAN_TOP + (SCAN_WIDTH * 4) / 5 },
+  arm: 16,
+  radius: 5,
+  stroke: 2.5,
+} as const;
+
 /** The two slots of a dock row that holds two pills and no chip (S02's gate, S17, S26): Back on the right half, the other way on from the left gutter. */
 export const DOCK = {
   right: DONE,
@@ -250,12 +280,18 @@ const QUESTION_ROWS = QUESTION_LEADING * QUESTION.question.lines;
  * With no product name (S12, S19) the draft line stands the same `DRAFT_STEP` under the question
  * and not on the draft row (round 17 left the product name's empty row between them, about 32 px
  * of air, and the draft line drifted toward the door).
+ *
+ * Cook round 19 (lead decision): with no product name the question too ends `DRAFT_STEP` over the
+ * draft row, so the draft line stands on the draft row on every question screen, about 12 px
+ * over the arch (round 18 left the question box at the S03 y, so on S12 and S19 the header ended
+ * about 35 px over the door with the gap above the arch and not between the rows). The question
+ * box of S12, S12b and S19 is lower than S03's by the name's row.
  */
 const QUESTION_AIR = 2;
 const SUBJECT_BOX = TYPE_SET.body.line;
 const SUBJECT_ROW: Span = { top: DRAFT_ROW.top - DRAFT_STEP - SUBJECT_BOX, bottom: DRAFT_ROW.top - DRAFT_STEP };
 const ASKED_QUESTION: Span = { top: SUBJECT_ROW.top - QUESTION_AIR - QUESTION_ROWS, bottom: SUBJECT_ROW.top - QUESTION_AIR };
-const ASKED_ALONE_DRAFT: Span = { top: ASKED_QUESTION.bottom + DRAFT_STEP, bottom: ASKED_QUESTION.bottom + DRAFT_STEP + TYPE_SET.small.size };
+const ASKED_ALONE_QUESTION: Span = { top: DRAFT_ROW.top - DRAFT_STEP - QUESTION_ROWS, bottom: DRAFT_ROW.top - DRAFT_STEP };
 
 export const ASKED = {
   leading: QUESTION_LEADING,
@@ -265,8 +301,8 @@ export const ASKED = {
     draft: DRAFT_ROW,
   },
   alone: {
-    question: ASKED_QUESTION,
-    draft: ASKED_ALONE_DRAFT,
+    question: ASKED_ALONE_QUESTION,
+    draft: DRAFT_ROW,
   },
 } as const;
 
@@ -275,22 +311,29 @@ export const ASKED = {
  * `ANSWER_AIR` under the plinth (it ends at 662), in the thumb's reach, each with its label
  * `LABEL_STEP` under it, the label's foot on the dock zone's foot (810). Round 18 stands the
  * tiles 30 px under the plinth (round 17: 22), so 8 to 12 px of Ink part them from the plinth's
- * floor shadow, and closes the label step from 6 to 4.
+ * floor shadow, and closes the label step from 6 to 4. Round 19 (lead decision): 26 px, so each
+ * tile is about 100 px tall (98) and still stands 8 to 12 px of Ink clear of the floor shadow,
+ * which ends near y 680 under the plinth.
  * Round 17 (lead decision) draws the tiles larger and wider toward the margins, as the
  * reference's two cards are: each runs from a gutter to `ANSWER_GAP / 2` short of the axis
  * (164 by `ANSWER_TALL`, from section 5's 88 by 88 sockets centred 176 apart and round 16's
  * centred 152 apart), so the pair spans the same column as the foot of a verdict. Each answer's
  * picture (`ANSWER_GLYPH`) stands in the middle of its tile with a margin of Slate round it.
  */
-const ANSWER_AIR = 30;
+const ANSWER_AIR = 26;
 const LABEL_STEP = 4;
 const ANSWER_GAP = 14;
 const ANSWER_TALL = ZONES.dock.bottom - TYPE_SET.body.line - LABEL_STEP - (DOOR.plinthFront.bottom + ANSWER_AIR);
 export const ANSWER_TILE = { width: (LINE_WIDTH - ANSWER_GAP) / 2, height: ANSWER_TALL, gap: ANSWER_GAP } as const;
 /** The answer's picture, on the 24 px grid of the glyphs at this size. */
 export const ANSWER_GLYPH = 60;
-/** Cook round 18 (lead decision): the two poses of S12 are drawn about 15% larger, so the figures read at arm's length. */
-export const ANSWER_POSE = 69;
+/**
+ * Cook round 18 (lead decision): the two poses of S12 are drawn about 15% larger, so the figures
+ * read at arm's length. Round 19 (lead decision): 84, and the figures fill more of their box
+ * (answerGlyphs.tsx), so each pose is drawn about 30% larger than round 18's (the upright one
+ * about 75 px tall, from 57), with about 11 px of the tile over and under it.
+ */
+export const ANSWER_POSE = 84;
 
 /** A tile and the label under it are one control: its box runs from the tile's top to the label's foot, on the side of the axis `socket` stands on. */
 export const answerBox = (socket: Box): Box => {
@@ -394,9 +437,14 @@ export const WATCH = {
  * slab's edge 28 px under the plinth's foot, so the plinth's floor shadow lies whole on the Ink
  * and the sheet starts below it (round 17's 12 px step cut the shadow).
  */
+/**
+ * Round 19 (lead decision): the slab's edge 16 px under the plinth's foot, so the door stands
+ * whole over the sheet with a short step of Ink between them, and the sheet, which now casts a
+ * soft shadow up its top edge (slab.css), reads as a raised card and not as a slab far under it.
+ */
 const SOURCE_DOOR_TOP = 112;
 const SOURCE_DOOR_FOOT = 500;
-const SOURCE_SEAT = 28;
+const SOURCE_SEAT = 16;
 const SOURCE_SCALE = (SOURCE_DOOR_FOOT - SOURCE_DOOR_TOP) / (SOURCE.door.bottom - SOURCE.door.top);
 /** The height that stays put as the stage grows: where the door's box lands with its top at `SOURCE_DOOR_TOP`. */
 const SOURCE_ORIGIN_Y = (SOURCE_DOOR_TOP - SOURCE_SCALE * SOURCE.door.top) / (1 - SOURCE_SCALE);

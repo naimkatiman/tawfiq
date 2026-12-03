@@ -148,6 +148,25 @@
   border-color: var(--mist);
 }
 
+/*
+ * S02's way on with no camera (cook round 19, lead decision): a filled pill, the Line fill of
+ * the way out with no lit edge, so it reads as the clear second way on under the door, and the
+ * privacy words over it stay the quieter line.
+ */
+.tq-pill.is-filled {
+  border-color: var(--line);
+  background: var(--line);
+}
+
+/*
+ * The corners of S02 where the code goes (cook round 19, lead decision): value only, Porcelain
+ * at a low alpha, drawn over the camera image inside the door's opening. No glow, no motion.
+ */
+.tq-scan {
+  color: rgb(var(--porcelain-rgb) / 0.55);
+  pointer-events: none;
+}
+
 .tq-chip {
   position: relative;
   width: max-content;
@@ -312,16 +331,14 @@
 }
 
 /*
- * Cook round 18 (lead decision): the two answers differ in fill, as the ring and the disc do.
- * The hollow answer's tile is an outline on the Line edge over the Ink; the solid answer's is a
- * filled tone, the way out's Line fill with no lit edge (Porcelain on it 7.24:1). Both pictures
- * are Porcelain: the hollow one is drawn a step lighter (answerGlyphs.tsx), never greyer.
+ * Cook round 19 (lead decision): both tiles are one neutral tile, Slate with the 1 px Line edge,
+ * until one is pressed, and the answers differ by their picture alone. Round 18 drew the solid
+ * answer's tile filled and the hollow one's as an outline, and both critics read the filled tile
+ * as the answer already chosen. The pressed tile takes the way out's Line fill and a Porcelain
+ * edge for the moment before the verdict, and the other steps back (below).
  */
-.tq-socket[data-answer='hollow'] > .tq-well {
-  background: none;
-}
-
-.tq-socket[data-answer='solid'] > .tq-well {
+.tq-socket[data-picked='this'] > .tq-well {
+  border-color: var(--porcelain);
   background: var(--line);
 }
 
@@ -333,7 +350,7 @@
   transition: transform var(--press-ms) var(--press-ease);
 }
 
-/* The two poses of S12 at `ANSWER_POSE`, about 15% larger (cook round 18). */
+/* The two poses of S12 at `ANSWER_POSE` (cook rounds 18 and 19). */
 .tq-well > .tq-answer.is-pose {
   width: calc(var(--pose) * var(--u));
   height: calc(var(--pose) * var(--u));

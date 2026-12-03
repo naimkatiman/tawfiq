@@ -19,6 +19,16 @@
   pointer-events: auto;
 }
 
+/*
+ * Departure (cook round 19, lead decision): the source view's sheet casts a soft shadow up over
+ * the Ink at its top edge, so it reads as a card raised over the scene and not as a flat slab
+ * the door stands on. Ink only, no light, no colour: it darkens the floor under the plinth's
+ * own shadow and stays under the door.
+ */
+.tq-slab[data-source] {
+  box-shadow: 0 calc(-10 * var(--u)) calc(28 * var(--u)) rgb(0 0 0 / 0.55);
+}
+
 /* The slab runs on past the frame, so a taller phone shows no Ink under it, nor does the overshoot of its rise. */
 .tq-slab::after {
   content: '';
@@ -84,23 +94,22 @@
 
 /*
  * The sound toggle is a 44 px seat, its whole target drawn (cook round 12; 36 in rounds 9 to
- * 11 read as small). Round 14 stands it beside the first source row, drawn as that row is: the
- * same well a step under the Slate and the same 1 px Line edge, round, the glyph in Porcelain.
- * So it reads as the row's neighbour and not as a mark left alone at the foot. On, the well is
- * full Ink and the glyph shows its wave.
+ * 11 read as small). Round 14 stands it beside the first source row. Cook round 19 (lead
+ * decision): a filled container, the Line fill with no edge, so it reads as a control of its
+ * own and not as a bare outline beside the row, its speaker about 20 px tall (a 28 px box).
+ * On, the fill is Porcelain at a step over the Line and the glyph shows its wave.
  */
 .tq-icon.tq-slab-sound {
   flex: none;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: rgb(var(--ink-rgb) / 0.35);
+  background: var(--line);
   color: var(--porcelain);
 }
 
-/* Cook round 18: the glyph's box is 24 px, so the speaker it draws stands about 20 px tall. */
 .tq-slab-sound > .tq-glyph {
-  width: calc(24 * var(--u));
-  height: calc(24 * var(--u));
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
 }
 
 .tq-slab[data-source] > .tq-slab-foot {
@@ -121,7 +130,7 @@
 }
 
 .tq-slab-sound[aria-pressed='true'] {
-  background: var(--ink);
+  border-color: var(--porcelain);
 }
 
 /*
@@ -129,31 +138,38 @@
  * edge, the toggle's 44 px and a 12 px step short of the gutter (8 in round 14, which crowded
  * the two), so the rows stand as a column and the toggle as the one control beside it.
  */
-.tq-cites > li {
+.tq-cite-pair {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: calc(12 * var(--u));
 }
 
-.tq-cites > li > .tq-row {
+.tq-cite-pair > .tq-row {
   flex: 1;
   width: auto;
   min-width: 0;
 }
 
 /*
- * Cook round 16: the sound toggle beside the first source row is as tall as that row, its
- * corners the row's 16 px, so the two read as one pair of one height (round 15's 44 px disc
- * beside a 58 px row read as a smaller, fainter control). Its target stays 44 px wide.
+ * The sound toggle beside the first source row is as tall as that row and takes its 16 px
+ * corners (cook rounds 16 and 19), so the two read as one pair of one height. Its target is
+ * as wide as the row is tall.
  */
-.tq-cites > li > .tq-slab-sound {
-  align-self: stretch;
+.tq-cite-pair > .tq-slab-sound {
+  width: calc(var(--row) * var(--u));
   height: auto;
   border-radius: calc(16 * var(--u));
 }
 
-.tq-cites > li + li {
-  padding-right: calc(56 * var(--u));
+.tq-cites > li + li > .tq-cite-pair {
+  padding-right: calc((var(--row) + 12) * var(--u));
+}
+
+/* The facts of a source (its edition, grade, scope, school) stand as a quiet line under its row, not inside it (cook round 19). */
+.tq-cites .tq-row-facts {
+  margin-top: calc(6 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  font-weight: var(--body-weight);
 }
 
 /* Three steps of space, so the groups read before the words do: text, sources, notes. */

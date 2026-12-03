@@ -4,9 +4,9 @@
  * filmed build (S09, S11).
  */
 import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
-import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, height } from '../../contract/stage';
+import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, height, width } from '../../contract/stage';
 import { at, centredAt, reach, vars } from '../place';
-import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SENSE, START, WATCH } from '../targets';
+import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SCAN, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
 import { ChevronGlyph, LensGlyph } from './glyphs';
 import { FitHeading, FitLine, Passing } from './text';
@@ -41,21 +41,50 @@ export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonl
   );
 }
 
+/** The four corners of `SCAN`, each an arm along both edges with a round between them, in the box's own px. */
+const SCAN_W = width(SCAN.box);
+const SCAN_H = height(SCAN.box);
+const SCAN_PATH = (() => {
+  const { arm, radius: r } = SCAN;
+  const inset = SCAN.stroke / 2;
+  const [l, t, rt, b] = [inset, inset, SCAN_W - inset, SCAN_H - inset];
+  return [
+    `M${l} ${t + arm}V${t + r}a${r} ${r} 0 0 1 ${r} ${-r}H${l + arm}`,
+    `M${rt - arm} ${t}H${rt - r}a${r} ${r} 0 0 1 ${r} ${r}V${t + arm}`,
+    `M${rt} ${b - arm}V${b - r}a${r} ${r} 0 0 1 ${-r} ${r}H${rt - arm}`,
+    `M${l + arm} ${b}H${l + r}a${r} ${r} 0 0 1 ${-r} ${-r}V${b - arm}`,
+  ].join('');
+})();
+
+/** Where the code goes, inside the door's opening (S02): four corners, value only, no words (cook round 19). */
+function ScanCorners() {
+  return (
+    <svg className="tq-at tq-scan" style={at(SCAN.box)} viewBox={`0 0 ${SCAN_W} ${SCAN_H}`} fill="none" stroke="currentColor" strokeWidth={SCAN.stroke} strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d={SCAN_PATH} />
+    </svg>
+  );
+}
+
 export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; readonly send: Send }) {
   // The dial turns the plinth, so its dock starts lower (S14).
-  const dock = model.screen === 'S14' ? SENSE.dial : SENSE.flat;
+  const dial = model.screen === 'S14';
+  const dock = dial ? SENSE.dial : SENSE.flat;
   return (
     <>
+      {model.screen === 'S02' ? <ScanCorners /> : null}
       {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. */}
       <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />
-      {/* The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline). */}
-      <Passing text={model.hint} className="tq-lead is-mist tq-centre tq-one" style={at(SENSE.hint)} />
-      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. */}
-      <Passing text={model.note} className="tq-small is-clear tq-centre tq-one" style={at(dock.note)} />
+      {/*
+       * The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline).
+       * On the dial (S14, S14b) it is a step clearer, Porcelain at 90%, and the privacy words under the dial Porcelain at the Small size (cook round 19, lead decision): both read as small grey over the dial's floor. Size and weight keep them under the headline.
+       */}
+      <Passing text={model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(SENSE.hint)} />
+      {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are the quiet line (`--hush`), a step under the pill's Porcelain word (cook round 19, lead decision). */}
+      <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(dock.note)} />
       {model.link === null ? null : (
-        // The way on with no camera: a pill like the one S17 offers, drawn at its full 44 px, with an edge that says it can be pressed, its words at the Body size (cook round 13).
+        // The way on with no camera: a filled pill, the clearer second way on (cook round 19; an outline from round 13), its words at the Body size.
         <div className="tq-at tq-row-centre" style={at(dock.link)}>
-          <button type="button" className="tq-pill tq-body is-strong tq-hug is-secondary" onClick={() => send({ type: 'typeNumber' })}>
+          <button type="button" className="tq-pill tq-body is-strong tq-hug is-filled" onClick={() => send({ type: 'typeNumber' })}>
             {model.link}
           </button>
         </div>

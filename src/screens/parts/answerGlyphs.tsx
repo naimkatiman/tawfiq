@@ -8,17 +8,17 @@
  * first stays hollow where the second is solid, as section 5's ring and disc were: "not yet"
  * against "something real in hand".
  *
- * Cook round 18 (lead decision): the hollow answer's picture is drawn a step lighter
- * (`LIGHT`), on a tile that is only an outline, and the solid answer's at the full weight on a
- * filled tile, so the two answers differ in weight as well as in shape. The two poses of S12 are
- * drawn larger (`ANSWER_POSE`) and heavier (`POSE`), both answers alike.
+ * Cook round 18 drew the hollow answer's picture a step lighter on an outline tile and the
+ * solid one's on a filled tile; both critics read the filled tile as an answer already chosen.
+ * Cook round 19 (lead decision): both tiles are one neutral tile and both pictures are drawn at
+ * the one weight (`STROKE`), so the two answers differ by their picture alone. The two poses of
+ * S12 are drawn larger (`ANSWER_POSE`), heavier (`POSE`) and filling more of their box.
  */
 import type { ReactElement, ReactNode } from 'react';
 import type { Answer, QuestionId } from '../../contract';
 
 const STROKE = 2.75;
-const LIGHT = 2.25;
-const POSE = 3.25;
+const POSE = 3.5;
 
 /** The weight a picture is drawn at, and whether it is one of the two poses. */
 interface Drawing {
@@ -46,20 +46,30 @@ function Drawn({ children, weight, pose = false }: { readonly children: ReactNod
 /** A solid part: filled, with no line round it. */
 const SOLID = { fill: 'currentColor', stroke: 'none' } as const;
 
-/** The four corners of a viewfinder: what the camera, or the eye, is looking at. */
-const FRAME_CORNERS = <path d="M3.5 8.5V5.5a2 2 0 0 1 2-2h3M15.5 3.5h3a2 2 0 0 1 2 2v3M20.5 15.5v3a2 2 0 0 1-2 2h-3M8.5 20.5h-3a2 2 0 0 1-2-2v-3" />;
+/**
+ * Cook round 19 (lead decision): the two answers of S03 are one mark, the label looked for on the
+ * pack, as a rounded square: struck through when it is not there, checked when it is. Round 17's
+ * viewfinder corners, with and without an eye in them, read as two bracket shapes and needed
+ * their words.
+ */
+const MARK = <rect x="4.25" y="4.25" width="15.5" height="15.5" rx="3.5" />;
 
-/** Not there: the pack looked at, and nothing in view. */
+/** Not there: the mark struck through, corner to corner and past them. */
 function NothingInView({ weight }: Drawing) {
-  return <Drawn weight={weight}>{FRAME_CORNERS}</Drawn>;
+  return (
+    <Drawn weight={weight}>
+      {MARK}
+      <path d="M2.75 2.75l18.5 18.5" />
+    </Drawn>
+  );
 }
 
-/** I see it: a solid eye, its pupil open, in the same frame. */
+/** I see it: the same mark, checked. */
 function SeenInView({ weight }: Drawing) {
   return (
     <Drawn weight={weight}>
-      {FRAME_CORNERS}
-      <path {...SOLID} fillRule="evenodd" d="M6 12c1.6-2.9 3.6-4.4 6-4.4s4.4 1.5 6 4.4c-1.6 2.9-3.6 4.4-6 4.4S7.6 14.9 6 12zm6 2.1a2.1 2.1 0 1 0 0-4.2 2.1 2.1 0 0 0 0 4.2z" />
+      {MARK}
+      <path d="M8.25 12.25l2.6 2.6 5-5.6" />
     </Drawn>
   );
 }
@@ -88,32 +98,33 @@ function Reason({ weight }: Drawing) {
 /**
  * Still praying: a figure in prostration, low and long, its forehead, hands and shins on the
  * ground. The two figures stand on their own feet and shins and need no ground line (cook round
- * 17), so the low, long pose and the upright one part at a glance.
+ * 17), so the low, long pose and the upright one part at a glance. Cook round 19 draws both to
+ * fill their box, edge to edge across for the low one and top to foot for the upright one.
  */
 function Prostrating({ weight }: Drawing) {
   return (
     <Drawn weight={weight} pose>
-      <circle {...SOLID} cx="4.75" cy="17.5" r="2.75" />
-      <path d="M7.75 15.75L14.75 7.5l2.5 12.5h4.75" />
-      <path d="M10 13l-.75 7" />
-      <path d="M2 20h7.25" />
+      <circle {...SOLID} cx="4.25" cy="17.6" r="3" />
+      <path d="M7.75 15.25L15.25 6l2.25 14.5h4.75" />
+      <path d="M10.5 12l-.5 8.5" />
     </Drawn>
   );
 }
 
 /**
  * After salam: one figure seated upright on its heels, facing left, its head turned over its
- * shoulder to the right to give the salam: the face's point is the only mark beside the head.
+ * shoulder to the right to give the salam: the nose's point is the only mark beside the head
+ * (cook round 19: round 18's round point read as a knot of hair).
  * Cook round 18 (lead decision) drops round 17's two sound arcs, which read as speaking.
  */
 function Salam({ weight }: Drawing) {
   return (
     <Drawn weight={weight} pose>
-      <circle {...SOLID} cx="11.25" cy="4.5" r="2.75" />
-      <circle {...SOLID} cx="13.8" cy="5.5" r="0.95" />
-      <path d="M11.5 9l1 9H5" />
-      <path d="M12.5 18l1.5 2H3.5" />
-      <path d="M11.75 11.5l-3.75 4.75" />
+      <circle {...SOLID} cx="11" cy="4" r="3.1" />
+      <path {...SOLID} d="M13.5 3.2l2 1.8-2.2 1.1z" />
+      <path d="M11.25 9l1.25 9.5H4" />
+      <path d="M12.5 18.5l1.75 2.25H2.75" />
+      <path d="M11.6 11.75l-4.1 5" />
     </Drawn>
   );
 }
@@ -178,5 +189,5 @@ const GLYPHS: { readonly [Id in QuestionId]: { readonly [A in Answer]: (drawing:
 
 export function AnswerGlyph({ questionId, answer }: { readonly questionId: QuestionId; readonly answer: Answer }) {
   const Picture = GLYPHS[questionId][answer];
-  return <Picture weight={answer === 'hollow' ? LIGHT : STROKE} />;
+  return <Picture weight={STROKE} />;
 }

@@ -75,8 +75,12 @@ function Outside({ href, className, children }: { readonly href: string; readonl
 /**
  * A source row is one citation line. A long label that only repeats the short one with more
  * after it ("Quran 2:173 (The Clear Quran as displayed)") is split where the reference ends:
- * the reference keeps the strong line to itself, and the rest leads the Small line of facts
- * under it, so the reference is not read twice and never breaks beside "Read in full".
+ * the reference keeps the strong line to itself, and the rest leads the Small line of facts,
+ * so the reference is not read twice and never breaks beside "Read in full".
+ *
+ * Cook round 19 (lead decision): the facts stand as a quiet line under the row and not inside
+ * it, so the pressable row holds one line (the reference and the way it was read) and the
+ * sound toggle beside it matches it in height and corner.
  */
 function Evidence({ row, aside = null }: { readonly row: EvidenceRow; readonly aside?: ReactNode }) {
   const { label, short } = row;
@@ -86,30 +90,32 @@ function Evidence({ row, aside = null }: { readonly row: EvidenceRow; readonly a
   const reference = folds && cut !== -1 ? label.slice(0, cut) : folds ? label : short;
   const rest = folds && cut !== -1 ? label.slice(cut + 1) : null;
   const facts = [rest, folds ? null : label, row.grade, row.scope, row.sourceSchool].filter((fact): fact is string => fact !== null && fact !== '');
-  // The way it was read sits on the reference's line, so the facts under it keep the row's whole width.
+  // The way it was read sits on the reference's line, so the facts under the row keep its whole width.
   return (
     <li>
-      <Outside href={row.url} className="tq-row tq-row-link">
-        <span className="tq-row-main">
-          <span className="tq-row-head">
-            <span className="tq-body is-strong">
-              <Hyphened text={reference} />
+      <div className="tq-cite-pair">
+        <Outside href={row.url} className="tq-row tq-row-link">
+          <span className="tq-row-main">
+            <span className="tq-row-head">
+              <span className="tq-body is-strong">
+                <Hyphened text={reference} />
+              </span>
+              <span className="tq-row-how tq-small">{row.how}</span>
             </span>
-            <span className="tq-row-how tq-small">{row.how}</span>
           </span>
-          {facts.length === 0 ? null : (
-            <span className="tq-row-facts tq-small is-mist">
-              {facts.map((fact) => (
-                <span key={fact}>
-                  <Hyphened text={fact} />
-                </span>
-              ))}
+          <ChevronGlyph />
+        </Outside>
+        {aside}
+      </div>
+      {facts.length === 0 ? null : (
+        <p className="tq-row-facts tq-small is-hush">
+          {facts.map((fact) => (
+            <span key={fact}>
+              <Hyphened text={fact} />
             </span>
-          )}
-        </span>
-        <ChevronGlyph />
-      </Outside>
-      {aside}
+          ))}
+        </p>
+      )}
     </li>
   );
 }

@@ -182,8 +182,10 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(draft.top).toBeGreaterThanOrEqual(subject.bottom);
   });
 
-  it('locks the question box, so its last baseline, at one y on every question screen, with or without a product name (cook round 17)', () => {
-    expect(ASKED.alone.question).toEqual(ASKED.withSubject.question);
+  it('ends the question on the draft row with or without a product name, the box lower by the name row when it has none (cook round 19)', () => {
+    expect(ASKED.alone.draft).toEqual(DRAFT_ROW);
+    expect(ASKED.alone.question.bottom - ASKED.withSubject.question.bottom).toBe(TYPE.body.line + 2);
+    expect(ASKED.alone.question.bottom - ASKED.alone.question.top).toBe(ASKED.withSubject.question.bottom - ASKED.withSubject.question.top);
   });
 
   it('stands the draft line one header step under the headline group, the product name or the question (cook round 18)', () => {
@@ -224,10 +226,13 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(EAR.seat).toBeLessThanOrEqual(44);
   });
 
-  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook rounds 17 and 18)', () => {
+  it('stands the answers as two large tiles in the thumb zone under the plinth, gutter to gutter, the labels on the dock zone foot (cook rounds 17 to 19)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
+    // About 100 px tall, clear of the plinth's floor shadow (it ends near y 680).
+    expect(ANSWER_TILE.height).toBeGreaterThanOrEqual(96);
+    expect(ANSWER_TILE.height).toBeLessThanOrEqual(104);
     for (const box of boxes) {
-      expect(box.top - DOOR.plinthFront.bottom).toBe(30);
+      expect(box.top - DOOR.plinthFront.bottom).toBe(26);
       expect(box.right - box.left).toBe(ANSWER_TILE.width);
       // The tile, a 4 px step, the 20 px label row.
       expect(box.bottom - box.top).toBe(ANSWER_TILE.height + 4 + TYPE.body.line);
@@ -244,26 +249,27 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     expect(ANSWER_TILE.height).toBeGreaterThan(88);
   });
 
-  it('keeps a margin of the tile round each picture, the poses of S12 about 15% larger (cook rounds 17 and 18)', () => {
+  it('keeps a margin of the tile round each picture, the poses of S12 drawn larger (cook rounds 17 to 19)', () => {
     expect((ANSWER_TILE.height - ANSWER_GLYPH) / 2).toBeGreaterThanOrEqual(16);
-    expect((ANSWER_TILE.height - ANSWER_POSE) / 2).toBeGreaterThanOrEqual(12);
+    // The pose's box nearly fills the tile; the figures inside it keep about 11 px of the tile over and under them.
+    expect((ANSWER_TILE.height - ANSWER_POSE) / 2).toBeGreaterThanOrEqual(6);
     expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
-    expect(ANSWER_POSE / ANSWER_GLYPH).toBeCloseTo(1.15, 2);
+    expect(ANSWER_POSE / ANSWER_GLYPH).toBeCloseTo(1.4, 2);
   });
 });
 
-describe('the draft line of a verdict (cook round 18)', () => {
-  it("stands on frame Q's draft row, one header step under the rest line and the sealed time, and 11 px of box over the door", () => {
+describe('the draft line of a verdict (cook rounds 18 and 19)', () => {
+  it("stands on frame Q's draft row, the rest line's row ending on it and the sealed time one header step over it, and 11 px of box over the door", () => {
     expect(VERDICT_DRAFT).toEqual(DRAFT_ROW);
     expect(VERDICT_DRAFT).toEqual(ASKED.withSubject.draft);
-    expect(VERDICT_DRAFT.top - VERDICT_HEAD.rest.bottom).toBe(DRAFT_STEP);
+    expect(VERDICT_DRAFT.top - VERDICT_HEAD.rest.bottom).toBe(0);
     expect(VERDICT_DRAFT.top - SEALED_HEAD.time.bottom).toBe(DRAFT_STEP);
     expect(DOOR.frame.top - VERDICT_DRAFT.bottom).toBe(11);
     expect(VERDICT_DRAFT.bottom).toBeLessThanOrEqual(ZONES.line.bottom);
   });
 
-  it('drops the headline group 8 px under section 5, keeping its own 4 px step (key 104 to 142)', () => {
-    expect(VERDICT_HEAD.key.top - VERDICT.key.top).toBe(8);
+  it('drops the verdict headline group 11 px and the sealed one 8 px under section 5, each keeping its own 4 px step (key 107 to 145)', () => {
+    expect(VERDICT_HEAD.key.top - VERDICT.key.top).toBe(11);
     expect(VERDICT_HEAD.rest.top - VERDICT_HEAD.key.bottom).toBe(VERDICT.rest.top - VERDICT.key.bottom);
     expect(SEALED_HEAD.title.top - SEALED.title.top).toBe(8);
     expect(SEALED_HEAD.time.top - SEALED_HEAD.title.bottom).toBe(SEALED.time.top - SEALED.title.bottom);
@@ -346,9 +352,9 @@ describe('an instrument at work as drawn (cook rounds 12, 15 and 17)', () => {
   });
 });
 
-describe('the source view (cook rounds 15 and 18)', () => {
-  it('stands the slab under the plinth floor shadow, so the sheet never cuts the door or its ground, and the door 16 px or more under the top bar', () => {
-    expect(SOURCE_VIEW.slabTop - SOURCE_VIEW.door.bottom).toBeGreaterThanOrEqual(24);
+describe('the source view (cook rounds 15, 18 and 19)', () => {
+  it('stands the slab a short step under the plinth, so the sheet never cuts the door, and the door 16 px or more under the top bar', () => {
+    expect(SOURCE_VIEW.slabTop - SOURCE_VIEW.door.bottom).toBe(16);
     expect(SOURCE_VIEW.door.top).toBeGreaterThanOrEqual(ZONES.topBar.bottom + 16);
   });
 });

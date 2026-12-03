@@ -191,17 +191,26 @@ describe('the document', () => {
         expect(well, label).not.toMatch(/<text/);
       }
       expect(wells[0], label).not.toBe(wells[1]);
-      // The hollow answer is an outline and the solid one a filled tone (cook round 18).
+      // Both tiles are one neutral tile until pressed; the answers keep their names for the stylesheet (cook round 19).
       expect(markup.indexOf('data-answer="hollow"'), label).toBeGreaterThan(-1);
       expect(markup.indexOf('data-answer="solid"'), label).toBeGreaterThan(markup.indexOf('data-answer="hollow"'));
       expect(markup.includes('aria-label="Listen"') || markup.includes('aria-label="Dengar"'), label).toBe(model.speak !== null);
     }
   });
 
-  it('sets the privacy words Small, a step over Mist, a caption under the instruction (S02, S14, cook rounds 9 and 18)', () => {
+  it('sets the privacy words Small, the quiet line under a flat door and Porcelain under the dial, a caption under the instruction (S02, S14, cook rounds 9, 18 and 19)', () => {
     for (const { model, markup, label } of ALL) {
       if (model.layout !== 'sense' || model.note === null) continue;
-      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small is-clear tq-centre tq-one" style="[^"]*">${model.note}</p>`));
+      const tone = model.screen === 'S14' ? '' : ' is-hush';
+      expect(markup, label).toMatch(new RegExp(`<p class="tq-at tq-passing tq-small${tone} tq-centre tq-one" style="[^"]*">${model.note}</p>`));
+    }
+  });
+
+  it('marks where the code goes with four corners on S02 alone, value only, with no words (cook round 19)', () => {
+    for (const { model, markup, label } of ALL) {
+      const scan = /<svg class="tq-at tq-scan"[^>]*aria-hidden="true"[^>]*><path d="[^"]+"><\/path><\/svg>/;
+      if (model.screen === 'S02') expect(markup, label).toMatch(scan);
+      else expect(markup.includes('tq-scan'), label).toBe(false);
     }
   });
 

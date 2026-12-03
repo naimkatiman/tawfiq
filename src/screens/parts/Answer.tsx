@@ -29,10 +29,10 @@ interface SocketProps {
 
 /**
  * A tile and its label: one control. The tile shows the answer as a picture (`AnswerGlyph`),
- * and the two tiles share one footprint. Cook round 18 (lead decision): they differ in fill as
- * the ring and the disc do, the hollow answer an outline and the solid one a filled tone
- * (`data-answer`, controls.css), so the two answers do not read as twins. The answer commits on
- * `click`, which a finger that slid off never sends (L16).
+ * and the two tiles share one footprint, one fill and one edge until one is pressed (cook round
+ * 19, lead decision: round 18's filled tile for the solid answer read as preselected), so the
+ * answers differ by their picture alone. The answer commits on `click`, which a finger that slid
+ * off never sends (L16).
  */
 function Socket({ questionId, answer, label, box, picked, onAnswer }: SocketProps) {
   return (
