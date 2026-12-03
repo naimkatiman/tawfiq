@@ -32,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, INLAY_TINT, PALETTE } from './look';
+import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -625,18 +625,22 @@ const SEEN_EYE = ((): number => {
 /** A point of the floor as the standard camera sees it, in floor units at the plinth centre's depth. */
 const seen = (value: number, z: number): number => (value * SEEN_EYE) / (SEEN_EYE - z);
 
+type Pool = { readonly across: number; readonly widest: number; readonly back: number; readonly core: number; readonly power: number };
+
 /**
  * Round 31, lead decision: the standard view's floor is an ellipse round the plinth as the camera sees it (dims
  * `GROUND.pool`): whole out to `core` of its radius and falling to nothing at its rim, on every side by the same
  * smooth step, so no edge of it runs straight across the screen (r30, S01 to S15: "the pool behind the plinth ends in
  * a hard horizontal edge at the label row").
  */
-function seenPoolAt(x: number, z: number): number {
-  const { across, widest, back, core } = GROUND.pool;
+function seenPoolAt(x: number, z: number, pool: Pool): number {
+  const { across, widest, back, core, power } = pool;
   const centre = seen(widest, widest);
   const depth = seen(z, z) - centre;
   const reach = depth < 0 ? centre - seen(back, back) : seen(GROUND.frontTo, GROUND.frontTo) - centre;
-  return smoothFall(core, 1, Math.hypot(seen(x, z) / across, depth / reach));
+  // Cook round 43: a rounder square in front of the widest line only (`power`); behind it the round 31 ellipse.
+  const p = depth < 0 ? 2 : power;
+  return smoothFall(core, 1, (Math.abs(seen(x, z) / across) ** p + Math.abs(depth / reach) ** p) ** (1 / p));
 }
 
 /**
@@ -649,21 +653,30 @@ function seenPoolAt(x: number, z: number): number {
  * Round 31: from the standard view it is the seen ellipse (`seenPoolAt`) except where only the doorway sees it, and it
  * goes over to the dial's pool as the camera rises.
  */
-export function groundAlphaAt(x: number, z: number, rise = 0): number {
+export function groundAlphaAt(x: number, z: number, rise = 0, source = 0): number {
   const r = Math.min(1, Math.max(0, rise));
+  // Cook round 43: the source view (S08) keeps the round 31 ellipse (dims `GROUND.sourcePool`).
+  const far = Math.min(1, Math.max(0, source));
+  const pool = seenPoolAt(x, z, GROUND.pool) * (1 - far) + seenPoolAt(x, z, GROUND.sourcePool) * far;
   const beyond = (side: number, back: number): number =>
     Math.hypot(Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / side, Math.max(0, -z - GROUND.footprint.halfZ) / back);
   const beside = Math.max(0, Math.abs(x) - GROUND.dial.curveFrom);
   const dial = smoothFall(0, 1, beyond(GROUND.fall.side, GROUND.fall.back)) * smoothFall(GROUND.dial.frontFrom, GROUND.dial.frontTo, z + GROUND.dial.bend * beside * beside);
   // Round 30: the floor seen only through the doorway keeps the round 21 plane's light (`GROUND.throughDoorway`).
   const kept = GROUND.throughDoorway;
-  const throughDoorway = smoothFall(kept.halfX, kept.halfX + kept.edge, Math.abs(x)) * smoothFall(-kept.full, -kept.from, -z);
+  const throughDoorway = throughDoorwayAt(x, z);
   const doorway = kept.share * smoothFall(0, 1, beyond(kept.side, kept.back)) * throughDoorway;
   // Round 31: behind the door, where the frame hides the floor from everywhere but the doorway, the round 30 plane
   // stays, so the doorway's value (G17) does not move.
   const plane = smoothFall(0, 1, beyond(GROUND.plane.side, GROUND.plane.back));
-  const standard = seenPoolAt(x, z) + (plane - seenPoolAt(x, z)) * throughDoorway;
+  const standard = pool + (plane - pool) * throughDoorway;
   return Math.max(standard + (dial - standard) * r, (1 - r) * doorway);
+}
+
+/** Round 30: how far a point of the floor lies in the band behind the door that only the doorway sees, 0 to 1 (dims `GROUND.throughDoorway`). */
+export function throughDoorwayAt(x: number, z: number): number {
+  const kept = GROUND.throughDoorway;
+  return smoothFall(kept.halfX, kept.halfX + kept.edge, Math.abs(x)) * smoothFall(-kept.full, -kept.from, -z);
 }
 
 /** Round 30: the height of the door frame's outline at `x` above its base: the jambs, then the pointed arch. */
@@ -725,7 +738,7 @@ export function floorCastAt(x: number, z: number): number {
  * view (assembly.ts). Only the alpha of each vertex changes: no buffer is replaced.
  * Round 30: and the value of each, the cast shadow (`floorCastAt`) from the standard view, gone on the dial.
  */
-export function setGroundRise(geometry: BufferGeometry, rise: number): void {
+export function setGroundRise(geometry: BufferGeometry, rise: number, source = 0): void {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const cast = geometry.userData.cast as readonly number[];
@@ -734,8 +747,13 @@ export function setGroundRise(geometry: BufferGeometry, rise: number): void {
   for (let i = 0; i < position.count; i += 1) {
     // Round 35: the floor in front of the plinth a step lighter from the standard view (look.ts `FLOOR_KEY`).
     const lift = 1 + FLOOR_KEY.lift * standard * (1 - smoothFall(FLOOR_KEY.from, FLOOR_KEY.to, position.getZ(i)));
-    const value = (1 - share * (cast[i] ?? 0)) * lift;
-    color.setXYZW(i, value, value, value, groundAlphaAt(position.getX(i), position.getZ(i), rise));
+    // Cook round 43: and the whole floor round the plinth a step lighter again, all but the band the doorway sees (look.ts `FLOOR_NEAR`).
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const beside = (1 - smoothFall(FLOOR_NEAR.inner, FLOOR_NEAR.outer, Math.abs(x))) * (1 - smoothFall(FLOOR_NEAR.from, FLOOR_NEAR.to, z));
+    // Not from the source view (S08), far back above the sheet, where a lighter floor beside the plinth read as a glow.
+    const near = 1 + FLOOR_NEAR.lift * standard * (1 - Math.min(1, Math.max(0, source))) * beside * (1 - throughDoorwayAt(x, z));
+    const value = (1 - share * (cast[i] ?? 0)) * lift * near;
+    color.setXYZW(i, value, value, value, groundAlphaAt(position.getX(i), position.getZ(i), rise, source));
   }
   color.needsUpdate = true;
 }
@@ -743,7 +761,14 @@ export function setGroundRise(geometry: BufferGeometry, rise: number): void {
 /** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */
 export function buildGround(): BufferGeometry {
   const xs: number[] = [];
-  for (let x = -GROUND.halfWidth; x <= GROUND.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
+  // Cook round 43: the column either side just inside `besideX` stands at it, in the strip of floor the standard view sees
+  // beside the plinth, so the triangle budget holds.
+  const columns = Math.round((2 * GROUND.halfWidth) / GROUND.stepX);
+  for (let k = 0; k <= columns; k += 1) {
+    const x = -GROUND.halfWidth + k * GROUND.stepX;
+    const inside = Math.abs(x) < GROUND.besideX && Math.abs(x) > GROUND.besideX - GROUND.stepX;
+    xs.push(inside ? Math.sign(x) * GROUND.besideX : x);
+  }
   const zs: number[] = [];
   // Round 21: coarse behind `near`, where only the floor seen through the doorway lies and it falls slowly.
   for (let z = GROUND.back; z < GROUND.near.back - 1e-9; z += GROUND.farStep) zs.push(z);

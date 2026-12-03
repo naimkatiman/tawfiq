@@ -524,12 +524,20 @@ export const MOVES = {
   /* Round 16: 16, from 10, so the landing overshoot reads on its strip frame as a drop of about 15 px below its place (r15 strip food-ask). */
   /* Round 17: 10, from 16, so the drop past its place stays the round 16 one now that `ARM.rise` is 0.16, from 0.1. */
   /* Round 18: 12, so the shorter, quicker overshoot (`SPRINGS.armDrop`) still drops the token about the round 17 depth below its place. */
-  armRunOn: 12,
+  /*
+   * Cook round 43, lead decision: 4.5, from 12. A landing with weight, not a slide (r37 to r42 strip food-ask: "the ring lands
+   * with no squash or bounce, so it lacks weight"). At 12 the token ran on about 17 px below its place at 592 and came back up
+   * 16 px by 709, a second fall that read as a slide. Now it overshoots its place once by about 6 px and settles, and the door
+   * takes its weight (`recoil`, `PHASES.ask.land`). It never scales.
+   */
+  armRunOn: 4.5,
   /** Rigid recoil of the door group along z when the bolts have met. */
   /*
    * Round 23, lead decision: weight landing, not a knock back (r22 strip food-stop: "the door body shows no reaction").
    * On the lock the frame and the leaves (not the plinth) dip by this much in y, about 1.8 px on the reference frame,
    * and come back up (`RUNS.recoilOut`, `recoilBack`; assembly.ts).
+   * Cook round 43, lead decision: the same dip on an ask, deepest on the step the token lands (`PHASES.ask.land`), back
+   * over the next 100 ms (r37 to r42 strip food-ask: "the door body does not react at all to the ring landing").
    */
   recoil: -0.015,
   /** The acted hint turns the door a quarter. */

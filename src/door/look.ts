@@ -762,6 +762,17 @@ export const FLOOR_CAST = { strength: 0.7, size: 0.3, samples: 4 } as const;
 export const FLOOR_KEY = { lift: 0.4, from: 0.2, to: 0.6 } as const;
 
 /**
+ * Cook round 43, lead decision: the floor reads as a surface at a glance (r37 to r41, 29 notes, every critic: "the plinth
+ * stands on nothing; add a faint ground plane"). From the standard view the floor beside the plinth, out past `inner`
+ * (whole from `outer`, the plinth's side) and from `from` behind its centre to `to` toward its front, is lifted by `lift`
+ * of its value: about L* 15 beside the plinth's foot and 18 in front of it on S01, against the Ink's 4. Never in the band
+ * behind the door that only the doorway sees (dims `GROUND.throughDoorway`), so the doorway's value (G17) does not move,
+ * and not from the source view (S08) or the dial view, which keep their own floors. Value only, matte; the cast shadow
+ * and the contact line lie on it as before, darker than the floor round them.
+ */
+export const FLOOR_NEAR = { lift: 0.6, from: -0.7, to: 0.3, inner: 1, outer: 1.3 } as const;
+
+/**
  * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,
  * a step lower (r17 S15: "the corridor pulls more attention than the door frame, drop it about 20%").
  * The proceed corridor keeps its light (G17).

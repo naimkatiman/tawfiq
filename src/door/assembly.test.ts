@@ -11,7 +11,7 @@ import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
 import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
 import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
-import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_TONE, PALETTE } from './look';
+import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -117,13 +117,14 @@ describe('the floor plane', () => {
       while (groundAlphaAt(x, z) > 0.5) z += way * 0.005;
       return z;
     };
-    const front = [0, 0.3, 0.6].map((x) => half(x, 0.6, 1));
+    // Cook round 43: a rounder square in front (dims `GROUND.pool.power`), so the bend shows further out.
+    const front = [0, 0.6, 1.2].map((x) => half(x, 0.6, 1));
     for (let i = 1; i < front.length; i += 1) expect(front[i]).toBeLessThan(front[i - 1] ?? Number.NaN);
     // Behind, outside the band the doorway sees.
     const behind = [1.3, 1.45, 1.6].map((x) => half(x, -0.65, -1));
     for (let i = 1; i < behind.length; i += 1) expect(behind[i]).toBeGreaterThan(behind[i - 1] ?? Number.NaN);
     // In front of the plinth's front corners, where the canvas side is, it has gone to the Ink.
-    expect(groundAlphaAt(1.6, 0.6)).toBe(0);
+    expect(groundAlphaAt(1.68, 0.6)).toBe(0);
     expect(groundAlphaAt(0, GROUND.frontTo)).toBe(0);
   });
 
@@ -174,10 +175,28 @@ describe('the floor plane', () => {
     for (let i = 0; i < color.count; i += 1) {
       const [x, z, value] = [position.getX(i), position.getZ(i), color.getX(i)];
       const cast = 1 - FLOOR_CAST.strength * floorCastAt(x, z);
+      // Cook round 43: beside the plinth, out past `FLOOR_NEAR.outer`, and toward the front, the floor is lifted by `FLOOR_NEAR.lift`.
+      const near = Math.abs(x) >= FLOOR_NEAR.outer && z >= FLOOR_NEAR.to ? 1 + FLOOR_NEAR.lift : Math.abs(x) <= FLOOR_NEAR.inner || z <= FLOOR_NEAR.from ? 1 : null;
+      if (near === null) continue;
       // In front of the plinth's foot row the floor's value, cast shadow and all, is lifted by the whole of `FLOOR_KEY.lift`.
-      if (z > FLOOR_KEY.to + 0.01) expect(value).toBeCloseTo(cast * (1 + FLOOR_KEY.lift), 5);
-      // Behind its front half nothing is lifted, so the floor the doorway sees (G17) keeps its value.
-      if (z <= FLOOR_KEY.from) expect(value).toBeCloseTo(cast, 5);
+      if (z > FLOOR_KEY.to + 0.01) expect(value).toBeCloseTo(cast * (1 + FLOOR_KEY.lift) * near, 5);
+      // Behind its front half nothing is lifted but the floor beside the plinth, so the floor the doorway sees (G17) keeps its value.
+      if (z <= FLOOR_KEY.from) expect(value).toBeCloseTo(cast * near, 5);
+    }
+  });
+
+  // Cook round 43: the source view (S08), far back above the sheet, keeps the round 31 floor: no lift beside the plinth.
+  it('keeps the round 31 ellipse and no lift beside the plinth on the source view', () => {
+    expect(groundAlphaAt(1.3, 0.6, 0, 1)).toBeLessThan(0.1);
+    expect(groundAlphaAt(1.3, 0.6)).toBeGreaterThan(0.4);
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(setting(STANCES.rest, { view: 'source' }), 3000), mid);
+    const color = rig.ground.geometry.getAttribute('color');
+    const position = rig.ground.geometry.getAttribute('position');
+    for (let i = 0; i < color.count; i += 1) {
+      const [x, z] = [position.getX(i), position.getZ(i)];
+      if (z > FLOOR_KEY.from) continue;
+      expect(color.getX(i)).toBeCloseTo(1 - FLOOR_CAST.strength * floorCastAt(x, z), 5);
     }
   });
 

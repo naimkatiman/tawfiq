@@ -807,7 +807,18 @@ export const GROUND = {
    * narrower, so the floor holds under the whole plinth front (about 0.87 at x 100 and 290 at the foot, from 0.42) and
    * still stands at its rim at the front corners (under 0.1) and is gone in front of them, its back corners whole.
    */
-  pool: { across: 1.95, widest: -0.35, back: -4.5, core: 0.7 },
+  /*
+   * Cook round 43, lead decision: the floor reads as a surface beside the plinth, not only in front of it (r37 to r41: "the
+   * plinth stands on nothing"). In front of its widest line the rim is a rounder square, `power` 3.5 (round 31's ellipse is
+   * 2; behind that line it stays the ellipse): on the centre line and straight out to the sides it falls as an ellipse does,
+   * and at the plinth's front corners it stays lit (about 0.6 at the
+   * foot, from under 0.1). `across` 1.75 and `core` 0.78, from 1.95 and 0.7: whole out to about 10 px beside the plinth, then
+   * gone to the Ink before the canvas sides beside the plinth's front half, with the new grid column (`besideX`) to lay that
+   * fall. In front it is whole a little further and still gone by about y 697, before the canvas foot.
+   */
+  pool: { across: 1.75, widest: -0.35, back: -4.5, core: 0.78, power: 3.5 },
+  /** Cook round 43: the source view (S08), far back above the sheet, keeps round 31's ellipse (geometry.stage.ts `groundAlphaAt`). */
+  sourcePool: { across: 1.95, widest: -0.35, back: -4.5, core: 0.7, power: 2 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
   /*
    * Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`.
@@ -823,6 +834,12 @@ export const GROUND = {
   stepX: 0.48,
   stepBack: 0.6,
   stepFront: 0.12,
+  /**
+   * Cook round 43: the grid's column nearest this x either side (1.2, under the plinth's side) stands here instead, between
+   * the plinth's side (1.3) and the canvas side, so the floor beside the plinth is lit and falls to the Ink before the canvas
+   * side across about 30 px, not across one 0.48 step from under the plinth. The column count, and the budget, are kept.
+   */
+  besideX: 1.44,
   /**
    * Round 4: seen from the dial view, high above the door, the far floor reached the top of
    * the canvas and its edge showed as a seam, and its straight fall toward the viewer cut

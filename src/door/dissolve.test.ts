@@ -161,9 +161,9 @@ describe('the token rides up its arm as it lifts out of its seat (round 5)', () 
   // Round 14: past its stop the arm hangs nearly straight down, so the token runs on down its arm.
   it('runs the token on down its arm past the stop, keeping the offered plane', () => {
     expect(tokenRiseOf(1.06)).toBeCloseTo(0.06 * MOVES.armRunOn, 9);
-    // Round 18: a little deeper than the round 16 and 17 drop below its place (0.096 at 1.06): 0.17 x 12 x 0.06,
-    // so the quicker overshoot (motion.ts `SPRINGS.armDrop`, peak about 1.066) still drops it about as far.
-    expect(ARM.rise * tokenRiseOf(1.06)).toBeCloseTo(0.1224, 9);
+    // Round 18: a little deeper than the round 16 and 17 drop below its place (0.096 at 1.06): 0.17 x 12 x 0.06.
+    // Cook round 43, lead decision: a few px past its place, not a second fall: 0.17 x 4.5 x 0.06.
+    expect(ARM.rise * tokenRiseOf(1.06)).toBeCloseTo(0.0459, 9);
     const roll = (arm: number): number => tokenTiltOf(arm) - arm * ARM_SWING_DEG;
     expect(roll(1.06)).toBeCloseTo(roll(1), 9);
   });

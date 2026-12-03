@@ -164,7 +164,10 @@ describe('G16: the standard view', () => {
     // ellipse round the plinth as the camera sees it (dims `GROUND.pool`), so the plinth's front corners stand at its
     // rim, and at the plinth's foot on the centre line it is a little under whole.
     for (const [x, z] of [[-1.3, -0.6], [1.3, -0.6], [0, 0], [0, 0.4]] as const) expect(groundAlphaAt(x, z)).toBe(1);
-    for (const [x, z] of [[-1.3, 0.6], [1.3, 0.6]] as const) expect(groundAlphaAt(x, z)).toBeLessThan(0.1);
+    // Cook round 43, lead decision: lit beside the plinth's front corners (dims `GROUND.pool`), gone before the canvas side.
+    for (const [x, z] of [[-1.3, 0.6], [1.3, 0.6]] as const) expect(groundAlphaAt(x, z)).toBeGreaterThan(0.4);
+    for (const [x, z] of [[-1.44, 0.4], [1.44, 0.4]] as const) expect(groundAlphaAt(x, z)).toBeGreaterThan(0.4);
+    for (const [x, z] of [[-1.68, 0.4], [1.68, 0.4]] as const) expect(groundAlphaAt(x, z)).toBe(0);
     // The floor on the centre line, from the plinth front toward the viewer, and where each point lands on the canvas.
     const along = Array.from({ length: 300 }, (_, i) => 0.6 + i * 0.01).map((z) => ({ z, y: projectPoint(rest.camera, [0, 0, z], VIEWPORT).y }));
     const ground = toCanvas({ left: 0, right: 0, ...DOOR.ground });

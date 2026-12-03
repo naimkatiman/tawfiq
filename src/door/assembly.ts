@@ -426,10 +426,12 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.ground.receiveShadow = TIERS[options.tier].shadowMap && rise >= 1;
   // Round 8: how nearly the door faces the viewer. Only the dial turns it, so elsewhere it is 1.
   const facing = dialFacingOf(pose.yawRad / DEG_TO_RAD) ?? 1;
-  // Only a camera on its way to or from the dial view rewrites the floor's falloff.
-  if (rig.ground.userData.rise !== rise) {
-    setGroundRise(rig.ground.geometry, rise);
+  // Only a camera on its way to or from the dial view, or the source view (cook round 43), rewrites the floor's falloff.
+  const source = sourceShare(pose.camera);
+  if (rig.ground.userData.rise !== rise || rig.ground.userData.source !== source) {
+    setGroundRise(rig.ground.geometry, rise, source);
     rig.ground.userData.rise = rise;
+    rig.ground.userData.source = source;
   }
   // And only a camera on that way, or a turning dial, the reach of the light beyond.
   if (rig.beyond.userData.rise !== rise || rig.beyond.userData.facing !== facing) {

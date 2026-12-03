@@ -344,8 +344,26 @@ describe('ask: shut, lift the token off its seat, drop it out past its stop and 
     expect(trace(state)[landed]?.fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
-      expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);
+      expect([pose.boltDeg, pose.env, pose.beyond]).toEqual([0, 1, 0]);
     }
+  });
+
+  // Cook round 43, lead decision: the door takes the token's weight (r37 to r42 strip food-ask: "the door body does not
+  // react at all to the ring landing"). It dips on the step the token first reaches its stop and is back 100 ms later.
+  it('dips the door on the landing and brings it back up over the next strip frames', () => {
+    const arms = trace(state).map((pose) => pose.arm);
+    const landed = arms.findIndex((arm) => arm >= 1);
+    const recoils = trace(state).map((pose) => pose.recoil);
+    expect(Math.min(...recoils)).toBe(MOVES.recoil);
+    expect(recoils[landed]).toBe(MOVES.recoil);
+    expect(recoils.indexOf(MOVES.recoil)).toBe(landed);
+    for (const recoil of recoils) expect(recoil).toBeLessThanOrEqual(0);
+    expect(at(state, PHASES.ask.land - RUNS.recoilOut - STEP_MS).recoil).toBe(0);
+    // Part way back on the overshoot's strip frame, home by the next.
+    expect(at(state, 592).recoil).toBeLessThan(0);
+    expect(at(state, 592).recoil).toBeGreaterThan(MOVES.recoil);
+    expect(at(state, PHASES.ask.land + RUNS.recoilBack + STEP_MS).recoil).toBe(0);
+    expect(recoils.at(-1)).toBe(0);
   });
 });
 
