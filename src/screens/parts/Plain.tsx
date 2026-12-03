@@ -144,20 +144,68 @@ const TALLEST = Math.max(...COUNTS) * seat.bar;
 /** Each stack's foot stands this far over the tile's inner foot, so the tallest stands `seat.head` under the tile's top edge and the three share one baseline (cook round 29). */
 const TILE_EDGE = 1;
 const STAIRS = vars({ '--tile-r': seat.radius, '--stair-gap': START.gap, '--foot': height(START.stairs) - TILE_EDGE - TALLEST - seat.head });
-const STACK = vars({ '--bar': seat.bar, '--stack': seat.base });
 /** "Already prayed" is drawn 36 px tall and takes a press over 44, as the citation chip does. */
 const PRAYED_REACH = reach(START.prayedHit, START.prayed);
 
+/**
+ * Departure (cook round 38, lead decision): a stack is one finished glyph, no longer n square bars. Every stack keeps
+ * round 23's footprint, `base` wide and `bar` a tread, so its block weight is one tread for every count; its outer
+ * corners round at `OUTER`, its inner ones at `INNER`, as a round-joined line would, and it stands `optical(n)` right
+ * of the tile's axis, half way from its box's middle to the middle of its mass (a staircase is heavy on the left).
+ */
+const OUTER = 3;
+const INNER = 1.5;
+
+type Point = readonly [number, number];
+
+/** The staircase of n treads, clockwise from the foot of its left side, stepping down to the right. */
+function outline(count: RakaatCount): readonly Point[] {
+  const tread = seat.base / count;
+  const steps = Array.from({ length: count }, (_, i): readonly Point[] => [
+    [(i + 1) * tread, i * seat.bar],
+    [(i + 1) * tread, (i + 1) * seat.bar],
+  ]).flat();
+  return [[0, count * seat.bar], [0, 0], ...steps];
+}
+
+/** A closed path round `points` with every corner turned on an arc: `OUTER` where the line turns clockwise, `INNER` where it turns back. */
+function rounded(points: readonly Point[]): string {
+  const corners = points.map((corner, i) => {
+    const before = points[(i + points.length - 1) % points.length] ?? corner;
+    const after = points[(i + 1) % points.length] ?? corner;
+    const into: Point = [corner[0] - before[0], corner[1] - before[1]];
+    const out: Point = [after[0] - corner[0], after[1] - corner[1]];
+    const outward = into[0] * out[1] - into[1] * out[0] > 0;
+    const r = outward ? OUTER : INNER;
+    const from: Point = [corner[0] - Math.sign(into[0]) * r, corner[1] - Math.sign(into[1]) * r];
+    const to: Point = [corner[0] + Math.sign(out[0]) * r, corner[1] + Math.sign(out[1]) * r];
+    return `L${from[0]} ${from[1]}A${r} ${r} 0 0 ${outward ? 1 : 0} ${to[0]} ${to[1]}`;
+  });
+  return `M${corners.join('').slice(1)}Z`;
+}
+
+/** How far right of its box's middle the middle of a stack's ink stands, halved. */
+function optical(count: RakaatCount): number {
+  const tread = seat.base / count;
+  const columns = Array.from({ length: count }, (_, i) => ({ x: (i + 0.5) * tread, area: (count - i) * tread }));
+  const mass = columns.reduce((sum, column) => sum + column.area, 0);
+  const middle = columns.reduce((sum, column) => sum + column.x * column.area, 0) / mass;
+  return (seat.base / 2 - middle) / 2;
+}
+
 /** A stair stack drawn like the prayer roundel's glyph: one solid staircase of n even treads on the same bottom tread, stepping down to the right. */
 function Stack({ count }: { readonly count: RakaatCount }) {
-  // Drawn top down: the top bar is one tread wide, the bottom one the whole base.
-  const widths = Array.from({ length: count }, (_, i) => ((i + 1) * seat.base) / count);
+  const tall = count * seat.bar;
   return (
-    <span className="tq-stack" style={STACK}>
-      {widths.map((barWidth) => (
-        <span key={barWidth} className="tq-bar" style={vars({ '--bar-w': barWidth })} />
-      ))}
-    </span>
+    <svg
+      className="tq-stack"
+      style={vars({ '--stack': seat.base, '--stack-h': tall, '--shift': optical(count) })}
+      viewBox={`0 0 ${seat.base} ${tall}`}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={rounded(outline(count))} fill="currentColor" />
+    </svg>
   );
 }
 
