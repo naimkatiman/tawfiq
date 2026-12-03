@@ -554,9 +554,19 @@ export const WATCH = {
  * whole over the sheet with a short step of Ink between them, and the sheet, which now casts a
  * soft shadow up its top edge (slab.css), reads as a raised card and not as a slab far under it.
  */
+/**
+ * Departure (cook round 31, lead decision): both critics, over several rounds, read the sheet's
+ * edge 16 px under the door's box (about 18 under the drawn plinth) as crowding the door. The
+ * plinth's floor shadow returns to the Ink `SOURCE_SHADOW_REACH` px under the door's box (510
+ * under 500 on the round 30 stills), and the sheet now starts `SOURCE_CLEAR` px under that. The
+ * pane gives the space back from its top padding (slab.css), so the verse, its source row and the
+ * caption under it still show whole above the foot, at the same sizes.
+ */
 const SOURCE_DOOR_TOP = 112;
 const SOURCE_DOOR_FOOT = 500;
-const SOURCE_SEAT = 16;
+export const SOURCE_SHADOW_REACH = 10;
+export const SOURCE_CLEAR = 32;
+const SOURCE_SEAT = SOURCE_SHADOW_REACH + SOURCE_CLEAR;
 const SOURCE_SCALE = (SOURCE_DOOR_FOOT - SOURCE_DOOR_TOP) / (SOURCE.door.bottom - SOURCE.door.top);
 /** The height that stays put as the stage grows: where the door's box lands with its top at `SOURCE_DOOR_TOP`. */
 const SOURCE_ORIGIN_Y = (SOURCE_DOOR_TOP - SOURCE_SCALE * SOURCE.door.top) / (1 - SOURCE_SCALE);
@@ -573,6 +583,6 @@ export const SOURCE_VIEW = {
     top: grow(CANVAS.top, SOURCE_ORIGIN_Y),
     bottom: grow(CANVAS.bottom, SOURCE_ORIGIN_Y),
   },
-  /** A step under the plinth's foot (cook round 15; on it in round 14, 18 px under it in rounds 11 to 13). */
+  /** 32 px under the end of the plinth's floor shadow (cook round 31; 16 px under the door's box in rounds 19 to 30). */
   slabTop: Math.round(SOURCE_DOOR.bottom) + SOURCE_SEAT,
 } as const;

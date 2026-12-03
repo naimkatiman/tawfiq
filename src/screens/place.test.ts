@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_CLEAR, SOURCE_SHADOW_REACH, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -401,8 +401,9 @@ describe('an instrument at work as drawn (cook rounds 12, 15 and 17)', () => {
 });
 
 describe('the source view (cook rounds 15, 18 and 19)', () => {
-  it('stands the slab a short step under the plinth, so the sheet never cuts the door, and the door 16 px or more under the top bar', () => {
-    expect(SOURCE_VIEW.slabTop - SOURCE_VIEW.door.bottom).toBe(16);
+  it('stands the slab 32 px clear of the plinth floor shadow (cook round 31), and the door 16 px or more under the top bar', () => {
+    expect(SOURCE_VIEW.slabTop - (SOURCE_VIEW.door.bottom + SOURCE_SHADOW_REACH)).toBeGreaterThanOrEqual(SOURCE_CLEAR);
+    expect(SOURCE_CLEAR).toBeGreaterThanOrEqual(32);
     expect(SOURCE_VIEW.door.top).toBeGreaterThanOrEqual(ZONES.topBar.bottom + 16);
   });
 });
