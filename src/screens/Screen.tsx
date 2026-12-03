@@ -109,7 +109,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
   const touchName = useLast(model.layout === 'watch' ? model.note : null);
   return (
     <div className={cx('tq-root', still && 'is-still')} style={vars} lang={model.lang} data-screen={model.screen} data-layout={model.layout}>
-      <Backdrop backdrop={model.backdrop} feed={feed} />
+      <Backdrop backdrop={model.backdrop} layout={model.layout} feed={feed} />
       <div className="tq-stage" data-visible={model.door.visible}>
         {stage}
       </div>

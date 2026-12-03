@@ -8,6 +8,7 @@
  * `calc(var(--ox) + x * var(--u))`, `calc(var(--oy) + y * var(--u))`.
  */
 import type { CSSProperties } from 'react';
+import type { Backdrop, ScreenModel } from '../contract';
 import {
   BACKDROP,
   CANVAS,
@@ -252,6 +253,26 @@ export const FEED = {
 /** How the camera image is drawn for one row of the scrim table: smaller and masked behind the food door, whole for the front camera. */
 export function feedVars(name: ScrimName): Style {
   return { '--feed-scale': name === 'framing' ? 1 : FEED.scale };
+}
+
+/** Which lift a screen shows behind the arch: the Ink stage's whole, the same outside a still's doorway, or none. */
+export type Lift = 'stage' | 'still' | null;
+
+/** The still rows whose doorway the leaves keep shut, and the screens that stand a verdict or a question on one. */
+const LIFTED_SCRIMS: readonly ScrimName[] = ['held', 'stop'];
+const LIFTED_LAYOUTS: readonly ScreenModel['layout'][] = ['question', 'verdict'];
+
+/**
+ * Departure (cook round 37, lead decision): every verdict and question shows the round 35 lift behind the arch, drawn
+ * the same way and as strong, so the stage reads as one place across the flow. That includes section 3.3's flat Ink of
+ * a stop, which the model still names, and a question or verdict over a scrimmed still, where the lift lies above the
+ * scrim and outside the doorway, so it covers the dimmed room and never lightens the camera image. A live feed, the
+ * proceed still seen through the doorway (S04) and the lookup over its still (S24) keep the camera as it was.
+ */
+export function liftOf(backdrop: Backdrop, layout: ScreenModel['layout']): Lift {
+  if (backdrop.kind === 'ink') return 'stage';
+  if (backdrop.kind === 'black' || backdrop.feed === 'live') return null;
+  return LIFTED_SCRIMS.includes(backdrop.scrim) && LIFTED_LAYOUTS.includes(layout) ? 'still' : null;
 }
 
 /** The Ink over the camera image for one row of the scrim table (section 4.3). */

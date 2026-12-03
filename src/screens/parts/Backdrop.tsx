@@ -4,19 +4,21 @@
  * camera. All of it is full bleed. The WebGL canvas sits above this, so the door is never dimmed.
  */
 import type { ReactNode } from 'react';
-import type { Backdrop as BackdropModel } from '../../contract';
-import { feedVars, scrimVars } from '../place';
+import type { Backdrop as BackdropModel, ScreenModel } from '../../contract';
+import { feedVars, liftOf, scrimVars } from '../place';
 import { useLast } from './hooks';
 
 interface BackdropProps {
   readonly backdrop: BackdropModel;
+  /** The screen's layout: a still behind a question or a verdict takes the lift, the lookup's does not. */
+  readonly layout: ScreenModel['layout'];
   /** The `<video>` or the still `<canvas>`, supplied by the app. It is shown only behind a camera backdrop. */
   readonly feed: ReactNode;
 }
 
-export function Backdrop({ backdrop, feed }: BackdropProps) {
+export function Backdrop({ backdrop, layout, feed }: BackdropProps) {
   const camera = backdrop.kind === 'camera';
-  const glow = backdrop.kind === 'ink' ? backdrop.glow : null;
+  const lift = liftOf(backdrop, layout);
   // The image keeps the size it was drawn at while it fades out, so it never jumps as it leaves.
   const scrim = useLast(camera ? backdrop.scrim : null);
   return (
@@ -34,7 +36,8 @@ export function Backdrop({ backdrop, feed }: BackdropProps) {
       <div className="tq-panel tq-panel-dock" data-on={backdrop.kind !== 'black'} />
       {/* Cook round 35: the Ink stage's lift lies over the panels, which are Ink on Ink here and hid its upper reach. */}
       {/* Cook round 35: a fired proceed keeps the same neutral lift; its green wash read as a glow and arrived before the door turned. */}
-      <div className="tq-falloff" data-on={glow === 'falloff' || glow === 'proceed'}>
+      {/* Cook round 37: the same lift on a stop's flat Ink and over a shut doorway's still (`liftOf`), above the scrim, outside the doorway. */}
+      <div className="tq-falloff" data-on={lift !== null} data-over={lift === 'still'}>
         <div className="tq-grain" />
       </div>
     </div>

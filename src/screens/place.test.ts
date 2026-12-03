@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
-import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, reach, rootVars, scrimVars } from './place';
+import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, reach, rootVars, scrimVars } from './place';
 import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
@@ -108,6 +108,29 @@ describe('scrimVars', () => {
     expect(SCRIM_EDGE.from).toBeGreaterThan(0);
     expect(vars['--edge-ink']).toBe(SCRIM_EDGE.ink);
     expect(vars['--edge-from']).toBe(`${SCRIM_EDGE.from * 100}%`);
+  });
+});
+
+describe('liftOf (cook round 37)', () => {
+  it('lifts every Ink stage alike, the flat stage of a stop among them', () => {
+    for (const glow of ['falloff', 'proceed', 'flat'] as const) {
+      for (const layout of ['home', 'question', 'verdict', 'sealed', 'source', 'handover'] as const) expect(liftOf({ kind: 'ink', glow }, layout), `${glow} ${layout}`).toBe('stage');
+    }
+  });
+
+  it('lifts a question or a verdict over a scrimmed still with a shut doorway, outside the doorway only', () => {
+    for (const scrim of ['held', 'stop'] as const) {
+      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'question'), scrim).toBe('still');
+      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'verdict'), scrim).toBe('still');
+    }
+  });
+
+  it('leaves the camera screens as they are: a live feed, the proceed still through the doorway, the lookup, the dark of a filmed prayer', () => {
+    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'looking' }, 'sense')).toBeNull();
+    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'framing' }, 'sense')).toBeNull();
+    expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'proceed' }, 'verdict')).toBeNull();
+    expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'held' }, 'sense')).toBeNull();
+    expect(liftOf({ kind: 'black' }, 'watch')).toBeNull();
   });
 });
 

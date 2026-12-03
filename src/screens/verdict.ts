@@ -90,7 +90,10 @@ function stillBehind(stance: DoorStance): Backdrop {
   return { kind: 'camera', feed: 'still', scrim };
 }
 
-/** Section 3.3: the green centre for a fired proceed with light through it, flat Ink for a stop. */
+/**
+ * Section 3.3: the green centre for a fired proceed with light through it, flat Ink for a stop. The stage draws all
+ * three with the one neutral lift (cook rounds 35 and 37, `liftOf` in place.ts); the names stay for the contract.
+ */
 function stageBehind(stance: DoorStance): Backdrop {
   if (stance.pose === 'proceed' && stance.fired && stance.light) return { kind: 'ink', glow: 'proceed' };
   return stance.pose === 'stop' ? { kind: 'ink', glow: 'flat' } : INK;

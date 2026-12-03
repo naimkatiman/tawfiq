@@ -156,7 +156,8 @@ const settingOf = (model: ScreenModel): DoorSetting => {
 /**
  * The view never shows the camera. Seen from back and up, the still would frame the half-size
  * door like a picture behind it, so the door stands on the Ink stage: flat for a stop, as its
- * verdict had it, the falloff for anything else. An Ink host keeps its own stage.
+ * verdict had it, the falloff for anything else. An Ink host keeps its own stage. Since cook
+ * round 37 the stage draws flat with the same lift as the falloff (`liftOf` in place.ts).
  */
 function stageOf(host: ScreenModel): Backdrop {
   if (host.backdrop.kind !== 'camera') return host.backdrop;
