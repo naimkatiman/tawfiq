@@ -231,7 +231,11 @@ export const LEAF_PIVOT = { x: DOORWAY.halfWidth - LEAF.inset, z: LEAF_FRONT_Z }
 export const BOLT = {
   /** From the hinge to the centre line. */
   length: 0.82,
-  width: 0.2,
+  /*
+   * Round 23, lead decision: 0.23, 15% over the spec's 0.2, so "barred" reads before "orange" (r22 S05: "the crossbars
+   * are thin relative to the door mass"). Their hinge, pins and the shade under them follow from it.
+   */
+  width: 0.23,
   depth: 0.16,
   /**
    * Round 3: y 1.155, up from the spec's 1.12. The bolts stand 0.16 proud, so seen from above
@@ -728,7 +732,8 @@ export const GROUND = {
    * (`VIEWS.dial`). The source view stands at 16 degrees and the standard view at 12.4, so neither
    * takes any of the dial's floor (the source view took about 5% before).
    */
-  rise: { from: 16.5, to: 24.5, squash: 0.85, shadow: 0.3 },
+  /* Round 23: to 21.5, from 24.5, with the dial camera at 22 degrees (`VIEWS.dial`), so the dial still takes all of it. */
+  rise: { from: 16.5, to: 21.5, squash: 0.85, shadow: 0.3 },
   /**
    * Round 6: the fall toward the viewer as seen from the dial view, in the floor's own units
    * (before the squash). From above, the straight fall of the standard view showed as a soft
@@ -751,7 +756,8 @@ export const GROUND = {
    * Round 12: from 2.2 to 2.75, about 1.87 to 2.34 in the world, so the floor runs on under the
    * ring moved out to 1.6 and its notch to about 1.85, and is gone before the canvas foot.
    */
-  dial: { frontFrom: 2.2, frontTo: 2.75, curveFrom: 0, bend: 0.2 },
+  /* Round 23: 2.15 to 2.55, from 2.2 to 2.75, about 1.83 to 2.17 in the world, so the floor is still gone before the canvas foot of the nearer, lower round 23 dial view. */
+  dial: { frontFrom: 2.15, frontTo: 2.55, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /**
@@ -792,7 +798,8 @@ export const DIAL_RING = {
    * its base), from 0.16 by one, so it is clearly larger than any tick (r11 S14: "the notch is tiny").
    */
   /* Round 19: the notch is the porcelain wedge (`notchMark`); `depth` is how far its tip stands outside the bezel. The outline no longer runs out into it. */
-  notch: { depth: 0.26 },
+  /* Round 23, lead decision: 0.32, from 0.26, the one mark the door lines up with (r22 S14, S14b: "no single mark the door visibly lines up with"). */
+  notch: { depth: 0.3 },
   /**
    * Round 12, lead decision: fine ticks engraved round the ring, outside its lip, one every
    * `everyDeg` and all alike: no letter, no number, nothing that marks a north. None stands within
@@ -802,6 +809,13 @@ export const DIAL_RING = {
   /* Round 15: 0.075 long and 0.016 wide, from 0.055 and 0.012, at level 0.22 (`level.tick`), so they are just visible at phone size (r14 S14). */
   /* Round 18, lead decision: bolder and shorter, 0.05 long and 0.034 wide at level 0.28 (r17 S14: "thin, sparse hairlines"), still one every 10 degrees, no letter, no number, no north. */
   ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034 },
+  /**
+   * Round 23, lead decision: the tick at the notch, the one heavier and longer than the rest, so the door, the notch and
+   * this tick stand on one line toward the viewer. It starts where every tick starts, under the notch, and runs on
+   * `reach` past the notch's tip, unbroken (a gap left it a detached dot), `width` across (about 1.5 times a tick), at
+   * the lit lip's value (`level.lip`): value only, no colour, no letter, no cardinal mark.
+   */
+  qiblaTick: { reach: 0.135, width: 0.05 },
   /**
    * Round 18, lead decision: a tight dark contact shadow round the outside of the ring, where the lit
    * lip meets the floor (r17 S14, S14b: "replace the halo with a tight dark contact shadow under the
@@ -870,11 +884,12 @@ export const DIAL_RING = {
    * the floor at `wallLit` and `wallShade`; its shadow is the same wedge on the floor, moved `dx`
    * and `dz` away from the key and toward the viewer.
    */
+  /* Round 23, lead decision: larger and taller (r22 S14b: "make the pointer larger"): half base 0.19 from 0.14, 0.075 over the bezel from 0.04, its ridge 0.03 from 0.018. */
   notchMark: {
     baseInset: 0.12,
-    baseHalf: 0.14,
-    height: 0.04,
-    ridge: 0.018,
+    baseHalf: 0.19,
+    height: 0.075,
+    ridge: 0.03,
     lit: 0.92,
     shade: 0.42,
     wallLit: 0.5,
@@ -1009,7 +1024,13 @@ export const VIEWS = {
    * the canvas edges and the notch's point about 57 px above the canvas foot, and the door and
    * plinth stay inside their dial box at every yaw (layout.test.ts).
    */
-  dial: { position: [0, 5.584, 9.272], lookAt: [0, 1.4, 0.3] },
+  /*
+   * Round 23, lead decision: lower and larger (r22 S14, S14b: "the empty lower fifth", "the small high assembly"). Distance
+   * 9.15, from 9.9, elevation 22 degrees, from 25, looking at local 1.56, from 1.4: the door and plinth about 7.5% larger,
+   * the plinth's foot about 27 px lower and the dial about 42 px lower, its qibla tick ending about 10 px above the canvas
+   * foot (y 694 on the reference frame), the apex about where it was (y 195).
+   */
+  dial: { position: [0, 4.988, 8.784], lookAt: [0, 1.56, 0.3] },
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;

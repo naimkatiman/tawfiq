@@ -7,7 +7,8 @@ import type { DoorPoseName } from '../contract';
 import { QUIET_MOTION_MS } from '../contract';
 
 /** Round 12: the bolt drop's spring response, in seconds (`SPRINGS.boltDrop`). Round 14: 0.26, from 0.3. */
-const BOLT_DROP_RESPONSE = 0.26;
+/* Round 23, lead decision: 0.36, so the drop from the wound pose to the lock runs 117 ms and the colour floods over all of it (`RUNS.fire.stop`). */
+const BOLT_DROP_RESPONSE = 0.36;
 
 export interface Spring {
   readonly response: number;
@@ -277,7 +278,16 @@ export const PHASES = {
    * first reaches level, 533). So the colour runs only while the bars fall. The leading bar is deepest near 117
    * at `bounce`, the trailing one 25 ms later; every part is at rest by about 867.
    */
-  stop: { open: 0, slam: 160, brace: 350, bolts: 450, fire: 465, recoil: 535, bounce: 585, trail: 25 },
+  /*
+   * Round 23, lead decision: a refusal, not an open (r22 strip food-stop: "the full open-then-shut briefly reads as
+   * go"). From the held 24 the leaves part about 11 degrees (`MOVES.openDeg` 12) by `slam`, slam from there, land near
+   * 145, rebound about 4 and are seated by about 200; the shut white door stands still to `brace`. The bars wind up
+   * and are wound (about -15.3) by `bolts`, where they are released; the glaze starts on that release (`fire`) and
+   * floods over the whole drop, 117 ms, to the lock (`recoil`, the step the leading bar first reaches level). On the
+   * lock the door dips (`MOVES.recoil`) and comes back up over the next 100 ms. The leading bar is deepest near 119
+   * at `bounce`, the trailing one 25 ms later; every part is at rest by about 800.
+   */
+  stop: { open: 0, slam: 70, brace: 222, bolts: 325, fire: 325, recoil: 442, bounce: 500, trail: 25 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -365,15 +375,21 @@ export const RUNS = {
    */
   /* Round 20: ask 70, over the lift. Round 21, lead decision: 130 over the drop again (round 19). */
   /* Round 22, lead decision: stop 70, from 85: from 15 ms into the drop (455) to the lock (525), so the colour runs only while the bars fall. */
-  fire: { proceed: 110, stop: 70, ask: 130 },
+  /*
+   * Round 23, lead decision: stop 117, the whole drop from the release of the wind-up (325) to the lock (442), so at strip
+   * scale the colour floods over four frames (0.4, 0.6, 0.8 and 1.0 of the run: 372, 395, 419, 442) and nothing changes
+   * value after the lock.
+   */
+  fire: { proceed: 110, stop: 117, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */
   light: 300,
-  recoilOut: 30,
-  recoilBack: 60,
+  /* Round 23, lead decision: the dip of the door on the lock (`MOVES.recoil`) goes down over two steps and comes back over 100 ms, two or three strip frames. */
+  recoilOut: 17,
+  recoilBack: 100,
   /** A pressed roundel reaches its socket in this time and stops dead. */
   press: 50,
   /** The one cross-dissolve of a sealed or reduced-motion arrival. */
@@ -416,7 +432,12 @@ export const MOVES = {
    * to swing open before they slam (r17 strip food-stop: "barely legible", against "a false open"; the
    * lead asked for at least round 16's reach or none).
    */
-  openDeg: 36,
+  /*
+   * Round 23, lead decision: 12, from 36: a refusal shudder, not an open (r22 strip food-stop: "the doors open fully and
+   * shut again", "briefly reads as go"). From the held 24 the leaves part to 36 and slam, so no strip frame shows an
+   * open door before the stop.
+   */
+  openDeg: 12,
   /**
    * The bolts wind up this far before they drop. Round 12: -16, from a -7 kick off the slam,
    * which no strip frame showed apart from the slam itself.
@@ -452,7 +473,12 @@ export const MOVES = {
   /* Round 18: 12, so the shorter, quicker overshoot (`SPRINGS.armDrop`) still drops the token about the round 17 depth below its place. */
   armRunOn: 12,
   /** Rigid recoil of the door group along z when the bolts have met. */
-  recoil: -0.025,
+  /*
+   * Round 23, lead decision: weight landing, not a knock back (r22 strip food-stop: "the door body shows no reaction").
+   * On the lock the frame and the leaves (not the plinth) dip by this much in y, about 1.8 px on the reference frame,
+   * and come back up (`RUNS.recoilOut`, `recoilBack`; assembly.ts).
+   */
+  recoil: -0.015,
   /** The acted hint turns the door a quarter. */
   hintTurnRad: Math.PI / 2,
 } as const;

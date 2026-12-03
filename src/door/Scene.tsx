@@ -110,7 +110,7 @@ export function Scene(props: SceneProps) {
     const frame = dissolveFrame(pose, dissolvingFrom.current);
     // Round 19: the trailing bar keeps its own angle only on the door the sim is moving, never on an outgoing one.
     const trailBoltDeg = frame.pose.boltDeg === pose.boltDeg ? trailDeg : frame.pose.boltDeg;
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg });
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, sheen: frame.sheen, trailBoltDeg });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };

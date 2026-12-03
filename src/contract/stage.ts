@@ -155,7 +155,18 @@ export const DOOR = {
    * at yaw 0 and 682 turned 85 degrees. The spec printed x 55 to 329, y 211 to 629 for the
    * old camera. The box holds every yaw.
    */
-  dial: { left: 51, right: 343, top: 200, bottom: 682 },
+  /*
+   * Cook round 23, lead decision: the dial assembly lower and larger, so it fills the lower part of the stage (r22 S14,
+   * S14b: "the empty lower fifth"). With the round 23 dial camera (elevation 22 degrees, distance 9.15) the door and
+   * plinth run from the apex at 195 to the plinth corner at 607 at yaw 0 and 646 turned 85 degrees, x 55 to 335.
+   */
+  dial: { left: 55, right: 335, top: 195, bottom: 646 },
+  /**
+   * Cook round 23, derived: the lowest mark the dial draws at any reading, the end of the tick at its qibla notch on the
+   * centre line (the ring's own foot, with its contact shadow, ends at the same y). Words placed under the dial hang
+   * from here.
+   */
+  dialFoot: 694,
 } as const;
 
 /** Stage backdrop when no camera image is behind the door (section 3.3). */

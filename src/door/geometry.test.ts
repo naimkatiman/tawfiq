@@ -44,7 +44,8 @@ const SPEC = {
   leaf: { width: 0.7, height: 2.5, thickness: 0.08, railProud: 0.024, fieldSunk: 0.012, inset: 0.01 },
   stars: { columns: [0.2, 0.5], rows: [0.22, 0.52, 0.82, 1.42, 1.72], outer: 0.11, ligament: 0.08 },
   lockRail: { from: 0.93, to: 1.31 },
-  bolt: { length: 0.82, width: 0.2, depth: 0.16 },
+  /* Round 23, lead decision: 0.23 wide, 15% over the spec's 0.2 (dims `BOLT.width`). */
+  bolt: { length: 0.82, width: 0.23, depth: 0.16 },
   token: { radius: 0.25, thickness: 0.06, hole: 0.11 },
   plinth: { width: 2.6, height: 0.56, depth: 1.2 },
   roundel: { radius: 0.224, thickness: 0.05 },
@@ -323,7 +324,7 @@ describe('leaf', () => {
 describe('bolt', () => {
   const extent = extentOf(buildBolt());
 
-  it('is 0.20 wide and 0.16 deep, and reaches 0.82 from its hinge plus the lap over the centre line', () => {
+  it('is 0.23 wide and 0.16 deep, and reaches 0.82 from its hinge plus the lap over the centre line', () => {
     close(extent.max[0] - extent.min[0], SPEC.bolt.width);
     // Round 12: and the head of a pivot pin on each face (dims BOLT.pin).
     close(extent.max[2] - extent.min[2], SPEC.bolt.depth + 2 * BOLT.pin.proud);

@@ -21,8 +21,8 @@
  */
 import type { DoorPose } from '../contract';
 import { sourceShare } from './layout';
-import { ENV_INTENSITY, SEALED_GLAZE, SUN, environmentOf } from './look';
-import type { Pulse } from './materials';
+import { ENV_INTENSITY, SEALED_GLAZE, SHEEN, SUN, environmentOf } from './look';
+import type { Sheen } from './materials';
 import { DISSOLVE } from './motion';
 
 /** Rendered light: `scene.environmentIntensity` and the Sun's intensity. */
@@ -46,8 +46,8 @@ export interface DissolveFrame {
    * at 0 the glaze is a grey of the hue's own luminance, so the value holds while the hue comes up.
    */
   readonly chroma: number;
-  /** Round 17: the in-place pulse of the bars of a sealed repeat, or none (the round 15 pulse over the round 16 sheen). */
-  readonly pulse?: Pulse | undefined;
+  /** Round 23: the sheen across the bars of a sealed repeat, or none (round 17 to 22: an in-place pulse). */
+  readonly sheen?: Sheen | undefined;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -104,15 +104,17 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
  */
 /* Round 19, lead decision: quiet over the first and last third (50 ms each), so the pulse is the middle third only. */
 /* Round 20 eased it on one cos-squared; round 21, lead decision: round 19's shape again, with its short held peak. */
-const PULSE_SHAPE = { hold: 0.03, quiet: 1 / 3 } as const;
-
-export function pulseAt(dissolve: number): Pulse {
-  const { hold, quiet } = PULSE_SHAPE;
-  const fromMiddle = Math.abs(clamp01(dissolve) - 0.5);
-  if (fromMiddle >= 0.5 - quiet - 1e-9) return { strength: 0 };
-  const off = Math.max(0, fromMiddle - hold) / (0.5 - hold - quiet);
-  const rise = Math.max(0, 1 - off);
-  return { strength: rise * rise };
+/*
+ * Round 23, lead decision: the sheen of a sealed repeat `d` of the way through its 150 ms (look.ts `SHEEN`), in place of
+ * the pulse (r22 strip sealed: "reads as a flicker"). The band's middle runs at an even pace across the view from
+ * `SHEEN.from` to `SHEEN.to`, both clear of the bars, so it crosses them once, left to right, between about 25 and 125
+ * ms. Its strength is `2 sin(pi d)` held at 1: nothing on the first and the last frame, so the last frame is the first
+ * exactly, and whole while the band is on the bars. Light moves; no part does.
+ */
+export function sheenAt(dissolve: number): Sheen {
+  const d = clamp01(dissolve);
+  const strength = d <= 0 || d >= 1 ? 0 : Math.min(1, 2 * Math.sin(Math.PI * d));
+  return { strength, centre: lerp(SHEEN.from, SHEEN.to, d) };
 }
 
 const scaled = (light: Light, by: number): Light => ({ env: light.env * by, sun: light.sun * by });
@@ -141,9 +143,9 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
   // Round 10: from `tintFrom` of its set chroma, not from grey: the first frame read as a disabled door (r09 strip sealed).
   // Round 16, lead decision: no tint at all. The glaze holds its set chroma from the first frame to the
   // last, so the end frame is the start frame exactly (r14 strip sealed: "the end frame comes back
-  // dimmer"); the sheen is the one change, and it is gone at both ends. Round 17: the pulse.
+  // dimmer"); the sheen is the one change, and it is gone at both ends. Round 17: the pulse. Round 23: the sheen again.
   if (pose.sealed) {
-    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: SEALED_GLAZE.chroma, pulse: pulseAt(d) };
+    return { pose, lighting: { stage, door: doorLightOf(pose) }, chroma: SEALED_GLAZE.chroma, sheen: sheenAt(d) };
   }
   const outgoing = from !== null && d < DISSOLVE.swap;
   const door = outgoing ? from : pose;

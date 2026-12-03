@@ -774,21 +774,26 @@ export function buildDialRing(): BufferGeometry {
 
   // The ticks: thin radial quads on the floor outside the bezel, evenly round, none near the notch.
   const { everyDeg, clearDeg, gap, length, width } = DIAL_RING.ticks;
-  const from = foot + gap;
-  for (let deg = 0; deg < 360; deg += everyDeg) {
-    const fromNotch = Math.min(deg, 360 - deg);
-    if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
+  const tick = (deg: number, from: number, long: number, wide: number, value: number): void => {
     const angle = (deg * Math.PI) / 180;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    const corners = [from, from + length].flatMap((radius) =>
+    const corners = [from, from + long].flatMap((radius) =>
       [-1, 1].map((side) => {
-        const half = (side * width) / 2;
-        return add(radius * sin + half * cos, 0, radius * cos - half * sin, up, level.tick, 1);
+        const half = (side * wide) / 2;
+        return add(radius * sin + half * cos, 0, radius * cos - half * sin, up, value, 1);
       }),
     );
     const [a = 0, b = 0, c = 0, d = 0] = corners;
     indices.push(a, d, b, a, c, d);
+  };
+  for (let deg = 0; deg < 360; deg += everyDeg) {
+    const fromNotch = Math.min(deg, 360 - deg);
+    if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
+    tick(deg, foot + gap, length, width, level.tick);
   }
+  // Round 23: the tick at the notch, from under it on past its tip, longer and heavier than the rest (dims `DIAL_RING.qiblaTick`).
+  const qibla = DIAL_RING.qiblaTick;
+  tick(0, foot + gap, tip + qibla.reach - (foot + gap), qibla.width, level.lip);
 
   // The notch: a porcelain wedge on the bezel, its ridge down the centre line, its side walls down to the floor.
   const top = height + mark.height;

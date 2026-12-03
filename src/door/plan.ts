@@ -231,7 +231,8 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
   const lightAt = pose === 'proceed' ? PHASES.proceed.light : pose === 'estimate' && !sameView(before.camera, after.camera) ? PHASES.estimate.light : 0;
   const rigAt = after.hue === null ? 0 : FIRE_AT[after.hue];
   const moved = (was: number, will: number, segments: readonly Segment[]): readonly Segment[] => (was === will ? [] : segments);
-  const knock = rampTo(PHASES.stop.recoil, MOVES.recoil, RUNS.recoilOut);
+  // Round 23, lead decision: the dip is at its deepest on the step the bars first reach level, the lock.
+  const knock = rampTo(PHASES.stop.recoil - RUNS.recoilOut, MOVES.recoil, RUNS.recoilOut);
   // Round 19, lead decision: on a proceed the light rises in one straight run, whole at 410, and holds:
   // no spring past its level (r18 strip prayer-result: "flicker"). Elsewhere it runs straight as before.
   const lightTo = (level: number): readonly Segment[] => [rampTo(lightAt, level, pose === 'proceed' ? RUNS.lightUp : RUNS.light)];
@@ -270,7 +271,7 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
     spill: moved(before.spill, after.spill, lightTo(after.spill)),
     env: moved(before.env, after.env, rig(after.env)),
     sun: moved(before.sun, after.sun, rig(after.sun)),
-    // The whole door is knocked back when the bolts have met, and returns.
+    // The door dips under the weight of the bolts as they lock, and comes back up (round 23; until round 22 a knock back in z).
     recoil: pose === 'stop' && before.boltDeg !== after.boltDeg ? [knock, rampAfter(knock, 0, RUNS.recoilBack)] : [],
     yaw: yawPlan(from, to, before, after),
     tipX: tipPlan(from, to, 2),

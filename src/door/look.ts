@@ -363,7 +363,7 @@ export const GLAZE = {
 /*
  * Round 16, lead decision: `tintFrom` is gone. The sealed repeat no longer tints up over its 150 ms:
  * the glaze stands at its set chroma from the first frame, so the end frame is the start frame
- * (dissolve.ts) and the sheen is the one change. Round 17: the pulse (`PULSE`).
+ * (dissolve.ts) and the sheen is the one change. Round 17: the pulse. Round 23: the sheen again (`SHEEN`).
  */
 export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85 } as const;
 
@@ -399,7 +399,17 @@ export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85
  * rest (glaze.ts `withLightness`), under the sealed door's own dimmed light: a brighter stop orange, nothing else.
  */
 /* Round 20 took the bars toward the brightest stop orange under more light; round 21, lead decision: round 19's quieter pulse again (r20 strip sealed lost to it). */
-export const PULSE = { lift: 0.25 } as const;
+/*
+ * Round 23, lead decision: a sheen again, not the pulse (r22 strip sealed: "the pulse reads as a flicker", "a faint glint
+ * along the bar"; round 14's sweep was the best sealed result). One narrow band of lighter glaze sweeps once across the
+ * bars' lit faces, left to right, inside the 150 ms: light moves, no part travels, nothing vibrates. In the band the
+ * bars' albedo is the stop's own hue lifted by `lift` in Oklab lightness with its chroma held (glaze.ts `withLightness`,
+ * round 19's peak colour at 0.2, from its 0.25, which rendered near a coral in a narrow band), never a coral and never white. `halfWidth`: the band's half width in view-space world units
+ * (the bars span about -0.82 to 0.82); `from` and `to`: where its middle starts and ends across the view, both clear of
+ * the bars; `slant`: how far it leans, in x per unit of height. Its strength comes up from nothing at the first frame and
+ * goes back to nothing at the last (dissolve.ts `sheenAt`), so the first frame is the last exactly.
+ */
+export const SHEEN = { lift: 0.2, halfWidth: 0.13, from: -1.3, to: 1.3, slant: 0.35 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the

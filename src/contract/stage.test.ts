@@ -172,6 +172,9 @@ describe('door targets', () => {
     for (const roundel of DOOR.roundels) expect(roundel.diameter).toBeGreaterThanOrEqual(LIMITS.minTouch);
     expect(HOME.labels.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom);
     expect(inside(DOOR.dial, CANVAS)).toBe(true);
+    // Cook round 23: the dial's lowest mark stands under the door and plinth, inside the canvas with a few px to spare.
+    expect(DOOR.dialFoot).toBeGreaterThan(DOOR.dial.bottom);
+    expect(DOOR.dialFoot).toBeLessThanOrEqual(CANVAS.bottom - 8);
   });
 
   it('convert to canvas coordinates by the canvas origin only', () => {

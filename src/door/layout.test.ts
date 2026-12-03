@@ -330,14 +330,40 @@ describe('G16: the dial view', () => {
         expect(outside || Math.hypot(px, pz) > reach).toBe(true);
       }
     }
+    // Round 23, lead decision: the dial lower and larger, its lowest mark the tick past the notch, on its target and inside the canvas.
     const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
-    expect(projectPoint(camera, [0, 0, DIAL_RING.outer + DIAL_RING.notch.depth], VIEWPORT).y).toBeLessThan(VIEWPORT.height - 24);
+    const { qiblaTick } = DIAL_RING;
+    const tickEnd = projectPoint(camera, [0, 0, DIAL_RING.outer + DIAL_RING.notch.depth + qiblaTick.reach], VIEWPORT);
+    near(tickEnd.y, toCanvas(DOOR.dial).bottom + DOOR.dialFoot - DOOR.dial.bottom);
+    expect(tickEnd.y).toBeLessThan(VIEWPORT.height - 8);
+    const ring = boundsOf(camera, [posed(setting({ pose: 'dial', deltaDeg: 0, hint: false })).rig.dialRing]);
+    expect(ring.bottom).toBeLessThan(VIEWPORT.height - 8);
+  });
+
+  // Round 23, lead decision: the notch is the one mark the door lines up with; the tick at it is longer and heavier than the rest.
+  it('marks the qibla with a notch larger than any tick and one tick past it, longer and heavier than the others', () => {
+    const { qiblaTick, ticks, notch, notchMark, level } = DIAL_RING;
+    // What shows of it past the notch's tip alone is more than twice a tick.
+    expect(qiblaTick.reach).toBeGreaterThanOrEqual(2 * ticks.length);
+    expect(qiblaTick.width).toBeGreaterThanOrEqual(1.4 * ticks.width);
+    expect(level.lip).toBeGreaterThan(level.tick);
+    expect(notch.depth).toBeGreaterThan(0.26);
+    expect(notchMark.baseHalf).toBeGreaterThan(0.14);
+    expect(notchMark.height).toBeGreaterThan(0.04);
+    // On the door's axis: the tick points straight at the viewer from the notch's tip.
+    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
+    const from = projectPoint(camera, [0, 0, DIAL_RING.outer + notch.depth], VIEWPORT);
+    const to = projectPoint(camera, [0, 0, DIAL_RING.outer + notch.depth + qiblaTick.reach], VIEWPORT);
+    expect(Math.abs(from.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
+    expect(Math.abs(to.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
+    expect(to.y - from.y).toBeGreaterThan(4);
   });
 
   // Round 14, lead decision: the camera tilted 15 degrees toward the front, so the door reads less squat, the ring still whole.
-  it('looks down at 25 degrees and keeps the whole ring, its ticks and its notch inside the canvas', () => {
+  // Round 23, lead decision: 22 degrees, from 25, with the camera nearer and the dial lower in the canvas.
+  it('looks down at 22 degrees and keeps the whole ring, its ticks and its notch inside the canvas', () => {
     const [x, y, z] = VIEWS.dial.position.map((value, i) => value - (VIEWS.dial.lookAt[i] ?? 0));
-    expect((Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI).toBeCloseTo(25, 1);
+    expect((Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI).toBeCloseTo(22, 1);
     const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
     const outerMost = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.wall + DIAL_RING.ticks.gap + DIAL_RING.ticks.length;
     for (let deg = -DIAL_RING.reachDeg; deg <= DIAL_RING.reachDeg; deg += 2.5) {

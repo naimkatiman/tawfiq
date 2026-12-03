@@ -38,7 +38,7 @@ import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTI
 
 const GROUND_COLOR = new Color(PALETTE.ground);
 import { MOVES } from './motion';
-import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
+import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Sheen } from './materials';
 import { buildSun, configureSun } from './rig';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -52,7 +52,7 @@ export interface DoorRig {
   readonly turn: Group;
   /** The contact shadow turns with the plinth but stays flat on the ground. */
   readonly shadowTurn: Group;
-  /** Everything that stands on the plinth top. It is what recoils on a stop. */
+  /** Everything that stands on the plinth top. It is what dips on a stop's lock (round 23; a knock back in z until round 22). */
   readonly door: Group;
   readonly leaves: { readonly left: Group; readonly right: Group };
   readonly bolts: { readonly left: Group; readonly right: Group };
@@ -270,8 +270,8 @@ export interface PoseOptions {
   readonly lighting?: Lighting | undefined;
   /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
   readonly chroma?: number | undefined;
-  /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`). */
-  readonly pulse?: Pulse | undefined;
+  /** Round 23: the sheen across the bars of a sealed repeat (dissolve.ts `sheenAt`). */
+  readonly sheen?: Sheen | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
   readonly mode?: Check | null | undefined;
   /** Round 19: the angle of the trailing (left) bar on a stop (poses.ts `DoorFrame`); the pose's own when absent. */
@@ -372,7 +372,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const tokenRoll = (tokenTiltOf(pose.arm) - pose.arm * ARM_SWING_DEG) * DEG_TO_RAD;
   rig.tokens.hollow.rotation.x = tokenRoll;
   rig.tokens.solid.rotation.x = tokenRoll;
-  rig.door.position.z = pose.recoil;
+  // Round 23, lead decision: the recoil is the door dipping in y as the bars lock, weight landing; the plinth stays.
+  rig.door.position.y = DOOR_BASE_Y + pose.recoil;
   rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
   rig.shadowTurn.rotation.y = pose.yawRad;
 
@@ -446,7 +447,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
-  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY });
+  applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, sheen: options.sheen, mode: options.mode, tokenY: tokenDoorY });
   rig.root.updateMatrixWorld(true);
 }
 
@@ -464,7 +465,7 @@ function layFeedShade(rig: DoorRig, pose: DoorPose, cameraBehind: boolean): void
   if (!shade.visible) return;
   const [, cameraY, cameraZ] = pose.camera.position;
   // The camera in door space, and how far each depth stands from it.
-  const [eyeY, eyeZ] = [(cameraY ?? 0) - DOOR_BASE_Y, (cameraZ ?? 0) - pose.recoil];
+  const [eyeY, eyeZ] = [(cameraY ?? 0) - DOOR_BASE_Y - pose.recoil, cameraZ ?? 0];
   const angle = pose.leafDeg * DEG_TO_RAD;
   const [edgeX, edgeZ] = [LEAF_PIVOT.x - LEAF_REACH * Math.cos(angle), LEAF_PIVOT.z - LEAF_REACH * Math.sin(angle)];
   // The leaf's edge carried onto the doorway's plane at the back of the frame.

@@ -47,8 +47,9 @@ describe('the glaze change', () => {
   // (85 ms), the proceed's from the leaves passing 45 degrees to their overshoot peak (110), the ask's over the drop (130).
   // Round 19, lead decision: one rule for all three (look.ts `GLAZE_LEAD`).
   // Round 22, lead decision: the stop's 70, from 15 ms into the drop to the lock (motion.ts `PHASES.stop`).
-  it('runs 110 ms on a proceed, 70 on a stop and 130 on an ask, on one rule', () => {
-    expect(RUNS.fire).toEqual({ proceed: 110, stop: 70, ask: 130 });
+  // Round 23, lead decision: the stop's 117, the whole drop from the release of the wind-up to the lock.
+  it('runs 110 ms on a proceed, 117 on a stop and 130 on an ask, on one rule', () => {
+    expect(RUNS.fire).toEqual({ proceed: 110, stop: 117, ask: 130 });
     for (const hue of ['proceed', 'stop', 'ask'] as const) expect(GLAZE_CHANGE[hue].chromaPower).toBe(GLAZE_LEAD.chromaPower);
   });
 
