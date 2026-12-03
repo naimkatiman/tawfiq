@@ -8,6 +8,7 @@ import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
 import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialFacingOf, dialLightOf } from './look';
 import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
 import { fallTo, planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
+import { stepsOfMs } from './spring';
 
 const DEG_TO_RAD = Math.PI / 180;
 /** Adding zero turns a negative zero into a plain one, so a still door compares equal to the table. */
@@ -108,6 +109,7 @@ export function valuesOfPose(pose: DoorPose): Values {
   return {
     leaf: pose.leafDeg,
     bolt: pose.boltDeg,
+    boltTrail: pose.boltDeg,
     arm: pose.arm,
     fire: pose.fire,
     beyond: pose.beyond,
@@ -155,14 +157,12 @@ function leafPlan(now: Values, from: DoorSetting, to: DoorSetting, target: numbe
         springTo(wait + PHASES.proceed.swing, target, SPRINGS.proceed, REST.deg, LEAF_OPEN_STOP),
       ];
     case 'stop':
-      // Brace open, then slam: the leaves fall onto the jambs and ring off them. Round 12: then they
-      // draw in a touch as the bolts wind up, and are drawn shut under the dropping bars. Round 16:
-      // the round 14 opening arc is back (round 15 had cut it).
+      // Brace open, then slam: the leaves fall onto the jambs and ring off them. Round 16: the round 14
+      // opening arc is back (round 15 had cut it). Round 19: and they stay seated from there, before the
+      // bars move or the glaze starts (the round 12 draw-in under the bars is gone).
       return [
         leaf(PHASES.stop.open, now.leaf + MOVES.openDeg, SPRINGS.anticipate),
         fallTo(wait + PHASES.stop.slam, target, FALLS.slam.accel, FALLS.slam.bounce, REST.deg),
-        leaf(PHASES.stop.pull, target + MOVES.pullInDeg, SPRINGS.anticipate),
-        leaf(PHASES.stop.seat, target, SPRINGS.anticipate),
       ];
     case 'ask':
       return [leaf(PHASES.ask.shut, target, SPRINGS.seat)];
@@ -229,30 +229,28 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
   const rigAt = after.hue === null ? 0 : FIRE_AT[after.hue];
   const moved = (was: number, will: number, segments: readonly Segment[]): readonly Segment[] => (was === will ? [] : segments);
   const knock = rampTo(PHASES.stop.recoil, MOVES.recoil, RUNS.recoilOut);
-  // Round 13: on a proceed the light eases onto its level and settles there; elsewhere it runs straight.
-  // Round 18: the light beyond a proceed comes up past its level and settles onto it (`SPRINGS.lightOut`).
-  const lightTo = (level: number, spring: Spring = SPRINGS.light): readonly Segment[] =>
-    pose === 'proceed' ? [springTo(lightAt, level, spring, REST.unit)] : [rampTo(lightAt, level, RUNS.light)];
+  // Round 19, lead decision: on a proceed the light rises in one straight run, whole at 410, and holds:
+  // no spring past its level (r18 strip prayer-result: "flicker"). Elsewhere it runs straight as before.
+  const lightTo = (level: number): readonly Segment[] => [rampTo(lightAt, level, pose === 'proceed' ? RUNS.lightUp : RUNS.light)];
   // Round 18, lead decision: on a stop the room darkens with the glaze and is done on the lock: nothing darkens after it.
-  const rigRun = pose === 'stop' ? RUNS.fire.stop : RUNS.light;
+  // Round 19: on a proceed the room comes up with the light and is done with it.
+  const rig = (level: number): readonly Segment[] =>
+    pose === 'stop' ? [rampTo(rigAt, level, RUNS.fire.stop)] : pose === 'proceed' ? lightTo(level) : [rampTo(rigAt, level, RUNS.light)];
+  const bolts: readonly Segment[] =
+    pose === 'stop'
+      ? [
+          // Wound up away from the leaves, dropped past level, settled back onto the pins (round 19).
+          springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
+          springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.boltDrop, REST.deg),
+          springTo(PHASES.stop.bounce, after.boltDeg, SPRINGS.boltSettle, REST.deg),
+        ]
+      : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)];
 
   const segments: Partial<Record<Channel, readonly Segment[]>> = {
     leaf: moved(before.leafDeg, after.leafDeg, leafPlan(now, from, to, after.leafDeg, unbolting ? PHASES.unbolt.leaves : 0)),
-    bolt: moved(
-      before.boltDeg,
-      after.boltDeg,
-      pose === 'stop'
-        ? [
-            // Wound up away from the leaves, dropped past level, thrown back up short of it by the pins,
-            // past level again a little (round 15), seated.
-            springTo(PHASES.stop.brace, MOVES.boltBraceDeg, SPRINGS.anticipate, REST.deg),
-            springTo(PHASES.stop.bolts, after.boltDeg, SPRINGS.boltDrop, REST.deg),
-            springTo(PHASES.stop.bounce, after.boltDeg, SPRINGS.boltBounce, REST.deg),
-            springTo(PHASES.stop.rebound, after.boltDeg, SPRINGS.boltRebound, REST.deg),
-            springTo(PHASES.stop.settle, after.boltDeg, SPRINGS.boltSettle, REST.deg),
-          ]
-        : [springTo(PHASES.unbolt.bolts, after.boltDeg, SPRINGS.swing, REST.deg, BOLT_STOPS)],
-    ),
+    bolt: moved(before.boltDeg, after.boltDeg, bolts),
+    // Round 19, lead decision: the second bar makes the same moves `PHASES.stop.trail` ms behind the first on a stop.
+    boltTrail: moved(before.boltDeg, after.boltDeg, pose === 'stop' ? bolts.map((segment) => ({ ...segment, at: segment.at + stepsOfMs(PHASES.stop.trail) })) : bolts),
     arm: moved(
       before.arm,
       after.arm,
@@ -265,10 +263,10 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
         : [springTo(0, after.arm, SPRINGS.swing, REST.arm, ARM_SEAT)],
     ),
     fire: firePlan(before, after),
-    beyond: moved(before.beyond, after.beyond, lightTo(after.beyond, after.beyond > before.beyond ? SPRINGS.lightOut : SPRINGS.light)),
+    beyond: moved(before.beyond, after.beyond, lightTo(after.beyond)),
     spill: moved(before.spill, after.spill, lightTo(after.spill)),
-    env: moved(before.env, after.env, [rampTo(rigAt, after.env, rigRun)]),
-    sun: moved(before.sun, after.sun, [rampTo(rigAt, after.sun, rigRun)]),
+    env: moved(before.env, after.env, rig(after.env)),
+    sun: moved(before.sun, after.sun, rig(after.sun)),
     // The whole door is knocked back when the bolts have met, and returns.
     recoil: pose === 'stop' && before.boltDeg !== after.boltDeg ? [knock, rampAfter(knock, 0, RUNS.recoilBack)] : [],
     yaw: yawPlan(from, to, before, after),

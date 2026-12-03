@@ -123,22 +123,22 @@ describe('the sealed finish dims the door and not the stage', () => {
 // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen, at the sheen's peak.
 describe('the sealed pulse', () => {
   // Round 18, lead decision: brighter and shorter, a one-frame hold at the peak, inside the 150 ms (r17 strip sealed).
-  it('brightens both bars in place, quiet at both ends, up to a short held peak in the middle and back', () => {
+  // Round 19, lead decision: in the middle third only, and the first frame equals the last.
+  it('brightens both bars in place over the middle third only, up to a short held peak and back', () => {
     expect(pulseAt(0).strength).toBe(0);
     expect(pulseAt(1).strength).toBe(0);
-    // Nothing over the first and last fifth (30 ms each), so the first frame is the last exactly.
-    for (const d of [0.1, 0.2, 0.8, 0.9]) expect(pulseAt(d).strength).toBe(0);
+    // Nothing over the first and last third (50 ms each), so the first frame is the last exactly.
+    for (const d of [0.1, 0.2, 0.3, 1 / 3, 2 / 3, 0.7, 0.8, 0.9]) expect(pulseAt(d).strength).toBe(0);
     // Held at its peak over about 9 ms either side of the middle, one frame.
     for (const d of [0.475, 0.5, 0.525]) expect(pulseAt(d).strength).toBeCloseTo(1, 12);
-    expect(pulseAt(0.45).strength).toBeLessThan(0.9);
-    expect(pulseAt(0.55).strength).toBeLessThan(0.9);
+    expect(pulseAt(0.42).strength).toBeLessThan(0.9);
+    expect(pulseAt(0.58).strength).toBeLessThan(0.9);
     // Rises to the peak and falls after it, with no second peak.
-    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(0.2 + (i * 0.27) / 12).strength);
+    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(0.34 + (i * 0.13) / 12).strength);
     for (let i = 1; i < strengths.length; i += 1) expect(strengths[i]).toBeGreaterThan(strengths[i - 1] ?? Infinity);
     for (let i = 0; i <= 20; i += 1) expect(pulseAt(0.5 + i / 40).strength).toBeCloseTo(pulseAt(0.5 - i / 40).strength, 12);
-    // Brighter than the round 17 pulse (0.7), and even across the view: no band travels.
-    expect(PULSE.strength).toBe(0.95);
-    expect(PULSE.spread).toBeGreaterThan(100);
+    // Round 19: a lift in value on the glaze (look.ts `PULSE`), no light added over it.
+    expect(PULSE.lift).toBe(0.25);
   });
 
   it('rides on the sealed repeat, and on nothing else', () => {
@@ -168,12 +168,16 @@ describe('the token rides up its arm as it lifts out of its seat (round 5)', () 
     expect(roll(1.06)).toBeCloseTo(roll(1), 9);
   });
 
-  // Round 16, lead decision: it shows only a quarter of the arm's tip as it leaves the seat, so it stays a lit white disc (r14 strip food-ask).
-  it('tips the token only a little as it lifts, and back through face-on to the offered tilt as it drops', () => {
-    expect(MOVES.liftTip).toBe(0.25);
-    expect(tokenTiltOf(MOVES.armLift)).toBeCloseTo(MOVES.armLift * ARM_SWING_DEG * MOVES.liftTip, 9);
-    expect(tokenTiltOf(MOVES.armLift)).toBeLessThan(7);
+  // Round 16: a small tip, so it stays a lit white disc (r14 strip food-ask). Round 19, lead decision: it leans
+  // back face up toward the key as it lifts, a tip the strip reads, and rolls on to the offered tilt as it drops.
+  it('leans the token back face up as it lifts, and on to the offered tilt as it drops', () => {
+    expect(MOVES.liftTipDeg).toBe(-35);
+    expect(tokenTiltOf(0)).toBeCloseTo(0, 12);
+    expect(tokenTiltOf(MOVES.armLift)).toBeCloseTo(MOVES.liftTipDeg, 9);
+    expect(tokenTiltOf(MOVES.armLift / 2)).toBeLessThan(0);
     expect(tokenTiltOf(1)).toBeCloseTo(ARM_SWING_DEG - 180, 9);
+    // Face up all the way down: never tipped face down, away from the key.
+    for (let arm = 0; arm <= 1; arm += 0.01) expect(tokenTiltOf(arm)).toBeLessThanOrEqual(1e-9);
   });
 
   it('moves the token along its arm and never scales it', () => {

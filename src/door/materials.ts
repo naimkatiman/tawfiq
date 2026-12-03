@@ -13,9 +13,9 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
-import { finishAt, glazeAt, withChroma, type Rgb } from './glaze';
+import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
   ENV_LIGHTS,
   FINISH,
@@ -228,7 +228,7 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
   const rest = target.material.color;
   const [r, g, b] = glazeAt([rest.r, rest.g, rest.b], firedColorOf(hue, tone, partChroma, sealed ? SEALED_GLAZE.turn : 0), t, GLAZE_CHANGE[hue]);
   uniforms.uFire.value = 1;
-  uniforms.uFireGloss.value = finishAt(t, GLAZE_CHANGE[hue]);
+  uniforms.uFireGloss.value = finishAt(t);
   uniforms.uFireColor.value.setRGB(r, g, b);
   uniforms.uFireRoughness.value = finish.roughness + FINISH.grainRoughness;
   uniforms.uFireClearcoat.value = clearcoatOf(finish);
@@ -270,11 +270,6 @@ const BISQUE = new Color(PALETTE.bisque);
 const STEEL = new Color(PALETTE.steel);
 const PRESSED = new Color(PALETTE.pressed);
 const BOLT_SHADE_FROM_DEG = 60;
-/** Where the offered token's centre lands, in door space: the arm hinge and its swing. */
-const TOKEN_LANDED = {
-  x: 0,
-  y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
-} as const;
 
 /** How far the offered token has landed, 0 until the last of the arm's swing and 1 on its stop. */
 export function tokenLandedOf(arm: number): number {
@@ -312,14 +307,22 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Only the frame carries the fired fall of value; it is gentler on a sealed door. Round 11: it
   // comes in with the glaze change, so the first tint lies on the frame as evenly as the rest glaze.
   const fall = pose.sealed ? GLAZE.firedSealed : pose.hue === 'proceed' ? GLAZE.firedProceed : GLAZE.fired;
-  const k = pose.hue === null ? finishAt(pose.fire) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
+  const k = finishAt(pose.fire);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  // Round 17: a band so wide it lies evenly over the view, centred and upright: the bars brighten in place.
-  materials.bolts.uniforms.uSheen.value.set(PULSE.strength * (options.pulse?.strength ?? 0), 0, PULSE.spread, 0);
+  // Round 17: the bars of a sealed repeat brighten in place. Round 19, lead decision: in value only, their
+  // chroma and hue held in Oklab (look.ts `PULSE`), so the peak is a lighter stop orange and never a coral.
+  // The sealed glaze's lean toward red (`SEALED_GLAZE.turn`) goes as the pulse peaks, so the peak is the stop's own hue.
+  const pulse = options.pulse?.strength ?? 0;
+  const pulseTone = pose.hue === null ? undefined : FIRED_PARTS[pose.hue].bolts;
+  if (pulse > 0 && pose.hue !== null && pulseTone !== undefined && materials.bolts.uniforms.uFire.value > 0) {
+    const base = firedColorOf(pose.hue, pulseTone, chroma * SEALED_GLAZE.bolts, SEALED_GLAZE.turn * (1 - pulse));
+    const [r, g, b] = withLightness(base, PULSE.lift * pulse);
+    materials.bolts.uniforms.uFireColor.value.setRGB(r, g, b);
+  }
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.

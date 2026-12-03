@@ -123,22 +123,27 @@ export const TOKEN_SEAT = {
    * same glaze a step down: a seat, never the dark hole of round 12.
    */
   /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
-  capDepth: 0.02,
+  /*
+   * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: every version a ghost, a
+   * hole, a stain or a second disc). 0.002, flush with the face but for a hairline step, from 0.02.
+   */
+  capDepth: 0.002,
   /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
   /*
    * Round 18, lead decision: 0.55, from 0.95, a clearly darker shallow recess (r17 S06, strip food-ask:
    * "the pale socket ghost looks like a rendering leftover"), with a hairline seam round its edge
    * (`seam`): the floor's shade reaches `from` of the radius and the seam, at `level`, the edge.
    */
-  capTint: 0.55,
-  seam: { from: 0.86, level: 0.16 },
-  /**
-   * Round 16, lead decision: the floor of the vacated seat lit as a shallow recess (geometry.ts
-   * `seatCap`). `shadow`: the share of the floor's value lost at the rim under the lip on the key's
-   * side, `keyDeg` (the upper left, the soft key), falling to `midShadow` at `mid` of the radius and
-   * nothing at the centre; `lit`: the value the rim gains on the far side, where the wall faces the key.
+  /*
+   * Round 19, lead decision: the lid is the crown's own porcelain, 1, from 0.55, with no recess shade (round
+   * 16's `recess` is gone). One hairline seam at its edge, `seam.from` of the radius out to the rim at
+   * `seam.level` (about 1.5 device px), and inside it a tiny lip, from `lip.from` of the radius, whose
+   * normals lean out toward the rim by `lip.tilt`, so the side facing the key catches it and the far side
+   * turns a touch from it: a lit lip by the light alone, no ring painted in another value.
    */
-  recess: { mid: 0.6, shadow: 0.45, midShadow: 0.14, lit: 0.05, keyDeg: 125 },
+  capTint: 1,
+  seam: { from: 0.955, level: 0.3 },
+  lip: { from: 0.9, tilt: 0.4 },
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -314,6 +319,25 @@ export const ARM = {
 
 /** The swing from seated to landed on the stop. */
 export const ARM_SWING_DEG = 180 - ARM.offeredDeg;
+
+/** Where the offered token's centre lands, in door space: the arm hinge and its swing. */
+export const TOKEN_LANDED = {
+  x: 0,
+  y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
+} as const;
+
+/**
+ * Round 19, lead decision: the landing seat of the offered token (r18 strip food-ask, S06: "the ring lands
+ * on the door seam and covers the top stars, reading as an overlay"; the lead: "a defined landing seat on
+ * the leaves' meeting line"). A cradle in the leaf glaze under the landed token: the lower half of a collar
+ * on the shut leaves, a quarter on each, meeting on the centre line. `inner` and `outer` are its radii,
+ * `drop` how far under the token's landed centre its centre lies (the leaves stand about 0.34 behind the
+ * token, so from the standard view the token's rim then sits just inside the collar's), `proud` how far it
+ * stands off the leaf face and `bevel` its rounded lip, which catches the key. It starts `fromDeg` under the
+ * token's equator, so its end stays inside the leaf's arched head. The token's contact shade
+ * (look.ts `TOKEN_SHADE`) falls into it.
+ */
+export const LANDING_SEAT = { inner: 0.272, outer: 0.33, drop: 0.028, proud: 0.034, bevel: 0.014, segments: 7, fromDeg: 22 } as const;
 
 export const ROUNDEL = {
   radius: 0.224,
@@ -752,7 +776,8 @@ export const DIAL_RING = {
    * segments either side of its point. Round 12: 0.22 by two steps either side (30 degrees across
    * its base), from 0.16 by one, so it is clearly larger than any tick (r11 S14: "the notch is tiny").
    */
-  notch: { depth: 0.22, halfSteps: 2 },
+  /* Round 19: the notch is the porcelain wedge (`notchMark`); `depth` is how far its tip stands outside the bezel. The outline no longer runs out into it. */
+  notch: { depth: 0.26 },
   /**
    * Round 12, lead decision: fine ticks engraved round the ring, outside its lip, one every
    * `everyDeg` and all alike: no letter, no number, nothing that marks a north. None stands within
@@ -773,10 +798,12 @@ export const DIAL_RING = {
    * of the notch, and fades out from `fadeDeg`. Its far arc lies behind the plinth at every yaw but
    * through the open doorway, where a lit arc read as a seam across the floor beyond (S14b).
    */
-  reachDeg: 127.5,
-  fadeDeg: 105,
+  /* Round 19: 115 and 95, from 127.5 and 105, for the budget of the raised bezel; the far arc lies behind the plinth. */
+  reachDeg: 115,
+  fadeDeg: 95,
   /** Round 11: 48, from 64, so the lit lip's band fits the budget. Round 18: 42, so its contact shadow band (`shadow`) fits it too. */
-  segments: 42,
+  /* Round 19: 28, so the raised bezel's bands fit the budget (about a pixel off round at phone size). */
+  segments: 28,
   lift: 0.003,
   /**
    * Vertex values on the floor's colour: the groove, the lit bevel, the lit lip and the ticks. Above
@@ -789,30 +816,48 @@ export const DIAL_RING = {
    * barely visible"). The lip and the bevel come up about two and a half times (the r12 lip was about
    * 0.08 to 0.15 by channel); the ticks stay fine and dimmer than the lip.
    */
-  tone: { groove: 0.12 },
   /* Round 18: ticks 0.28, from 0.22, bolder and still under the lip. */
-  level: { bevel: 0.2, lip: 0.3, tick: 0.28 },
+  /* Round 19: the bezel's bands (`height`): the inner wall at `bevel`, the top, the groove, the lit lip, the outer wall. */
+  level: { bevel: 0.12, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.05, tick: 0.28 },
+  /*
+   * Round 14 to 18: `inlay`, a porcelain wedge in the notch; round 18 turned it with the door as a pointer.
+   * Round 19, lead decision: the pointer is gone (r18 S14: "a paper plane off the dial"; the door is the
+   * needle, spec 6.3). The qibla mark is the porcelain notch (`notch`), fixed to the world.
+   */
   /**
-   * Round 14, lead decision: the qibla notch carries a porcelain inlay, a wedge set in the groove of
-   * the notch with a dark seam of groove round it, pointing at the viewer (r13 S14b: "no qibla
-   * marker on the ring"). Value only, the porcelain of the door (`level`, linear). Its base lies
-   * `baseInset` outside the groove's inner edge and `baseDeg` either side of the notch's point; its
-   * tip stands `tipInset` inside the notch's point.
+   * Round 19, lead decision: the ring is a raised bezel with depth, not a single thin line (r18 S14,
+   * S14b: "a thin outline", "build a raised bezel"). Across it, from the plinth out: its inner wall
+   * (`bevel` wide), rising to `height` above the floor; its top, with a darker V groove cut in it
+   * (`groove`, `from` and `to` past the inner edge, `depth` deep at its root, midway); the lit outer lip (`lip` wide),
+   * rounding over; the outer wall (`wall` wide), falling to the floor in shade; and the contact shadow
+   * (`shadow`). `level` holds each band's value, linear; `tilt` the slope of its normal, radial, out
+   * positive, so the key lights the lip and leaves the walls in shade.
    */
-  /*
-   * Round 15, lead decision: a lit pointer (r14 S14, S14b: "a dark notch that disappears into the
-   * black"). The wedge is a ridge along its centre line: its half toward the key at `lit`, its half
-   * away at `shade`, and a contact shadow lies under it, the same wedge moved `shadow.dx` and
-   * `shadow.dz` away from the key and toward the viewer at `shadow.level` and `shadow.alpha`.
+  height: 0.035,
+  groove: { from: 0.035, to: 0.08, depth: 0.014 },
+  wall: 0.028,
+  tilt: { wall: -1.2, lip: 0.7, outer: 1.6 },
+  /**
+   * Round 19, lead decision: the qibla notch, a porcelain wedge with thickness seated on the bezel and
+   * pointing out at the viewer, fixed to the world (r18 S14: "no target marker"; the lead: "a modelled
+   * notch with thickness, a lit edge and a small shadow, clearly larger than a tick"). Its base stands
+   * `baseInset` inside the bezel's outer edge, `baseHalf` either side of the centre line; its tip
+   * `depth` outside that edge. Its top stands `height` over the bezel with a ridge `ridge` higher down
+   * its centre line, the half toward the key at `lit` and the other at `shade`; its side walls fall to
+   * the floor at `wallLit` and `wallShade`; its shadow is the same wedge on the floor, moved `dx`
+   * and `dz` away from the key and toward the viewer.
    */
-  /*
-   * Round 18, lead decision: the pointer turns with the door (assembly.ts `dialPointer`), so it points
-   * along the door's facing, and is larger (r17 S14: "the small white wedge is easy to miss; enlarge it
-   * and tie it to the door axis"). Its base stands `baseRadius` from the plinth's centre with a half
-   * width of `baseHalf`; its tip at `tipRadius`, the point of the ring's notch, so the door facing the
-   * qibla lays the pointer into the notch. The notch stays in the ring, fixed to the world.
-   */
-  inlay: { lit: 0.9, shade: 0.38, baseRadius: 1.2, baseHalf: 0.2, tipRadius: 1.79, shadow: { dx: 0.035, dz: 0.03, level: 0.004, alpha: 0.9 } },
+  notchMark: {
+    baseInset: 0.12,
+    baseHalf: 0.14,
+    height: 0.04,
+    ridge: 0.018,
+    lit: 0.92,
+    shade: 0.42,
+    wallLit: 0.5,
+    wallShade: 0.12,
+    shadow: { dx: 0.045, dz: 0.04, level: 0.003, alpha: 0.85 },
+  },
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
 } as const;

@@ -170,10 +170,25 @@ function run(sim: Sim, steps: number): Sim {
 const LONGEST_MOTION_MS = 20_000;
 
 /**
+ * Round 19: a pose with the angle of the trailing bar, which on a stop makes the bolt's moves a beat
+ * behind the leading one (motion.ts `PHASES.stop.trail`). The contract's pose has one bolt angle.
+ */
+export interface DoorFrame {
+  readonly pose: DoorPose;
+  readonly trailDeg: number;
+}
+
+export const frameOf = (sim: Sim): DoorFrame => ({ pose: poseOf(sim), trailDeg: sim.tracks.boltTrail.x });
+
+/** The door and its trailing bar `tMs` milliseconds after `doorState` was asked for. */
+export const frameAt = (doorState: DoorState, tMs: number): DoorFrame =>
+  frameOf(run(startSim(doorState), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
+
+/**
  * The door `tMs` milliseconds after `doorState` was asked for. Pure. A time that is negative
  * or not a number is read as zero.
  */
-export const poseAt: PoseAt = (doorState, tMs) => poseOf(run(startSim(doorState), Math.min(stepsAt(tMs), stepsAt(LONGEST_MOTION_MS))));
+export const poseAt: PoseAt = (doorState, tMs) => frameAt(doorState, tMs).pose;
 
 /** How long a state takes to come to rest, in milliseconds: the `ms` of its `animate` effect. */
 export function settleMsOf(doorState: DoorState): number {

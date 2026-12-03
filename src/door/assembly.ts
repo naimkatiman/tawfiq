@@ -15,7 +15,6 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
-  buildDialPointer,
   buildDialRing,
   buildFloorSpill,
   buildFrame,
@@ -34,7 +33,7 @@ import { setBeyondRise, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
-import { DIAL_GROUND, DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, GLAZE_CHANGE, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
+import { DIAL_GROUND, DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 
 const GROUND_COLOR = new Color(PALETTE.ground);
 import { MOVES } from './motion';
@@ -44,7 +43,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, dialPointer: -0.5, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -65,10 +64,8 @@ export interface DoorRig {
   /** Round 14: Ink behind the doorway while a stop opens over a camera image (dims `BACKING`). Round 16: restored. */
   readonly backing: Mesh;
   readonly ground: Mesh;
-  /** Round 10: the ring engraved in the floor on the dial, fixed to the world with its notch at the qibla. */
+  /** Round 10: the ring on the floor on the dial, fixed to the world with its notch at the qibla. Round 19: a raised bezel with a porcelain notch. */
   readonly dialRing: Mesh;
-  /** Round 18: the dial's pointer, turning with the door so it points along its facing (geometry.stage.ts `buildDialPointer`). */
-  readonly dialPointer: Mesh;
   readonly blob: Mesh;
   readonly beyond: Mesh;
   readonly spill: Mesh;
@@ -193,15 +190,13 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const ground = part(buildGround(), materials.ground, 'ground');
   const dialRing = part(buildDialRing(), materials.dialRing, 'dial-ring');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
-  // Round 18: drawn with the ring's material, so it compiles nothing; it turns with the door's yaw only.
-  const dialPointer = part(buildDialPointer(), materials.dialRing, 'dial-pointer');
-  const shadowTurn = group('shadow-turn', 0, 0, 0, blob, dialPointer);
+  // Round 19: the round 18 pointer is gone; the door is the needle and the notch is fixed to the world.
+  const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
   backdrop.renderOrder = ORDER.backdrop;
   backing.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
   dialRing.renderOrder = ORDER.dialRing;
   blob.renderOrder = ORDER.blob;
-  dialPointer.renderOrder = ORDER.dialPointer;
   beyond.renderOrder = ORDER.beyond;
   spill.renderOrder = ORDER.spill;
   floorSpill.renderOrder = ORDER.floorSpill;
@@ -228,7 +223,6 @@ export function buildDoorRig(tier: Tier): DoorRig {
     backing,
     ground,
     dialRing,
-    dialPointer,
     blob,
     beyond,
     spill,
@@ -243,7 +237,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.dialPointer, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -255,7 +249,7 @@ export function setTier(rig: DoorRig, tier: Tier): void {
   for (const mesh of rig.meshes) {
     const solid = isSolid(rig, mesh);
     mesh.castShadow = mapped && solid;
-    mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing || mesh === rig.dialPointer);
+    mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing);
   }
 }
 
@@ -273,6 +267,8 @@ export interface PoseOptions {
   readonly pulse?: Pulse | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
   readonly mode?: Check | null | undefined;
+  /** Round 19: the angle of the trailing (left) bar on a stop (poses.ts `DoorFrame`); the pose's own when absent. */
+  readonly trailBoltDeg?: number | undefined;
 }
 
 const shareOf = (some: number, whole: number): number => (whole > 0 ? some / whole : 1);
@@ -308,11 +304,11 @@ export function tokenRiseOf(arm: number): number {
  * back as far as the arm runs on, so it keeps the offered plane and never tips into the leaves.
  */
 export function tokenTiltOf(arm: number): number {
-  // Round 16: it shows only `MOVES.liftTip` of the arm's tip as it leaves the seat, so it stays lit.
-  const seatedTip = MOVES.armLift * ARM_SWING_DEG * MOVES.liftTip;
+  // Round 19: it leans back face up as it lifts (`MOVES.liftTipDeg`), then rolls on to the offered tilt as it drops.
+  const seatedTip = MOVES.liftTipDeg;
   const offered = ARM_SWING_DEG - 180;
   if (arm > 1) return offered + (arm - 1) * ARM_SWING_DEG;
-  if (arm <= MOVES.armLift) return arm * ARM_SWING_DEG * MOVES.liftTip;
+  if (arm <= MOVES.armLift) return MOVES.liftTipDeg * smooth(arm / MOVES.armLift);
   return seatedTip + (offered - seatedTip) * smooth((arm - MOVES.armLift) / (1 - MOVES.armLift));
 }
 
@@ -358,7 +354,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.root.visible = pose.visible;
   rig.leaves.left.rotation.y = pose.leafDeg * DEG_TO_RAD;
   rig.leaves.right.rotation.y = -pose.leafDeg * DEG_TO_RAD;
-  rig.bolts.left.rotation.z = -pose.boltDeg * DEG_TO_RAD;
+  // Round 19: the right bar, which laps under the left, lands first; the left follows it a beat behind.
+  rig.bolts.left.rotation.z = -(options.trailBoltDeg ?? pose.boltDeg) * DEG_TO_RAD;
   rig.bolts.right.rotation.z = pose.boltDeg * DEG_TO_RAD;
   rig.armPivot.rotation.x = pose.arm * ARM_SWING_DEG * DEG_TO_RAD;
   const tokenY = ARM.length + ARM.rise * tokenRiseOf(pose.arm);
@@ -431,9 +428,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
-  rig.dialPointer.visible = rig.dialRing.visible;
   // Round 15: on a verdict the roundels step back as the glaze comes in, or as the light of an unfired estimate does.
-  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire, GLAZE_CHANGE[pose.hue]);
+  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire);
   const roundelLight = (1 - (1 - DIAL_ROUNDELS.light) * rise) * (1 - ROUNDEL_LIGHT.verdict * verdict);
   // Round 16, lead decision: the roundels keep the room light of rest when a stop darkens the stage, so
   // their glyphs stay at 7:1 against the disc (r15 S05: 4.1:1). The plinth and the floor still darken.

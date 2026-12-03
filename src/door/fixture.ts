@@ -5,7 +5,7 @@
  */
 import type { DoorPose, DoorSetting, DoorStance, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
-import { advance, poseOf, startSim } from './poses';
+import { advance, frameOf, poseOf, startSim, type DoorFrame } from './poses';
 
 export const setting = (stance: DoorStance, patch: Partial<DoorSetting> = {}): DoorSetting => ({
   stance,
@@ -44,6 +44,17 @@ const LONGEST_STEPS = 12 * 120;
  * A motion step by step until it has come to rest: entry `i` is the pose after `i` steps.
  * It walks the simulation once. `poses.test.ts` checks that `poseAt` returns these same poses.
  */
+/** Round 19: every step's pose with the trailing bar's angle (poses.ts `DoorFrame`). */
+export function traceFrames(state: DoorState): readonly DoorFrame[] {
+  let sim = startSim(state);
+  const frames: DoorFrame[] = [frameOf(sim)];
+  for (let step = 0; step < LONGEST_STEPS && frames.at(-1)?.pose.settled !== true; step += 1) {
+    sim = advance(sim);
+    frames.push(frameOf(sim));
+  }
+  return frames;
+}
+
 export function trace(state: DoorState): readonly DoorPose[] {
   let sim = startSim(state);
   const poses: DoorPose[] = [poseOf(sim)];

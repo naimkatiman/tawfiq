@@ -29,9 +29,10 @@ describe('the dark behind the doorway as a stop opens over a camera image', () =
     return rig.backing.visible;
   };
 
-  it('stands behind the opening leaves until the bars drop, and is gone at rest', () => {
-    for (const t of [20, 100, 158, 200, 300, 375]) expect(shown(t, true)).toBe(true);
-    for (const t of [500, 900, 1200]) expect(shown(t, true)).toBe(false);
+  // Round 19: the leaves are seated by about 320, before the bars move, and the dark goes with them.
+  it('stands behind the opening leaves until they are seated, and is gone at rest', () => {
+    for (const t of [20, 100, 158, 200]) expect(shown(t, true)).toBe(true);
+    for (const t of [375, 500, 900, 1200]) expect(shown(t, true)).toBe(false);
     for (const t of [100, 158]) expect(shown(t, false)).toBe(false);
     expect(shown(100, true) && poseAt(stop, 100).leafDeg > 44).toBe(true);
   });

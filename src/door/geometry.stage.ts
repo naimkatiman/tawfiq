@@ -619,136 +619,142 @@ export function buildGround(): BufferGeometry {
 }
 
 /**
- * Round 10: the dial ring engraved in the floor (dims `DIAL_RING`), flat on the ground about
- * the plinth's centre, with its notch toward the viewer (+z). Bands from the centre out: the lit
- * bevel of the groove's inner wall, the groove, the lit lip of its outer edge. Its vertex colour is
- * a value on the floor's colour; its alpha is the engraving's. Round 11: at the notch the outer
- * edge runs out to the notch's point in two straight lines, so the notch is a wedge of groove
- * pointing at the viewer with the lit lip along both its sides, outside the plinth's reach at every
- * yaw. Round 12: every edge is hard (`DIAL_RING.edge`), and the ring carries its ticks.
+ * Round 10: the dial ring in the floor (dims `DIAL_RING`), flat on the ground about the plinth's
+ * centre, fixed to the world with its qibla notch toward the viewer (+z). Its vertex colour is a
+ * value on the floor's colour; its alpha is the ring's. Round 12: every edge is hard
+ * (`DIAL_RING.edge`), and the ring carries its ticks.
+ *
+ * Round 19, lead decision: a raised bezel with depth, and the notch a porcelain wedge with thickness
+ * (r18 S14, S14b: "a thin outline", "a paper plane off the dial"). Across the bezel, from the plinth
+ * out: its inner wall rising to its top, the top with a darker groove cut in it, the lit outer lip
+ * rounding over, the outer wall falling to the floor in shade and the tight contact shadow. Each band
+ * carries a normal sloped as its face is (`DIAL_RING.tilt`), so the key lights the lip. In index
+ * order, so later triangles lie over earlier ones: the notch's shadow, the bezel, the ticks, the notch.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, bevel, lip, edge: hard, notch, segments, lift, tone, level, shadow: rim } = DIAL_RING;
+  const { inner, outer, bevel, lip, edge: hard, height, groove, wall, tilt, segments, lift, level, shadow: rim } = DIAL_RING;
   const y = GROUND.y + lift;
   const step = (2 * Math.PI) / segments;
   // Round 14: a neutral albedo in linear light, as a tint on the floor's own colour, channel by channel.
   const floor = new Color(PALETTE.ground);
   const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
-  const groove: Rgb3 = [tone.groove, tone.groove, tone.groove];
-  // Radii, tints and alphas across the ring, as a function of where its outer edge lies.
-  const bands = (edge: number): readonly (readonly [number, Rgb3, number])[] => [
-    [inner - bevel - hard, neutral(level.bevel), 0],
-    [inner - bevel, neutral(level.bevel), 1],
-    [inner, neutral(level.bevel), 1],
-    [inner + hard, groove, 1],
-    [edge, groove, 1],
-    [edge + hard, neutral(level.lip), 1],
-    [edge + lip, neutral(level.lip), 1],
-    // Round 18: a tight dark contact shadow outside the lip, falling to nothing (dims `DIAL_RING.shadow`).
-    [edge + lip + hard, neutral(rim.level), rim.alpha],
-    [edge + lip + hard + rim.width, neutral(rim.level), 0],
-  ];
   const positions: number[] = [];
+  const normals: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  const across = bands(outer).length;
+  const add = (x: number, up: number, z: number, normal: Rgb3, value: number, alpha: number): number => {
+    const length = Math.hypot(...normal);
+    positions.push(x, y + up, z);
+    normals.push(normal[0] / length, normal[1] / length, normal[2] / length);
+    colors.push(...neutral(value), alpha);
+    return positions.length / 3 - 1;
+  };
+  // Seen from above, counter-clockwise.
+  const quad = (a: number, b: number, c: number, d: number): void => {
+    indices.push(a, b, c, a, c, d);
+  };
+
+  // The notch's shadow on the floor, first, so the bezel lies over it where they meet.
+  const mark = DIAL_RING.notchMark;
+  const base = outer - mark.baseInset;
+  const tip = outer + DIAL_RING.notch.depth;
+  const up: Rgb3 = [0, 1, 0];
+  {
+    const { dx, dz, level: dark, alpha } = mark.shadow;
+    const a = add(-mark.baseHalf + dx, 0, base + dz, up, dark, alpha);
+    const b = add(mark.baseHalf + dx, 0, base + dz, up, dark, alpha);
+    const c = add(dx, 0, tip + dz, up, dark, alpha);
+    indices.push(a, c, b);
+  }
+
+  // The bezel: radius, height, slope of the normal (radial, out positive), value and alpha across it.
+  const lipTop = outer + lip;
+  const foot = lipTop + wall;
+  const bands: readonly (readonly [number, number, number, number, number])[] = [
+    [inner - bevel, 0, tilt.wall, level.bevel, 1],
+    [inner, height, 0, level.top, 1],
+    // The groove: a V cut in the top, darkest at its root.
+    [inner + groove.from, height, 0, level.top, 1],
+    [inner + (groove.from + groove.to) / 2, height - groove.depth, 0, level.groove, 1],
+    [inner + groove.to, height, 0, level.top, 1],
+    [outer, height, tilt.lip, level.lip, 1],
+    [lipTop, height * 0.8, tilt.outer, level.outer, 1],
+    [foot, 0, tilt.outer, level.outer, 1],
+    // Round 18: a tight dark contact shadow outside the ring, falling to nothing (dims `DIAL_RING.shadow`).
+    [foot + hard, 0, 0, rim.level, rim.alpha],
+    [foot + hard + rim.width, 0, 0, rim.level, 0],
+  ];
+  const across = bands.length;
   const reach = Math.floor((DIAL_RING.reachDeg * Math.PI) / 180 / step + 1e-9);
   const fadeFrom = (DIAL_RING.fadeDeg * Math.PI) / 180;
   const fadeTo = reach * step;
-  // Column 0 is the notch's point, at +z, nearest the viewer; the angle runs from +z toward +x.
+  const first = positions.length / 3;
+  // Column 0 is at +z, nearest the viewer; the angle runs from +z toward +x.
   for (let i = -reach; i <= reach; i += 1) {
-    const edge = outer + notch.depth * Math.max(0, 1 - Math.abs(i) / notch.halfSteps);
     const angle = i * step;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
     const fade = smoothFall(fadeFrom, fadeTo, Math.abs(angle));
-    for (const [radius, value, alpha] of bands(edge)) {
-      positions.push(radius * sin, y, radius * cos);
-      colors.push(...value, alpha * fade);
-    }
+    for (const [radius, rise, slope, value, alpha] of bands) add(radius * sin, rise, radius * cos, [slope * sin, 1, slope * cos], value, alpha * fade);
     if (i > -reach) {
       const column = i + reach;
       for (let band = 0; band + 1 < across; band += 1) {
-        const a = (column - 1) * across + band;
+        const a = first + (column - 1) * across + band;
         const c = a + across;
-        // Seen from above, counter-clockwise.
-        indices.push(a, a + 1, c + 1, a, c + 1, c);
+        quad(a, a + 1, c + 1, c);
       }
     }
   }
-  // The ticks: thin radial quads on the floor outside the lip, evenly round, none near the notch.
+
+  // The ticks: thin radial quads on the floor outside the bezel, evenly round, none near the notch.
   const { everyDeg, clearDeg, gap, length, width } = DIAL_RING.ticks;
-  const from = outer + lip + gap;
+  const from = foot + gap;
   for (let deg = 0; deg < 360; deg += everyDeg) {
     const fromNotch = Math.min(deg, 360 - deg);
     if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
     const angle = (deg * Math.PI) / 180;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    const base = positions.length / 3;
-    for (const radius of [from, from + length]) {
-      for (const side of [-1, 1]) {
+    const corners = [from, from + length].flatMap((radius) =>
+      [-1, 1].map((side) => {
         const half = (side * width) / 2;
-        positions.push(radius * sin + half * cos, y, radius * cos - half * sin);
-        colors.push(...neutral(level.tick), 1);
-      }
-    }
-    // Seen from above, counter-clockwise.
-    indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
+        return add(radius * sin + half * cos, 0, radius * cos - half * sin, up, level.tick, 1);
+      }),
+    );
+    const [a = 0, b = 0, c = 0, d = 0] = corners;
+    indices.push(a, d, b, a, c, d);
   }
-  const geometry = new BufferGeometry();
-  const count = positions.length / 3;
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 1, 0]).flat(), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 0]).flat(), 2));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
-  geometry.setIndex(indices);
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
-}
 
-/**
- * Round 18, lead decision: the dial's pointer, a porcelain wedge on the floor in front of the plinth
- * that turns with the door (assembly.ts), so it points along the door's facing; the door facing the
- * qibla lays it into the ring's notch. Built along +z, the door's facing, about the plinth's centre
- * (dims `DIAL_RING.inlay`): its contact shadow first, then the wedge as a ridge, lit toward the key
- * and shaded away from it. Drawn with the ring's material, so it compiles nothing.
- */
-export function buildDialPointer(): BufferGeometry {
-  const { lift, inlay } = DIAL_RING;
-  const y = GROUND.y + lift * 2;
-  const floor = new Color(PALETTE.ground);
-  const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
-  const [left, right, mid, tip] = [
-    [-inlay.baseHalf, inlay.baseRadius],
-    [inlay.baseHalf, inlay.baseRadius],
-    [0, inlay.baseRadius],
-    [0, inlay.tipRadius],
-  ] as const;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  for (const [x, z] of [left, right, tip]) {
-    positions.push(x + inlay.shadow.dx, y, z + inlay.shadow.dz);
-    colors.push(...neutral(inlay.shadow.level), inlay.shadow.alpha);
-  }
-  // Seen from above, counter-clockwise.
-  indices.push(0, 2, 1);
-  for (const [[a, b], value] of [
-    [[left, mid], inlay.lit],
-    [[mid, right], inlay.shade],
-  ] as const) {
-    const half = positions.length / 3;
-    for (const [x, z] of [a, b, tip]) {
-      positions.push(x, y, z);
-      colors.push(...neutral(value), 1);
-    }
-    indices.push(half, half + 2, half + 1);
-  }
+  // The notch: a porcelain wedge on the bezel, its ridge down the centre line, its side walls down to the floor.
+  const top = height + mark.height;
+  const left = [-mark.baseHalf, base] as const;
+  const right = [mark.baseHalf, base] as const;
+  const point = [0, tip] as const;
+  const facet = (corner: readonly [number, number], value: number, side: number): void => {
+    const normal: Rgb3 = [side * 0.35, 1, 0];
+    const a = add(corner[0], top, corner[1], normal, value, 1);
+    const b = add(0, top + mark.ridge, base, normal, value, 1);
+    const c = add(point[0], top, point[1], normal, value, 1);
+    if (side < 0) indices.push(a, c, b);
+    else indices.push(a, b, c);
+  };
+  facet(left, mark.lit, -1);
+  facet(right, mark.shade, 1);
+  const side = (corner: readonly [number, number], value: number, sign: number): void => {
+    const [ex, ez] = [point[0] - corner[0], point[1] - corner[1]];
+    const normal: Rgb3 = [sign * ez, 0.3, -sign * ex];
+    const a = add(corner[0], top, corner[1], normal, value, 1);
+    const b = add(point[0], top, point[1], normal, value, 1);
+    const c = add(point[0], 0, point[1], normal, value, 1);
+    const d = add(corner[0], 0, corner[1], normal, value, 1);
+    if (sign < 0) quad(a, d, c, b);
+    else quad(a, b, c, d);
+  };
+  side(left, mark.wallLit, -1);
+  side(right, mark.wallShade, 1);
+
   const geometry = new BufferGeometry();
-  const count = positions.length / 3;
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 1, 0]).flat(), 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: count }, () => [0, 0]).flat(), 2));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: positions.length / 3 }, () => [0, 0]).flat(), 2));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
   geometry.setIndex(indices);
   geometry.computeBoundingBox();

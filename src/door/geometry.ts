@@ -20,11 +20,13 @@ import {
   GRAIN_TILE,
   INNER_FRONT_Z,
   INNER_ORDER,
+  LANDING_SEAT,
   LEAF,
   LEAF_PIVOT,
   PINS,
   REVEAL,
   TOKEN,
+  TOKEN_LANDED,
   TOKEN_SEAT,
   archHeightAt,
   offsetArch,
@@ -36,7 +38,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialPointer, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -103,32 +105,31 @@ function frameMesh(): MeshData {
 
 /**
  * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
- * recess, lighter in its middle and darkest at its rim under the upper lip, an inner shadow.
- * Round 13: flush plain glaze under a square lip, so no gap, chamfer or ring shows.
+ * recess. Round 13: flush plain glaze. Round 16: a lit shallow recess. Round 18: a darker recess.
  *
- * Round 16, lead decision: a shallow recess, lit as one (r15 S06, S22: "the vacated seat reads as a
- * flat grey stain"). The floor carries a soft inner shadow under the lip on the side of the key
- * (upper left) and a lit rim on the far side where the wall faces the key, falling to the plain
- * floor by `TOKEN_SEAT.recess.mid` of the radius (dims). Still a light glaze, never a dark hole.
+ * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: "a ghost", "a hole", "a
+ * second grey disc"). The crown's own porcelain, flush with the face but for a hairline step
+ * (`TOKEN_SEAT.capDepth`), with one hairline seam at its edge and a tiny lip inside it whose normals
+ * lean out toward the rim, so the key lights it on its own side (dims `TOKEN_SEAT.lip`). No shade of
+ * its own and no ring of another value: it reads as a closed lid in the crown, not an object.
  */
 function seatCap(): MeshData {
   const mesh = collectMesh();
   const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
-  const { mid, shadow, midShadow, lit, keyDeg } = TOKEN_SEAT.recess;
-  const key = (keyDeg * Math.PI) / 180;
-  const vertex = (x: number, y: number, level: number): number =>
-    mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
-  const ring = (share: number, levelOf: (toKey: number) => number): readonly number[] =>
+  const { lip, seam: hairline } = TOKEN_SEAT;
+  const vertex = (x: number, y: number, level: number, normal: readonly [number, number, number]): number =>
+    mesh.add({ position: [x, y, z], normal, uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
+  const ring = (share: number, level: number, tilt: number): readonly number[] =>
     Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
       const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
       const r = TOKEN_SEAT.radius * share;
-      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), levelOf(Math.cos(angle - key)));
+      const length = Math.hypot(tilt, 1);
+      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), level, [(tilt * Math.cos(angle)) / length, (tilt * Math.sin(angle)) / length, 1 / length]);
     });
-  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint);
-  const inner = ring(mid, (toKey) => TOKEN_SEAT.capTint * (1 - midShadow * Math.max(0, toKey)));
-  const rim = ring(TOKEN_SEAT.seam.from, (toKey) => TOKEN_SEAT.capTint * (1 - shadow * Math.max(0, toKey)) + lit * Math.max(0, -toKey));
-  // Round 18, lead decision: a hairline seam round the floor's edge, where it meets the wall of the hole.
-  const seam = ring(1, () => TOKEN_SEAT.seam.level);
+  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint, [0, 0, 1]);
+  const inner = ring(lip.from, TOKEN_SEAT.capTint, 0);
+  const rim = ring(hairline.from, TOKEN_SEAT.capTint, lip.tilt);
+  const seam = ring(1, hairline.level, lip.tilt);
   const band = (from: readonly number[], to: readonly number[]): void =>
     to.forEach((point, i) => {
       const next = (i + 1) % to.length;
@@ -190,7 +191,7 @@ function leafMesh(): MeshData {
   });
   // Built as the left leaf in door space with its back at z 0, then moved so the hinge
   // edge of its face is the origin.
-  return translateMesh(mergeMeshes([slab, rails, border]), LEAF_PIVOT.x, 0, -LEAF.thickness);
+  return translateMesh(mergeMeshes([slab, rails, border, landingSeatMesh()]), LEAF_PIVOT.x, 0, -LEAF.thickness);
 }
 
 /**
@@ -253,6 +254,33 @@ export function buildAstragal(): BufferGeometry {
     uvTile: GRAIN_TILE,
   });
   return toGeometry(translateMesh(strip, LEAF_PIVOT.x, 0, -LEAF.thickness), LEAF_FIRE);
+}
+
+/**
+ * Round 19: the left leaf's quarter of the landing seat (dims `LANDING_SEAT`), built as the leaf is (door
+ * space, the leaf's back at z 0): a quarter collar standing off the leaf face from the token's equator
+ * down to the meeting line, where the right leaf's mirrored quarter meets it. Part of the leaf's mesh.
+ */
+function landingSeatMesh(): MeshData {
+  const { inner, outer, drop, proud, bevel, segments, fromDeg } = LANDING_SEAT;
+  const cy = TOKEN_LANDED.y - drop;
+  const edge = -LEAF.inset;
+  const start = Math.PI + (fromDeg * Math.PI) / 180;
+  const arc = (radius: number): readonly Vec2[] => {
+    const end = Math.PI * 1.5 - Math.asin(-edge / radius);
+    return Array.from({ length: segments + 1 }, (_, i): Vec2 => {
+      const angle = start + ((end - start) * i) / segments;
+      return [TOKEN_LANDED.x + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
+    });
+  };
+  return extrude({
+    outline: [...arc(outer), ...arc(inner).toReversed()],
+    back: LEAF.thickness - LEAF.border.proud,
+    front: LEAF.thickness + proud,
+    frontEdge: { bevel, segments: 1 },
+    capBack: false,
+    uvTile: GRAIN_TILE,
+  });
 }
 
 /**

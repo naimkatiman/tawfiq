@@ -101,14 +101,16 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number): void => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
       dissolvingFrom.current = shown.current ?? (source.kind !== 'pose' && source.state.from !== null ? settledPose(source.state.from) : null);
     }
     const frame = dissolveFrame(pose, dissolvingFrom.current);
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse });
+    // Round 19: the trailing bar keeps its own angle only on the door the sim is moving, never on an outgoing one.
+    const trailBoltDeg = frame.pose.boltDeg === pose.boltDeg ? trailDeg : frame.pose.boltDeg;
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
@@ -121,7 +123,8 @@ export function Scene(props: SceneProps) {
     const envMs = performance.now() - started;
     frameCamera(camera, { width: size.width, height: size.height }, latest.current.stageBox);
     driver.current ??= startDriver(latest.current.source, { reducedMotion: latest.current.reducedMotion });
-    show(tick(driver.current, performance.now()).pose, null);
+    const first = tick(driver.current, performance.now());
+    show(first.pose, null, first.trailDeg);
 
     const compiling = performance.now();
     // r187 compiles for invisible meshes too, and gathers only visible lights: the Sun is on.
@@ -225,7 +228,7 @@ export function Scene(props: SceneProps) {
     }
     const pressing = press.current !== null && !press.current.press.settled;
 
-    show(pose, pressedNow(press.current?.press ?? null));
+    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;

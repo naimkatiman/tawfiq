@@ -10,6 +10,8 @@ import type { Spring } from './motion';
 export const CHANNELS = [
   'leaf',
   'bolt',
+  /** Round 19: the second bar, which on a stop makes the bolt's moves a beat behind it (motion.ts `PHASES.stop.trail`). */
+  'boltTrail',
   'arm',
   'fire',
   'beyond',

@@ -102,11 +102,14 @@ export function doorDipAt(dissolve: number, hasFrom: boolean): number {
  * frame is the last exactly; from there it climbs on a square to its peak, holds it over `hold` either
  * side of the middle (one frame), and falls back the same way. Peak `PULSE.strength` (look.ts).
  */
-const PULSE_SHAPE = { hold: 0.03, quiet: 0.2 } as const;
+/* Round 19, lead decision: quiet over the first and last third (50 ms each), so the pulse is the middle third only. */
+const PULSE_SHAPE = { hold: 0.03, quiet: 1 / 3 } as const;
 
 export function pulseAt(dissolve: number): Pulse {
   const { hold, quiet } = PULSE_SHAPE;
-  const off = Math.max(0, Math.abs(clamp01(dissolve) - 0.5) - hold) / (0.5 - hold - quiet);
+  const fromMiddle = Math.abs(clamp01(dissolve) - 0.5);
+  if (fromMiddle >= 0.5 - quiet - 1e-9) return { strength: 0 };
+  const off = Math.max(0, fromMiddle - hold) / (0.5 - hold - quiet);
   const rise = Math.max(0, 1 - off);
   return { strength: rise * rise };
 }

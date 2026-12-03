@@ -246,8 +246,7 @@ describe('G16: the dial view', () => {
   const dialBox = (deltaDeg: number): Box => {
     const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
     // Round 7: the light through the doorway and on the floor is lit on the dial; it is light, not the door or the plinth.
-    // Round 18: the pointer is inlaid in the floor with the ring, not part of the door or the plinth.
-    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.dialPointer, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
+    const light = [rig.backdrop, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill];
     return boundsOf(camera, visibleMeshes(rig).filter((mesh) => !light.includes(mesh)));
   };
   const target = toCanvas(DOOR.dial);
@@ -267,14 +266,13 @@ describe('G16: the dial view', () => {
     expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE);
   });
 
-  // Round 18: the pointer turns with the door; turned to the clamp it points out to the side and stays inside the canvas.
-  it.each([0, 40, 85, -85])('keeps the pointer inside the canvas, clear of its edges, at a reading of %i degrees', (deltaDeg) => {
-    const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
-    expect(rig.dialPointer.visible).toBe(true);
-    const box = boundsOf(camera, [rig.dialPointer]);
-    expect(box.left).toBeGreaterThanOrEqual(16);
-    expect(box.right).toBeLessThanOrEqual(width(CANVAS) - 16);
-    expect(box.bottom).toBeLessThanOrEqual(target.bottom + TOLERANCE + 40);
+  // Round 18: a pointer turned with the door. Round 19, lead decision: it is gone; the notch is fixed to the world and
+  // the door is the needle, so the ring, its notch included, is the same whatever the reading.
+  it.each([0, 40, 85, -85])('keeps the ring and its notch fixed to the world at a reading of %i degrees', (deltaDeg) => {
+    const { rig } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+    expect(rig.dialRing.visible).toBe(true);
+    rig.dialRing.updateWorldMatrix(true, false);
+    expect(rig.dialRing.matrixWorld.toArray()).toEqual(rig.root.matrixWorld.toArray());
   });
 
   /** Turned 85 degrees, the far haunch of the frame arch is the highest point, so it sets the box top. */
@@ -312,12 +310,12 @@ describe('G16: the dial view', () => {
   });
 
   it('keeps the ring and its notch clear of the plinth at every yaw, and the notch above the canvas foot (rounds 11, 12)', () => {
-    const step = (2 * Math.PI * DIAL_RING.notch.halfSteps) / DIAL_RING.segments;
-    // The notch's point and the two ends of its base, on the groove's outer edge, flat on the floor.
+    // The notch's point and the two ends of its base, on the bezel (round 19: a porcelain wedge, dims `DIAL_RING.notchMark`).
+    const base = DIAL_RING.outer - DIAL_RING.notchMark.baseInset;
     const notch: readonly (readonly [number, number])[] = [
       [0, DIAL_RING.outer + DIAL_RING.notch.depth],
-      [DIAL_RING.outer * Math.sin(step), DIAL_RING.outer * Math.cos(step)],
-      [-DIAL_RING.outer * Math.sin(step), DIAL_RING.outer * Math.cos(step)],
+      [DIAL_RING.notchMark.baseHalf, base],
+      [-DIAL_RING.notchMark.baseHalf, base],
     ];
     const reach = Math.hypot(PLINTH.width / 2 - PLINTH.cornerRadius, PLINTH.depth / 2 - PLINTH.cornerRadius) + PLINTH.cornerRadius;
     // Round 12: the whole ring, its lit inner bevel included, lies outside the plinth's reach.
@@ -341,7 +339,7 @@ describe('G16: the dial view', () => {
     const [x, y, z] = VIEWS.dial.position.map((value, i) => value - (VIEWS.dial.lookAt[i] ?? 0));
     expect((Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI).toBeCloseTo(25, 1);
     const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
-    const outerMost = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.ticks.gap + DIAL_RING.ticks.length;
+    const outerMost = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.wall + DIAL_RING.ticks.gap + DIAL_RING.ticks.length;
     for (let deg = -DIAL_RING.reachDeg; deg <= DIAL_RING.reachDeg; deg += 2.5) {
       const angle = (deg * Math.PI) / 180;
       const point = projectPoint(camera, [outerMost * Math.sin(angle), 0, outerMost * Math.cos(angle)], VIEWPORT);

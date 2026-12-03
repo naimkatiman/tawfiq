@@ -48,7 +48,11 @@ export const LEAF_MAX_DEG = 89.5;
  * Round 14, lead decision: 84. The swing now eases out past 72 by about 10 degrees on its own spring
  * (`SPRINGS.proceed`) and settles back; the stop is a cap it comes near and never passes.
  */
-export const PROCEED_STOP_DEG = 84;
+/*
+ * Round 19, lead decision: 88, so the looser swing (`SPRINGS.proceed`) runs about 15 degrees past 72 and
+ * comes back short of it without striking the stop (r18 strip prayer-result: "no overshoot or settle").
+ */
+export const PROCEED_STOP_DEG = 88;
 export const BOLT_DOWN_DEG = 90;
 export const ARM_LANDED = 1;
 
@@ -68,7 +72,12 @@ export const SPRINGS = {
    * opening at a constant rate and stopping with no settle (r13 strip prayer-result). They now leave
    * fast, ease out past 72 by about 10 degrees and come back onto it.
    */
-  proceed: { response: 0.34, zeta: 0.5 },
+  /*
+   * Round 19, lead decision: damping 0.4, from 0.5 (r18 strip prayer-result: "the doors swing open with no
+   * overshoot or settle"). The leaves run about 15 degrees past 72 near 315, come back about 4 short of it
+   * near 500 and settle onto it.
+   */
+  proceed: { response: 0.34, zeta: 0.4 },
   /** The qibla estimate, leaves and camera together. */
   estimate: { response: 0.45, zeta: 1 },
   /** The camera travelling to the source view and back. */
@@ -103,15 +112,21 @@ export const SPRINGS = {
    * the bounce is damped harder (0.3, from 0.18) so the throw back up stays about 10 short of level.
    */
   boltDrop: { response: BOLT_DROP_RESPONSE, zeta: 0.38 },
-  boltBounce: { response: 0.2, zeta: 0.3 },
+
   /*
    * Round 15, lead decision: one more damped bounce before the seat (r14 strip food-stop: "the V
    * appears in one frame and resolves in the next, too short to feel weighty"). From the top of the
    * bounce the bars fall back past level a second, smaller time (`boltRebound`), and from the bottom
    * of that dip they seat with no more ringing (`boltSettle`).
    */
-  boltRebound: { response: 0.2, zeta: 0.22 },
-  boltSettle: { response: 0.12, zeta: 1 },
+  /*
+   * Round 19, lead decision: one overshoot and a settle that reads (the lead: "one frame of overshoot past
+   * level and a two-frame settle"; r18 strip food-stop: "the bars land in about 3 frames with almost no
+   * overshoot"). From the bottom of the first dip the bars come back up onto the pins on a critically
+   * damped spring, over two strip frames (about 104 then 95 degrees) and seat: no bounce back past level
+   * and no second dip (round 15's `boltBounce` and `boltRebound` are gone).
+   */
+  boltSettle: { response: 0.2, zeta: 1 },
   /**
    * The token easing out of its seat before the arm drops it out.
    * Round 17, lead decision: response 0.26, from 0.16, with a longer rise (dims `ARM.rise`). At 0.16 the
@@ -136,21 +151,7 @@ export const SPRINGS = {
    * back within half a pixel of it by about 709, so one strip frame shows the dip.
    */
   armDrop: { response: 0.3, zeta: 0.6 },
-  /**
-   * Round 13: the light through the doorway on a proceed, eased onto its level so it settles.
-   * Round 15: response 0.42, from 0.3, and it starts once the leaves are past 45 degrees
-   * (`PHASES.proceed.light`), so it ramps in over the open and never arrives whole with it.
-   * Round 16: response 0.5, so it is still coming up through the back-swing and each late strip frame
-   * shows more of it (r15 strip prayer-result: "the final frames are nearly identical").
-   */
-  light: { response: 0.5, zeta: 1 },
-  /**
-   * Round 18, lead decision: the light beyond the open doors of a proceed eases in past its level and
-   * settles back onto it, a brighten-then-settle on the far arch (r17 strip prayer-result: "the
-   * corridor light rises linearly and stops without a settle"). About 8% past its level near 690 ms,
-   * back on it by about 1 s. The spill on the plinth keeps `light`.
-   */
-  lightOut: { response: 0.5, zeta: 0.62 },
+  /* Round 13 to 18: `light`, the spring the proceed light eased in on. Round 19: a straight run (`RUNS.lightUp`). */
   /** The plinth tipping through the figure of eight. */
   tip: { response: 0.3, zeta: 1 },
 } as const satisfies Readonly<Record<string, Spring>>;
@@ -186,6 +187,14 @@ export const PHASES = {
    * way, so the two changes read one after the other (r14 strip prayer-result: "stagger the tunnel
    * glow"). The leaves pull in to about 12 by 84, swing from 130, pass 45 near 208, peak near 81 at
    * 317, come back to about 70.7 near 500 and rest on 72; everything is at rest by 984.
+   */
+  /*
+   * Round 19, lead decision: the leaves swing on a looser spring (`SPRINGS.proceed`): past 45 near 205,
+   * peak near 87 at about 315, back to about 68 near 500, rest on 72 by about 1 s. The glaze runs 110 ms
+   * from 205 and is whole at the peak (315). The light, the spill and the room come up together from 250
+   * in a straight run (`RUNS.lightUp`) and are whole at 410, the ninth strip frame, then hold: no
+   * brighten-then-settle (r18 strip prayer-result: "the floor light flickers"). Nothing changes value
+   * after 410.
    */
   proceed: { pullBack: 0, swing: 130, fire: 205, light: 250 },
   /**
@@ -236,7 +245,17 @@ export const PHASES = {
    * to about 94.7 at 725 and seat; at rest by 842. The glaze runs 360 ms from 390 on the round 14 path
    * (look.ts `GLAZE_CHANGE.stop`), so six strip frames from 426 to 725 each show a deeper orange.
    */
-  stop: { open: 0, slam: 160, pull: 310, brace: 310, bolts: 390, seat: 420, fire: 390, recoil: 475, bounce: 525, rebound: 625, settle: 725 },
+  /*
+   * Round 19, lead decision: the leaves seat before the colour starts (r18 strip food-stop: "doors close and
+   * colour arrive in the same frame"). They open to 60 by about 125, slam from 160, land near 267 and are
+   * seated by about 300; the draw-in under the bars is gone. The bars wind up from `brace` while the door
+   * stands shut, drop from `bolts` (the glaze starts there, white on that frame) and the leading bar
+   * reaches level at `recoil`, the lock, where the glaze is whole; it dips about 27 past level to its
+   * deepest at `bounce` and settles onto the pins over two strip frames (`SPRINGS.boltSettle`), seated by
+   * about 700. The other bar runs `trail` ms behind it on the same moves, so the pair lands with weight
+   * (lock 475 and 500, deepest 525 and 550).
+   */
+  stop: { open: 0, slam: 160, brace: 310, bolts: 390, fire: 390, recoil: 475, bounce: 525, trail: 25 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -322,6 +341,8 @@ export const RUNS = {
    * frames (250, 275, 317), not a one-frame jump. Ask 130, over the drop, whole on contact (550).
    */
   fire: { proceed: 110, stop: 85, ask: 130 },
+  /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
+  lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */
   fireRetreat: 240,
   /** Beyond plane and spill, and the environment and Sun between states. */
@@ -377,11 +398,6 @@ export const MOVES = {
    */
   boltBraceDeg: -16,
   /**
-   * Round 12, lead decision: the leaves draw in this far, away from the viewer, as the bolts wind
-   * up, and are drawn shut again under the dropping bars: the anticipation of the lock.
-   */
-  pullInDeg: 8,
-  /**
    * The token tips this far out of its seat, a share of the arm's swing, before it drops out.
    * Round 5: 0.14 (22 degrees), up from 0.055 (9), which no strip frame showed.
    */
@@ -393,7 +409,14 @@ export const MOVES = {
    * about 6 degrees, so it stays a lit white disc as it rides up and drops; the rise up its arm
    * still carries the lift.
    */
-  liftTip: 0.25,
+  /*
+   * Round 19, lead decision: a tip the strip can read (the lead: "a clear lift or tip of the token before
+   * the drop"; r18 strip food-ask: "the anticipation barely registers"). As it rides up its arm the token
+   * leans back on its pin by this many degrees, face up toward the key (negative is face up), the wind-up
+   * before it falls forward: lit, never the grey face-down medallion of round 14, and foreshortened, never
+   * scaled. Its top stays clear of the header text: the lean takes it lower than round 18's upright lift.
+   */
+  liftTipDeg: -35,
   /**
    * Round 14, lead decision: past its stop the token rides on down its arm by this share of
    * `ARM.rise` for each unit of overshoot of the arm, so the overshoot reads as a drop below its

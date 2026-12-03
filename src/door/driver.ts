@@ -4,7 +4,7 @@
  * it draws, and stops asking for frames when `tick` says the door is at rest.
  */
 import { assertNever, type DoorPose, type DoorSetting, type DoorState } from '../contract';
-import { advanceLive, poseAt, poseOf, retarget, startLive, type Live } from './poses';
+import { advanceLive, frameAt, frameOf, poseOf, retarget, startLive, type Live } from './poses';
 
 /**
  * `pose`: one finished pose, drawn as it is. `frozen`: a state at a fixed time, which is
@@ -76,6 +76,8 @@ export function drive(driver: Driver, source: StageSource, options: DriverOption
 export interface Ticked {
   readonly driver: Driver;
   readonly pose: DoorPose;
+  /** Round 19: the angle of the trailing bar (poses.ts `DoorFrame`). */
+  readonly trailDeg: number;
   /** True when the door is still moving and another frame must be drawn. */
   readonly again: boolean;
 }
@@ -83,12 +85,12 @@ export interface Ticked {
 /** The pose to draw now. `nowMs` is any clock that counts milliseconds. */
 export function tick(driver: Driver, nowMs: number): Ticked {
   const { source } = driver;
-  if (source.kind === 'pose') return { driver, pose: source.pose, again: false };
-  if (source.kind === 'frozen') return { driver, pose: poseAt(source.state, source.timeMs), again: false };
+  if (source.kind === 'pose') return { driver, pose: source.pose, trailDeg: source.pose.boltDeg, again: false };
+  if (source.kind === 'frozen') return { driver, ...frameAt(source.state, source.timeMs), again: false };
   const before = driver.live ?? startLive(source.state);
   const elapsedS = driver.lastMs === null ? 0 : (nowMs - driver.lastMs) / 1000;
   const live = advanceLive(before, elapsedS);
-  const pose = poseOf(live.sim);
+  const { pose, trailDeg } = frameOf(live.sim);
   const again = !pose.settled;
-  return { driver: { ...driver, live, lastMs: again ? nowMs : null }, pose, again };
+  return { driver: { ...driver, live, lastMs: again ? nowMs : null }, pose, trailDeg, again };
 }
