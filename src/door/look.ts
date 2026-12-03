@@ -499,6 +499,33 @@ export const OCCLUSION = {
   revealWall: 0.84,
 } as const;
 
+/**
+ * Round 37, lead decision: the leaves read as carved panels and the stars as inset (r36 S01: "door leaves are
+ * near-black with flat star inlays that read as stickers"; S05, S07: "the lower door panel stars sit in near-black
+ * and almost disappear"). All of it is value only, through the fire program's own uniforms (fire.ts `uEdgeKey`,
+ * `uLowerLift`): no hue moves, no program, call or triangle is added.
+ *
+ * `leaf`: every bevel of a leaf that turns toward the soft key on the upper left, the rounded outer edge of its
+ * border rail and the bevel down into the star field, gains `catch` of neutral light; one turned away loses
+ * `away` of its light, so the field reads sunk under a lit upper edge. The flat top of the border rail rolls over
+ * toward its edges by `roll` and gains `rollCatch` where it turns toward the key, so the rail reads as a rounded
+ * moulding with a soft lit band, never a hairline. `star`: the chamfer of each inlay that
+ * turns toward the key gains `catch`, a slight specular on the key side; its fired front is left as it is.
+ *
+ * `lower`: the lower field of a leaf takes `leaf` more light below door height `full`, none above `none`, so the
+ * row under the bars keeps the bolt shade (G18 band), and `firedLeaf` more on a fired door. The stars there take
+ * `star` more, and `firedStar` more once fired. The fired shares come in with the glaze change, so an orange or
+ * green inlay keeps its step off a lighter slate; an unfired porcelain star already stands at about 5:1 on the shut
+ * slate and takes a little, as much as keeps that step, so the held doorway (G17) moves little. A sealed door takes
+ * `sealed` of each.
+ */
+export const LEAF_RELIEF = {
+  leaf: { catch: 0.12, away: 0.35, roll: 0.6, rollCatch: 0.16 },
+  star: { catch: 0.08, away: 0.15, roll: 0, rollCatch: 0 },
+  lower: { leaf: 0.2, firedLeaf: 0.8, star: 0.05, firedStar: 0.45, full: 0.6, none: 0.95 },
+  sealed: 0.9,
+} as const;
+
 export interface EnvLight {
   readonly position: Vec3;
   readonly size: readonly [width: number, height: number];

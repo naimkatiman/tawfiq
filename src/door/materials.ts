@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
@@ -26,6 +26,7 @@ import {
   FLOOR_TONE,
   MODEL,
   HUE_HEX,
+  LEAF_RELIEF,
   MIN_CLEARCOAT,
   PALETTE,
   PLINTH_FINISH,
@@ -165,7 +166,12 @@ export function createMaterials(): DoorMaterials {
     new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false });
   return {
     door: doorPart(grain, PALETTE.glaze, true),
-    leaves: doorPart(grain, PALETTE.leaf, false),
+    leaves: (() => {
+      const leaves = doorPart(grain, PALETTE.leaf, false);
+      // Round 37: the border rail whose top rolls over toward its edges (fire.ts `uLeafRail`), from part way up its height.
+      leaves.uniforms.uLeafRail.value.set(LEAF.inset, LEAF.border.width, LEAF.border.proud * 0.6);
+      return leaves;
+    })(),
     stars: doorPart(grain, PALETTE.star, false),
     token: firedMaterial(grain, PALETTE.glaze),
     bolts: firedMaterial(grain, PALETTE.glaze),
@@ -381,6 +387,15 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     }
     uniforms.uTokenCore.value = TOKEN_SHADE.core;
   }
+  // Round 37: the relief of the leaves and their stars (look.ts `LEAF_RELIEF`), in value only. The fired share of the
+  // lower lift comes in with the glaze change, so an unfired porcelain star and the held doorway keep their value.
+  const relief = pose.sealed ? LEAF_RELIEF.sealed : 1;
+  const { lower } = LEAF_RELIEF;
+  const starFired = pose.hue === 'proceed' || pose.hue === 'stop' ? k : 0;
+  materials.leaves.uniforms.uEdgeKey.value.set(LEAF_RELIEF.leaf.catch * relief, LEAF_RELIEF.leaf.away, LEAF_RELIEF.leaf.roll, LEAF_RELIEF.leaf.rollCatch * relief);
+  materials.leaves.uniforms.uLowerLift.value.set((lower.leaf + lower.firedLeaf * starFired) * relief, lower.full, lower.none);
+  materials.stars.uniforms.uEdgeKey.value.set(LEAF_RELIEF.star.catch * relief, LEAF_RELIEF.star.away, LEAF_RELIEF.star.roll, LEAF_RELIEF.star.rollCatch * relief);
+  materials.stars.uniforms.uLowerLift.value.set((lower.star + lower.firedStar * starFired) * relief, lower.full, lower.none);
   // Round 26, lead decision: the sealed pin's contact shade on the bars round it, by the same ring. Both bars carry the
   // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.
   materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? SEAL_PIN_SHADE.strength : 0, 0, BOLT.hinge.y - SEAL_PIN_SHADE.drop, SEAL_PIN_SHADE.radius);

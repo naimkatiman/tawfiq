@@ -7,9 +7,9 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, BOLT, PLINTH, ROUNDEL } from './dims';
+import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -558,5 +558,61 @@ describe('the active roundel', () => {
     expect(materials.leaves.uniforms.uReturnSheen.value).toBe(0);
     applyFinish(materials, POSES.stop, mid);
     expect(materials.door.uniforms.uReturnSheen.value).toBe(0);
+  });
+});
+
+describe('the relief of the leaves and their stars (round 37)', () => {
+  const { fragmentShader } = ShaderLib.physical;
+
+  it('rolls the top of the border rail and lights the bevels that turn toward the key, in value only, after the lights are summed', () => {
+    const fragment = patchFragment(fragmentShader);
+    expect(fragment).toContain('uniform vec4 uEdgeKey;');
+    expect(fragment).toContain('uniform vec3 uLowerLift;');
+    // The rail's roll goes into the normal and the clearcoat's normal both, before the lights are summed.
+    expect(fragment.indexOf('vec3 leafRoll')).toBeLessThan(fragment.indexOf('#include <lights_physical_fragment>'));
+    // The catch is one neutral light in every channel: no hue enters it.
+    expect(fragment).toContain('reflectedLight.indirectSpecular += vec3( edgeCatch ) * uDoorLight.x;');
+  });
+
+  it('sets the relief on the leaves and the stars alone; every other fired part is left as it is', () => {
+    const materials = createMaterials();
+    for (const pose of everyPose) {
+      applyFinish(materials, pose, mid);
+      for (const part of [materials.door, materials.token, materials.bolts, materials.steps, materials.pin, ...Object.values(materials.roundels)]) {
+        expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([0, 0, 0, 0]);
+        expect(part.uniforms.uLowerLift.value.x).toBe(0);
+      }
+    }
+    expect(materials.leaves.uniforms.uLeafRail.value.toArray()).toEqual([LEAF.inset, LEAF.border.width, LEAF.border.proud * 0.6]);
+    applyFinish(materials, POSES.rest, mid);
+    expect(materials.leaves.uniforms.uEdgeKey.value.toArray()).toEqual([LEAF_RELIEF.leaf.catch, LEAF_RELIEF.leaf.away, LEAF_RELIEF.leaf.roll, LEAF_RELIEF.leaf.rollCatch]);
+    expect(materials.stars.uniforms.uEdgeKey.value.x).toBe(LEAF_RELIEF.star.catch);
+    // Only the leaves' rail rolls.
+    expect(materials.stars.uniforms.uEdgeKey.value.z).toBe(0);
+  });
+
+  it('lifts the lower field a step below the bars and none under them, more once the door fires, and a sealed door less', () => {
+    const materials = createMaterials();
+    const { lower } = LEAF_RELIEF;
+    // The lift is gone before the band under the bolts, so G18's band keeps its shade.
+    expect(lower.none).toBeLessThanOrEqual(LEAF.lockRail.from + LEAF.lockRail.stepInset);
+    expect(lower.full).toBeLessThan(lower.none);
+    applyFinish(materials, POSES.rest, mid);
+    const restLeaf = materials.leaves.uniforms.uLowerLift.value.x;
+    const restStar = materials.stars.uniforms.uLowerLift.value.x;
+    expect([restLeaf, restStar]).toEqual([lower.leaf, lower.star]);
+    applyFinish(materials, POSES_IN_MOTION.stopFiring, mid);
+    expect(materials.stars.uniforms.uLowerLift.value.x).toBeGreaterThan(restStar);
+    expect(materials.stars.uniforms.uLowerLift.value.x).toBeLessThan(lower.star + lower.firedStar);
+    applyFinish(materials, POSES.stop, mid);
+    const stopLeaf = materials.leaves.uniforms.uLowerLift.value.x;
+    expect(stopLeaf).toBeCloseTo(lower.leaf + lower.firedLeaf, 12);
+    expect(materials.stars.uniforms.uLowerLift.value.x).toBeCloseTo(lower.star + lower.firedStar, 12);
+    // An ask fires the token alone: the field stays at rest.
+    applyFinish(materials, POSES.ask, mid);
+    expect(materials.leaves.uniforms.uLowerLift.value.x).toBe(restLeaf);
+    applyFinish(materials, POSES.sealed, mid);
+    expect(materials.leaves.uniforms.uLowerLift.value.x).toBeCloseTo(stopLeaf * LEAF_RELIEF.sealed, 12);
+    expect(materials.leaves.uniforms.uEdgeKey.value.x).toBeCloseTo(LEAF_RELIEF.leaf.catch * LEAF_RELIEF.sealed, 12);
   });
 });

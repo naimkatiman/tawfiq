@@ -121,6 +121,22 @@ export interface FireUniforms {
    * return mirrored the room as brightly as the front and read as lit as it (r21 S13). Zero leaves a part as it is.
    */
   readonly uReturnSheen: { value: number };
+  /**
+   * Round 37: the relief of a leaf and its stars (look.ts `LEAF_RELIEF`). Where a bevel or a chamfer turns toward the
+   * soft key on the upper left, as the viewer sees it, it catches the key: x, the neutral light it gains, in value only;
+   * y, how much of its light a bevel turned away from the key loses. Flat faces keep theirs. z: how far the top of a
+   * leaf's border rail rolls over toward each of its edges (`uLeafRail`), so the rail reads rounded; w: the light its
+   * rolled top gains where it turns toward the key, so the outer edge and the edge down into the star field carry a
+   * soft band of it, not a hairline. (0, 0, 0, 0) leaves a part as it is.
+   */
+  readonly uEdgeKey: { value: Vector4 };
+  /** Round 37: a leaf's border rail in door space: the gap round the leaf, the rail's width, and the depth its top starts at. */
+  readonly uLeafRail: { value: Vector3 };
+  /**
+   * Round 37: the lower field of a leaf a step lighter (look.ts `LEAF_RELIEF.lower`): x, how much more light it
+   * takes, in value only, full below door height y and none above z. (0, 0, 1) leaves a part as it is.
+   */
+  readonly uLowerLift: { value: Vector3 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -154,6 +170,9 @@ export function createFireUniforms(): FireUniforms {
     uCoatGrain: { value: 0 },
     uRim: { value: new Vector4(0, 1, 1, 0) },
     uReturnSheen: { value: 0 },
+    uEdgeKey: { value: new Vector4(0, 0, 0, 0) },
+    uLeafRail: { value: new Vector3(0, 1, 1) },
+    uLowerLift: { value: new Vector3(0, 0, 1) },
   };
 }
 
@@ -208,6 +227,9 @@ uniform float uBoltReach;
 uniform float uCoatGrain;
 uniform vec4 uRim;
 uniform float uReturnSheen;
+uniform vec4 uEdgeKey;
+uniform vec3 uLeafRail;
+uniform vec3 uLowerLift;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -324,8 +346,20 @@ float cushionOpen = revealArch - uReveal.z;
 float cushionU = 2.0 * clamp( cushionOpen / max( cushionOpen + cushionOuter, 0.001 ), 0.0, 1.0 ) - 1.0;
 vec2 cushionDir = vFirePos.y < uShadeArch.y ? vec2( sign( vFirePos.x ), 0.0 ) : normalize( vec2( sign( vFirePos.x ) * revealAcross, vFirePos.y - uShadeArch.y ) );
 vec3 cushionTilt = cushionFace * cushionU * abs( cushionU ) * ( cushionDir.x * vCushionX + cushionDir.y * vCushionY );
-normal = normalize( normal + cushionTilt );
-nonPerturbedNormal = normalize( nonPerturbedNormal + cushionTilt );
+// Round 37: the top of a leaf's border rail rolls over toward its edges: toward the nearest outer edge of the leaf, the
+// arch and hinge side, the meeting edge or the foot, and toward the star field on its inner half. In the left leaf's
+// own space, which the mirrored right leaf shares; the normal matrix turns it the right way on screen.
+float railOuter = -revealArch - uLeafRail.x;
+float railMeet = abs( vFirePos.x ) - uLeafRail.x;
+float railFoot = vFirePos.y - uLeafRail.x;
+float railNear = min( railOuter, min( railMeet, railFoot ) );
+vec2 railOut = vFirePos.y < uShadeArch.y ? vec2( -1.0, 0.0 ) : normalize( vec2( -revealAcross, vFirePos.y - uShadeArch.y ) );
+railOut = railNear == railMeet ? vec2( 1.0, 0.0 ) : railNear == railFoot ? vec2( 0.0, -1.0 ) : railOut;
+float railU = 2.0 * clamp( railNear / max( uLeafRail.y, 0.0001 ), 0.0, 1.0 ) - 1.0;
+float railOn = uEdgeKey.z * step( uLeafRail.z, vModel.x ) * smoothstep( 0.9, 0.98, vModel.z ) * step( railNear, uLeafRail.y );
+vec3 leafRoll = railOn * -railU * abs( railU ) * ( railOut.x * vCushionX + railOut.y * vCushionY );
+normal = normalize( normal + cushionTilt + leafRoll );
+nonPerturbedNormal = normalize( nonPerturbedNormal + cushionTilt + leafRoll );
 `;
 
 /** After the roughness map: the fired glaze keeps the grain. */
@@ -362,10 +396,23 @@ float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cu
 float rimAt = smoothstep( uRim.y, uRim.z, length( vFirePos.xy ) );
 float rimFacing = abs( vModel.z );
 float rimLight = ( 1.0 + uRim.x * rimAt * smoothstep( 0.15, 0.35, rimFacing ) ) * ( 1.0 - uRim.w * rimAt * ( 1.0 - smoothstep( 0.1, 0.3, rimFacing ) ) );
+// Round 37: a bevel of a leaf or a chamfer of a star that turns toward the key catches it, the same in every
+// channel; one that turns away falls a step. Read in view space, so the mirrored right leaf is lit from the left too.
+vec3 edgeObject = normalize( vec3( vModel.w, vModel.y, vModel.z ) + vec3( 0.0, 0.0, 0.0001 ) );
+float edgeBevel = smoothstep( 0.2, 0.45, edgeObject.z ) * ( 1.0 - smoothstep( 0.86, 0.97, edgeObject.z ) );
+float edgeToKey = dot( normalize( normalize( vKeyFacing ).xy + vec2( 0.0, 0.0001 ) ), vec2( -0.57, 0.82 ) );
+// The rolled top of the rail turns the way its roll does, as far as it rolls.
+float rollSlope = sqrt( length( leafRoll.xy ) / max( uEdgeKey.z, 0.0001 ) );
+float rollToKey = dot( leafRoll.xy / max( length( leafRoll.xy ), 0.0001 ), vec2( -0.57, 0.82 ) );
+float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope * smoothstep( 0.1, 0.8, -rollToKey ) );
+float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - tokenShade );
+float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
+rimLight *= edgeLight;
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 // Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
 float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;
 reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
+reflectedLight.indirectSpecular += vec3( edgeCatch ) * uDoorLight.x;
 reflectedLight.directDiffuse *= uDoorLight.y * rimLight;
 reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen;
 #ifdef USE_CLEARCOAT
