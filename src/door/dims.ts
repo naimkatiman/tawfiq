@@ -8,6 +8,7 @@
  * The door plane is z 0: the frame extrusion is centred on it.
  */
 import type { Check, Vec3 } from '../contract';
+import { STANDARD_DROP } from '../contract/stage';
 
 /** A pointed arch: two arcs of one radius, each centred `centre` across the axis, above a spring line. */
 export interface Arch {
@@ -717,7 +718,8 @@ export const GROUND = {
   /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. Round 10: 1.2, from 1.3, so it is gone a little before the canvas foot. */
   /* Round 15: 0.8 to 1.3, from 0.62 to 1.2, so a strip of floor lies lit in front of the plinth and its contact line reads on it (r14 S01). */
   frontFrom: 0.8,
-  frontTo: 1.3,
+  /* Round 28: 1.2, from 1.3, so the floor is still gone by the canvas foot with the standard view's picture 8 px lower (`VIEW_DROP`). */
+  frontTo: 1.2,
   /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
   frontCurve: { from: 1.3, bend: 0.3 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
@@ -1055,6 +1057,17 @@ export const VIEWS = {
   source: { position: [0, 4.16, 17.74], lookAt: [0, -0.93, 0] },
 } as const satisfies Readonly<Record<string, View>>;
 export type ViewName = keyof typeof VIEWS;
+
+/**
+ * Cook round 28, lead decision: how far each view's picture stands lower on the reference canvas, in px, by a shift of
+ * the lens (the camera keeps its place and its aim, so scale, perspective and light are the standard view's own). Both
+ * critics read the door as standing too high (r21 to r27 S03, S12: the question ends about 15 px over the door; r24 to
+ * r27 S01, S02: a dead band under the last control). 8 px (contract `STANDARD_DROP`) is the most the verdicts' foot
+ * allows: the plinth's floor shadow ends at y 672 on the round 27 stills and a caption's capitals start at 696.7, so 8
+ * leaves 16.7 px between them. The dial and the source views do not move. Between views the drop follows the camera
+ * (layout.ts `lensDropOf`).
+ */
+export const VIEW_DROP = { standard: STANDARD_DROP, dial: 0, source: 0 } as const satisfies Readonly<Record<ViewName, number>>;
 
 /** The qibla reading turns the door by at most this, either way (S14). */
 export const DIAL_CLAMP_DEG = 85;

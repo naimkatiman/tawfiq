@@ -7,7 +7,7 @@
 import { type BufferGeometry, type Mesh, PerspectiveCamera, Vector3 } from 'three';
 import type { Vec3 } from '../contract';
 import { CANVAS, height, width, type Box, type Point } from '../contract/stage';
-import { CAMERA, VIEWS, type View } from './dims';
+import { CAMERA, VIEW_DROP, VIEWS, type View } from './dims';
 
 export interface Viewport {
   readonly width: number;
@@ -46,19 +46,65 @@ export function sourceShare(view: View): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Moves a camera to a view and makes its matrices current. */
+/**
+ * Cook round 28: how far a view's picture stands lower on the reference canvas, in px (dims `VIEW_DROP`). A camera
+ * between two resting views has its aim point on the straight line between theirs (poses.ts `arcView`), so the share
+ * of each resting view is the aim point's barycentric weight among the three aim points (y and z), and the drop moves
+ * in step with the camera on every arc.
+ */
+export function lensDropOf(view: View): number {
+  const [s, d, o] = [VIEWS.standard.lookAt, VIEWS.dial.lookAt, VIEWS.source.lookAt];
+  const [y, z] = [view.lookAt[1], view.lookAt[2]];
+  const area = (d[1] - s[1]) * (o[2] - s[2]) - (o[1] - s[1]) * (d[2] - s[2]);
+  const toDial = ((y - s[1]) * (o[2] - s[2]) - (o[1] - s[1]) * (z - s[2])) / area;
+  const toSource = ((d[1] - s[1]) * (z - s[2]) - (y - s[1]) * (d[2] - s[2])) / area;
+  const drop = (1 - toDial - toSource) * VIEW_DROP.standard + toDial * VIEW_DROP.dial + toSource * VIEW_DROP.source;
+  const drops = Object.values(VIEW_DROP);
+  // Rounded, so a resting view gets its own drop exactly and not a rounding error of it.
+  return Math.round(Math.min(Math.max(...drops), Math.max(Math.min(...drops), drop)) * 1e6) / 1e6;
+}
+
+/** What a camera's projection is built from: the canvas it draws, where the stage zone sits in it, and the drop. */
+interface Lens {
+  readonly framing: { readonly viewport: Viewport; readonly stage: Box | null } | null;
+  readonly drop: number;
+}
+const lenses = new WeakMap<PerspectiveCamera, Lens>();
+
+/**
+ * The stage zone is the full view: the canvas, or the part of a larger canvas `stage` names. The drop moves the window
+ * on that view up, so the picture comes down by `drop` reference px, the same share of the zone on any phone.
+ */
+function applyLens(camera: PerspectiveCamera, lens: Lens): void {
+  lenses.set(camera, lens);
+  if (lens.framing === null) return;
+  const { viewport, stage } = lens.framing;
+  const zone = stage ?? { left: 0, top: 0, right: viewport.width, bottom: viewport.height };
+  const zoneSize = { width: width(zone), height: height(zone) };
+  camera.aspect = zoneSize.width / zoneSize.height;
+  camera.fov = fitFov(zoneSize);
+  const shift = (lens.drop / REFERENCE_VIEWPORT.height) * zoneSize.height;
+  if (stage === null && shift === 0) camera.clearViewOffset();
+  else camera.setViewOffset(zoneSize.width, zoneSize.height, -zone.left, -zone.top - shift, viewport.width, viewport.height);
+  camera.updateProjectionMatrix();
+}
+
+/** Moves a camera to a view and makes its matrices current, the lens's drop with them. */
 export function placeCamera(camera: PerspectiveCamera, view: View): void {
   camera.position.set(...view.position);
   camera.up.set(0, 1, 0);
   camera.lookAt(...view.lookAt);
   camera.updateMatrixWorld(true);
+  const lens = lenses.get(camera) ?? { framing: null, drop: 0 };
+  const drop = lensDropOf(view);
+  if (drop !== lens.drop) applyLens(camera, { ...lens, drop });
 }
 
 /** A camera of the door's lens standing at a view, for a canvas of the given size. */
 export function makeCamera(view: View, viewport: Viewport = REFERENCE_VIEWPORT): PerspectiveCamera {
   const camera = new PerspectiveCamera(fitFov(viewport), viewport.width / viewport.height, CAMERA.near, CAMERA.far);
+  frameCamera(camera, viewport, null);
   placeCamera(camera, view);
-  camera.updateProjectionMatrix();
   return camera;
 }
 
@@ -102,16 +148,5 @@ export function worldVertices(mesh: Mesh, keep: (x: number, y: number, z: number
  * canvas of perf mode.
  */
 export function frameCamera(camera: PerspectiveCamera, viewport: Viewport, stage: Box | null): void {
-  if (stage === null) {
-    camera.clearViewOffset();
-    camera.aspect = viewport.width / viewport.height;
-    camera.fov = fitFov(viewport);
-  } else {
-    const stageSize = { width: width(stage), height: height(stage) };
-    camera.aspect = stageSize.width / stageSize.height;
-    camera.fov = fitFov(stageSize);
-    // The stage zone is the full view. The canvas is a larger window onto the same projection.
-    camera.setViewOffset(stageSize.width, stageSize.height, -stage.left, -stage.top, viewport.width, viewport.height);
-  }
-  camera.updateProjectionMatrix();
+  applyLens(camera, { framing: { viewport, stage }, drop: lenses.get(camera)?.drop ?? 0 });
 }

@@ -121,12 +121,19 @@ export const TOP_BAR = {
 /**
  * The door through the standard view (section 5, stage row). `doorway` is at the leaf plane.
  * `dial` is the box the door and plinth stay inside through the dial view at any yaw.
+ *
+ * Departure (cook round 28, lead decision): every standard-view y is `STANDARD_DROP` lower than section 5 gives it,
+ * the picture moved down by a shift of the lens (src/door/dims.ts `VIEW_DROP`), scale and perspective unchanged. The
+ * x values, the dial box and the dial foot do not move.
  */
+export const STANDARD_DROP = 8;
+const down = (y: number): number => y + STANDARD_DROP;
+
 export const DOOR = {
-  frame: { left: 68, right: 322, top: 200, bottom: 580 },
-  doorway: { left: 116, right: 274, top: 288, bottom: 572 },
+  frame: { left: 68, right: 322, top: down(200), bottom: down(580) },
+  doorway: { left: 116, right: 274, top: down(288), bottom: down(572) },
   /** Derived: the y where the doorway's jambs end and its arch begins, by the same projection. */
-  doorwaySpring: 400,
+  doorwaySpring: down(400),
   /** Clear opening with the leaves at 88 degrees, of the 158 px doorway. */
   lookingOpening: 144,
   /** Gap at the centre with the leaves at 24 degrees. */
@@ -136,19 +143,23 @@ export const DOOR = {
    * degrees, from 13 at 85, so each leaf shows its face and its stars (src/door/motion.ts LEAF_DEG).
    */
   proceedBlade: 31,
-  tokenSeat: { x: CENTRE_X, y: 241, diameter: 62 },
+  tokenSeat: { x: CENTRE_X, y: down(241), diameter: 62 },
   /** Held out on its arm. The spec gives this one as "about". */
-  tokenOffered: { x: CENTRE_X, y: 311, diameter: 62 },
-  boltsDown: { left: 98, right: 292, top: 441, bottom: 464 },
-  plinthTop: { top: 580, bottom: 598 },
-  plinthFront: { left: 37, right: 353, top: 598, bottom: 662 },
+  tokenOffered: { x: CENTRE_X, y: down(311), diameter: 62 },
+  boltsDown: { left: 98, right: 292, top: down(441), bottom: down(464) },
+  plinthTop: { top: down(580), bottom: down(598) },
+  plinthFront: { left: 37, right: 353, top: down(598), bottom: down(662) },
   /** Food, prayer, qibla, left to right. */
   roundels: [
-    { x: 92, y: 630, diameter: 54 },
-    { x: 195, y: 630, diameter: 54 },
-    { x: 298, y: 630, diameter: 54 },
+    { x: 92, y: down(630), diameter: 54 },
+    { x: 195, y: down(630), diameter: 54 },
+    { x: 298, y: down(630), diameter: 54 },
   ],
-  ground: { top: 640, bottom: 700 },
+  /**
+   * Cook round 28: section 5's 640 to 700 moved down with the picture, its foot held at 702, the top of frame Q's
+   * sockets. The floor in front of the plinth is gone by 703 (src/door/dims.ts `GROUND.frontTo`).
+   */
+  ground: { top: down(640), bottom: 702 },
   /**
    * Round 6, with the dial camera of `src/door/dims.ts` (elevation 36 degrees, from the spec's
    * 50): the door and plinth fill the stage from the apex at 201 to the plinth corner, at 622
@@ -231,8 +242,8 @@ export const QUESTION = {
 } as const;
 
 export const HOME = {
-  /** One label under each roundel, centred on that roundel's x. */
-  labels: text(672, 690, 'small'),
+  /** One label under each roundel, centred on that roundel's x. Cook round 28: moved down with the plinth. */
+  labels: text(down(672), down(690), 'small'),
   /** The "Draft · sources" pill, centred on the frame. */
   pill: { top: 766, bottom: 798 },
   pillHitHeight: 44,

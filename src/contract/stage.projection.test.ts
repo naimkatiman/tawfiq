@@ -8,7 +8,7 @@
  * `src/door/layout.test.ts`, repeats the comparison with the real geometry and camera.
  */
 import { describe, expect, it } from 'vitest';
-import { CANVAS, CENTRE_X, DOOR, LIMITS, height, width, type Point } from './stage';
+import { CANVAS, CENTRE_X, DOOR, LIMITS, STANDARD_DROP, height, width, type Point } from './stage';
 
 type Vec3 = readonly [x: number, y: number, z: number];
 
@@ -39,12 +39,13 @@ function depthOf(world: Vec3): number {
   return dot(sub(world, CAMERA.position), forward);
 }
 
+/** Cook round 28: the lens is shifted, so the whole picture stands `STANDARD_DROP` lower on the canvas. */
 function project(world: Vec3): Point {
   const offset = sub(world, CAMERA.position);
   const depth = dot(offset, forward);
   return {
     x: CANVAS.left + width(CANVAS) / 2 + (focal * offset[0]) / depth,
-    y: CANVAS.top + height(CANVAS) / 2 - (focal * dot(offset, up)) / depth,
+    y: CANVAS.top + height(CANVAS) / 2 + STANDARD_DROP - (focal * dot(offset, up)) / depth,
   };
 }
 
@@ -54,9 +55,9 @@ const near = (actual: number, target: number): void => {
 };
 
 describe('3D targets against a pinhole projection of the section 4 geometry', () => {
-  it('uses a camera whose 390 x 524 canvas is centred on the frame centre line', () => {
+  it('uses a camera whose 390 x 524 canvas is centred on the frame centre line, its picture dropped by the lens shift', () => {
     expect(project([0, 1.75, 0]).x).toBe(CENTRE_X);
-    expect(project(CAMERA.lookAt).y).toBeCloseTo((CANVAS.top + CANVAS.bottom) / 2, 6);
+    expect(project(CAMERA.lookAt).y).toBeCloseTo((CANVAS.top + CANVAS.bottom) / 2 + STANDARD_DROP, 6);
   });
 
   it('lands the frame front face on its box', () => {

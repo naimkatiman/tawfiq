@@ -2,10 +2,13 @@
  * `projectBounds` and the camera of spec section 4.3, checked against a pinhole worked by
  * hand. The gate that uses them on the built door is `layout.test.ts`.
  */
+import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../contract';
 import { CANVAS, height, width } from '../contract/stage';
-import { fitFov, frameCamera, makeCamera, projectBounds, projectPoint } from './layout';
+import { VIEW_DROP, VIEWS } from './dims';
+import { fitFov, frameCamera, lensDropOf, makeCamera, placeCamera, projectBounds, projectPoint } from './layout';
+import { arcView } from './poses';
 
 const VIEWPORT = { width: width(CANVAS), height: height(CANVAS) };
 
@@ -16,11 +19,45 @@ describe('projectBounds and the camera', () => {
     expect(camera.aspect).toBeCloseTo(390 / 524, 12);
   });
 
-  it('puts the point the camera looks at in the middle of the canvas', () => {
+  it('puts the point the camera looks at in the middle of the canvas, the standard view lower by its lens drop', () => {
     const camera = makeCamera({ position: [0, 3.55, 8.2], lookAt: [0, 1.75, 0] }, VIEWPORT);
     const centre = projectPoint(camera, [0, 1.75, 0], VIEWPORT);
     expect(centre.x).toBeCloseTo(195, 6);
-    expect(centre.y).toBeCloseTo(262, 6);
+    expect(centre.y).toBeCloseTo(262 + VIEW_DROP.standard, 6);
+    for (const view of [VIEWS.dial, VIEWS.source]) expect(projectPoint(makeCamera(view, VIEWPORT), view.lookAt, VIEWPORT).y).toBeCloseTo(262, 6);
+  });
+
+  it('moves the lens drop with the camera on every arc between the views, and never scales the picture', () => {
+    expect(lensDropOf(VIEWS.standard)).toBe(VIEW_DROP.standard);
+    expect(lensDropOf(VIEWS.dial)).toBe(0);
+    expect(lensDropOf(VIEWS.source)).toBe(0);
+    for (const t of [0.25, 0.5, 0.75]) {
+      expect(lensDropOf(arcView(VIEWS.standard, VIEWS.dial, t))).toBeCloseTo(VIEW_DROP.standard * (1 - t), 6);
+      expect(lensDropOf(arcView(VIEWS.source, VIEWS.standard, t))).toBeCloseTo(VIEW_DROP.standard * t, 6);
+      expect(lensDropOf(arcView(VIEWS.dial, VIEWS.source, t))).toBeCloseTo(0, 6);
+    }
+    // A pure shift: two points on the door move by the same amount and stay the same distance apart.
+    const shifted = makeCamera(VIEWS.standard, VIEWPORT);
+    const level = new PerspectiveCamera(30, VIEWPORT.width / VIEWPORT.height, 1, 120);
+    level.position.set(...VIEWS.standard.position);
+    level.lookAt(...VIEWS.standard.lookAt);
+    level.updateMatrixWorld(true);
+    level.updateProjectionMatrix();
+    for (const point of [[0, 3.76, 0.175], [-1.3, 0, 0.6], [0.7, 2.11, -0.045]] as const) {
+      const a = projectPoint(shifted, point, VIEWPORT);
+      const b = projectPoint(level, point, VIEWPORT);
+      expect(a.x).toBeCloseTo(b.x, 6);
+      expect(a.y - b.y).toBeCloseTo(VIEW_DROP.standard, 6);
+    }
+  });
+
+  it('keeps the drop when the canvas is resized and when a stage box frames it', () => {
+    const view = VIEWS.standard;
+    const camera = makeCamera(view, VIEWPORT);
+    frameCamera(camera, { width: 780, height: 1048 }, null);
+    expect(projectPoint(camera, view.lookAt, { width: 780, height: 1048 }).y).toBeCloseTo(2 * (262 + VIEW_DROP.standard), 6);
+    placeCamera(camera, VIEWS.dial);
+    expect(projectPoint(camera, VIEWS.dial.lookAt, { width: 780, height: 1048 }).y).toBeCloseTo(524, 6);
   });
 
   it('agrees with a pinhole worked by hand: one unit across, at the distance of the target, is the focal length over that distance', () => {
