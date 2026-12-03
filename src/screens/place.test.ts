@@ -238,10 +238,11 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
     const boxes = [QUESTION.hollowSocket, QUESTION.solidSocket].map(answerBox);
     // Round 21's tile, its 4 px step and its 20 px label row in one tile (cook round 22), 14 px or more of Ink clear of the plinth's floor shadow (it ends near y 680).
     // Cook round 28: the tile follows the plinth down 8 and keeps its foot on the dock zone foot, so it is 8 shorter (106).
-    expect(ANSWER_TILE.height).toBe(90 + 4 + TYPE.body.line - STANDARD_DROP);
+    // Cook round 29: it takes 6 back from the gap over it, 28 px under the plinth (26 or more), so it is 112 tall.
+    expect(ANSWER_TILE.height).toBe(90 + 4 + TYPE.body.line - STANDARD_DROP + 6);
     for (const box of boxes) {
-      expect(box.top - 680).toBeGreaterThanOrEqual(14);
-      expect(box.top - DOOR.plinthFront.bottom).toBe(34);
+      expect(box.top - FLOOR_SHADOW_FOOT).toBeGreaterThanOrEqual(14);
+      expect(box.top - DOOR.plinthFront.bottom).toBe(28);
       expect(box.right - box.left).toBe(ANSWER_TILE.width);
       // One tile, one target: the box is the tile.
       expect(box.bottom - box.top).toBe(ANSWER_TILE.height);
@@ -261,8 +262,9 @@ describe('frame Q as drawn (cook rounds 11, 15, 17 and 18)', () => {
   it('keeps a margin of the tile round each picture and its label, the poses of S12 about 15% over round 18 (cook rounds 17 to 22)', () => {
     // The picture, the label's 4 px step (2 px into a pose's own air) and its row, centred in the tile with room over and under.
     // Cook round 28: the tile is 8 shorter, so each margin is 4 less (11 and 4.5; the pose's box carries its own air).
-    expect((ANSWER_TILE.height - ANSWER_GLYPH - 4 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(11);
-    expect((ANSWER_TILE.height - ANSWER_POSE + 2 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(4);
+    // Cook round 29: 112 tall, 14 round a glyph; a pose gives 4 of the air over its head (.tq-socket), 9.5 under its label.
+    expect((ANSWER_TILE.height - ANSWER_GLYPH - 4 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(14);
+    expect((ANSWER_TILE.height - (ANSWER_POSE - 4) + 2 - TYPE.body.line) / 2).toBeGreaterThanOrEqual(9.5);
     expect(ANSWER_GLYPH).toBeGreaterThanOrEqual(48);
     // Round 18's 69, about 15% larger.
     expect(ANSWER_POSE / 69).toBeCloseTo(1.15, 1);
@@ -355,9 +357,10 @@ describe('S09 as drawn (cook round 23)', () => {
     expect(gap).toBe(14);
     expect((stairs.right - stairs.left - 2 * gap) / 3).toBeGreaterThanOrEqual(100);
     // Cook round 28: the tiles follow the plinth down 8 over "Already prayed", which keeps its row, so they are 8 shorter.
-    expect(stairs.bottom - stairs.top).toBe(66 - STANDARD_DROP);
-    // The plinth's floor shadow ends near 682.
-    expect(stairs.top).toBeGreaterThanOrEqual(DOOR.plinthFront.bottom + 26);
+    // Cook round 29: they take 6 back from the gap over them, 20 px under the plinth (20 or more), so they are 64 tall.
+    expect(stairs.bottom - stairs.top).toBe(66 - STANDARD_DROP + 6);
+    expect(stairs.top - DOOR.plinthFront.bottom).toBe(20);
+    expect(stairs.top).toBeGreaterThan(FLOOR_SHADOW_FOOT);
   });
 
   it('sets the title where every instruction stands, and "Already prayed" as the lesser action drawn 36 px tall with a 44 px target on the dock zone foot', () => {
@@ -371,12 +374,14 @@ describe('S09 as drawn (cook round 23)', () => {
   });
 
   it('draws each stack as a staircase of even treads on a 60 px bar, with air over the tallest', () => {
-    const { base, bar } = START.seat;
+    const { base, bar, head } = START.seat;
     expect(base).toBe(60);
     expect(bar).toBe(11);
     for (const n of [2, 3, 4]) expect(Number.isInteger(base / n)).toBe(true);
     // Cook round 28: 14 (22 before the tiles lost 8 to the plinth's drop), 7 px over and under the stack of four.
-    expect(START.stairs.bottom - START.stairs.top - 4 * bar).toBeGreaterThanOrEqual(14);
+    // Cook round 29: round 27's 11 px over the stack of four again, and 9 under it.
+    expect(head).toBe(11);
+    expect(START.stairs.bottom - START.stairs.top - 4 * bar - head).toBe(9);
   });
 });
 

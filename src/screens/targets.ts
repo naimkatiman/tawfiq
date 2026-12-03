@@ -416,7 +416,13 @@ export const ASKED = {
  * Cook round 28 (lead decision): the plinth stands 8 lower (it ends at 670). The tiles keep their 34 px under it and their
  * foot on the dock zone's foot, which cannot move into the safe area, so each tile is 106 tall, 8 shorter.
  */
-const ANSWER_AIR = 34;
+/*
+ * Departure (cook round 29, lead decision): round 28's 106 px tile set the labels of S12 7 px over the tile's foot and
+ * both critics read them as cramped. The tile takes 6 px back from the gap over it, 28 px under the plinth (26 or more;
+ * 18 px of Ink clear of the floor shadow), and is 112 tall, so each label stands 10 px or more over the foot again
+ * (round 27's figures); a pose also gives the group 4 px of the air over its head (`.tq-socket`).
+ */
+const ANSWER_AIR = 28;
 const ANSWER_GAP = 14;
 const ANSWER_TALL = ZONES.dock.bottom - (DOOR.plinthFront.bottom + ANSWER_AIR);
 export const ANSWER_TILE = { width: (LINE_WIDTH - ANSWER_GAP) / 2, height: ANSWER_TALL, gap: ANSWER_GAP } as const;
@@ -483,7 +489,13 @@ export const NUMBER = {
  * Cook round 28 (lead decision): the plinth stands 8 lower. The tiles keep their 26 px under it and their 12 px over
  * "Already prayed", which keeps its row on the dock zone's foot, so each tile is 58 tall, 8 shorter.
  */
-const STAIRS_AIR = 26;
+/*
+ * Departure (cook round 29, lead decision): round 28's 58 px tiles set the stack of four 7 px under the tile's top. The
+ * tiles take 6 px back from the gap over them, 20 px under the plinth (20 or more), and are 64 tall; the tallest stack
+ * stands `STAIR_HEAD` under the tile's top edge, round 27's 11, and the three keep one baseline 9 px over the foot.
+ */
+const STAIRS_AIR = 20;
+const STAIR_HEAD = 11;
 const STAIR_GAP = 14;
 const PRAYED_DRAWN = 36;
 const PRAYED_HIT: Span = { top: ZONES.dock.bottom - LIMITS.minTouch, bottom: ZONES.dock.bottom };
@@ -502,10 +514,10 @@ export const START = {
    * Departure (cook round 23, lead decision): the stacks drawn larger in their own tiles. Every
    * stack stands on the same `base` px bottom bar (60, from round 16's 48, section 5's widest)
    * and rises `bar` px a step with no gap, so a stack of n is a staircase of n even treads, each
-   * `base / n` wide: 22, 33 and 44 px tall for two, three and four, centred in a 66 px tile.
-   * `radius` is each tile's corner.
+   * `base / n` wide: 22, 33 and 44 px tall for two, three and four, centred in a 66 px tile
+   * (cook round 29: the tallest `head` under the top edge of a 64 px tile). `radius` is each tile's corner.
    */
-  seat: { radius: 20, base: 60, bar: 11 },
+  seat: { radius: 20, base: 60, bar: 11, head: STAIR_HEAD },
 } as const;
 
 /** S11: one note and the privacy lens, on black. */

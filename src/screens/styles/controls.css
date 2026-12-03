@@ -400,6 +400,15 @@
   margin-top: calc(-2 * var(--u));
 }
 
+/*
+ * Cook round 29 (lead decision): a pose's box holds about 7 px of air over the head and the label's row about 3 under
+ * its words, so a centred pair sat low and set the label 7 px over the tile's foot. The pose gives the group 4 px of
+ * that air, the pair rises 2, and the head and the words stand about 13 px from the tile's edges in a 112 px tile.
+ */
+.tq-well:has(> .is-pose) {
+  margin-top: calc(-4 * var(--u));
+}
+
 /* Once one is released, the other steps back. The answer cannot be changed. */
 .tq-socket[data-picked='other'] {
   opacity: 0.3;

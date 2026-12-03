@@ -141,9 +141,9 @@ const COUNTS: readonly RakaatCount[] = [2, 3, 4];
 
 const { seat } = START;
 const TALLEST = Math.max(...COUNTS) * seat.bar;
-/** Each stack's foot stands this far over the tile's inner foot, so the tallest is centred and the three share one baseline. */
+/** Each stack's foot stands this far over the tile's inner foot, so the tallest stands `seat.head` under the tile's top edge and the three share one baseline (cook round 29). */
 const TILE_EDGE = 1;
-const STAIRS = vars({ '--tile-r': seat.radius, '--stair-gap': START.gap, '--foot': (height(START.stairs) - 2 * TILE_EDGE - TALLEST) / 2 });
+const STAIRS = vars({ '--tile-r': seat.radius, '--stair-gap': START.gap, '--foot': height(START.stairs) - TILE_EDGE - TALLEST - seat.head });
 const STACK = vars({ '--bar': seat.bar, '--stack': seat.base });
 /** "Already prayed" is drawn 36 px tall and takes a press over 44, as the citation chip does. */
 const PRAYED_REACH = reach(START.prayedHit, START.prayed);
