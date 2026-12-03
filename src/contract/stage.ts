@@ -181,12 +181,21 @@ export const DOOR = {
   dialFoot: 694,
 } as const;
 
-/** Stage backdrop when no camera image is behind the door (section 3.3). */
+/**
+ * Stage backdrop when no camera image is behind the door (section 3.3).
+ *
+ * Departure (cook round 35, lead decision): section 3.3's falloff from (195, 420), radius 300, read nowhere, since
+ * the door covers its middle and the top panel its upper reach (r34 S01: "flat near-black with no falloff or
+ * environment"). The Ink stage's lift is now an ellipse `radius` wide and `lift.radiusY` tall about (195, `lift.y`),
+ * behind the arch's upper third, falling as (1 - t) ^ `lift.power` to Ink at its edge, so only its soft tail shows
+ * round the arch and the frame's corners stay Ink. The centre of a fired proceed and its radius are section 3.3's.
+ */
 export const BACKDROP = {
+  /** The door's middle. */
   centre: { x: CENTRE_X, y: 420 },
-  radius: 300,
-  /** The radius on a fired proceed. On stop the falloff is removed. */
-  proceedRadius: 420,
+  /** Half width of the Ink stage's lift. */
+  radius: 360,
+  lift: { y: 250, radiusY: 240, power: 2.9 },
   grainTile: 64,
   grainOpacity: 0.04,
 } as const;

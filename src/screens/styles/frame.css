@@ -31,9 +31,12 @@
    * rest line, #98a1a6, 7.32:1 on Ink, so it no longer reads as the rest line's twin.
    */
   --aside: #98a1a6;
-  /* The stage with no camera behind it (3.3): the centre of the falloff, and of a fired proceed. */
-  --stage-centre: #1a2228;
-  --stage-proceed: #065743;
+  /*
+   * The stage with no camera behind it (3.3): the centre of its lift, as channels, and of a fired proceed.
+   * Departure (cook round 35, lead decision): the lift's centre is 3.3's #1a2228 a step up, #1d262d, the same
+   * slate scaled by 1.115, so no hue is added.
+   */
+  --stage-centre-rgb: 29 38 45;
 
   --latin: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --naskh: 'Noto Naskh Arabic Variable', 'Geeza Pro', 'Noto Naskh Arabic', serif;
@@ -95,7 +98,6 @@
 
 .tq-back,
 .tq-back > *,
-.tq-light > *,
 .tq-scrim > *,
 .tq-grain {
   position: absolute;
@@ -104,17 +106,15 @@
 }
 
 .tq-feed,
-.tq-light,
 .tq-scrim,
 .tq-black,
 .tq-panel,
-.tq-falloff,
-.tq-glow {
+.tq-falloff {
   opacity: 0;
   transition: opacity var(--stage-ms) linear;
 }
 
-:is(.tq-feed, .tq-light, .tq-scrim, .tq-black, .tq-panel, .tq-falloff, .tq-glow)[data-on='true'] {
+:is(.tq-feed, .tq-scrim, .tq-black, .tq-panel, .tq-falloff)[data-on='true'] {
   opacity: 1;
 }
 
@@ -150,22 +150,15 @@
   object-fit: cover;
 }
 
-/* The Ink stage: a falloff from the door's middle to Ink, under grain that breaks its few code values into noise. */
+/*
+ * The Ink stage: slate drawn through the lift's mask (`--lift-mask`, src/screens/place.ts), so it lifts the Ink
+ * behind the arch and falls to nothing with no rim. The grain inside it is masked the same way: it breaks the
+ * few code values of the lift into noise and leaves the plain Ink round it, the frame's corners among it, untouched.
+ */
 .tq-falloff {
-  background: radial-gradient(
-    circle calc(var(--glow-r) * var(--u)) at calc(var(--ox) + var(--glow-x) * var(--u)) calc(var(--oy) + var(--glow-y) * var(--u)),
-    var(--stage-centre),
-    var(--ink)
-  );
-}
-
-/* A fired proceed: the centre goes green and the falloff widens. A stop takes both away and leaves flat Ink. */
-.tq-glow {
-  background: radial-gradient(
-    circle calc(var(--glow-r-proceed) * var(--u)) at calc(var(--ox) + var(--glow-x) * var(--u)) calc(var(--oy) + var(--glow-y) * var(--u)),
-    var(--stage-proceed),
-    var(--ink)
-  );
+  background: rgb(var(--stage-centre-rgb));
+  -webkit-mask-image: var(--lift-mask);
+  mask-image: var(--lift-mask);
 }
 
 .tq-grain {

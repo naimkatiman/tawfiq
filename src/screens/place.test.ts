@@ -43,7 +43,15 @@ describe('rootVars', () => {
 
   it('places the stage canvas and the backdrop falloff', () => {
     expect([vars['--stage-t'], vars['--stage-h']]).toEqual([180, 524]);
-    expect([vars['--glow-x'], vars['--glow-y'], vars['--glow-r'], vars['--glow-r-proceed']]).toEqual([195, 420, 300, 420]);
+    expect([vars['--glow-x'], vars['--glow-y']]).toEqual([195, 420]);
+    // Cook round 35: the Ink stage's lift, an ellipse wider than tall behind the arch's upper third, eased to nothing at its rim.
+    const lift = String(vars['--lift-mask']);
+    expect(lift.startsWith('radial-gradient(ellipse calc(360 * var(--u)) calc(240 * var(--u)) at calc(var(--ox) + 195 * var(--u)) calc(var(--oy) + 250 * var(--u)), ')).toBe(true);
+    expect(lift).toContain('rgb(0 0 0 / 1) 0%');
+    expect(lift.endsWith('rgb(0 0 0 / 0) 100%)')).toBe(true);
+    const alphas = [...lift.matchAll(/\/ ([\d.]+)\) [\d.]+%/g)].map((match) => Number(match[1]));
+    expect(alphas).toHaveLength(21);
+    alphas.slice(1).forEach((alpha, i) => expect(alpha).toBeLessThan(alphas[i] ?? 0));
     expect([vars['--grain-tile'], vars['--grain-opacity']]).toEqual([64, 0.04]);
   });
 

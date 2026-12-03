@@ -78,6 +78,22 @@ function topPanel(): string {
   return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
 
+/** Stops along the lift's radius: the straight runs between them stay far under one code value off the curve. */
+const LIFT_STOPS = 20;
+
+/**
+ * The mask of the Ink stage's lift (cook round 35): opaque at its centre, falling as (1 - t) ^ power to nothing at
+ * the ellipse's edge, so it has no rim. The slate under it and the grain are drawn through it.
+ */
+function liftMask(): string {
+  const { centre, radius, lift } = BACKDROP;
+  const stops = Array.from({ length: LIFT_STOPS + 1 }, (_, i) => {
+    const t = i / LIFT_STOPS;
+    return `rgb(0 0 0 / ${Number(((1 - t) ** lift.power).toFixed(4))}) ${Number((t * 100).toFixed(2))}%`;
+  });
+  return `radial-gradient(ellipse calc(${radius} * var(--u)) calc(${lift.radiusY} * var(--u)) at ${atX(centre.x)} ${atY(lift.y)}, ${stops.join(', ')})`;
+}
+
 /** Nothing above y 660, Ink 92% from y 704 down. */
 function dockPanel(): string {
   return `linear-gradient(to bottom, ${ink(0)} ${atY(DOCK_PANEL.fadeFrom)}, ${ink(DOCK_PANEL.opacity)} ${atY(DOCK_PANEL.solidFrom)})`;
@@ -174,8 +190,7 @@ export function rootVars(): Style {
     '--panel-dock': dockPanel(),
     '--glow-x': BACKDROP.centre.x,
     '--glow-y': BACKDROP.centre.y,
-    '--glow-r': BACKDROP.radius,
-    '--glow-r-proceed': BACKDROP.proceedRadius,
+    '--lift-mask': liftMask(),
     '--grain-tile': BACKDROP.grainTile,
     '--grain-opacity': BACKDROP.grainOpacity,
     '--doorway-window': doorwayWindow(),

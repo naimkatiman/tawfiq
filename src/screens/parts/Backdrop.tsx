@@ -25,12 +25,6 @@ export function Backdrop({ backdrop, feed }: BackdropProps) {
       <div className="tq-feed" data-on={camera} data-whole={scrim === 'framing'} style={scrim === null ? undefined : feedVars(scrim)}>
         {feed}
       </div>
-      <div className="tq-light" data-on={glow !== null}>
-        <div className="tq-falloff" data-on={glow === 'falloff' || glow === 'proceed'}>
-          <div className="tq-grain" />
-        </div>
-        <div className="tq-glow" data-on={glow === 'proceed'} />
-      </div>
       <div className="tq-scrim" data-on={camera} style={camera ? scrimVars(backdrop.scrim) : undefined}>
         <div className="tq-scrim-out" />
         <div className="tq-scrim-in" />
@@ -38,6 +32,11 @@ export function Backdrop({ backdrop, feed }: BackdropProps) {
       <div className="tq-black" data-on={backdrop.kind === 'black'} />
       <div className="tq-panel tq-panel-top" data-on={backdrop.kind !== 'black'} />
       <div className="tq-panel tq-panel-dock" data-on={backdrop.kind !== 'black'} />
+      {/* Cook round 35: the Ink stage's lift lies over the panels, which are Ink on Ink here and hid its upper reach. */}
+      {/* Cook round 35: a fired proceed keeps the same neutral lift; its green wash read as a glow and arrived before the door turned. */}
+      <div className="tq-falloff" data-on={glow === 'falloff' || glow === 'proceed'}>
+        <div className="tq-grain" />
+      </div>
     </div>
   );
 }

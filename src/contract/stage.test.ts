@@ -189,7 +189,6 @@ describe('door targets', () => {
     expect(BACKDROP.centre.x).toBe(CENTRE_X);
     expect(BACKDROP.centre.y).toBeGreaterThan(DOOR.doorway.top);
     expect(BACKDROP.centre.y).toBeLessThan(DOOR.doorway.bottom);
-    expect(BACKDROP.proceedRadius).toBeGreaterThan(BACKDROP.radius);
   });
 });
 
