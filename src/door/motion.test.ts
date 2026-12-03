@@ -19,7 +19,7 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
   const state = travel(HELD, STOP);
 
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
-    expect(PHASES.stop).toEqual({ open: 0, slam: 160, brace: 310, bolts: 390, fire: 390, recoil: 475, bounce: 525, trail: 25 });
+    expect(PHASES.stop).toEqual({ open: 0, slam: 160, brace: 350, bolts: 450, fire: 465, recoil: 535, bounce: 585, trail: 25 });
     expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 });
     // Round 21, lead decision: round 19's ask colour timing again, the glaze over the drop.
     expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 420, land: 550 });
@@ -63,6 +63,25 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
     for (const pose of poses.slice(0, seated + 1)) expect(pose.fire).toBe(0);
   });
 
+  // Round 22, lead decision: the shut white door stands at rest for a strip frame before anything else moves
+  // (r21 strip food-stop: "the colour change overlaps the doors' movement").
+  it('holds the shut white door at rest, bars upright, for more than a strip frame between the seat and the wind-up', () => {
+    const poses = trace(state);
+    const seated = poses.findIndex((pose, i) => i * STEP_MS > PHASES.stop.slam && pose.leafDeg === 0);
+    const still = poses.slice(seated, Math.round(PHASES.stop.brace / STEP_MS));
+    expect(still.length * STEP_MS).toBeGreaterThan(20);
+    for (const pose of still) expect([pose.leafDeg, pose.boltDeg, pose.fire]).toEqual([0, 0, 0]);
+  });
+
+  // Round 22, lead decision: the wind-up has settled before the drop, and the colour starts only once the bars fall.
+  it('settles the wind-up before the drop and starts the glaze only once the leading bar is falling', () => {
+    expect(at(state, PHASES.stop.bolts).boltDeg).toBeLessThan(MOVES.boltBraceDeg * 0.95);
+    const onset = at(state, PHASES.stop.fire + 2 * STEP_MS);
+    expect(onset.fire).toBeGreaterThan(0);
+    expect(onset.boltDeg).toBeGreaterThan(at(state, PHASES.stop.bolts).boltDeg + 5);
+    expect(at(state, PHASES.stop.fire).fire).toBe(0);
+  });
+
   // Round 14: an impact, a dip, a bounce. Round 15: a second, smaller dip. Round 16: a heavier first impact.
   // Round 19, lead decision: one overshoot past level and a settle over two strip frames, the pair landing a beat apart.
   it('drops the leading bar about 27 degrees past level once and settles it onto the pins over two strip frames', () => {
@@ -103,8 +122,8 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
   // Round 18, lead decision: it lands with the lock: over the drop, whole on the step the bars first reach level,
   // and the room darkens with it, so nothing darkens after the lock (r17 strip food-stop).
   it('runs the glaze change over the drop and lands it on the lock, with the room light, and nothing changes after it', () => {
-    expect(RUNS.fire.stop).toBe(85);
-    expect(PHASES.stop.fire).toBe(PHASES.stop.bolts);
+    expect(RUNS.fire.stop).toBe(70);
+    expect(PHASES.stop.fire).toBe(PHASES.stop.bolts + 15);
     expect(PHASES.stop.fire + RUNS.fire.stop).toBe(PHASES.stop.recoil);
     expect(at(state, PHASES.stop.fire - STEP_MS).fire).toBe(0);
     const poses = trace(state);
@@ -117,12 +136,12 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
     const locked = poses[lock + 1];
     expect([locked?.fire, locked?.env, locked?.sun]).toEqual([1, POSES.stop.env, POSES.stop.sun]);
     for (const pose of poses.slice(lock + 1)) expect([pose.fire, pose.env, pose.sun]).toEqual([1, POSES.stop.env, POSES.stop.sun]);
-    // In steps over four strip frames (392, 425, 450, 475), never as a jump.
+    // Round 22: in steps over three strip frames (467, 500, 525), never as a jump.
     poses
       .map((pose) => pose.fire)
       .reduce((before, fire) => {
         expect(fire).toBeGreaterThanOrEqual(before);
-        expect(fire - before).toBeLessThan(0.11);
+        expect(fire - before).toBeLessThan(0.13);
         return fire;
       }, 0);
   });
@@ -137,7 +156,7 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
   });
 
   // Round 13: by about 890 ms. Round 14: by about 750. Round 15: by about 670. Round 16: by about 842, the arc back and a second dip after a deeper first.
-  // Round 19: by about 808, one dip and its settle.
+  // Round 19: by about 808, one dip and its settle. Round 22: by about 860, after the held beat and the settled wind-up.
   it('darkens the stage to 0.75 and has every part at rest by 900 ms', () => {
     expect(at(state, 900).env).toBe(0.75);
     const last = at(state, 900);

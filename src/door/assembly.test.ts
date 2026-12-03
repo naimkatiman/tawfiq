@@ -65,17 +65,25 @@ describe('the shade round the opening over a camera image', () => {
     expect(visibleMeshes(shade(standing(LOOKING), true)).length).toBeLessThanOrEqual(18);
   });
 
-  it('darkens from its edge inward over a few percent of the opening, and follows the open leaves in', () => {
-    expect(FEED_SHADE.inset / (2 * DOORWAY.halfWidth)).toBeLessThan(0.08);
+  // Round 22, lead decision: a soft vignette, deepest at the edge and falling slowly inward (r21 S02, S04).
+  it('darkens from its edge inward as a vignette, fast near the edge and slow further in, and follows the open leaves in', () => {
     const looking = shade(standing(LOOKING), true).feedShade.userData.edge as number;
     const proceed = shade(setting(STANCES.proceed), true).feedShade.userData.edge as number;
     expect(looking).toBeLessThanOrEqual(DOORWAY.halfWidth);
     expect(proceed).toBeLessThan(looking);
-    // Its four outlines step in from the apron to the clear middle, none past the opening's edge but the apron.
-    const [apron, edge, middle, clear] = feedShadeOutlines(proceed).map((outline) => Math.max(...outline.map((point) => point.x)));
-    expect([apron, edge, middle, clear].every((x, i, all) => i === 0 || (x ?? Infinity) < (all[i - 1] ?? 0))).toBe(true);
-    expect(edge).toBeCloseTo(proceed, 9);
-    expect(clear).toBeCloseTo(proceed - FEED_SHADE.inset, 9);
+    // Its outlines step in from the apron to the clear middle, none past the opening's edge but the apron.
+    const reach = feedShadeOutlines(proceed).map((outline) => Math.max(...outline.map((point) => point.x)));
+    expect(reach.every((x, i, all) => i === 0 || x < (all[i - 1] ?? 0))).toBe(true);
+    expect(reach[1]).toBeCloseTo(proceed, 9);
+    const rings = FEED_SHADE.rings;
+    expect(reach.at(-1)).toBeCloseTo(proceed + (rings.at(-1)?.by ?? 0), 9);
+    // Alpha falls monotonically to nothing, and each band loses less per unit of depth than the one before it.
+    const inner = rings.slice(1);
+    const slopes = inner.slice(1).map((ring, i) => ((inner[i]?.alpha ?? 0) - ring.alpha) / ((inner[i]?.by ?? 0) - ring.by));
+    expect(inner.at(-1)?.alpha).toBe(0);
+    expect(slopes.every((slope, i) => slope > 0 && (i === 0 || slope <= (slopes[i - 1] ?? 0)))).toBe(true);
+    // The clear middle keeps about half the opening.
+    expect(-(rings.at(-1)?.by ?? 0) / DOORWAY.halfWidth).toBeLessThan(0.6);
   });
 });
 

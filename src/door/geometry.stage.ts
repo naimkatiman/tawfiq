@@ -137,7 +137,9 @@ export function buildRoundel(check: Check): BufferGeometry {
     0,
     -ROUNDEL.stem.length,
   );
-  return toGeometry(mergeMeshes([base, domed(face), stem]), NO_FIRE);
+  // Round 22: the roundel's own x and y ride in the fire coordinate (never a leaf, never fired), so the active
+  // roundel's lit lip and contact line can find its rim (fire.ts `uRim`).
+  return toGeometry(mergeMeshes([base, domed(face), stem]), (x, y) => [x, y, 0]);
 }
 
 /**
@@ -493,7 +495,14 @@ export function buildSpill(): BufferGeometry {
       }
     }
   });
-  return flatGeometry(positions, alphas, indices, [0, 1, 0]);
+  const geometry = flatGeometry(positions, alphas, indices, [0, 1, 0]);
+  // Round 22: the corridor's flagstone grid (`buildBeyond`), carried out over the threshold: the spill lies at
+  // the same x and z in the turn as the floor beyond does in the door, so its joints run on from the corridor's.
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 1) {
+    uv.setXY(i, (positions[i * 3] ?? 0) / (2 * BEYOND.floor.stone.length), (positions[i * 3 + 2] ?? 0) / (2 * BEYOND.floor.stone.depth));
+  }
+  return geometry;
 }
 
 /**
@@ -548,16 +557,16 @@ export function buildBackdrop(): BufferGeometry {
 
 /**
  * Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in the coordinates of the
- * doorway at the back of the frame; assembly.ts lays it on its plane. Four outlines of the doorway, from
- * `apron` outside it to `inset` inside, each a ring of the same points, so the bands between them are quads.
+ * doorway at the back of the frame; assembly.ts lays it on its plane. Round 22: one outline of the doorway for each
+ * of `FEED_SHADE.rings`, from the apron outside it to the clear middle, each a ring of the same points, so the bands
+ * between them are quads.
  * Their x is laid by `setFeedShade` for the open leaves.
  */
 export function buildFeedShade(): BufferGeometry {
   const count = archOutline(DOORWAY, FEED_SHADE.segments).length;
-  const { strength, mid } = FEED_SHADE;
-  const alphas = [strength, strength, strength * mid, 0].flatMap((alpha) => Array.from({ length: count }, () => alpha));
+  const alphas = FEED_SHADE.rings.flatMap(({ alpha }) => Array.from({ length: count }, () => alpha));
   const indices: number[] = [];
-  for (let ring = 0; ring < 3; ring += 1) {
+  for (let ring = 0; ring + 1 < FEED_SHADE.rings.length; ring += 1) {
     for (let i = 0; i < count; i += 1) {
       const next = (i + 1) % count;
       const [outer, outerNext, inner, innerNext] = [ring * count + i, ring * count + next, (ring + 1) * count + i, (ring + 1) * count + next];
@@ -572,10 +581,11 @@ export function buildFeedShade(): BufferGeometry {
 
 /** The outlines of the shade for an opening `edge` either side of the centre line (the jambs, or the open leaves' edges). */
 export function feedShadeOutlines(edge: number): readonly (readonly Vec2Like[])[] {
-  const { apron, inset, midShare, segments } = FEED_SHADE;
-  return [apron, 0, -inset * midShare, -inset].map((by) => {
+  return FEED_SHADE.rings.map(({ by }) => {
     const limit = Math.max(0, edge + by);
-    return archOutline(offsetArch(DOORWAY, by), segments, -by).map(([x, y]) => ({ x: Math.min(limit, Math.max(-limit, x)), y }));
+    // Inside the opening each ring's foot stands on the sill line as seen (dims `FEED_SHADE.sill`); the apron runs on under it.
+    const base = by <= 0 ? FEED_SHADE.sill - by : -by;
+    return archOutline(offsetArch(DOORWAY, by), FEED_SHADE.segments, base).map(([x, y]) => ({ x: Math.min(limit, Math.max(-limit, x)), y }));
   });
 }
 

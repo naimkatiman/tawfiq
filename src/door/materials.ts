@@ -30,6 +30,7 @@ import {
   PALETTE,
   PLINTH_FINISH,
   ROUNDEL_LIGHT,
+  ROUNDEL_RIM,
   SEALED_GLAZE,
   SHADE,
   PULSE,
@@ -40,7 +41,7 @@ import {
   type Finish,
   type Tier,
 } from './look';
-import { GRAIN_LOWEST, buildBlob, buildFlags, buildGrain, type Grain } from './textures';
+import { GRAIN_LOWEST, THRESHOLD_FLAGS, buildBlob, buildFlags, buildGrain, type Grain } from './textures';
 
 /** A fired material together with the uniforms its patch reads. */
 export interface FiredMaterial {
@@ -77,6 +78,8 @@ export interface DoorMaterials {
   readonly blobTexture: DataTexture;
   /** Round 11: the flagstones of the floor beyond, the map of the three light surfaces. */
   readonly flags: DataTexture;
+  /** Round 22: the same flagstones with faint joints, the map of the spill on the threshold (textures.ts `THRESHOLD_FLAGS`). */
+  readonly thresholdFlags: DataTexture;
 }
 
 type FiredPart = 'door' | 'leaves' | 'stars' | 'bolts' | 'token';
@@ -147,10 +150,12 @@ export function createMaterials(): DoorMaterials {
   const grain = buildGrain();
   const blobTexture = buildBlob();
   const flags = buildFlags();
+  const thresholdFlags = buildFlags(THRESHOLD_FLAGS);
   // Round 11: all three carry the flagstone map, so they still share one program. The spill and
   // the far light read it at uv (0, 0), the middle of a white stone, and are as they were.
-  const unlit = (): MeshBasicMaterial =>
-    new MeshBasicMaterial({ color: PALETTE.light, map: flags, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+  // Round 22: the spill reads the faint grid at the corridor's own coordinates (geometry.stage.ts `buildSpill`).
+  const unlit = (map: DataTexture = flags): MeshBasicMaterial =>
+    new MeshBasicMaterial({ color: PALETTE.light, map, vertexColors: true, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
   const bisque = (): FiredMaterial => firedMaterial(grain, PALETTE.bisque);
   const floor = (): MeshStandardMaterial =>
     new MeshStandardMaterial({ color: PALETTE.ground, ...GROUND_FINISH, vertexColors: true, transparent: true, depthWrite: false });
@@ -171,10 +176,10 @@ export function createMaterials(): DoorMaterials {
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
-    spill: unlit(),
+    spill: unlit(thresholdFlags),
     floorSpill: unlit(),
     feedShade: (() => {
-      const shade = unlit();
+      const shade = unlit(thresholdFlags);
       shade.color.setRGB(0, 0, 0);
       shade.opacity = 1;
       return shade;
@@ -183,6 +188,7 @@ export function createMaterials(): DoorMaterials {
     grain,
     blobTexture,
     flags,
+    thresholdFlags,
   };
 }
 
@@ -196,6 +202,7 @@ export function disposeMaterials(materials: DoorMaterials): void {
   materials.grain.normal.dispose();
   materials.blobTexture.dispose();
   materials.flags.dispose();
+  materials.thresholdFlags.dispose();
 }
 
 const clearcoatOf = (finish: Finish): number => Math.max(finish.clearcoat, MIN_CLEARCOAT);
@@ -321,6 +328,8 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const fall = pose.sealed ? GLAZE.firedSealed : pose.hue === 'proceed' ? GLAZE.firedProceed : GLAZE.fired;
   const k = finishAt(pose.fire);
   materials.door.uniforms.uFiredShade.value.set(1 + (fall.foot - 1) * k, fall.edges * k, fall.returns * k, fall.saturate);
+  // Round 22: a proceed's returns mirror less of the room too, so the frame reads as a lit solid (r21 S13).
+  materials.door.uniforms.uReturnSheen.value = pose.hue === 'proceed' && !pose.sealed ? GLAZE.firedProceed.returnSheen * k : 0;
   // Round 10: on a stop the parts of the frame part by value; a proceed keeps its round 9 glaze.
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
@@ -370,6 +379,9 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     const lead = mode === null ? 1 : mode === check ? ROUNDEL_LIGHT.active : ROUNDEL_LIGHT.other;
     const cue = (check === 'qibla' ? (options.qiblaCue ?? 1) : 1) * (options.roundelLight ?? 1) * lead;
     roundel.uniforms.uDoorLight.value.set(cue * (options.roundelRoom ?? 1), cue);
+    // Round 22: the active roundel, standing raised, carries its lit lip and its contact line; a held one does not.
+    const rim = mode === check && press === 0 ? 1 : 0;
+    roundel.uniforms.uRim.value.set(ROUNDEL_RIM.lip * rim, ROUNDEL.radius * ROUNDEL_RIM.from, ROUNDEL.radius, ROUNDEL_RIM.contact * rim);
   }
 
   materials.beyond.opacity = pose.beyond;

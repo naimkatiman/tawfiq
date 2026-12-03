@@ -302,7 +302,9 @@ export const GLAZE = {
    * as a glazed body with a lit face and shaded sides (r16 S13: "toy plastic"). The stop keeps `fired`.
    */
   /* Round 18: edges 0.5 and returns 0.7, foot 0.5, for the same reason (r17 S13: "add a darker shaded side so it reads as a lit solid"). */
-  firedProceed: { foot: 0.5, edges: 0.5, returns: 0.7, saturate: 0.6 },
+  /* Round 22, lead decision: returns 0.82, from 0.7, a step under the lit front, whose hue stays #009E73 (r21 S13: "the side faces are nearly as bright as the front"). */
+  /* Round 22: `returnSheen`, the share of its mirrored light a return loses on a proceed (fire.ts `uReturnSheen`). */
+  firedProceed: { foot: 0.5, edges: 0.5, returns: 0.82, saturate: 0.6, returnSheen: 0.6 },
   /**
    * The sealed glaze under its dimmed rig: a gentler fall, so its foot does not sink into a
    * brown, and the weaker channels held further down, so the set colour stays the stop's orange
@@ -330,7 +332,8 @@ export const GLAZE = {
    * (r16 S13: "toy plastic"). The inner order of the reveal and the side away from the key fall a
    * shade deeper; no lift of the crown or the edge, so the lit face keeps its exact hue and value.
    */
-  proceedParts: { inner: 0.2, bevel: 0, key: 0, away: 0.16 },
+  /* Round 22, lead decision: inner 0.4, from 0.2, the reveal's inner order a step under the lit front with the returns (r21 S13). */
+  proceedParts: { inner: 0.4, bevel: 0, key: 0, away: 0.16 },
   /** Round 12: a quieter edge, bevel 0.06 from 0.18, so the set glaze is matte-satin and the first stop keeps the lit edge. */
   sealedParts: { inner: 0.16, bevel: 0.06, key: 0.7, away: 0.16 },
 } as const;
@@ -712,6 +715,14 @@ export const ESTIMATE_BEYOND = 0.8;
  * step dimmer; value and relief only, and every glyph stays well over 3:1 against its disc.
  */
 export const ROUNDEL_LIGHT = { active: 1.25, other: 0.45, verdict: 0.1 } as const;
+
+/**
+ * Round 22, lead decision: the active roundel read by relief, the other two left at their light (r21 S02, S09,
+ * S14: "only slightly whiter"; G18 holds their inlays at 3.4:1, so they are not dimmed further). Its lip, from
+ * `from` of its radius out to its edge, takes `lip` more light, a thin lit rim in value only; its side wall,
+ * standing out of the socket (dims `ROUNDEL.raised`), loses `contact` of its light, the contact line round it.
+ */
+export const ROUNDEL_RIM = { lip: 1.6, from: 0.88, contact: 0.92 } as const;
 
 /** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
 export function qiblaCueOf(facing: number): number {

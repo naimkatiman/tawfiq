@@ -175,8 +175,16 @@ function stoneAt(u: number, v: number, across: number, along: number): { readonl
   return { index: row * 2 + stone, toJoint };
 }
 
-export function buildFlags(): DataTexture {
-  const { size, joint, jointValue, stoneLowest } = FLAGS;
+/*
+ * Round 22, lead decision: the same grid, faint, for the light on the threshold and the plinth top (r21 S13,
+ * S15: "the floor at the threshold is a flat grey slab"). Joints at `jointValue` and every stone white, so the
+ * joints of the corridor run on out over the threshold as faint lines, value only, and nothing else changes.
+ */
+export const THRESHOLD_FLAGS = { jointValue: 0.8, stoneLowest: 1 } as const;
+
+export function buildFlags(look: { readonly jointValue: number; readonly stoneLowest: number } = FLAGS): DataTexture {
+  const { size, joint } = FLAGS;
+  const { jointValue, stoneLowest } = look;
   const { stone } = BEYOND.floor;
   const random = seeded(FLAGS.seed);
   // The origin's stone, row A's first, is white; the other three are a little darker.

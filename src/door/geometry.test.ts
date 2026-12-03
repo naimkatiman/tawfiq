@@ -27,7 +27,7 @@ import {
   mirrorLeaf,
 } from './geometry';
 import { Color } from 'three';
-import { BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEYOND, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { PALETTE } from './look';
 import { FIRE_ATTRIBUTE } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -623,5 +623,27 @@ describe('grain', () => {
     expect(acrossSeam).toBeLessThan(inside * 2 + 256);
     const head = (data: unknown): readonly number[] => Array.from((data as Uint8Array).subarray(0, 4096));
     expect(head(buildGrain().normal.image.data)).toEqual(head(grain.normal.image.data));
+  });
+});
+
+// Round 22, lead decision: the corridor's flagstone grid runs on over the threshold, faint (r21 S13, S15).
+describe('the fire and grid coordinates of round 22', () => {
+  it('reads the flagstone map at the corridor floor\'s own coordinates, so its joints run on from the corridor\'s', () => {
+    const spill = buildSpill();
+    const position = spill.getAttribute('position');
+    const uv = spill.getAttribute('uv');
+    for (let i = 0; i < position.count; i += 1) {
+      expect(uv.getX(i)).toBeCloseTo(position.getX(i) / (2 * BEYOND.floor.stone.length), 6);
+      expect(uv.getY(i)).toBeCloseTo(position.getZ(i) / (2 * BEYOND.floor.stone.depth), 6);
+    }
+  });
+
+  it('carries the roundel\'s own x and y in its fire coordinate and never the leaf mark', () => {
+    const roundel = buildRoundel('food');
+    const position = roundel.getAttribute('position');
+    const fire = roundel.getAttribute(FIRE_ATTRIBUTE);
+    for (let i = 0; i < position.count; i += 1) {
+      expect([fire.getX(i), fire.getY(i), fire.getZ(i)]).toEqual([position.getX(i), position.getY(i), 0]);
+    }
   });
 });

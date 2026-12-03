@@ -268,7 +268,16 @@ export const PHASES = {
    * about 700. The other bar runs `trail` ms behind it on the same moves, so the pair lands with weight
    * (lock 475 and 500, deepest 525 and 550).
    */
-  stop: { open: 0, slam: 160, brace: 310, bolts: 390, fire: 390, recoil: 475, bounce: 525, trail: 25 },
+  /*
+   * Round 22, lead decision: one beat at a time (r21 strip food-stop: "the colour change overlaps the doors'
+   * movement"). The leaves land near 267 and are seated by about 315; the shut white door then stands at rest,
+   * bars upright, until `brace` (strip frames 317 to 350). The bars wind up from `brace` and have settled into
+   * the wound pose (about -15.2) by `bolts`; they drop from there and the glaze starts 15 ms into the drop
+   * (`fire`), with the leading bar already moving, and is whole on the lock (`recoil`, the step the leading bar
+   * first reaches level, 533). So the colour runs only while the bars fall. The leading bar is deepest near 117
+   * at `bounce`, the trailing one 25 ms later; every part is at rest by about 867.
+   */
+  stop: { open: 0, slam: 160, brace: 350, bolts: 450, fire: 465, recoil: 535, bounce: 585, trail: 25 },
   /**
    * Round 5: one beat at a time, each long enough that frames 100 ms apart catch it. The leaves
    * shut and seat by about 200; the token tips out of its seat and rides up its arm from 200 and
@@ -355,7 +364,8 @@ export const RUNS = {
    * frames (250, 275, 317), not a one-frame jump. Ask 130, over the drop, whole on contact (550).
    */
   /* Round 20: ask 70, over the lift. Round 21, lead decision: 130 over the drop again (round 19). */
-  fire: { proceed: 110, stop: 85, ask: 130 },
+  /* Round 22, lead decision: stop 70, from 85: from 15 ms into the drop (455) to the lock (525), so the colour runs only while the bars fall. */
+  fire: { proceed: 110, stop: 70, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */

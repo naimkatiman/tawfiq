@@ -369,7 +369,13 @@ export const ROUNDEL = {
    * bezel than the other two (assembly.ts), a raised control; never by colour.
    */
   /* Round 18: 0.028, from 0.012, so the active roundel reads raised at a glance (r17 S02, S09). */
-  raised: 0.028,
+  /*
+   * Round 22, lead decision: 0.06, from 0.028 (r21 S02, S09, S14: "the active mode is only slightly whiter"). Its
+   * face now stands 0.042 proud of its bezel's lip (its back still inside it), so a band of its side wall shows
+   * over the lip, and with its lit lip and that wall's contact line (look.ts `ROUNDEL_RIM`) it reads as a raised
+   * control by relief.
+   */
+  raised: 0.06,
 } as const;
 
 /**
@@ -901,7 +907,30 @@ export const BACKING = { z: -0.8, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as 
  * seen (assembly.ts). `apron` runs on outward behind the frame at full strength, so no sliver is left undarkened.
  * Drawn only once the leaves stand open past `minLeafDeg`.
  */
-export const FEED_SHADE = { strength: 0.7, mid: 0.45, midShare: 0.3, inset: 0.085, apron: 0.2, z: -0.84, segments: 20, minLeafDeg: 6 } as const;
+/*
+ * Round 22, lead decision: a soft vignette a step deeper, not a band (r21 S02, S04: "a flat grey card with a sharp
+ * barcode pasted on"). `rings`: the shade's outlines, each the opening moved `by` (outward positive) with its
+ * alpha, from the apron behind the frame to the clear middle `-0.38` in (about 115 px on the reference frame).
+ * The alpha falls fast near the edge and slowly further in (0.82 at the edge, 0.6, 0.4, 0.2, 0.07, none), so
+ * the camera image darkens toward the jambs, the arch and the sill as a falloff and never as a stripe. `sill`: from
+ * the standard view the plinth top hides the doorway's foot up to about 0.144 of its height as seen (its back edge,
+ * z -0.6, carried onto the doorway's plane), so the rings inside the opening stand on that line, not on the floor.
+ */
+export const FEED_SHADE = {
+  rings: [
+    { by: 0.2, alpha: 0.82 },
+    { by: 0, alpha: 0.82 },
+    { by: -0.03, alpha: 0.6 },
+    { by: -0.08, alpha: 0.4 },
+    { by: -0.16, alpha: 0.2 },
+    { by: -0.26, alpha: 0.07 },
+    { by: -0.38, alpha: 0 },
+  ],
+  sill: 0.14,
+  z: -0.84,
+  segments: 20,
+  minLeafDeg: 6,
+} as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;

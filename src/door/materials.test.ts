@@ -7,9 +7,9 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, BOLT, PLINTH } from './dims';
+import { BLOB, BOLT, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -342,8 +342,9 @@ describe('applyFinish', () => {
     expect([uniforms.uFireClearcoat.value, uniforms.uFireClearcoatRoughness.value]).toEqual([0.7, 0.15]);
     expect(uniforms.uCoatGrain.value).toBe(0.14);
     // No lift of the crown or the edge: the lit face keeps #009E73 exactly.
-    expect(uniforms.uFiredParts.value.toArray()).toEqual([0.2, 0, 0, 0.16]);
-    expect(uniforms.uFiredShade.value.z).toBeCloseTo(0.7, 12);
+    // Round 22, lead decision: the returns and the inner order a step deeper (r21 S13).
+    expect(uniforms.uFiredParts.value.toArray()).toEqual([0.4, 0, 0, 0.16]);
+    expect(uniforms.uFiredShade.value.z).toBeCloseTo(0.82, 12);
     expect(hex(uniforms.uFireColor.value)).toBe(hex(new Color(0x009e73)));
     // Back to rest, the grain leaves the coat.
     applyFinish(materials, POSES.rest, mid);
@@ -501,5 +502,31 @@ describe('the leaves in the reveal and the stage exposure', () => {
     expect(environmentOf(0)).toBe(0);
     const rendered = Array.from({ length: 31 }, (_, i) => environmentOf(i * 0.05));
     for (let i = 1; i < rendered.length; i += 1) expect(rendered[i]).toBeGreaterThanOrEqual(rendered[i - 1] ?? 0);
+  });
+});
+
+// Round 22, lead decision: the active roundel read by relief and a lit rim, the other two left at their light (r21 S02, S09, S14).
+describe('the active roundel', () => {
+  it('gives the active roundel alone a lit lip and a contact line, and none to the other two or to a held one', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.rest, { ...mid, mode: 'food' });
+    const rim = (check: 'food' | 'prayer' | 'qibla'): readonly number[] => materials.roundels[check].uniforms.uRim.value.toArray();
+    expect(rim('food')).toEqual([ROUNDEL_RIM.lip, ROUNDEL.radius * ROUNDEL_RIM.from, ROUNDEL.radius, ROUNDEL_RIM.contact]);
+    expect([rim('prayer')[0], rim('prayer')[3], rim('qibla')[0], rim('qibla')[3]]).toEqual([0, 0, 0, 0]);
+    // The other two keep the light they had (G18: their inlays stay at 3.4:1).
+    expect(materials.roundels.prayer.uniforms.uDoorLight.value.y).toBeCloseTo(ROUNDEL_LIGHT.other, 12);
+    applyFinish(materials, POSES.rest, { ...mid, mode: 'food', pressed: 'food' });
+    expect([rim('food')[0], rim('food')[3]]).toEqual([0, 0]);
+    applyFinish(materials, POSES.rest, { ...mid, mode: null });
+    expect([rim('food')[0], rim('food')[3]]).toEqual([0, 0]);
+  });
+
+  it('turns down the sheen of a proceed frame on its returns only, and nowhere on a stop', () => {
+    const materials = createMaterials();
+    applyFinish(materials, POSES.proceed, mid);
+    expect(materials.door.uniforms.uReturnSheen.value).toBeCloseTo(GLAZE.firedProceed.returnSheen, 12);
+    expect(materials.leaves.uniforms.uReturnSheen.value).toBe(0);
+    applyFinish(materials, POSES.stop, mid);
+    expect(materials.door.uniforms.uReturnSheen.value).toBe(0);
   });
 });

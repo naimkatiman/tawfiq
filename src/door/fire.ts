@@ -108,6 +108,19 @@ export interface FireUniforms {
    * `FINISH.coatGrain`), so a proceed's satin glaze is never one even sheen. Zero leaves the coat as it is.
    */
   readonly uCoatGrain: { value: number };
+  /**
+   * Round 22: the rim of the active roundel (materials.ts, look.ts `ROUNDEL_RIM`), read from the roundel's own
+   * coordinates in `vFirePos.xy`. x: how much more light the lip round its face takes, from radius y out to
+   * radius z, so it reads as a thin lit rim; w: how much its side wall loses, the contact line where it stands out
+   * of its socket. (0, 1, 1, 0) leaves a part as it is.
+   */
+  readonly uRim: { value: Vector4 };
+  /**
+   * Round 22: how much of what a fired side return mirrors (its specular and clearcoat) it loses, on the frame of
+   * a proceed only (look.ts `GLAZE.firedProceed.returnSheen`). Its albedo already falls by `uFiredShade.z`; a glazed
+   * return mirrored the room as brightly as the front and read as lit as it (r21 S13). Zero leaves a part as it is.
+   */
+  readonly uReturnSheen: { value: number };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -139,11 +152,13 @@ export function createFireUniforms(): FireUniforms {
     uFiredParts: { value: new Vector4(0, 0, 0, 0) },
     uBoltReach: { value: 0 },
     uCoatGrain: { value: 0 },
+    uRim: { value: new Vector4(0, 1, 1, 0) },
+    uReturnSheen: { value: 0 },
   };
 }
 
 /** One key for every fired material: with equal keys and equal settings three reuses one program. */
-export const FIRE_PROGRAM_KEY = 'tawfiq-fire-19';
+export const FIRE_PROGRAM_KEY = 'tawfiq-fire-20';
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 ${FIRE_ATTRIBUTE};
@@ -191,6 +206,8 @@ uniform vec4 uFiredShade;
 uniform vec4 uFiredParts;
 uniform float uBoltReach;
 uniform float uCoatGrain;
+uniform vec4 uRim;
+uniform float uReturnSheen;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -222,7 +239,8 @@ float fireMix = uFire;
 float firedRise = clamp( vFirePos.y / max( uGlazeRamp.z, 0.0001 ), 0.0, 1.0 );
 float firedShade = mix( uFiredShade.x, 1.0, firedRise * ( 2.0 - firedRise ) );
 firedShade *= 1.0 - uFiredShade.y * smoothstep( 0.45, 1.0, abs( vFirePos.x ) / 1.1 );
-firedShade *= 1.0 - uFiredShade.z * smoothstep( 0.25, 0.85, abs( normalize( vKeyFacing ).x ) );
+float firedReturn = smoothstep( 0.25, 0.85, abs( normalize( vKeyFacing ).x ) );
+firedShade *= 1.0 - uFiredShade.z * firedReturn;
 // The inner order of the stepped reveal, set back behind the frame face, is a shade deeper.
 firedShade *= 1.0 - uFiredParts.x * ( 1.0 - smoothstep( uReveal.y - 0.004, uReveal.x - 0.012, vModel.x ) );
 vec3 fireWeak = 1.0 + uFiredShade.w * ( 1.0 - fireTint / max( max( max( fireTint.r, fireTint.g ), fireTint.b ), 0.0001 ) );
@@ -340,13 +358,19 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
 float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade );
-reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x;
-reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x;
-reflectedLight.directDiffuse *= uDoorLight.y;
-reflectedLight.directSpecular *= uDoorLight.y;
+// Round 22: the active roundel's lit lip, and the contact line of its side wall where it stands out of its socket.
+float rimAt = smoothstep( uRim.y, uRim.z, length( vFirePos.xy ) );
+float rimFacing = abs( vModel.z );
+float rimLight = ( 1.0 + uRim.x * rimAt * smoothstep( 0.15, 0.35, rimFacing ) ) * ( 1.0 - uRim.w * rimAt * ( 1.0 - smoothstep( 0.1, 0.3, rimFacing ) ) );
+reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
+// Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
+float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;
+reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
+reflectedLight.directDiffuse *= uDoorLight.y * rimLight;
+reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen;
 #ifdef USE_CLEARCOAT
-	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x;
-	clearcoatSpecularDirect *= uDoorLight.y;
+	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
+	clearcoatSpecularDirect *= uDoorLight.y * rimLight * returnSheen;
 #endif
 `;
 
