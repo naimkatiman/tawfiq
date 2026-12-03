@@ -205,10 +205,19 @@ export function buildFlags(): DataTexture {
  * outside it. `soft`: a soft elliptical falloff under the plinth, full over its footprint and
  * eased to nothing at an ellipse `spreadX` and `spreadZ` beyond its half sizes, from `from` of
  * that ellipse out. Both are dark; there is no light ring anywhere in it.
+ *
+ * Round 21, lead decision: grounded, not floating on a haze (r20, nearly every shot: "a halo replacing a contact
+ * shadow"). The wide ellipse is gone. Three dark terms, each measured from the plinth's own outline: `line`, the
+ * tight occlusion where the plinth meets the floor; toward the viewer the floor is foreshortened about three
+ * times, so a depth counts `squash` of a width and the line is about one even reach on the screen all round.
+ * `ambient`, a short soft shade just past it. `cast`, a short soft shadow thrown away from the key (look.ts
+ * `ENV_LIGHTS.key`, front left above): the outline moved `shift` toward the back right, its shade falling to
+ * nothing `reach` past it. Value only.
  */
 export const CONTACT = {
-  line: { reach: 0.07, strength: 1, falloff: 2 },
-  soft: { strength: 0.62, spreadX: 1.0, spreadZ: 0.75, from: 0.55 },
+  line: { reach: 0.03, strength: 1, falloff: 1.5, squash: 0.3 },
+  ambient: { reach: 0.1, strength: 0.55, squash: 0.45 },
+  cast: { reach: 0.4, strength: 0.5, shift: [0.12, -0.14] },
 } as const;
 
 /**
@@ -220,18 +229,29 @@ export function buildBlob(): DataTexture {
   const data = new Uint8Array(size * size * 4);
   const halfX = PLINTH.width / 2 - PLINTH.cornerRadius;
   const halfZ = PLINTH.depth / 2 - PLINTH.cornerRadius;
-  const { line, soft } = CONTACT;
-  const ellipse = { x: PLINTH.width / 2 + soft.spreadX, z: PLINTH.depth / 2 + soft.spreadZ };
+  const { line, ambient, cast } = CONTACT;
+  // How far a point lies outside the plinth's rounded outline, its depth counted at `squash` of a width.
+  const outside = (wx: number, wz: number, squash: number): number => {
+    const [dx, dz] = [Math.max(0, Math.abs(wx) - halfX), Math.max(0, Math.abs(wz) - halfZ)];
+    const corner = Math.hypot(dx, dz) - PLINTH.cornerRadius;
+    if (corner <= 0) return 0;
+    // Scale the depth part of the distance only, so the side and the front each keep their own reach.
+    return Math.hypot(dx * (corner / Math.hypot(dx, dz)), dz * squash * (corner / Math.hypot(dx, dz)));
+  };
+  const ease = (t: number): number => {
+    const u = Math.min(1, Math.max(0, t));
+    return 1 - u * u * (3 - 2 * u);
+  };
+  const [shiftX, shiftZ] = cast.shift;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const wx = (((x + 0.5) / size) * 2 - 1) * (BLOB.width / 2);
       // The texture is centred on the quad, which stands BLOB.z in front of the plinth's centre.
       const wz = (((y + 0.5) / size) * 2 - 1) * (BLOB.depth / 2) + BLOB.z;
-      const outside = Math.max(0, Math.hypot(Math.max(0, Math.abs(wx) - halfX), Math.max(0, Math.abs(wz) - halfZ)) - PLINTH.cornerRadius);
-      const tight = line.strength * (1 - Math.min(1, outside / line.reach)) ** line.falloff;
-      const e = Math.min(1, Math.max(0, (Math.hypot(wx / ellipse.x, wz / ellipse.z) - soft.from) / (1 - soft.from)));
-      const wide = soft.strength * (1 - e * e * (3 - 2 * e));
-      data[(y * size + x) * 4 + 3] = Math.round((1 - (1 - tight) * (1 - wide)) * BYTE);
+      const tight = line.strength * (1 - Math.min(1, outside(wx, wz, line.squash) / line.reach)) ** line.falloff;
+      const near = ambient.strength * ease(outside(wx, wz, ambient.squash) / ambient.reach);
+      const thrown = cast.strength * ease(outside(wx - shiftX, wz - shiftZ, 1) / cast.reach);
+      data[(y * size + x) * 4 + 3] = Math.round((1 - (1 - tight) * (1 - near) * (1 - thrown)) * BYTE);
     }
   }
   const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);

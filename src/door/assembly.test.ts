@@ -5,10 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Mesh } from 'three';
 import { STANCES } from '../contract/samples';
-import { HELD, STOP, travel } from './fixture';
+import { HELD, LOOKING, STOP, travel } from './fixture';
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
+import { DOORWAY, FEED_SHADE, GROUND } from './dims';
+import { feedShadeOutlines, groundAlphaAt } from './geometry.stage';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -41,6 +43,58 @@ describe('the dark behind the doorway as a stop opens over a camera image', () =
     const rig = buildDoorRig('high');
     expect(rig.backing.material).toBe(rig.backdrop.material);
     expect([rig.backing.castShadow, rig.backing.receiveShadow]).toEqual([false, false]);
+  });
+});
+
+// Round 21, lead decision: the camera image sits behind the frame (r20 S02, S04: "a flat pasted texture inside the arch").
+describe('the shade round the opening over a camera image', () => {
+  const shade = (state: ReturnType<typeof standing>, cameraBehind: boolean): DoorRig => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(state, 2000), { ...mid, cameraBehind });
+    return rig;
+  };
+
+  it('stands only over a camera image with the leaves open, in the spill program, and casts no shadow', () => {
+    expect(shade(standing(LOOKING), true).feedShade.visible).toBe(true);
+    expect(shade(standing(LOOKING), false).feedShade.visible).toBe(false);
+    expect(shade(setting(STANCES.shut), true).feedShade.visible).toBe(false);
+    const rig = buildDoorRig('high');
+    expect([rig.feedShade.castShadow, rig.feedShade.receiveShadow]).toEqual([false, false]);
+    expect(rig.materials.feedShade.map).toBe(rig.materials.spill.map);
+    // Over a camera image the rest pose still draws at most the 18 calls of the Ink stage.
+    expect(visibleMeshes(shade(standing(LOOKING), true)).length).toBeLessThanOrEqual(18);
+  });
+
+  it('darkens from its edge inward over a few percent of the opening, and follows the open leaves in', () => {
+    expect(FEED_SHADE.inset / (2 * DOORWAY.halfWidth)).toBeLessThan(0.08);
+    const looking = shade(standing(LOOKING), true).feedShade.userData.edge as number;
+    const proceed = shade(setting(STANCES.proceed), true).feedShade.userData.edge as number;
+    expect(looking).toBeLessThanOrEqual(DOORWAY.halfWidth);
+    expect(proceed).toBeLessThan(looking);
+    // Its four outlines step in from the apron to the clear middle, none past the opening's edge but the apron.
+    const [apron, edge, middle, clear] = feedShadeOutlines(proceed).map((outline) => Math.max(...outline.map((point) => point.x)));
+    expect([apron, edge, middle, clear].every((x, i, all) => i === 0 || (x ?? Infinity) < (all[i - 1] ?? 0))).toBe(true);
+    expect(edge).toBeCloseTo(proceed, 9);
+    expect(clear).toBeCloseTo(proceed - FEED_SHADE.inset, 9);
+  });
+});
+
+// Round 21, lead decision: a floor plane that falls toward a horizon, not a lit pool round the plinth (r20: "a halo").
+describe('the floor plane', () => {
+  it('runs far behind the plinth from the standard view and draws in to the pool on the dial', () => {
+    expect(groundAlphaAt(0, -6)).toBeGreaterThan(0.2);
+    expect(groundAlphaAt(0, -6, 1)).toBe(0);
+    // Gone before the grid ends, every way.
+    expect(groundAlphaAt(GROUND.halfWidth, 0)).toBe(0);
+    expect(groundAlphaAt(0, GROUND.back)).toBe(0);
+  });
+
+  it('lies a faint step over the Ink from the standard view and whole on the dial', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
+    expect(rig.materials.ground.opacity).toBeLessThan(0.3);
+    applyPose(rig, poseAt(setting({ pose: 'dial', deltaDeg: 0, hint: false }), 3000), mid);
+    expect(rig.materials.ground.opacity).toBeCloseTo(1, 6);
   });
 });
 

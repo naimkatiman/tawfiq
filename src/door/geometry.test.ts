@@ -27,7 +27,7 @@ import {
   mirrorLeaf,
 } from './geometry';
 import { Color } from 'three';
-import { BEAD, BEZEL, BOLT, DIAL_RING, DOORWAY, FRAME_FRONT_Z, archHeightAt, offsetArch, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { PALETTE } from './look';
 import { FIRE_ATTRIBUTE } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -159,55 +159,46 @@ describe('frame', () => {
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
     expect(frontHeightAt(frame, 0, 1)).toBeNull();
     // Round 11: the seat is a shallow socket, its floor a little behind the face, not a hole through the frame.
-    // Round 20: a concave dish, deepest at its centre (dims `TOKEN_SEAT`); wider than the spec's 0.11 (a departure).
-    const rimZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
-    const position = frame.getAttribute('position');
-    const depths = Array.from({ length: position.count }, (_, i) => i)
-      .filter((i) => Math.hypot(position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y) < TOKEN_SEAT.radius - 1e-6 && position.getZ(i) > rimZ - 0.1)
-      .map((i) => position.getZ(i));
-    close(Math.min(...depths), rimZ - TOKEN_SEAT.dish);
-    expect(Math.max(...depths)).toBeLessThan(rimZ);
-    expect(frontHeightAt(frame, TOKEN_SEAT.radius + 0.04, SPEC.frame.seat.y)).not.toBeNull();
+    close(frontHeightAt(frame, 0, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
+    close(frontHeightAt(frame, SPEC.frame.seat.radius - 0.02, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
+    expect(frontHeightAt(frame, SPEC.frame.seat.radius + 0.06, SPEC.frame.seat.y)).not.toBeNull();
     // Counted above the base blocks: the face itself, which is one loop round the open doorway, and the seat.
     expect(outlineLoopsAt(frame, SPEC.frame.depth / 2, SPEC.baseBlock.height)).toBe(2);
   });
 
-  // Round 16: a lit shallow recess. Round 18: a darker recess with a seam. Round 19: a closed lid. Round 20, lead
-  // decision: the empty place the token left, a shallow concave recess a step darker than the crown (r19 S06).
-  it('sinks the vacated seat as a concave dish, darker than the crown, shaded under its upper lip and lit on its lower', () => {
+  // Round 16: a lit shallow recess. Round 18: a darker recess with a seam. Round 19, lead decision: a closed lid,
+  // the crown's own porcelain, flush, one hairline seam and a tiny lit lip (r18 S06, S06b, F03, strip food-ask).
+  it('closes the seat with a flush lid of the crown porcelain, one hairline seam at its edge and a lip leaning out', () => {
     const position = frame.getAttribute('position');
     const color = frame.getAttribute('color');
     const normal = frame.getAttribute('normal');
-    const rimZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
-    let [top, bottom, rimCount, darkest, lightest] = [Infinity, -Infinity, 0, Infinity, -Infinity];
+    const floorZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
+    expect(TOKEN_SEAT.capDepth).toBeLessThanOrEqual(0.002);
+    let [seamCount, lipCount, plain] = [0, 0, Infinity];
     for (let i = 0; i < position.count; i += 1) {
       const [x, y, z] = [position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y, position.getZ(i)];
       const r = Math.hypot(x, y);
-      if (r > TOKEN_SEAT.radius + 1e-6 || z > rimZ + 1e-6 || z < rimZ - TOKEN_SEAT.dish - 1e-6) continue;
+      if (Math.abs(z - floorZ) > 1e-6 || r > TOKEN_SEAT.radius + 1e-6) continue;
       const level = color.getX(i);
-      darkest = Math.min(darkest, level);
-      lightest = Math.max(lightest, level);
-      if (r < 1e-6) continue;
-      // Concave: every normal off the centre leans in toward it.
-      expect((normal.getX(i) * x + normal.getY(i) * y) / r).toBeLessThan(0);
       if (Math.abs(r - TOKEN_SEAT.radius) < 1e-6) {
-        rimCount += 1;
-        // Under the upper lip the dish faces down, on the lower lip up into the key.
-        if (y / r > 0.9) top = Math.min(top, level);
-        if (y / r < -0.9) bottom = Math.max(bottom, level);
+        expect(level).toBeCloseTo(TOKEN_SEAT.seam.level, 6);
+        seamCount += 1;
+      } else {
+        // No shade and no ring of another value: the lid is the porcelain itself.
+        plain = Math.min(plain, level);
+        if (Math.abs(r - TOKEN_SEAT.radius * TOKEN_SEAT.seam.from) < 1e-6) {
+          // The lip's normal leans out toward the rim, so the key lights its own side.
+          expect((normal.getX(i) * x + normal.getY(i) * y) / r).toBeGreaterThan(0.2);
+          lipCount += 1;
+        }
       }
     }
-    expect(rimCount).toBe(TOKEN_SEAT.segments);
-    // A clear step under the crown porcelain, never a dark hole: only the fine seam under the upper lip goes deeper.
-    expect(lightest).toBeLessThan(0.75);
-    expect(darkest).toBeGreaterThan(0.1);
-    expect(top).toBeCloseTo(TOKEN_SEAT.capTint * (1 - TOKEN_SEAT.shadow) * (1 - TOKEN_SEAT.seam), 6);
-    expect(bottom).toBeGreaterThan(TOKEN_SEAT.capTint);
-    // The seam is a fine one: the ring inside it is the dish itself.
-    expect(1 - (TOKEN_SEAT.rings.at(-2) ?? 0)).toBeLessThanOrEqual(0.05 + 1e-9);
-    // Seated, the token covers it whole, and it stays clear of the bead moulding over the doorway.
-    expect(TOKEN_SEAT.radius).toBeLessThan(TOKEN.radius);
-    expect(TOKEN_SEAT.y - TOKEN_SEAT.radius).toBeGreaterThan(archHeightAt(offsetArch(DOORWAY, BEAD.outer), 0) + 0.02);
+    expect(plain).toBe(1);
+    expect(TOKEN_SEAT.capTint).toBe(1);
+    expect(seamCount).toBe(TOKEN_SEAT.segments);
+    expect(lipCount).toBe(TOKEN_SEAT.segments);
+    // A hairline: the seam band is under a twentieth of the lid's radius.
+    expect(1 - TOKEN_SEAT.seam.from).toBeLessThan(0.05);
   });
 
   it('steps the inner order back 0.12 from the face, between the doorway and its 0.10 offset', () => {

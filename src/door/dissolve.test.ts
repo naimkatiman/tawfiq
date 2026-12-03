@@ -122,22 +122,23 @@ describe('the sealed finish dims the door and not the stage', () => {
 // Round 14, lead decision: something must answer a repeated tap, calmly: a light, not a moving part.
 // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen, at the sheen's peak.
 describe('the sealed pulse', () => {
-  // Round 18, lead decision: brighter and shorter (r17 strip sealed). Round 19: in the middle third only, and the first
-  // frame equals the last. Round 20, lead decision: one symmetric ease in and out over that third (r19 strip sealed).
-  it('brightens both bars in place over the middle third only, on one symmetric ease in and out', () => {
+  // Round 18, lead decision: brighter and shorter, a one-frame hold at the peak, inside the 150 ms (r17 strip sealed).
+  // Round 19, lead decision: in the middle third only, and the first frame equals the last.
+  it('brightens both bars in place over the middle third only, up to a short held peak and back', () => {
     expect(pulseAt(0).strength).toBe(0);
     expect(pulseAt(1).strength).toBe(0);
     // Nothing over the first and last third (50 ms each), so the first frame is the last exactly.
     for (const d of [0.1, 0.2, 0.3, 1 / 3, 2 / 3, 0.7, 0.8, 0.9]) expect(pulseAt(d).strength).toBe(0);
-    // The peak at the middle, no hold: `sin²` across the third.
-    expect(pulseAt(0.5).strength).toBeCloseTo(1, 12);
-    expect(pulseAt(0.5 + 1 / 12).strength).toBeCloseTo(0.5, 12);
-    // Rises to the peak and falls after it, with no second peak, the same either side.
-    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(1 / 3 + 0.001 + (i * (1 / 6 - 0.001)) / 12).strength);
+    // Held at its peak over about 9 ms either side of the middle, one frame.
+    for (const d of [0.475, 0.5, 0.525]) expect(pulseAt(d).strength).toBeCloseTo(1, 12);
+    expect(pulseAt(0.42).strength).toBeLessThan(0.9);
+    expect(pulseAt(0.58).strength).toBeLessThan(0.9);
+    // Rises to the peak and falls after it, with no second peak.
+    const strengths = Array.from({ length: 13 }, (_, i) => pulseAt(0.34 + (i * 0.13) / 12).strength);
     for (let i = 1; i < strengths.length; i += 1) expect(strengths[i]).toBeGreaterThan(strengths[i - 1] ?? Infinity);
     for (let i = 0; i <= 20; i += 1) expect(pulseAt(0.5 + i / 40).strength).toBeCloseTo(pulseAt(0.5 - i / 40).strength, 12);
-    // Round 20: toward the brightest stop orange, with more light on the bars alone (look.ts `PULSE`).
-    expect(PULSE).toEqual({ tone: 1.5, light: 0.65 });
+    // Round 19: a lift in value on the glaze (look.ts `PULSE`), no light added over it.
+    expect(PULSE.lift).toBe(0.25);
   });
 
   it('rides on the sealed repeat, and on nothing else', () => {

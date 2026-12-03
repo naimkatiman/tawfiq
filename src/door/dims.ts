@@ -113,37 +113,38 @@ export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
 export const TOKEN_SEAT = {
   x: 0,
   y: 2.88,
-  /*
-   * Round 20, lead decision: the vacated seat is the empty place the token left, so it is as wide as
-   * fits: 0.17, from 0.11. The lead asked for the token's diameter (0.25); a seat that wide would cut
-   * the bead moulding over the doorway (its outer edge peaks at about 2.68), so 0.17 is the largest
-   * that keeps the hole's lower edge about 0.03 clear of it. Seated, the token covers it whole.
-   */
-  radius: 0.17,
+  radius: 0.11,
   segments: 28,
   bevel: 0.012,
   /*
-   * Round 15: a shallow seat, 0.012 deep. Round 16: 0.02. Round 19, lead decision: a closed lid, 0.002.
-   * Round 20, lead decision: a shallow concave recess (r19 S06 lost to r18: "a darker recess with an inner
-   * shadow"). Its rim lies `capDepth` behind the face, so a short wall shows round it, and its floor falls
-   * a further `dish` to the centre (geometry.ts `seatCap`), so its normals turn the upper half from the
-   * key and the lower lip into it.
+   * Round 15, lead decision: a shallow seat again, 0.012 deep at 0.9 of the glaze, from flush (r14
+   * S06: "the arch top reads as a bare surface now that the lens has moved; keep a socket or inlay
+   * there"). Its short wall falls into the seat's shade, a thin inner shadow round a floor of the
+   * same glaze a step down: a seat, never the dark hole of round 12.
    */
-  capDepth: 0.008,
-  dish: 0.03,
+  /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
   /*
-   * Round 18, lead decision: 0.55, a clearly darker shallow recess. Round 19: 1, the crown's own porcelain.
-   * Round 20, lead decision: 0.5, a step under round 18's disc (measured on S06: at least round 18's step
-   * against the crown), deeper by `shadow` toward the upper lip, the inner shadow, and lifted by `lit` on
-   * the lower lip, both growing toward the rim. A grey of the porcelain: no new hue.
+   * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: every version a ghost, a
+   * hole, a stain or a second disc). 0.002, flush with the face but for a hairline step, from 0.02.
    */
-  capTint: 0.5,
-  shadow: 0.4,
-  lit: 0.18,
-  /** The share of its value the rim itself loses under the upper lip, a fine dark seam that fades out round to the lower lip. */
-  seam: 0.55,
-  /** The dish's rings, as shares of its radius, from the centre out to the rim; the last two make the seam's width. */
-  rings: [0.4, 0.75, 0.95, 1],
+  /* Round 20 sank a 0.17 concave dish here; round 21, lead decision: round 19's flush lid again (r20 S06: "a large grey ball"). */
+  capDepth: 0.002,
+  /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
+  /*
+   * Round 18, lead decision: 0.55, from 0.95, a clearly darker shallow recess (r17 S06, strip food-ask:
+   * "the pale socket ghost looks like a rendering leftover"), with a hairline seam round its edge
+   * (`seam`): the floor's shade reaches `from` of the radius and the seam, at `level`, the edge.
+   */
+  /*
+   * Round 19, lead decision: the lid is the crown's own porcelain, 1, from 0.55, with no recess shade (round
+   * 16's `recess` is gone). One hairline seam at its edge, `seam.from` of the radius out to the rim at
+   * `seam.level` (about 1.5 device px), and inside it a tiny lip, from `lip.from` of the radius, whose
+   * normals lean out toward the rim by `lip.tilt`, so the side facing the key catches it and the far side
+   * turns a touch from it: a lit lip by the light alone, no ring painted in another value.
+   */
+  capTint: 1,
+  seam: { from: 0.955, level: 0.3 },
+  lip: { from: 0.9, tilt: 0.4 },
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -348,7 +349,12 @@ export const ROUNDEL = {
    * floor. Round 12: a chamfer of 0.008, from 0.005, so each glyph carries a lit edge and reads as
    * engraved, not printed (r11 S01, S05: "crude flat glyphs on white discs").
    */
-  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.008 },
+  /*
+   * Round 21, lead decision: an inlay with relief, not a sticker (r20 S01, S02, S09, S14: "crude flat glyphs").
+   * One rounded chamfer of 0.01 in `bevelSegments` round every glyph, from a flat 0.008, the same on all three:
+   * the side of each cut that faces the key catches it and the side under the face's lip falls into shade.
+   */
+  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.01, bevelSegments: 2 },
   stem: { radius: 0.09, length: 0.06, segments: 8 },
   /**
    * Round 15, lead decision: the face is shaded as a shallow dome (geometry.stage.ts `domed`).
@@ -673,6 +679,15 @@ export const GROUND = {
    */
   footprint: { halfX: 1.35, halfZ: 0.65 },
   fall: { side: 1.6, back: 3.4 },
+  /*
+   * Round 21, lead decision: a place, not a pool (r20, nearly every shot: "the plinth floats on a soft haze", "the
+   * black void around the door has no place"). From the standard view the floor is a plane that runs back toward
+   * a horizon: opaque over the footprint, it falls to nothing `plane.side` beside it and `plane.back` behind it,
+   * so far off it has gone into the Ink with no edge and reads as distance, not as a lit pool round the plinth.
+   * Seen past the door's sides it is the back field's faint fall from the floor up into the Ink. As the camera
+   * rises to the dial view the fall comes in to `fall`, the round 10 pool.
+   */
+  plane: { side: 4.6, back: 11 },
   /** In front of the plinth the floor falls from full at `frontFrom` to nothing at `frontTo`. Round 10: 1.2, from 1.3, so it is gone a little before the canvas foot. */
   /* Round 15: 0.8 to 1.3, from 0.62 to 1.2, so a strip of floor lies lit in front of the plinth and its contact line reads on it (r14 S01). */
   frontFrom: 0.8,
@@ -680,10 +695,14 @@ export const GROUND = {
   /** Past `from` either side of the centre line the fall toward the viewer moves back by `bend` times the square of the distance. */
   frontCurve: { from: 1.3, bend: 0.3 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
-  halfWidth: 3.6,
-  back: -4.4,
+  /* Round 21: 6 and -12, from 3.6 and -4.4, for the plane; past `near` the grid steps by `farStep`. */
+  halfWidth: 6,
+  back: -12,
+  near: { halfWidth: 3.6, back: -4.4 },
+  farStep: 2.4,
   /** Grid steps: coarse across and behind, fine in front where the floor falls off quickly. */
-  stepX: 0.6,
+  /* Round 21: 0.72, from 0.6, to keep the whole scene in its triangle budget with the plane's far rows. */
+  stepX: 0.72,
   stepBack: 0.6,
   stepFront: 0.12,
   /**
@@ -871,6 +890,18 @@ export const DIAL_RING = {
 /* Round 16, lead decision: restored with the stop's opening arc (motion.ts `MOVES.openDeg`). */
 /* Round 18: -0.8, from -0.68, behind the wider 60 degree sweep (motion.ts `MOVES.openDeg`). */
 export const BACKING = { z: -0.8, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as const;
+
+/**
+ * Round 21, lead decision: the camera image sits behind the frame, not pasted in it (r20 S02, S04: "a flat pasted
+ * texture inside the arch, no occlusion"). Over a camera image the opening, between the jambs or the open leaves'
+ * edges, under the arch and above the sill, darkens inward from its edge: `strength` at the edge, `mid` of that
+ * `midShare` of the way in, and nothing `inset` in (about 6% of the 1.4 opening, 8 px on the reference frame).
+ * Value only: black at those alphas on a plane `z` behind the leaves' widest sweep and the stop's dark backing, so
+ * the frame and the leaves stand in front of it, laid out from the camera so its edge meets the opening's edge as
+ * seen (assembly.ts). `apron` runs on outward behind the frame at full strength, so no sliver is left undarkened.
+ * Drawn only once the leaves stand open past `minLeafDeg`.
+ */
+export const FEED_SHADE = { strength: 0.7, mid: 0.45, midShare: 0.3, inset: 0.085, apron: 0.2, z: -0.84, segments: 20, minLeafDeg: 6 } as const;
 
 /** Flat Ink behind everything when no camera image is behind the canvas: the stage the floor fades into. */
 export const BACKDROP = { z: -26, width: 200, height: 140 } as const;

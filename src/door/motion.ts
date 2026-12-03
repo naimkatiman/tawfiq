@@ -307,13 +307,8 @@ export const PHASES = {
    * stopped"). The glaze starts as the arm leaves at 420 with the lift and runs 130 ms, so it is whole
    * on the step the token first reaches its stop (`land`). The lift is taller (dims `ARM.rise`).
    */
-  /*
-   * Round 20, lead decision: the token takes its blue as it lifts, the anticipation, and falls in one colour
-   * (r19 strip food-ask: "light blue turning dark blue during the drop reads as two objects", "a white
-   * flash in the socket before the blue"). The glaze runs from `fire` (the lift) for `RUNS.fire.ask`, whole
-   * by about 267, long before the arm leaves at 420.
-   */
-  ask: { shut: 0, lift: 200, arm: 420, fire: 200, land: 550 },
+  /* Round 20 fired the token over the lift; round 21, lead decision: round 19's timing again, white as it tips back face up, its blue over the drop (r20 strip food-ask lost to it). */
+  ask: { shut: 0, lift: 200, arm: 420, fire: 420, land: 550 },
   /** The light waits until the camera is most of the way down from the dial view. */
   estimate: { camera: 0, leaves: 0, light: 200 },
   /** The acted "turn sideways": out, then back. */
@@ -359,12 +354,8 @@ export const RUNS = {
    * leaves pass 45 degrees, whole by about 317 at the overshoot peak: a blend over two or three strip
    * frames (250, 275, 317), not a one-frame jump. Ask 130, over the drop, whole on contact (550).
    */
-  /*
-   * Round 20, lead decision: ask 70, from 130, over the first of the lift (`PHASES.ask`), so the token is its blue by
-   * about 270, long before the drop, and the 250 strip frame is already a near-final blue as it rises (at 100 ms it
-   * was a pale light blue still at the seat).
-   */
-  fire: { proceed: 110, stop: 85, ask: 70 },
+  /* Round 20: ask 70, over the lift. Round 21, lead decision: 130 over the drop again (round 19). */
+  fire: { proceed: 110, stop: 85, ask: 130 },
   /** Round 19: the light, the spill and the room of a proceed, from `PHASES.proceed.light` to whole at 410 in a straight run. */
   lightUp: 160,
   /** A hue leaving the door when it returns to rest: the glaze change run back. */

@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, PLINTH } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, GLAZE, PULSE, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, PULSE, SEALED_GLAZE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -171,7 +171,11 @@ describe('materials at rest (section 4.2)', () => {
     // Round 3: a darker, satin steel (the spec's #C9CED3 at 0.32 read as white bars under the key),
     // and a floor a step above the spec's Ground so it reads as a place.
     expect([hex(materials.steel.color), materials.steel.roughness, materials.steel.metalness]).toEqual(['8f989e', 0.42, 1]);
-    expect([hex(materials.ground.color), materials.ground.roughness]).toEqual(['2f3a42', 0.78]);
+    // Round 21, lead decision: the floor plane matte, with no sheen of the side lights (look.ts `FLOOR_TONE`); the dial ring keeps 0.78.
+    expect([hex(materials.ground.color), materials.ground.roughness]).toEqual(['2f3a42', FLOOR_TONE.roughness]);
+    expect(materials.dialRing.roughness).toBe(0.78);
+    // Round 21: the shade round the opening over a camera image is black and shares the spill's program parameters.
+    expect([hex(materials.feedShade.color), materials.feedShade.toneMapped, materials.feedShade.transparent, materials.feedShade.map]).toEqual(['000000', false, true, materials.spill.map]);
     // The backdrop is Ink exactly: unlit and untoned, so it meets the page with no seam.
     expect([hex(materials.backdrop.color), materials.backdrop.toneMapped]).toEqual(['0b0f12', false]);
   });
@@ -380,22 +384,14 @@ describe('applyFinish', () => {
 
   // Round 17, lead decision: the round 15 in-place pulse over the round 16 sheen. Round 19, lead decision: the peak in the
   // stop hue, brighter in value with its chroma held, never toward pink (r18 strip sealed: "the peak reads coral").
-  // Round 20, lead decision: the brightest stop orange and more light on the bars alone, legible at strip scale.
   it('lays the sealed pulse on the bars alone, lighter in value in the stop hue, its chroma held, and takes it off again', () => {
     const materials = createMaterials();
     applyFinish(materials, POSES.sealed, mid);
     const rest = materials.bolts.uniforms.uFireColor.value.clone();
     const others = [materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString());
-    const lightOf = (part: 'door' | 'leaves' | 'stars' | 'token' | 'bolts'): string => materials[part].uniforms.uDoorLight.value.toArray().join();
-    const lights = (['door', 'leaves', 'stars', 'token'] as const).map(lightOf);
-    const restLight = materials.bolts.uniforms.uDoorLight.value.clone();
     applyFinish(materials, POSES.sealed, { ...mid, pulse: { strength: 1 } });
     const peak = materials.bolts.uniforms.uFireColor.value.clone();
     expect([materials.door, materials.leaves, materials.stars, materials.token].map((part) => part.uniforms.uFireColor.value.getHexString())).toEqual(others);
-    // Round 20: the bars alone take more light at the peak (look.ts `PULSE.light`); nothing else changes value.
-    expect((['door', 'leaves', 'stars', 'token'] as const).map(lightOf)).toEqual(lights);
-    expect(materials.bolts.uniforms.uDoorLight.value.x).toBeCloseTo(restLight.x * (1 + PULSE.light), 9);
-    expect(materials.bolts.uniforms.uDoorLight.value.y).toBeCloseTo(restLight.y * (1 + PULSE.light), 9);
     expect(oklabL(peak)).toBeGreaterThan(oklabL(rest) + 0.2);
     expect(chromaOf([peak.r, peak.g, peak.b])).toBeGreaterThanOrEqual(chromaOf([rest.r, rest.g, rest.b]) - 1e-6);
     // The stop's own hue at the peak: no turn toward red or pink.
@@ -406,9 +402,9 @@ describe('applyFinish', () => {
       return Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * t, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * t);
     };
     expect(Math.abs(hueOf(peak) - hueOf(new Color(0xd55e00)))).toBeLessThan(0.02);
+    expect(PULSE.lift).toBe(0.25);
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.bolts.uniforms.uFireColor.value.getHexString()).toBe(rest.getHexString());
-    expect(materials.bolts.uniforms.uDoorLight.value.toArray()).toEqual(restLight.toArray());
   });
 
   it('tints a sealed glaze up from a grey of its own lightness, the hue kept, never paler (round 7)', () => {

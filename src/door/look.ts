@@ -160,8 +160,7 @@ export const GROUND_FINISH = { roughness: 0.78, metalness: 0 } as const;
  * toward the green's value as a cool grey, then takes the green, never a pale mint).
  */
 export interface GlazePath {
-  /** Round 20: the share of the fired chroma at each share of the run, as knots (u, share) from (0, 0) to (1, 1). */
-  readonly lead: readonly (readonly [u: number, share: number])[];
+  readonly chromaPower: number;
   readonly hueLead: number;
 }
 
@@ -176,34 +175,17 @@ export interface GlazePath {
  * at a lightness between rest and fired (r18 strips: "pale peach", "pale washed mint"). The stop keeps
  * its lean toward amber at the light end, inside sRGB.
  */
-/*
- * Round 20, lead decision: meet in the middle (r19 strips: "a one-frame pop", white on one strip frame and
- * 0.95 of the fired chroma on the next). The lightness still runs linearly over the run; the chroma now
- * follows these knots on a monotone curve (glaze.ts `leadAt`): about 0.6 of the fired chroma two fifths of
- * the way through the run, the first strip frame inside it, about 0.85 at seven tenths, the second, whole at
- * the event. Never pale: from the step the lightness has come `pale.moved` of its way, the chroma holds at
- * least `pale.chroma` of the fired chroma (the first knot is a little over it, so the rest glaze's faint
- * cast leaving never takes it under).
- */
-export const GLAZE_LEAD = {
-  knots: [
-    [0, 0],
-    [0.25, 0.53],
-    [0.4, 0.6],
-    [0.7, 0.85],
-    [1, 1],
-  ],
-  pale: { moved: 0.25, chroma: 0.5 },
-} as const satisfies { readonly knots: readonly (readonly [number, number])[]; readonly pale: { readonly moved: number; readonly chroma: number } };
+/* Round 20 led the chroma on a cubic through knots; round 21, lead decision: round 19's chroma-led ramp again (r20 strips: "pale apricot", "washed mint" on the first frames inside the change). */
+export const GLAZE_LEAD = { chromaPower: 7, atThird: 0.85 } as const;
 
 export const GLAZE_CHANGE: Readonly<Record<FireHue, GlazePath>> = {
-  proceed: { lead: GLAZE_LEAD.knots, hueLead: 0 },
-  stop: { lead: GLAZE_LEAD.knots, hueLead: 0.3 },
-  ask: { lead: GLAZE_LEAD.knots, hueLead: 0 },
+  proceed: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 },
+  stop: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0.3 },
+  ask: { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 },
 };
 
 /** The path of a glaze change that names no verdict. */
-export const GLAZE_PATH: GlazePath = { lead: GLAZE_LEAD.knots, hueLead: 0 };
+export const GLAZE_PATH: GlazePath = { chromaPower: GLAZE_LEAD.chromaPower, hueLead: 0 };
 
 /**
  * Round 4, the porcelain modelled as a body and not a plastic shell: the shade where a jamb
@@ -413,14 +395,8 @@ export const SEALED_GLAZE = { chroma: 0.88, turn: -0.1, stars: 0.74, bolts: 0.85
  * rises by `lift` in Oklab lightness at the peak, its hue the stop's own and its chroma never lower than at
  * rest (glaze.ts `withLightness`), under the sealed door's own dimmed light: a brighter stop orange, nothing else.
  */
-/*
- * Round 20, lead decision: legible at strip scale on the bars' lit faces (r19 strip sealed: "nearly invisible").
- * At the peak the bars' albedo is the stop hue at `tone` and its full chroma (the brightest stop orange no
- * channel clips at), and the bars alone take `light` more of the door's light, so the lit faces brighten by
- * about the value of the first stop's lit bar while the shaded faces stay shaded. Same hue throughout, the
- * chroma rising with the value, never a coral; nothing else on the door changes.
- */
-export const PULSE = { tone: 1.5, light: 0.65 } as const;
+/* Round 20 took the bars toward the brightest stop orange under more light; round 21, lead decision: round 19's quieter pulse again (r20 strip sealed lost to it). */
+export const PULSE = { lift: 0.25 } as const;
 
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
@@ -699,6 +675,17 @@ export const DIAL_ROUNDELS = { light: 0.6 } as const;
  * contact shadow outside its lip (dims `DIAL_RING.shadow`).
  */
 export const DIAL_GROUND = { ground: 0.28 } as const;
+
+/*
+ * Round 21, lead decision: the floor of the standard view (r20, nearly every shot: "the plinth floats on a soft
+ * haze, a halo in place of a contact shadow"). Lit, the floor read about L* 12 under the plinth and 17 to 20 at
+ * the canvas sides, most of it the room mirrored at a grazing angle, which its colour does not touch. It is laid
+ * over the Ink at `opacity`, so it lies a faint step over it (about L* 7 to 8), and `roughness` matte, so that
+ * step is even across the canvas: a floor the contact shadow and the door's shadow fall on, never a light haze.
+ * It comes up to whole as the camera rises to the dial view, which keeps its own darker ground (`DIAL_GROUND`).
+ * Value only. The dial ring keeps its finish.
+ */
+export const FLOOR_TONE = { opacity: 0.22, roughness: 0.95 } as const;
 
 /**
  * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,

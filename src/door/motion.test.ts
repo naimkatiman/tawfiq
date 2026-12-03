@@ -21,7 +21,8 @@ describe('stop: open in an arc, slam and seat, wind up, bolts drop past level on
   it('lists the phase offsets of the motion table, with the recoil where the bolts pass level', () => {
     expect(PHASES.stop).toEqual({ open: 0, slam: 160, brace: 310, bolts: 390, fire: 390, recoil: 475, bounce: 525, trail: 25 });
     expect(PHASES.proceed).toEqual({ pullBack: 0, swing: 130, fire: 205, light: 250, back: 317, settle: 459 });
-    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 200, land: 550 });
+    // Round 21, lead decision: round 19's ask colour timing again, the glaze over the drop.
+    expect(PHASES.ask).toEqual({ shut: 0, lift: 200, arm: 420, fire: 420, land: 550 });
   });
 
   // Round 14: an arc to 44 degrees held a beat. Round 15 cut it; round 16, lead decision: restored, to 48 (r15 strip food-stop: five frames of one closed door).
@@ -285,20 +286,21 @@ describe('ask: shut, lift the token off its seat, drop it out past its stop and 
     expect(settleMsOf(state)).toBeLessThanOrEqual(1000);
   });
 
-  // Round 16, lead decision: the token drops white and takes its blue as it lands. Round 18: the blue over the drop.
-  // Round 20, lead decision: the blue over the lift, the anticipation, whole long before the drop, so the token falls
-  // in one constant colour (r19 strip food-ask: "light blue turning dark blue reads as two objects").
-  it('fires the token alone over the lift, whole before the arm leaves, and leaves the door, bolts and rig at rest', () => {
-    expect(RUNS.fire.ask).toBe(70);
-    expect(PHASES.ask.fire).toBe(PHASES.ask.lift);
-    expect(PHASES.ask.fire + RUNS.fire.ask).toBeLessThan(PHASES.ask.arm);
-    // Unfired while seated.
+  // Round 16, lead decision: the token drops white and takes its blue as it lands (r15 strip food-ask: "it changes
+  // colour at the top and then slides down"). Round 18, lead decision: the blue runs over the drop, from the arm
+  // leaving the lift, and is whole on the step it first meets its stop (r17 strip food-ask).
+  it('fires the token alone over the drop, whole on contact, and leaves the door, bolts and rig at rest', () => {
+    expect(RUNS.fire.ask).toBe(130);
+    expect(PHASES.ask.fire).toBe(PHASES.ask.arm);
+    expect(PHASES.ask.fire + RUNS.fire.ask).toBe(PHASES.ask.land);
+    // White through the lift.
     expect(at(state, PHASES.ask.fire - STEP_MS).fire).toBe(0);
-    // Part way as it starts to lift, most of the way on the 250 strip frame, whole from about 267, before the drop.
-    expect(at(state, 225).fire).toBeGreaterThan(0.3);
-    expect(at(state, 225).fire).toBeLessThan(0.7);
-    expect(at(state, 250).fire).toBeGreaterThanOrEqual(0.75);
-    for (const pose of trace(state).slice(Math.ceil(270 / STEP_MS))) expect(pose.fire).toBe(1);
+    // Part way at the middle of the drop, whole on contact.
+    expect(at(state, 475).fire).toBeGreaterThan(0.3);
+    expect(at(state, 475).fire).toBeLessThan(0.6);
+    const arms = trace(state).map((pose) => pose.arm);
+    const landed = arms.findIndex((arm) => arm >= 1);
+    expect(trace(state)[landed]?.fire).toBe(1);
     for (const pose of trace(state)) {
       expect(pose.hue).toBe('ask');
       expect([pose.boltDeg, pose.env, pose.recoil, pose.beyond]).toEqual([0, 1, 0, 0]);

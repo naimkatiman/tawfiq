@@ -36,7 +36,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBackdrop, buildBacking, buildBeyond, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBackdrop, buildBacking, buildBeyond, buildFeedShade, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -104,36 +104,33 @@ function frameMesh(): MeshData {
 /**
  * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
  * recess. Round 13: flush plain glaze. Round 16: a lit shallow recess. Round 18: a darker recess.
- * Round 19: a closed lid of the crown porcelain.
  *
- * Round 20, lead decision: the empty place the token left (r19 S06 lost to r18's visible socket: "a
- * darker recess with an inner shadow"). A shallow concave dish (dims `TOKEN_SEAT`): its rim a short
- * step behind the face (`capDepth`), its floor falling to `dish` deeper at the centre, its normals
- * those of the dish, so the half under the upper lip turns from the key and the lower lip turns up
- * into it. The glaze is a step down from the crown (`capTint`), deeper toward the upper lip (`shadow`)
- * and lifted on the lower lip (`lit`): a grey of the porcelain, no new hue.
+ * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: "a ghost", "a hole", "a
+ * second grey disc"). The crown's own porcelain, flush with the face but for a hairline step
+ * (`TOKEN_SEAT.capDepth`), with one hairline seam at its edge and a tiny lip inside it whose normals
+ * lean out toward the rim, so the key lights it on its own side (dims `TOKEN_SEAT.lip`). No shade of
+ * its own and no ring of another value: it reads as a closed lid in the crown, not an object.
+ *
+ * Round 20 sank it into a concave dish; round 21, lead decision: round 19's lid again (r20 S06: "the
+ * dish reads as a large grey ball", lost to round 19's faint flush lid).
  */
 function seatCap(): MeshData {
   const mesh = collectMesh();
-  const { radius, capDepth, dish, capTint, shadow, lit, seam, rings, segments } = TOKEN_SEAT;
-  // The dish is a paraboloid: z falls by `dish` from the rim to the centre.
-  const depthAt = (share: number): number => FRAME_FRONT_Z - capDepth - dish * (1 - share * share);
-  const slope = (2 * dish) / radius;
-  const vertex = (share: number, angle: number): number => {
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const [x, y] = [TOKEN_SEAT.x + radius * share * cos, TOKEN_SEAT.y + radius * share * sin];
-    // The dish's own normal: toward its centre as it rises to the rim.
-    const [nx, ny] = [-slope * share * cos, -slope * share * sin];
-    const length = Math.hypot(nx, ny, 1);
-    // Under the upper lip the floor is in its own shade; the lower lip is lit. Both grow toward the rim.
-    const level = capTint * (1 - shadow * share * Math.max(0, sin)) + lit * share * Math.max(0, -sin);
-    // At the rim itself a fine seam, deepest under the upper lip and gone on the lit lower lip.
-    const edge = share >= 1 ? 1 - seam * (0.5 + 0.5 * sin) : 1;
-    return mesh.add({ position: [x, y, depthAt(share)], normal: [nx / length, ny / length, 1 / length], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level * edge)) });
-  };
-  const ring = (share: number): readonly number[] => Array.from({ length: segments }, (_, i) => vertex(share, (Math.PI * 2 * i) / segments));
-  const centre = vertex(0, 0);
-  const loops = rings.map(ring);
+  const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
+  const { lip, seam: hairline } = TOKEN_SEAT;
+  const vertex = (x: number, y: number, level: number, normal: readonly [number, number, number]): number =>
+    mesh.add({ position: [x, y, z], normal, uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
+  const ring = (share: number, level: number, tilt: number): readonly number[] =>
+    Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
+      const r = TOKEN_SEAT.radius * share;
+      const length = Math.hypot(tilt, 1);
+      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), level, [(tilt * Math.cos(angle)) / length, (tilt * Math.sin(angle)) / length, 1 / length]);
+    });
+  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint, [0, 0, 1]);
+  const inner = ring(lip.from, TOKEN_SEAT.capTint, 0);
+  const rim = ring(hairline.from, TOKEN_SEAT.capTint, lip.tilt);
+  const seam = ring(1, hairline.level, lip.tilt);
   const band = (from: readonly number[], to: readonly number[]): void =>
     to.forEach((point, i) => {
       const next = (i + 1) % to.length;
@@ -141,12 +138,9 @@ function seatCap(): MeshData {
       mesh.triangle(a, point, to[next] ?? point);
       mesh.triangle(a, to[next] ?? point, b);
     });
-  const first = loops[0] ?? [];
-  first.forEach((point, i) => mesh.triangle(centre, point, first[(i + 1) % first.length] ?? point));
-  loops.forEach((loop, i) => {
-    const outer = loops[i + 1];
-    if (outer !== undefined) band(loop, outer);
-  });
+  inner.forEach((point, i) => mesh.triangle(centre, point, inner[(i + 1) % inner.length] ?? point));
+  band(inner, rim);
+  band(rim, seam);
   return mesh.finish();
 }
 

@@ -13,11 +13,19 @@ export const GLYPH = {
    * by a hair, far less than a pixel: three corners in one exact line would leave a sliver
    * in the face where the triangles meet.
    */
-  ribs: { widths: [0.035, 0.05, 0.035, 0.06, 0.035], heights: [0.2, 0.203, 0.206, 0.2015, 0.2045], gap: 0.022 },
+  /*
+   * Round 21, lead decision: one stroke weight across the three (r20 S01, S02, S09, S14: "crude flat glyphs").
+   * The ribs closer to one weight, 0.035 to 0.045 from 0.035 to 0.06, still unequal, and a little further apart,
+   * 0.026 from 0.022, so a land of the face stands between each pair inside the wider chamfer (dims
+   * `ROUNDEL.inlay`); 0.19 tall, from 0.2, so the chamfered corners stay on the face inside its rim bevel.
+   */
+  ribs: { widths: [0.035, 0.04, 0.035, 0.045, 0.035], heights: [0.19, 0.193, 0.196, 0.1915, 0.1945], gap: 0.026 },
   /** Prayer: a stair of three steps, widest at the foot. */
-  stair: { widths: [0.24, 0.16, 0.08], riser: 0.07 },
+  /* Round 21: risers 0.065, from 0.07, the three glyphs one height. */
+  stair: { widths: [0.24, 0.16, 0.08], riser: 0.065 },
   /** Qibla: a wedge that points up the face, cut off at its tip so the tip is a stroke and not a point. */
-  wedge: { base: 0.17, tip: 0.035, height: 0.23 },
+  /* Round 21: 0.16 by 0.2, from 0.17 by 0.23, about the height of the stair and the ribs, so the three stand one size. */
+  wedge: { base: 0.16, tip: 0.035, height: 0.2 },
 } as const;
 
 function ribs(): readonly (readonly Vec2[])[] {

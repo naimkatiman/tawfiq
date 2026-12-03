@@ -15,7 +15,7 @@ import {
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
 import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL, ROUNDEL, TOKEN_LANDED } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
-import { finishAt, glazeAt, withChroma, type Rgb } from './glaze';
+import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
   ENV_LIGHTS,
   FINISH,
@@ -23,6 +23,7 @@ import {
   GLAZE,
   GLAZE_CHANGE,
   GROUND_FINISH,
+  FLOOR_TONE,
   MODEL,
   HUE_HEX,
   MIN_CLEARCOAT,
@@ -70,6 +71,8 @@ export interface DoorMaterials {
   /** Round 7: the light on the floor in front of the plinth, seen from the dial view. Same parameters as the spill, so the same program. */
   readonly floorSpill: MeshBasicMaterial;
   readonly blob: MeshBasicMaterial;
+  /** Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`). Black, the spill's parameters, so the same program. */
+  readonly feedShade: MeshBasicMaterial;
   readonly grain: Grain;
   readonly blobTexture: DataTexture;
   /** Round 11: the flagstones of the floor beyond, the map of the three light surfaces. */
@@ -162,13 +165,20 @@ export function createMaterials(): DoorMaterials {
     // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.
     plinth: new MeshStandardMaterial({ color: PALETTE.plinth, ...PLINTH_FINISH, vertexColors: true }),
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
-    ground: floor(),
+    // Round 21: matte, so the plane carries no sheen of the side lights (look.ts `FLOOR_TONE`); a uniform, the same program.
+    ground: Object.assign(floor(), { roughness: FLOOR_TONE.roughness }),
     dialRing: floor(),
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
     spill: unlit(),
     floorSpill: unlit(),
+    feedShade: (() => {
+      const shade = unlit();
+      shade.color.setRGB(0, 0, 0);
+      shade.opacity = 1;
+      return shade;
+    })(),
     blob: new MeshBasicMaterial({ map: blobTexture, transparent: true, opacity: BLOB.opacity, toneMapped: false, depthWrite: false }),
     grain,
     blobTexture,
@@ -179,7 +189,7 @@ export function createMaterials(): DoorMaterials {
 export function disposeMaterials(materials: DoorMaterials): void {
   const fired = [...DOOR_PARTS.map((part) => materials[part]), materials.steps, ...Object.values(materials.roundels)];
   for (const { material } of fired) material.dispose();
-  for (const material of [materials.plinth, materials.steel, materials.ground, materials.dialRing, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob]) {
+  for (const material of [materials.plinth, materials.steel, materials.ground, materials.dialRing, materials.backdrop, materials.beyond, materials.spill, materials.floorSpill, materials.blob, materials.feedShade]) {
     material.dispose();
   }
   materials.grain.roughness.dispose();
@@ -315,17 +325,15 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 17: and a proceed's inner order and the side away from the key fall a shade deeper (look.ts `GLAZE.proceedParts`).
   const parts = pose.hue === 'proceed' ? GLAZE.proceedParts : pose.hue !== 'stop' ? NO_PARTS : pose.sealed ? GLAZE.sealedParts : GLAZE.stopParts;
   materials.door.uniforms.uFiredParts.value.set(parts.inner * k, parts.bevel * k, parts.key * k, parts.away * k);
-  // Round 17: the bars of a sealed repeat brighten in place. Round 19: in value, the hue held. Round 20, lead
-  // decision: toward the brightest stop orange (look.ts `PULSE.tone`, full chroma, the stop's own hue) and with
-  // more light on the bars alone (`PULSE.light`), so the lit faces brighten legibly and nothing else moves.
+  // Round 17: the bars of a sealed repeat brighten in place. Round 19, lead decision: in value only, their
+  // chroma and hue held in Oklab (look.ts `PULSE`), so the peak is a lighter stop orange and never a coral.
+  // The sealed glaze's lean toward red (`SEALED_GLAZE.turn`) goes as the pulse peaks, so the peak is the stop's own hue.
   const pulse = options.pulse?.strength ?? 0;
   const pulseTone = pose.hue === null ? undefined : FIRED_PARTS[pose.hue].bolts;
   if (pulse > 0 && pose.hue !== null && pulseTone !== undefined && materials.bolts.uniforms.uFire.value > 0) {
-    const fireColor = materials.bolts.uniforms.uFireColor.value;
-    const peak = firedColorOf(pose.hue, PULSE.tone, 1);
-    fireColor.setRGB(fireColor.r + (peak[0] - fireColor.r) * pulse, fireColor.g + (peak[1] - fireColor.g) * pulse, fireColor.b + (peak[2] - fireColor.b) * pulse);
-    const lift = 1 + PULSE.light * pulse;
-    materials.bolts.uniforms.uDoorLight.value.set(doorLight.env * lift, doorLight.sun * lift);
+    const base = firedColorOf(pose.hue, pulseTone, chroma * SEALED_GLAZE.bolts, SEALED_GLAZE.turn * (1 - pulse));
+    const [r, g, b] = withLightness(base, PULSE.lift * pulse);
+    materials.bolts.uniforms.uFireColor.value.setRGB(r, g, b);
   }
   // Steel is a metal: its colour is what it mirrors, so the room's share scales it.
   materials.steel.color.copy(STEEL).multiplyScalar(Math.min(1, doorLight.env));

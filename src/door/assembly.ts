@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, Color, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, FLOOR_SPILL, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
+import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -15,6 +15,7 @@ import {
   buildBeyond,
   buildBlobQuad,
   buildBolt,
+  buildFeedShade,
   buildDialRing,
   buildFloorSpill,
   buildFrame,
@@ -29,11 +30,11 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { setBeyondRise, setGroundRise } from './geometry.stage';
+import { setBeyondRise, setFeedShade, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
-import { DIAL_GROUND, DIAL_LIGHT, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
+import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTIMATE_BEYOND, PALETTE, ROUNDEL_LIGHT, SUN, TIERS, dialFacingOf, environmentOf, qiblaCueOf, type Tier } from './look';
 
 const GROUND_COLOR = new Color(PALETTE.ground);
 import { MOVES } from './motion';
@@ -43,7 +44,7 @@ import { buildSun, configureSun } from './rig';
 const DEG_TO_RAD = Math.PI / 180;
 
 /** Draw order of the see-through surfaces, back to front: they do not write depth. */
-const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, beyond: 1, spill: 2 } as const;
+const ORDER = { backdrop: -5, ground: -4, dialRing: -3, blob: -2, floorSpill: -1, feedShade: 0, beyond: 1, spill: 2 } as const;
 
 export interface DoorRig {
   readonly root: Group;
@@ -63,6 +64,8 @@ export interface DoorRig {
   readonly backdrop: Mesh;
   /** Round 14: Ink behind the doorway while a stop opens over a camera image (dims `BACKING`). Round 16: restored. */
   readonly backing: Mesh;
+  /** Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in door space. */
+  readonly feedShade: Mesh;
   readonly ground: Mesh;
   /** Round 10: the ring on the floor on the dial, fixed to the world with its notch at the qibla. Round 19: a raised bezel with a porcelain notch. */
   readonly dialRing: Mesh;
@@ -162,7 +165,10 @@ export function buildDoorRig(tier: Tier): DoorRig {
   // Round 14: drawn with the backdrop's own material, so it compiles nothing.
   const backing = part(buildBacking(), materials.backdrop, 'backing');
   backing.visible = false;
-  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, backing, left, right, boltLeft, boltRight, armPivot);
+  const feedShade = part(buildFeedShade(), materials.feedShade, 'feed-shade');
+  feedShade.visible = false;
+  feedShade.renderOrder = ORDER.feedShade;
+  const doorGroup = group('door', 0, DOOR_BASE_Y, 0, frame, steel, beyond, backing, feedShade, left, right, boltLeft, boltRight, armPivot);
 
   const plinth = part(buildPlinth(), materials.plinth, 'plinth');
   const spill = part(buildSpill(), materials.spill, 'spill');
@@ -221,6 +227,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     steps,
     backdrop,
     backing,
+    feedShade,
     ground,
     dialRing,
     blob,
@@ -237,7 +244,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
 }
 
 /** The flat, unlit and see-through surfaces neither cast nor take a mapped shadow. */
-const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
+const isSolid = (rig: DoorRig, mesh: Mesh): boolean => ![rig.backdrop, rig.backing, rig.feedShade, rig.ground, rig.dialRing, rig.blob, rig.beyond, rig.spill, rig.floorSpill].includes(mesh);
 
 /**
  * Sets the shadow state for a tier. It is called once, before the first visible frame, and
@@ -390,6 +397,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.ground.scale.set(reach, 1, reach);
   // Round 18: from the dial view the floor is a darker ground, with no light-coloured haze round the ring (look.ts `DIAL_GROUND`).
   rig.materials.ground.color.copy(GROUND_COLOR).multiplyScalar(1 - (1 - DIAL_GROUND.ground) * rise);
+  // Round 21: and from the standard view a faint step over the Ink, whole again on the dial (look.ts `FLOOR_TONE`).
+  rig.materials.ground.opacity = FLOOR_TONE.opacity + (1 - FLOOR_TONE.opacity) * rise;
   // Round 8: how nearly the door faces the viewer. Only the dial turns it, so elsewhere it is 1.
   const facing = dialFacingOf(pose.yawRad / DEG_TO_RAD) ?? 1;
   // Only a camera on its way to or from the dial view rewrites the floor's falloff.
@@ -408,6 +417,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 14: while a stop opens its leaves over a camera image, before its bars move and its glaze
   // changes, the doorway behind the parting seam is dark and never shows the camera (dims `BACKING`).
   rig.backing.visible = options.cameraBehind && pose.hue === 'stop' && !pose.sealed && pose.fire === 0 && pose.boltDeg <= 0 && pose.leafDeg > 0;
+  layFeedShade(rig, pose, options.cameraBehind);
   rig.beyond.visible = shown.beyond > 0;
   rig.spill.visible = shown.spill > 0;
   // Round 7: the path on the floor in front is the dial's (S14): from the standard view it lay under the plinth as a glow.
@@ -438,6 +448,34 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
   applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY });
   rig.root.updateMatrixWorld(true);
+}
+
+/** The open leaves' edge from the hinge, along the leaf face. */
+const LEAF_REACH = LEAF_PIVOT.x - LEAF.inset / 2;
+
+/**
+ * Round 21: lays the shade round the opening over a camera image (dims `FEED_SHADE`). The opening as the camera
+ * sees it is the doorway at the back of the frame, cut in at each side by the open leaf's edge; both are carried
+ * along the camera's rays onto the shade's plane behind the leaves, so its edge meets the opening's edge as seen.
+ */
+function layFeedShade(rig: DoorRig, pose: DoorPose, cameraBehind: boolean): void {
+  const shade = rig.feedShade;
+  shade.visible = cameraBehind && pose.leafDeg > FEED_SHADE.minLeafDeg;
+  if (!shade.visible) return;
+  const [, cameraY, cameraZ] = pose.camera.position;
+  // The camera in door space, and how far each depth stands from it.
+  const [eyeY, eyeZ] = [(cameraY ?? 0) - DOOR_BASE_Y, (cameraZ ?? 0) - pose.recoil];
+  const angle = pose.leafDeg * DEG_TO_RAD;
+  const [edgeX, edgeZ] = [LEAF_PIVOT.x - LEAF_REACH * Math.cos(angle), LEAF_PIVOT.z - LEAF_REACH * Math.sin(angle)];
+  // The leaf's edge carried onto the doorway's plane at the back of the frame.
+  const edge = Math.min(DOORWAY.halfWidth, (edgeX * (eyeZ - FRAME_BACK_Z)) / Math.max(eyeZ - edgeZ, 1e-6));
+  const k = (eyeZ - FEED_SHADE.z) / Math.max(eyeZ - FRAME_BACK_Z, 1e-6);
+  shade.scale.set(k, k, 1);
+  shade.position.set(0, eyeY * (1 - k), FEED_SHADE.z);
+  if (shade.userData.edge !== edge) {
+    setFeedShade(shade.geometry, edge);
+    shade.userData.edge = edge;
+  }
 }
 
 /** Triangles drawn for the meshes that are visible now. */

@@ -13,6 +13,8 @@ import {
   BLOB,
   DIAL_RING,
   DOOR_BASE_Y,
+  DOORWAY,
+  FEED_SHADE,
   FLOOR_SPILL,
   FRAME_FRONT_Z,
   GRAIN_TILE,
@@ -41,7 +43,8 @@ const NO_FIRE = (): readonly [number, number, number] => [0, 0, 0];
 /** How far a bezel is sunk into the plinth front, so no seam shows at its foot. */
 const SOCKET_ROOT = 0.01;
 /** The top of a glyph's wall, where the chamfer meets it: a little under the face, as a side face reads. */
-const INLAY_WALL_TOP = [0.8, 0.8, 0.8] as const;
+/* Round 21: 0.96, from 0.8, so the wider rounded chamfer reads as the face's own lit lip falling into the cut, not a grey outline. */
+const INLAY_WALL_TOP = [0.96, 0.96, 0.96] as const;
 
 /** The plinth standing on the ground, with a socket boss for each roundel on its front. */
 export function buildPlinth(): BufferGeometry {
@@ -121,7 +124,7 @@ export function buildRoundel(check: Check): BufferGeometry {
     back: floor,
     front: ROUNDEL.thickness,
     frontEdge: { bevel: ROUNDEL.bevel, segments: ROUNDEL.bevelSegments },
-    holeFrontEdge: { bevel: ROUNDEL.inlay.bevel, segments: 1 },
+    holeFrontEdge: { bevel: ROUNDEL.inlay.bevel, segments: ROUNDEL.inlay.bevelSegments },
     capBack: false,
     // The chamfer keeps the glaze and the wall falls into the Inlay of the floor, so the
     // glyph reads as cut 0.03 into the face and not printed on it.
@@ -543,6 +546,47 @@ export function buildBackdrop(): BufferGeometry {
   return flatGeometry([-x, -y, z, x, -y, z, x, y, z, -x, y, z], [1, 1, 1, 1], [0, 1, 2, 0, 2, 3], [0, 0, 1]);
 }
 
+/**
+ * Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in the coordinates of the
+ * doorway at the back of the frame; assembly.ts lays it on its plane. Four outlines of the doorway, from
+ * `apron` outside it to `inset` inside, each a ring of the same points, so the bands between them are quads.
+ * Their x is laid by `setFeedShade` for the open leaves.
+ */
+export function buildFeedShade(): BufferGeometry {
+  const count = archOutline(DOORWAY, FEED_SHADE.segments).length;
+  const { strength, mid } = FEED_SHADE;
+  const alphas = [strength, strength, strength * mid, 0].flatMap((alpha) => Array.from({ length: count }, () => alpha));
+  const indices: number[] = [];
+  for (let ring = 0; ring < 3; ring += 1) {
+    for (let i = 0; i < count; i += 1) {
+      const next = (i + 1) % count;
+      const [outer, outerNext, inner, innerNext] = [ring * count + i, ring * count + next, (ring + 1) * count + i, (ring + 1) * count + next];
+      // Each outline runs counter-clockwise, so these face the viewer.
+      indices.push(outer, outerNext, innerNext, outer, innerNext, inner);
+    }
+  }
+  const geometry = flatGeometry(Array.from({ length: alphas.length * 3 }, () => 0), alphas, indices, [0, 0, 1]);
+  setFeedShade(geometry, DOORWAY.halfWidth);
+  return geometry;
+}
+
+/** The outlines of the shade for an opening `edge` either side of the centre line (the jambs, or the open leaves' edges). */
+export function feedShadeOutlines(edge: number): readonly (readonly Vec2Like[])[] {
+  const { apron, inset, midShare, segments } = FEED_SHADE;
+  return [apron, 0, -inset * midShare, -inset].map((by) => {
+    const limit = Math.max(0, edge + by);
+    return archOutline(offsetArch(DOORWAY, by), segments, -by).map(([x, y]) => ({ x: Math.min(limit, Math.max(-limit, x)), y }));
+  });
+}
+
+/** Round 21: lays the shade's outlines for an opening `edge` wide each side. Only the positions change: no buffer is replaced. */
+export function setFeedShade(geometry: BufferGeometry, edge: number): void {
+  const position = geometry.getAttribute('position');
+  feedShadeOutlines(edge).flat().forEach((point, i) => position.setXYZ(i, point.x, point.y, 0));
+  position.needsUpdate = true;
+  geometry.computeBoundingSphere();
+}
+
 /** Round 14: the dark behind the doorway while a stop opens over a camera image (dims `BACKING`), in door space. Round 16: restored. */
 export function buildBacking(): BufferGeometry {
   const { z, halfWidth: x, top, bottom } = BACKING;
@@ -564,14 +608,15 @@ const smoothFall = (from: number, to: number, value: number): number => {
  * viewer. Round 4: past the plinth's sides the fall toward the viewer comes sooner, so its
  * edge curves round the plinth instead of running across the screen as a straight seam.
  * Round 10: the fall away is measured from the plinth's footprint, across and behind on their
- * own scales, so the floor is a pool round the plinth (dims `GROUND`).
+ * own scales, so the floor is a pool round the plinth (dims `GROUND`). Round 21: from the standard
+ * view on the plane's far longer scales (`GROUND.plane`), the pool's as the camera rises to the dial.
  */
 export function groundAlphaAt(x: number, z: number, rise = 0): number {
-  const across = Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / GROUND.fall.side;
-  const behind = Math.max(0, -z - GROUND.footprint.halfZ) / GROUND.fall.back;
-  const distance = Math.hypot(across, behind);
   const r = Math.min(1, Math.max(0, rise));
   const mix = (standard: number, dial: number): number => standard + (dial - standard) * r;
+  const across = Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / mix(GROUND.plane.side, GROUND.fall.side);
+  const behind = Math.max(0, -z - GROUND.footprint.halfZ) / mix(GROUND.plane.back, GROUND.fall.back);
+  const distance = Math.hypot(across, behind);
   const curveFrom = mix(GROUND.frontCurve.from, GROUND.dial.curveFrom);
   const beside = Math.max(0, Math.abs(x) - curveFrom);
   const bend = mix(GROUND.frontCurve.bend, GROUND.dial.bend);
@@ -591,10 +636,16 @@ export function setGroundRise(geometry: BufferGeometry, rise: number): void {
 
 /** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */
 export function buildGround(): BufferGeometry {
-  const xs: number[] = [];
-  for (let x = -GROUND.halfWidth; x <= GROUND.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
+  const { near, farStep } = GROUND;
+  // Round 21: coarse outside the round 10 grid, where the plane falls slowly.
+  const outer: number[] = [];
+  for (let x = GROUND.halfWidth; x > near.halfWidth + 1e-9; x -= farStep) outer.push(x);
+  const xs: number[] = outer.map((x) => -x);
+  for (let x = -near.halfWidth; x <= near.halfWidth + 1e-9; x += GROUND.stepX) xs.push(x);
+  xs.push(...outer.toReversed());
   const zs: number[] = [];
-  for (let z = GROUND.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
+  for (let z = GROUND.back; z < near.back - 1e-9; z += farStep) zs.push(z);
+  for (let z = near.back; z < GROUND.frontFrom - 1e-9; z += GROUND.stepBack) zs.push(z);
   // The fall toward the viewer is laid finely out to where the farther of its two views ends.
   const frontEnd = Math.max(GROUND.frontTo, GROUND.dial.frontTo);
   for (let z = GROUND.frontFrom; z <= frontEnd + 1e-9; z += GROUND.stepFront) zs.push(z);
