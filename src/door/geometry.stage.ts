@@ -10,6 +10,7 @@ import {
   BEYOND,
   BEZEL,
   BLOB,
+  CORRIDOR,
   DIAL_RING,
   DOOR_BASE_Y,
   DOORWAY,
@@ -336,6 +337,8 @@ export function buildBeyond(): BufferGeometry {
   geometry.userData.rimVertices = rim;
   geometry.userData.featherVertices = ring;
   geometry.userData.wallVertices = wallBase;
+  // Cook round 49: where the far opening was laid, so the dial view can draw it in (`setBeyondRise`).
+  geometry.userData.farRest = Float32Array.from(positions.slice(base * 3, wallBase * 3));
   setBeyondRise(geometry, 0);
   return geometry;
 }
@@ -394,8 +397,8 @@ function corridorWalls(floorY: number, indices: number[], first: number): readon
  */
 export function wallAlphaAt(t: number, h: number, rise = 0): number {
   const { walls } = BEYOND;
-  const u = Math.min(1, Math.max(0, t));
-  const along = u < walls.midAt ? walls.alphaNear + (walls.alphaMid - walls.alphaNear) * smoothStep(u / walls.midAt) : walls.alphaMid + (walls.alphaFar - walls.alphaMid) * smoothStep((u - walls.midAt) / (1 - walls.midAt));
+  // Cook round 49: the floor's own fall from the far opening, a step under it (dims `CORRIDOR.walls`).
+  const along = CORRIDOR.walls.share * corridorLightAt(Math.min(1, Math.max(0, t)));
   const up = h <= walls.knee ? walls.footShare + (1 - walls.footShare) * (h / walls.knee) : 1 - (h - walls.knee) / (1 - walls.knee);
   return along * Math.max(0, up) * (1 - Math.min(1, Math.max(0, rise)));
 }
@@ -426,42 +429,107 @@ function runnerAt(x: number, half: number, t: number): number {
   return alpha * across * smoothStep((t - from * 0.6) / (from * 0.4));
 }
 
+/**
+ * Cook round 49 (dims `CORRIDOR.floor`): the share of the way up the screen from the threshold to the far
+ * opening that a point `t` of the way along the path stands at, as the standard view sees it: the reciprocal of its
+ * distance from the eye, 0 at the threshold and 1 at the opening.
+ */
+export function corridorScreenShare(t: number): number {
+  const eye = VIEWS.standard.position[2];
+  const { near, far } = BEYOND.floor;
+  const reciprocal = (z: number): number => 1 / (eye - z);
+  const z = near + (far - near) * Math.min(1, Math.max(0, t));
+  return (reciprocal(near) - reciprocal(z)) / (reciprocal(near) - reciprocal(far));
+}
+
+/** Cook round 49: the floor's light `t` of the way along the path, rising evenly up the screen to the far opening. */
+export function corridorLightAt(t: number): number {
+  const { alphaNear, alphaFar, power } = CORRIDOR.floor;
+  return alphaNear + (alphaFar - alphaNear) * corridorScreenShare(t) ** power;
+}
+
+/** Cook round 49: the share of its light the runner keeps `t` of the way along, the floor's own fall. */
+const corridorRunnerAt = (t: number): number => CORRIDOR.floor.runner * corridorScreenShare(t) ** CORRIDOR.floor.power;
+
 /** 0 at the path's edge, 1 from `soft` of its half width in, eased between. */
 const sideOf = (x: number, half: number, soft: number): number => 1 - smoothFall(0, soft, 1 - Math.abs(x) / half);
 
 /**
  * How opaque the light beyond is at a point, for a camera that has risen `rise` of the way to
- * the dial view. From the standard view (round 9) a path of light runs away from the threshold,
- * dimming a little into the depth, with soft sides, and meets the far light at a horizon; from
- * the dial view (round 7) the floor fades out by `dial.reach` behind the plinth with soft sides,
- * and the far light is gone.
+ * the dial view. From the standard view (round 9) a path of light runs away from the threshold
+ * with soft sides to the far light; from the dial view (round 7) the floor fades out by
+ * `dial.reach` behind the plinth with soft sides. Cook round 49: the far opening is the source of
+ * the corridor's light and the floor rises toward it from the dark at the threshold; from the
+ * dial view a door that faces you sees the floor run on to it and it stays as a faint end shape.
  */
 export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean, rise = 0, facing = 1): number {
   const { floor, far } = BEYOND;
   const r = Math.min(1, Math.max(0, rise));
   if (!isFloor) {
     const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
-    return (far.alphaBottom + (far.alphaTop - far.alphaBottom) * ((y - floorY) / far.height)) * (1 - r);
+    // Cook round 49: the source of the corridor's light, and a faint end shape from the dial view (dims `CORRIDOR.far`).
+    const { alphaBottom, alphaTop } = CORRIDOR.far;
+    return (alphaBottom + (alphaTop - alphaBottom) * ((y - floorY) / far.height)) * farSeenAt(r);
   }
   const t = Math.min(1, Math.max(0, (z - floor.near) / (floor.far - floor.near)));
   const half = floor.nearHalfWidth + (floor.farHalfWidth - floor.nearHalfWidth) * t;
-  // Round 11: lit at the threshold, into shade, then lit again by the far opening; and none beside the path at the far end.
-  const depth = t < floor.midAt ? floor.alphaNear + (floor.alphaMid - floor.alphaNear) * smoothStep(t / floor.midAt) : floor.alphaMid + (floor.alphaFar - floor.alphaMid) * smoothStep((t - floor.midAt) / (1 - floor.midAt));
+  // Cook round 49: dark at the threshold and rising evenly up the screen to the far opening (dims `CORRIDOR.floor`); and
+  // none beside the path at the far end.
+  const depth = corridorLightAt(t);
   const besides = floor.besides * (1 - t);
   // Round 17: its sides fall over less of it toward the far opening, so it is lit out to the walls at the opening's foot.
   const soft = floor.softEdge + (floor.softEdgeFar - floor.softEdge) * t;
   // Round 18: the runner down the middle, and the plinth's shade where the floor comes out from under it.
   const { sill } = floor;
   const shade = sill.floor + (1 - sill.floor) * smoothStep((t - sill.from) / (sill.to - sill.from));
-  const standard = (depth * (besides + (1 - besides) * sideOf(x, half, soft)) + runnerAt(x, half, t)) * shade;
+  const runner = runnerAt(x, half, t) * corridorRunnerAt(t);
+  const standard = (depth * (besides + (1 - besides) * sideOf(x, half, soft)) + runner) * shade;
   const f = Math.min(1, Math.max(0, facing));
   const { dial: seen } = floor;
   const reach = seen.turnedReach + (seen.reach - seen.turnedReach) * f ** 3;
-  // Round 12: lit at the threshold, into shade, up again toward the far light, then gone behind the door.
+  // Round 12: a turned door's floor, lit at the threshold, into shade, up again toward the far light, then gone behind the door.
   const d = floor.near - z;
   const dialRamp = d < seen.midAt ? seen.alphaNear + (seen.alphaMid - seen.alphaNear) * smoothStep(d / seen.midAt) : seen.alphaMid + (seen.alphaFar - seen.alphaMid) * smoothStep((d - seen.midAt) / (seen.farAt - seen.midAt));
-  const dial = (dialRamp + runnerAt(x, half, d / seen.reach)) * smoothFall(Math.min(reach - seen.fade, reach * 0.5), reach, d) * sideOf(x, half, seen.softEdge);
+  const turned = (dialRamp + runnerAt(x, half, d / seen.reach)) * smoothFall(Math.min(reach - seen.fade, reach * 0.5), reach, d) * sideOf(x, half, seen.softEdge);
+  // Cook round 49: an aligned door's floor runs on to the far opening, lit toward it (dims `CORRIDOR.dial`).
+  const dial = turned + (corridorDialAt(x, half, d) - turned) * f ** 3;
   return standard + (dial - standard) * r;
+}
+
+/**
+ * Cook round 49 (dims `CORRIDOR.dial`): from the dial view, the floor of an aligned door `d` behind the plinth's
+ * back edge: dark at the threshold and lit toward the far opening's foot, its lit width drawn in to the opening's.
+ */
+function corridorDialAt(x: number, half: number, d: number): number {
+  const { near, far } = BEYOND.floor;
+  const end = near - far;
+  const { alphaNear, alphaFar, power, narrow } = CORRIDOR.dial;
+  const u = Math.min(1, Math.max(0, d / end)) ** power;
+  const width = half * (1 - (1 - narrow) * Math.min(1, Math.max(0, d / end)));
+  return (alphaNear + (alphaFar - alphaNear) * u + runnerAt(x, half, d / end) * u) * sideOf(x, width, BEYOND.floor.dial.softEdge);
+}
+
+/**
+ * The share of its light the far opening keeps for a camera that has risen `r` of the way to the dial view. Cook round
+ * 49: `CORRIDOR.far.dial` of it from the dial view, a faint end shape, where round 7 drew none.
+ */
+const farSeenAt = (r: number): number => 1 - r * (1 - CORRIDOR.far.dial);
+
+/**
+ * Cook round 49 (dims `CORRIDOR.far.dialScale`): the far opening, its rim and its feather drawn in about the
+ * middle of its foot for a camera that has risen `rise` of the way to the dial view, from the places `buildBeyond` laid.
+ */
+function drawInFarOpening(geometry: BufferGeometry, rise: number): void {
+  const position = geometry.getAttribute('position');
+  const rest = geometry.userData.farRest as Float32Array | undefined;
+  const from = Number(geometry.userData.floorVertices ?? 0);
+  if (rest === undefined) return;
+  const s = 1 - Math.min(1, Math.max(0, rise)) * (1 - CORRIDOR.far.dialScale);
+  const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
+  for (let k = 0; k < rest.length / 3; k += 1) {
+    position.setXYZ(from + k, (rest[k * 3] ?? 0) * s, floorY + ((rest[k * 3 + 1] ?? floorY) - floorY) * s, rest[k * 3 + 2] ?? 0);
+  }
+  position.needsUpdate = true;
 }
 
 /**
@@ -470,6 +538,7 @@ export function beyondAlphaAt(x: number, y: number, z: number, isFloor: boolean,
  */
 export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1): void {
   const position = geometry.getAttribute('position');
+  drawInFarOpening(geometry, rise);
   const color = geometry.getAttribute('color');
   const floorVertices = Number(geometry.userData.floorVertices ?? 0);
   const featherVertices = Number(geometry.userData.featherVertices ?? position.count);
@@ -477,15 +546,18 @@ export function setBeyondRise(geometry: BufferGeometry, rise: number, facing = 1
   const wallVertices = Number(geometry.userData.wallVertices ?? position.count);
   const { floor, walls } = BEYOND;
   const floorY = -DOOR_BASE_Y + GROUND.y + SPILL.lift;
+  // Cook round 49: the far opening's light is laid by where it was built, not where the dial view draws it in.
+  const rest = geometry.userData.farRest as Float32Array | undefined;
+  const heightOf = (i: number): number => (rest !== undefined && i >= floorVertices && i < wallVertices ? rest[(i - floorVertices) * 3 + 1] ?? floorY : position.getY(i));
   for (let i = 0; i < position.count; i += 1) {
     const alpha =
       i >= featherVertices && i < wallVertices
         ? 0
         : i >= rimVertices && i < featherVertices
-        ? BEYOND.far.rim.alpha * (1 - Math.min(1, Math.max(0, rise)))
+        ? CORRIDOR.far.rim * farSeenAt(Math.min(1, Math.max(0, rise)))
         : i >= wallVertices
         ? wallAlphaAt((position.getZ(i) - floor.near) / (floor.far - floor.near), (position.getY(i) - floorY) / walls.height, rise)
-        : beyondAlphaAt(position.getX(i), position.getY(i), position.getZ(i), i < floorVertices, rise, facing);
+        : beyondAlphaAt(position.getX(i), heightOf(i), position.getZ(i), i < floorVertices, rise, facing);
     color.setW(i, alpha);
   }
   color.needsUpdate = true;

@@ -446,7 +446,8 @@ export const STEPS = {
  * it goes, to a far light that stands on it: through the open doorway the eye reads a floor
  * receding to a bright opening. From the 4.3 camera the doorway sees the floor from about 1.5
  * behind the door to the far light, and the far light up to about 1.95 local; the frame hides
- * everything wider than the doorway's own view, so neither surface shows past it.
+ * everything wider than the doorway's own view, so neither surface shows past it. Cook round
+ * 49: the fall of its light from the far opening, on the floor, the walls and the opening itself, is `CORRIDOR`.
  */
 export const BEYOND = {
   floor: {
@@ -464,56 +465,11 @@ export const BEYOND = {
     /** Round 11: 0.75, from 0.85, the half width of the far opening, so the path ends at it and nowhere else. */
     /* Round 17, lead decision: 0.5, from 0.75, with the far opening: the path and its walls draw in toward it, so the corridor reads deep. */
     farHalfWidth: 0.5,
-    /**
-     * Round 4: 0.55, up from 0.15. Round 5: full at the threshold, falling to 0.82 into the
-     * depth. Seen through the doorway at under full alpha, the light over the Ink stage was a
-     * grey: a lit room, not light coming through.
-     *
-     * Round 9: 0.95 falling to 0.7, and the far light stands at full over it, so a horizon lies
-     * across the doorway where the floor meets it (r08 S13: "no depth, horizon or falloff"). The
-     * floor is still near white where it comes through, which the doorway's value needs (G17).
-     *
-     * Round 10: 0.82, from 0.7. Against the far light at full, the floor's far end left a step of
-     * 0.3 across the doorway that both critics read as a rendering seam between a back wall and a
-     * floor (r09 S13, S15). The floor still dims into the depth and meets a brighter horizon, now
-     * by a step the eye reads as distance and not as a cut.
-     *
-     * Round 11, lead decision: a space, not a gradient card (r10 S13, S15, S21: "a flat gradient
-     * with a hard horizon reads as a placeholder"). The floor is lit at the threshold by the light
-     * coming out (it meets the spill there), falls into shade over `midAt` of its depth to
-     * `alphaMid`, and brightens again toward the far opening, whose light lies on it. It is laid
-     * with flagstones (textures.ts `FLAGS`), `stone` long across and deep, in world units.
-     */
     /*
-     * Round 13, lead decision: 0.62, 0.3 and 0.68, from 0.85, 0.4 and 0.75. The corridor read as a
-     * flat grey card blown out in the middle (r12 S13, S15); it is dimmer and deeper now, its side
-     * walls (`walls`) carry the space, and its flagstone joints carry the perspective.
+     * Cook round 49, lead decision: the path's light along its depth is `CORRIDOR.floor`, dark at the threshold and rising
+     * evenly up the screen to the far opening, from round 38's ramp (0.12 at the threshold, 0.26 at 0.45 of the depth,
+     * 0.68 at the opening's foot). It is laid with flagstones (textures.ts `FLAGS`), `stone` long across and deep.
      */
-    /*
-     * Round 15, lead decision: 0.5, 0.14 at 0.45 and 0.46, from 0.62, 0.3 at 0.4 and 0.68. The
-     * corridor read as bright as the white frame and competed with the arch (r14 S13, S14b, S15).
-     * It now sits clearly under the frame's value: lit where the light comes out over the sill,
-     * deep in shade through its middle and up again only near the far opening.
-     */
-    /*
-     * Round 17, lead decision: a pool of light on the floor at the threshold that falls off with
-     * distance (r16 S13, S15: "a flat grey gradient"). The doorway sees the floor from about a tenth
-     * of its depth on, so the pool is brighter there (`alphaNear` 0.75, from 0.5) and falls into the
-     * shade of the corridor by `midAt` (`alphaMid` 0.12, from 0.14); toward the far opening the floor
-     * comes up to the opening's own foot (`alphaFar`, `far.alphaBottom`), the light that lies on it
-     * from there, so no line lies where the two meet.
-     */
-    /*
-     * Round 38, lead decision: the far opening is the corridor's light source (r30 to r37 S13, S15: "a smooth CG
-     * gradient; add a clearer far light"). The floor is brightest at the opening's foot (`alphaFar` 0.68, from 0.52,
-     * the opening's own foot) and falls off toward the viewer (`alphaMid` 0.26 at `midAt`, `alphaNear` 0.12, from 0.12 and
-     * 0.75): the round 17 pool at the threshold is gone, and the joints read where the floor is lit, near the far end.
-     */
-    alphaNear: 0.12,
-    alphaMid: 0.26,
-    midAt: 0.45,
-    /** Round 12: 0.75, from 0.88, to meet the far opening's foot at 0.82. */
-    alphaFar: 0.68,
     /**
      * Round 17: `length` is the width of a row of stones across the corridor, 0.48 from 1.1, so four
      * long joints run down the path (textures.ts `FLAGS`); `depth` the length of a stone along it.
@@ -591,6 +547,7 @@ export const BEYOND = {
      * Round 38: alphaMid 0.2 and alphaFar 0.72, from 0.16 and 0.5, so the aligned dial (S14b) is lit from its far end too (r37
      * S14b: "strengthen the far light"). A turned dial reaches `turnedReach` and never sees either, so S14 is as it was.
      */
+    /* Cook round 49: a door that faces you takes `CORRIDOR.dial` instead, by the cube of how nearly it does; these lay a turned one. */
     dial: { reach: 4.6, softEdge: 0.14, turnedReach: 0.15, alphaNear: 0.6, alphaMid: 0.2, midAt: 1.4, alphaFar: 0.72, farAt: 3.6, fade: 1 },
   },
   far: {
@@ -607,63 +564,57 @@ export const BEYOND = {
     /** Where its sides end and its pointed head begins, as a share of the height. */
     springShare: 0.55,
     arcSegments: 12,
-    /**
-     * Brightest on the floor line and falling off upward: the light lies low, beyond the door.
-     * Round 5: 0.82 and 0.5, from 0.85 and 0.1, whose top half read as a dark grey wall.
-     * Round 9: 1 and 0.42, so the brightest light in the doorway is far off at the
-     * horizon and the space above it falls away softly: depth, not a gradient card.
-     * Round 10: 0.93 at its foot, so it meets the floor's far end by a soft step (`floor.alphaFar`).
-     * Round 11: 1 and 0.72, an opening full of light, a little less at its head; the floor comes
-     * up to 0.88 to meet its foot, so where the two meet is a sill and not a horizon.
-     */
-    /* Round 12: 0.82 and 0.5, from 1 and 0.72: the far opening holds some value and no longer clips to a flat white (r11 strip prayer-result). */
-    /* Round 13: 0.68 and 0.4, from 0.82 and 0.5, a light at the end of a corridor and not a white card in the middle of the doorway; the floor meets its foot at the same 0.68, so no horizon line lies between them. */
-    /* Round 15, lead decision: 0.62 and 0.22, from 0.68 and 0.4: a modest bright opening, lit low and falling into the dark at its head. */
-    /*
-     * Round 17, lead decision: 0.52 and 0.42, from 0.62 and 0.22: a modest bright shape, its foot at the
-     * floor's far value (`floor.alphaFar`) so no horizon line lies between them, and a soft edge
-     * (`feather`) where it meets the dark, so it is an opening and not a grey card.
-     */
-    /* Round 38, lead decision: 0.68 and 0.5, from 0.52 and 0.36, a step brighter: the source of the corridor's light. */
-    alphaBottom: 0.68,
-    /* Round 18: 0.36, from 0.42, so its lit rim (`rim`) stands clear of the light inside it. */
-    alphaTop: 0.5,
+    /* Cook round 49, lead decision: its light, brightest at its foot, and its rim's are `CORRIDOR.far`, from round 38's 0.68, 0.5 and 0.92. */
     /**
      * Round 18, lead decision: a crisp arch edge, a thin lit rim round its sides and head, value only
      * (r17 S13, S15: "a soft grey blob with no edges, it reads as fog"). The light rises from the
-     * inside of the opening to `alpha` over the last `width` of it, in world units.
+     * inside of the opening to its rim's (`CORRIDOR.far.rim`) over the last `width` of it, in world units.
      */
-    /* Round 38: 0.92, from 0.82, a step over the brighter opening. */
-    rim: { width: 0.035, alpha: 0.92 },
+    rim: { width: 0.035 },
     /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. Round 18: 0.012, from 0.1, a crisp edge. */
     feather: 0.012,
   },
   /**
    * Round 13, lead decision: the corridor's side walls (geometry.stage.ts `corridorWalls`), one on
-   * each edge of the path, `height` tall. Light lies on them dim near the door (`alphaNear`), more
-   * of it by `midAt` of the depth (`alphaMid`), and it is all but gone by the far opening
-   * (`alphaFar`), so the walls end in the dark round it and not at an edge. Up each wall it is
-   * `footShare` of that where the wall meets the floor, a shaded corner, full at `knee` of its height
-   * and nothing at its top.
-   */
-  /* Round 15, lead decision: alphaNear 0.07, alphaMid 0.11, from 0.16 and 0.24, so the side walls fall into shade and frame the path. */
-  /*
-   * Round 17, lead decision: alphaNear 0.24, alphaMid 0.06 and alphaFar 0.16, from 0.07, 0.11 and 0.02,
-   * footShare 0.45 (r16 S13, S15: "featureless"). Each wall now follows the floor's own
-   * fall a step under it, about two fifths of the floor's value at each depth, so the two side planes
-   * read and converge on the far opening; the foot of each wall and the edge of the floor beside it
-   * are both in shade, a soft dark corner along each side.
+   * each edge of the path, `height` tall, so the two converge on the far opening. Up each wall the
+   * light is `footShare` of its own where the wall meets the floor, a shaded corner, full at `knee`
+   * of its height and nothing at its top.
    */
   /*
-   * Round 38, lead decision: the walls are lit by the far opening (r30 to r37 S13, S15: "add wall occlusion / contact
-   * darkening at the walls"). Light on them is gone toward the door (`alphaNear` 0.02, from 0.24) and rises toward the
-   * opening (`alphaMid` 0.1, `alphaFar` 0.34, from 0.06 and 0.16); up each wall it is `footShare` 0.1 of that at the
-   * floor, from 0.45, and full by `knee` 0.1 of its height, from 0.22: a soft contact band along each wall foot that
-   * meets the floor's own dark band (`floor.softEdge`). They start at the floor's row `fromRow` (z -1.23), from 0: nearer
-   * the door a wall stands behind the jambs (the doorway sees the floor from about 1.5 behind the door) and its light
-   * is under 0.02 there, so those rows were never seen; their 24 triangles pay for the spill's runner (`SPILL.runner`).
+   * Round 38, lead decision: up each wall the light is `footShare` 0.1 of its own at the floor, from 0.45, and full by
+   * `knee` 0.1 of its height, from 0.22: a soft contact band along each wall foot that meets the floor's own dark band
+   * (`floor.softEdge`). They start at the floor's row `fromRow` (z -1.23), from 0: nearer the door a wall stands behind
+   * the jambs (the doorway sees the floor from about 1.5 behind the door) and its light is under 0.02 there, so those
+   * rows were never seen; their 24 triangles pay for the spill's runner (`SPILL.runner`).
    */
-  walls: { height: 2.8, fromRow: 3, knee: 0.1, footShare: 0.1, alphaNear: 0.02, alphaMid: 0.1, midAt: 0.45, alphaFar: 0.34 },
+  /* Cook round 49, lead decision: the light along each wall is `CORRIDOR.walls`, the floor's own fall a step under it. */
+  walls: { height: 2.8, fromRow: 3, knee: 0.1, footShare: 0.1 },
+} as const;
+
+/**
+ * Cook round 49, lead decision: the corridor through the open doorway reads as a lit space with depth, lit from the far
+ * opening and falling toward the viewer (r47 S13: "flat grey with a cut-out end arch; add a light source at the end and
+ * falloff along the floor"; S14b: "fades to black with no end shape, unlike S15's lit arch"). Vertex values only, neutral
+ * only. Judged alone against round 47 it won on S14b by 1.1 to 1.6 with all three critics, every other shot the same.
+ * `floor`: the path's light from `alphaNear` where it comes out at the threshold to `alphaFar` at the opening's foot, laid
+ * by the share `u` of the way up the screen from the threshold to the opening as the standard view sees it (the
+ * reciprocal of the distance from its eye), as `u ** power`, so it brightens smoothly the whole way and never in a band;
+ * the runner down its middle (`BEYOND.floor.runner`) takes the same fall, `runner` of its light. `walls`: each wall at
+ * `share` of the floor's light at the same depth, a step under it, its foot and its top as `BEYOND.walls` lays them.
+ * `far`: the opening, `alphaBottom` at its foot to `alphaTop` at its head, its rim at `rim`, the brightest thing in the
+ * corridor and well under the white frame (round 14). Seen from the dial view it keeps `dial` of that, a faint end shape,
+ * drawn in to `dialScale` of its size about the middle of its foot (geometry.stage.ts `setBeyondRise`): at full size its
+ * pointed head stands above the doorway's own head from that camera and only a grey card of its lower part showed.
+ * `dial`: from the dial view an aligned door (its facing cubed, as `BEYOND.floor.dial.turnedReach` takes it) sees the floor
+ * run on to the opening's foot, `alphaNear` at the threshold rising as `u ** power` of the way to `alphaFar` there, its
+ * lit width drawn in to `narrow` of the path's at the far end so it meets the smaller opening; a turned dial keeps
+ * `BEYOND.floor.dial`.
+ */
+export const CORRIDOR = {
+  floor: { alphaNear: 0.04, alphaFar: 0.64, power: 2.2, runner: 1 },
+  walls: { share: 0.62 },
+  far: { alphaBottom: 0.8, alphaTop: 0.58, rim: 0.96, dial: 0.55, dialScale: 0.55 },
+  dial: { alphaNear: 0.14, alphaFar: 0.4, power: 1.5, narrow: 0.6 },
 } as const;
 
 /**
