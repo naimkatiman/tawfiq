@@ -18,10 +18,8 @@ import {
   FRAME,
   LINE_WIDTH,
   SCRIM,
-  SOURCE,
   TOP_BAR,
   TOP_PANEL,
-  ZONES,
   height,
   width,
   type Point,
@@ -81,119 +79,20 @@ function topPanel(): string {
   return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
 
-/**
- * Departure (cook round 46, lead decision): the Ink stage is a wall the door stands in front of, lit by a source above
- * and in front of it, out of frame. Round 35's lift, an ellipse round the arch head, read as a small glow (r45, nearly
- * every shot: "a flat near-black void, so the object stands in no place"). The wash is the stage slate drawn through
- * the product of two eased ramps, one across the screen and one down it, so its brightest part is a broad band behind
- * the door's upper half and shoulders, it never follows the arch's outline, and its iso-lines are rounded rectangles,
- * not a ring. Across, it is whole `inner` of the frame's half width either side of the door's axis and gone at `outer`
- * of it (on the standard view about 30 px in from each screen edge). Down, it rises from the Ink at the foot of the
- * header (`WASH_HEAD`), or `rise` of the door's height above its band where that is lower, to whole at `band.top` of
- * the door's height under its apex, stays whole to `band.bottom`, then falls, passing `floorShare` where the floor's
- * far edge meets the wall behind the plinth (`DoorStanding.floor`), and is gone a little under it. Every ramp is half
- * a cosine, so it leaves and meets its flat with no kink.
- */
-export const WASH = {
-  inner: 0.85,
-  outer: 1.3,
-  band: { top: 0.06, bottom: 0.39 },
-  /** The rise is at most this share of the door's height long, so over the half-size door of the sheet it is no beam. */
-  rise: 0.32,
-  /** About L* 7.5 over the Ink at the floor's far edge, where the whole slate is L* 14.6 and the Ink L* 4.1. */
-  floorShare: 0.36,
-  /** Stops along each ramp: the straight runs between them stay far under one code value off the curve. */
-  stops: 16,
-} as const;
-
-/** Where the door stands on the screen: the standard view, the dial (S14), the grown source view (S08), or half size over a sheet (S16). */
-export type DoorPlace = 'standard' | 'dial' | 'source' | 'sheet';
+/** Stops along the lift's radius: the straight runs between them stay far under one code value off the curve. */
+const LIFT_STOPS = 20;
 
 /**
- * The door as the wash needs it: its axis, the half width of its frame, its apex, its foot (the plinth's) and the y
- * where the floor's far edge meets the wall behind it. The floor's edge is read off the round 43 stills, as a share
- * of the door's height under its apex: 0.75 on the standard view (y 555 on S01), 0.62 from the higher dial camera
- * (y 475 on S14) and 0.82 from the source camera (y 430 on S08).
+ * The mask of the Ink stage's lift (cook round 35): opaque at its centre, falling as (1 - t) ^ power to nothing at
+ * the ellipse's edge, so it has no rim. The slate under it and the grain are drawn through it.
  */
-export interface DoorStanding {
-  readonly x: number;
-  readonly half: number;
-  readonly top: number;
-  readonly foot: number;
-  readonly floor: number;
-}
-
-const standing = (top: number, foot: number, half: number, floorShare: number): DoorStanding => ({ x: CENTRE_X, half, top, foot, floor: top + floorShare * (foot - top) });
-const STANDARD_HALF = width(DOOR.frame) / 2;
-/** The source camera's picture is the standard one at about this size: the door's height on S16 over its height on S01. */
-const SHEET_SCALE = height(SOURCE.door) / (DOOR.plinthFront.bottom - DOOR.frame.top);
-
-export const DOOR_STANDINGS: Readonly<Record<DoorPlace, DoorStanding>> = {
-  standard: standing(DOOR.frame.top, DOOR.plinthFront.bottom, STANDARD_HALF, 0.75),
-  dial: standing(DOOR.dial.top, DOOR.dial.bottom, STANDARD_HALF, 0.62),
-  source: standing(SOURCE_VIEW.door.top, SOURCE_VIEW.door.bottom, STANDARD_HALF * SHEET_SCALE * SOURCE_VIEW.scale, 0.82),
-  sheet: standing(SOURCE.door.top, SOURCE.door.bottom, STANDARD_HALF * SHEET_SCALE, 0.82),
-};
-
-/** Where the door stands on a screen. The source layout grows the stage; elsewhere the source camera stands the door over the sheet. */
-export function placeOf(model: ScreenModel): DoorPlace {
-  if (model.layout === 'source') return 'source';
-  if (model.door.view === 'source') return 'sheet';
-  return model.door.stance.pose === 'dial' ? 'dial' : 'standard';
-}
-
-/**
- * The wash is Ink above this y: under the top bar on a screen whose words all stand in it, under the line zone
- * (section 5: title, rest line and draft line) everywhere else, so no header word or top-bar control stands on it.
- */
-const BARE_HEADS: readonly ScreenModel['layout'][] = ['home', 'source', 'handover'];
-export const WASH_HEAD = { bare: ZONES.topBar.bottom + 9, worded: ZONES.line.bottom } as const;
-
-/** The y at which the falling ramp ends, so that it passes `floorShare` at the floor's far edge. */
-const fallAt = (share: number): number => Math.acos(2 * share - 1) / Math.PI;
-
-/** One eased ramp of stops, from `from` to `to` (calc terms in frame px): rising from 0 to 1, or falling from 1 to 0. */
-function ramp(origin: '--ox' | '--oy', from: string, to: string, rising: boolean): string[] {
-  return Array.from({ length: WASH.stops + 1 }, (_, i) => {
-    const t = i / WASH.stops;
-    const eased = (1 - Math.cos(Math.PI * t)) / 2;
-    const alpha = Number((rising ? eased : 1 - eased).toFixed(4));
-    return `rgb(0 0 0 / ${alpha}) calc(var(${origin}) + ((${from}) + ${Number(t.toFixed(4))} * ((${to}) - (${from}))) * var(--u))`;
+function liftMask(): string {
+  const { centre, radius, lift } = BACKDROP;
+  const stops = Array.from({ length: LIFT_STOPS + 1 }, (_, i) => {
+    const t = i / LIFT_STOPS;
+    return `rgb(0 0 0 / ${Number(((1 - t) ** lift.power).toFixed(4))}) ${Number((t * 100).toFixed(2))}%`;
   });
-}
-
-/** The wash's two masks, across and down, drawn with the numbers of `washVars`. The stylesheet multiplies them. */
-export const WASH_MASKS = {
-  across: `linear-gradient(to right, ${[
-    ...ramp('--ox', 'var(--wash-x) - var(--wash-out)', 'var(--wash-x) - var(--wash-in)', true),
-    ...ramp('--ox', 'var(--wash-x) + var(--wash-in)', 'var(--wash-x) + var(--wash-out)', false),
-  ].join(', ')})`,
-  down: `linear-gradient(to bottom, ${[
-    ...ramp('--oy', 'var(--wash-head)', 'var(--wash-top)', true),
-    ...ramp('--oy', 'var(--wash-low)', 'var(--wash-end)', false),
-  ].join(', ')})`,
-} as const;
-
-const round = (value: number): number => Math.round(value * 10) / 10;
-
-/** The wash's numbers for one screen, in frame px: they are registered properties, so the wash glides with the door. */
-export function washVars(place: DoorPlace, layout: ScreenModel['layout']): Style {
-  const door = DOOR_STANDINGS[place];
-  const tall = door.foot - door.top;
-  const top = door.top + WASH.band.top * tall;
-  const low = door.top + WASH.band.bottom * tall;
-  const end = low + (door.floor - low) / fallAt(WASH.floorShare);
-  return {
-    '--wash-x': round(door.x),
-    '--wash-in': round(WASH.inner * door.half),
-    '--wash-out': round(WASH.outer * door.half),
-    '--wash-head': round(Math.max(BARE_HEADS.includes(layout) ? WASH_HEAD.bare : WASH_HEAD.worded, top - WASH.rise * tall)),
-    '--wash-top': round(top),
-    '--wash-low': round(low),
-    '--wash-end': round(end),
-    '--wash-across': WASH_MASKS.across,
-    '--wash-down': WASH_MASKS.down,
-  };
+  return `radial-gradient(ellipse calc(${radius} * var(--u)) calc(${lift.radiusY} * var(--u)) at ${atX(centre.x)} ${atY(lift.y)}, ${stops.join(', ')})`;
 }
 
 /** Nothing above y 660, Ink 92% from y 704 down. */
@@ -292,6 +191,7 @@ export function rootVars(): Style {
     '--panel-dock': dockPanel(),
     '--glow-x': BACKDROP.centre.x,
     '--glow-y': BACKDROP.centre.y,
+    '--lift-mask': liftMask(),
     '--grain-tile': BACKDROP.grainTile,
     '--grain-opacity': BACKDROP.grainOpacity,
     '--doorway-window': doorwayWindow(),
