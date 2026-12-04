@@ -22,12 +22,14 @@ import {
   TOP_PANEL,
   height,
   width,
+  QUESTION,
+  type Box,
   type Point,
   type ScrimName,
   type Span,
 } from '../contract/stage';
 import { MOTION, springEasing } from './motion';
-import { SOURCE_VIEW, TYPE_SET } from './targets';
+import { DRAFT_ROW, FLOOR_SHADOW_FOOT, SOURCE_VIEW, START, TYPE_SET, answerBox } from './targets';
 
 export type Style = CSSProperties & Readonly<Record<`--${string}`, string | number>>;
 
@@ -142,17 +144,75 @@ export function doorwayPoints(): readonly Point[] {
 const tidy = (value: number): number => Math.round(value * 100) / 100;
 const corner = (point: Point): string => `${atX(tidy(point.x))} ${atY(tidy(point.y))}`;
 
+/** Where a point of the standard stage lands when the stage box is drawn elsewhere (`airOf`). */
+type Move = (point: Point) => Point;
+const inPlace: Move = (point) => point;
+
 /** The whole screen with the doorway cut out of it: the scrim outside the door. */
-export function doorwayWindow(): string {
-  const points = doorwayPoints();
+export function doorwayWindow(move: Move = inPlace): string {
+  const points = doorwayPoints().map(move);
   const [first] = points;
   if (first === undefined) throw new Error('The doorway has no outline');
   return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${[...points, first].map(corner).join(', ')})`;
 }
 
 /** The doorway alone: the scrim inside the door, which only a stop and the framing check use. */
-export function doorwayShape(): string {
-  return `polygon(${doorwayPoints().map(corner).join(', ')})`;
+export function doorwayShape(move: Move = inPlace): string {
+  return `polygon(${doorwayPoints().map(move).map(corner).join(', ')})`;
+}
+
+/**
+ * Departure (cook round 54 B, won S03, S09 and S12): critics read the header of a question as crammed onto the arch
+ * and the answer cards as hard against the plinth's shadow. On a question and on S09's choice the door is drawn
+ * `AIR_SCALE` of its size and centred in the band between the header's last row and the top of the cards; no word,
+ * control or card moves. The stage box keeps the canvas's full width and is `AIR_SCALE` as tall: a canvas wider than
+ * the reference keeps the camera's 30 degrees (src/door/layout.ts `fitFov`), so the picture is the same one drawn
+ * smaller about the axis, with more of the dark room at its sides and no edge cut through the floor's light. The box
+ * changes in the frame the screen changes and never moves (`reframes`, styles/frame.css).
+ */
+const AIR_SCALE = 0.92;
+/** The door on the standard stage, from the arch's apex to the end of the plinth's floor shadow. */
+const AIR_OBJECT: Span = { top: DOOR.frame.top, bottom: FLOOR_SHADOW_FOOT };
+const AIR_BANDS: Partial<Readonly<Record<ScreenModel['layout'], Span>>> = {
+  question: { top: DRAFT_ROW.bottom, bottom: answerBox(QUESTION.hollowSocket).top },
+  start: { top: START.title.bottom, bottom: START.stairs.top },
+};
+const middle = (span: Span): number => (span.top + span.bottom) / 2;
+
+/** How a screen draws the door when it gives it air: the scale and the stage box. */
+export interface Air {
+  readonly scale: number;
+  readonly stage: Box;
+}
+
+/** The air a layout gives the door, or null for a screen without a question, which keeps the standard stage. */
+export function airOf(layout: ScreenModel['layout']): Air | null {
+  const band = AIR_BANDS[layout];
+  if (band === undefined) return null;
+  const top = middle(band) - (middle(AIR_OBJECT) - CANVAS.top) * AIR_SCALE;
+  return { scale: AIR_SCALE, stage: { left: CANVAS.left, right: CANVAS.right, top, bottom: top + height(CANVAS) * AIR_SCALE } };
+}
+
+/**
+ * The stage box and the doorway's window for one layout, laid over `rootVars`, or null when the door keeps its place.
+ * The window is the doorway as that box draws it, so the scrim's cut-out and the drawn doorway change together.
+ */
+export function airVars(layout: ScreenModel['layout']): Style | null {
+  const air = airOf(layout);
+  if (air === null) return null;
+  const { scale, stage } = air;
+  const move: Move = (point) => ({ x: CENTRE_X + (point.x - CENTRE_X) * scale, y: stage.top + (point.y - CANVAS.top) * scale });
+  return { '--stage-t': stage.top, '--stage-h': height(stage), '--doorway-window': doorwayWindow(move), '--doorway-shape': doorwayShape(move) };
+}
+
+/**
+ * Whether a move between two layouts changes the stage box by the air alone, which happens in one frame, never on the
+ * slab's spring. The door's canvas takes a new size only 50 ms after its box stops changing (react-use-measure reports a
+ * ResizeObserver change on its scroll debounce), so a box that moved over the spring drew the door at its old size, up to
+ * 33 px off the scrim's doorway, and snapped it at the end; under a dissolve it moved the door for 600 ms (L13).
+ */
+export function reframes(from: ScreenModel['layout'], to: ScreenModel['layout']): boolean {
+  return AIR_BANDS[from] !== AIR_BANDS[to];
 }
 
 /** The type scale as the screens set it (`TYPE_SET`: section 3.2 with Small at 14 / 20). */

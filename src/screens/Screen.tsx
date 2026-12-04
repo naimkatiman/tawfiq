@@ -13,7 +13,7 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
-import { rootVars } from './place';
+import { airVars, reframes, rootVars } from './place';
 import { swapKey } from './motion';
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
@@ -22,7 +22,7 @@ import { Gate, Home, Sense, Start, TypeNumber, Watch } from './parts/Plain';
 import { Handover, Source } from './parts/Slab';
 import { TopBar } from './parts/TopBar';
 import type { Send } from './parts/controls';
-import { useLast, useSwap } from './parts/hooks';
+import { useLast, useReframe, useSwap } from './parts/hooks';
 import { cx } from './parts/text';
 import './styles.css';
 
@@ -103,12 +103,23 @@ function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
 
 export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness }: ScreenProps) {
   const vars = useMemo(rootVars, []);
+  // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame (`reframes`).
+  const air = useMemo(() => airVars(model.layout), [model.layout]);
   const swap = useSwap(model, still);
+  const reframe = swap.previous !== null && reframes(swap.previous.layout, model.layout);
+  useReframe(air);
   const { top } = model;
   // The note of S11 leaves after a few seconds. The control keeps it as its name.
   const touchName = useLast(model.layout === 'watch' ? model.note : null);
   return (
-    <div className={cx('tq-root', still && 'is-still')} style={vars} lang={model.lang} data-screen={model.screen} data-layout={model.layout}>
+    <div
+      className={cx('tq-root', still && 'is-still')}
+      style={air === null ? vars : { ...vars, ...air }}
+      lang={model.lang}
+      data-screen={model.screen}
+      data-layout={model.layout}
+      data-reframe={reframe || undefined}
+    >
       <Backdrop backdrop={model.backdrop} layout={model.layout} feed={feed} />
       <div className="tq-stage" data-visible={model.door.visible}>
         {stage}

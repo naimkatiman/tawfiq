@@ -1,6 +1,7 @@
 /**
  * The small behaviours the parts share: a line that shrinks to stay on one line, a slab that
- * never cuts a row, a word that leaves over 80 ms, and the screen that was showing a moment ago.
+ * never cuts a row, a word that leaves over 80 ms, the screen that was showing a moment ago, and a canvas that takes
+ * the size of its stage box in the frame the box changes.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
@@ -190,6 +191,21 @@ export function usePassing(text: string | null): { readonly text: string | null;
     return () => clearTimeout(timer);
   }, [text, kept]);
   return { text: text ?? kept, leaving: text === null && kept !== null };
+}
+
+/**
+ * Has the door's canvas take its new size in the frame its stage box changes (`reframes`, src/screens/place.ts). The
+ * canvas measures its box with react-use-measure, which reports a ResizeObserver change only after 50 ms without one but
+ * a window resize at once. Without this the door stood 3 to 10 frames at its old size in the new box, 33 px off the
+ * scrim's doorway, under reduced motion too.
+ */
+export function useReframe(stage: unknown): void {
+  const drawn = useRef(stage);
+  useLayoutEffect(() => {
+    if (drawn.current === stage) return;
+    drawn.current = stage;
+    window.dispatchEvent(new Event('resize'));
+  }, [stage]);
 }
 
 /** The last value that was not null: the name a control keeps after its words have left the screen. */

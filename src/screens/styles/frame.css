@@ -259,6 +259,15 @@
   height: calc(var(--source-h) * var(--u));
 }
 
+/*
+ * Cook round 54: the smaller stage box of a question and of S09's choice is set in the frame the screen changes, and
+ * the scrim's doorway with it (`reframes`, src/screens/place.ts). A canvas cannot follow a box on a spring: it takes a
+ * new size only once the box has stopped.
+ */
+.tq-root[data-reframe] > .tq-stage {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tq-stage {
     transition: none;
