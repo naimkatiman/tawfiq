@@ -18,7 +18,6 @@ import {
   FRAME,
   FRAME_BACK_Z,
   FRAME_FRONT_Z,
-  GLYPH_INLAY,
   GRAIN_TILE,
   GROUND,
   PLINTH,
@@ -33,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { BEZEL_CREST, ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, GLYPH_CUT, INLAY_TINT, PALETTE } from './look';
+import { BEZEL_CREST, ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -140,7 +139,7 @@ export function buildSill(): BufferGeometry {
  * One roundel about the centre of its back, face toward the viewer: a disc with its glyph
  * cut 0.03 into the face and filled with Inlay, on a stem that runs back into the plinth.
  */
-export function buildRoundel(check: Check, inlaid: boolean = GLYPH_INLAY): BufferGeometry {
+export function buildRoundel(check: Check): BufferGeometry {
   const disc = circleOutline(0, 0, ROUNDEL.radius, ROUNDEL.segments);
   const floor = ROUNDEL.thickness - ROUNDEL.inlay.depth;
   const base = extrude({
@@ -171,67 +170,7 @@ export function buildRoundel(check: Check, inlaid: boolean = GLYPH_INLAY): Buffe
   );
   // Round 22: the roundel's own x and y ride in the fire coordinate (never a leaf, never fired), so the active
   // roundel's lit lip and contact line can find its rim (fire.ts `uRim`).
-  const [floorMesh, faceMesh] = inlaid ? inlaidGlyph(base, face) : [base, face];
-  return toGeometry(mergeMeshes([floorMesh, domed(faceMesh), stem]), (x, y) => [x, y, 0]);
-}
-
-/** The dome's normal at a point of the face, the same as `domed` gives it. */
-function domeNormal(x: number, y: number): readonly [number, number, number] {
-  const { tilt } = ROUNDEL.dome;
-  const [u, v] = [(x / ROUNDEL.radius) * tilt, (y / ROUNDEL.radius) * tilt];
-  const length = Math.hypot(u, v, 1);
-  return [u / length, v / length, 1 / length];
-}
-
-/**
- * Cook round 48, variant A (dims `GLYPH_INLAY`, look.ts `GLYPH_CUT`): the glyph as an inlay cut into the face and lit by
- * the disc's own key. The floor of the cut, seen through it, takes the dome's normals and a deep neutral fill, so it
- * falls off as the face does, lighter where the disc is lighter. Every ring of the cut's chamfer and wall under the
- * face's own edge turns dark where it faces from the key on the upper left, the cut's wall in shadow, and lit where it
- * faces to it, the far wall catching the key, falling into the fill at the floor. The edge at the face (the outline)
- * and every position, normal of the cut and triangle are kept: vertex values only.
- */
-export function inlaidGlyph(floor: MeshData, face: MeshData): readonly [MeshData, MeshData] {
-  const fill = grey(GLYPH_CUT.fill);
-  const shadow = grey(GLYPH_CUT.shadow);
-  const lit = grey(GLYPH_CUT.lit);
-  const floorZ = ROUNDEL.thickness - ROUNDEL.inlay.depth;
-  const floorNormals = [...floor.normals];
-  const floorColors = [...floor.colors];
-  for (let i = 0; i < floor.positions.length; i += 3) {
-    const onFloor = Math.abs((floor.positions[i + 2] ?? 0) - floorZ) < 1e-6 && (floor.normals[i + 2] ?? 0) > 0.999;
-    if (!onFloor) continue;
-    const normal = domeNormal(floor.positions[i] ?? 0, floor.positions[i + 1] ?? 0);
-    for (let c = 0; c < 3; c += 1) {
-      floorNormals[i + c] = normal[c] ?? 0;
-      floorColors[i + c] = fill[c] ?? 0;
-    }
-  }
-  const [from, to] = GLYPH_CUT.facing;
-  const keyLength = Math.hypot(KEY_WAY[0], KEY_WAY[1]);
-  const colors = [...face.colors];
-  for (let i = 0; i < face.positions.length; i += 3) {
-    // The cut is the only part of the face with a tint; its ring at the face keeps the face's own normal and value.
-    const inCut = (face.colors[i] ?? 1) < 0.999 && (face.normals[i + 2] ?? 0) < 0.999;
-    if (!inCut) continue;
-    const [nx, ny] = [face.normals[i] ?? 0, face.normals[i + 1] ?? 0];
-    const across = Math.hypot(nx, ny);
-    if (across === 0) continue;
-    const toKey = (nx * KEY_WAY[0] + ny * KEY_WAY[1]) / (across * keyLength);
-    const lift = smoothStep((toKey - from) / (to - from));
-    const shade = smoothStep((-toKey - from) / (to - from));
-    const deep = Math.min(1, Math.max(0, (ROUNDEL.thickness - (face.positions[i + 2] ?? 0)) / ROUNDEL.inlay.depth));
-    for (let c = 0; c < 3; c += 1) {
-      const edge = (face.colors[i + c] ?? 1) + ((lit[c] ?? 1) - (face.colors[i + c] ?? 1)) * lift + ((shadow[c] ?? 0) - (face.colors[i + c] ?? 1)) * shade;
-      // Down the wall the edge falls into the fill, whole at the floor so the two meet with no seam.
-      const fall = smoothStep((deep - 0.4) / 0.6);
-      colors[i + c] = edge + ((fill[c] ?? 0) - edge) * fall;
-    }
-  }
-  return [
-    { ...floor, normals: floorNormals, colors: floorColors },
-    { ...face, colors },
-  ];
+  return toGeometry(mergeMeshes([base, domed(face), stem]), (x, y) => [x, y, 0]);
 }
 
 /**

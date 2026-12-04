@@ -13,17 +13,15 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BASE_BLOCK, BEAD, BLOB, BOLT, DOORWAY, FRAME, FRAME_DEPTH, FRAME_FRONT_Z, GLYPH_INLAY, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
-  DEPTH_FACE,
   ENV_LIGHTS,
   FINISH,
   FIRE_TONE,
   GLAZE,
   GLAZE_CHANGE,
-  GLYPH_CUT,
   GROUND_FINISH,
   FLOOR_TONE,
   MODEL,
@@ -148,22 +146,8 @@ function doorPart(grain: Grain, color: number, modelled: boolean): FiredMaterial
     // The key stands on the viewer's left in every view (look.ts ENV_LIGHTS.key).
     part.uniforms.uKeyAway.value.set(Math.sign(ENV_LIGHTS.key.position[0]), 0, 0, MODEL.keyAway);
     part.uniforms.uFiredShade.value.set(GLAZE.fired.foot, GLAZE.fired.edges, GLAZE.fired.returns, GLAZE.fired.saturate);
-    if (FRAME_DEPTH) setDepthFaces(part);
   }
   return part;
-}
-
-/** Cook round 48, variant B (dims `FRAME_DEPTH`): the frame's faces turned away from the viewer a value step under its front face. */
-export function setDepthFaces(frame: FiredMaterial): void {
-  frame.uniforms.uDepthFace.value.set(DEPTH_FACE.loss, DEPTH_FACE.at, DEPTH_FACE.crisp, 0);
-  frame.uniforms.uDepthKeep.value.set(BEAD.inner - DEPTH_FACE.beadMargin, BEAD.outer + DEPTH_FACE.beadMargin, BASE_BLOCK.height + DEPTH_FACE.beadMargin);
-}
-
-/** A roundel's material. Cook round 48, variant A (dims `GLYPH_INLAY`): its glyph cut takes the room light (look.ts `GLYPH_CUT`). */
-export function roundelMaterial(grain: Grain, inlaid: boolean): FiredMaterial {
-  const roundel = firedMaterial(grain, PALETTE.bisque);
-  if (inlaid) roundel.uniforms.uCut.value.z = GLYPH_CUT.roomLight;
-  return roundel;
 }
 
 /** Builds every material and both textures. Nothing here needs a renderer. */
@@ -191,7 +175,7 @@ export function createMaterials(): DoorMaterials {
     stars: doorPart(grain, PALETTE.star, false),
     token: firedMaterial(grain, PALETTE.glaze),
     bolts: firedMaterial(grain, PALETTE.glaze),
-    roundels: { food: roundelMaterial(grain, GLYPH_INLAY), prayer: roundelMaterial(grain, GLYPH_INLAY), qibla: roundelMaterial(grain, GLYPH_INLAY) },
+    roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
     steps: bisque(),
     pin: firedMaterial(grain, PALETTE.pin),
     // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.

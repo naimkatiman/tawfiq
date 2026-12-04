@@ -7,11 +7,10 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BASE_BLOCK, BEAD, BLOB, BOLT, FRAME_DEPTH, GLYPH_INLAY, LEAF, PLINTH, ROUNDEL } from './dims';
+import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { DEPTH_FACE, ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, GLYPH_CUT, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
-import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, roundelMaterial, setDepthFaces, type DoorMaterials, type FiredMaterial } from './materials';
-import { buildGrain } from './textures';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
 function oklabL(c: Color): number {
@@ -615,49 +614,5 @@ describe('the relief of the leaves and their stars (round 37)', () => {
     applyFinish(materials, POSES.sealed, mid);
     expect(materials.leaves.uniforms.uLowerLift.value.x).toBeCloseTo(stopLeaf * LEAF_RELIEF.sealed, 12);
     expect(materials.leaves.uniforms.uEdgeKey.value.x).toBeCloseTo(LEAF_RELIEF.leaf.catch * LEAF_RELIEF.sealed, 12);
-  });
-});
-
-describe('the round 48 split test, each variant behind its dims constant', () => {
-  const { fragmentShader } = ShaderLib.physical;
-
-  it('variant B: a depth face of the frame loses one share of all its light past a crisp break, after the lights are summed', () => {
-    const fragment = patchFragment(fragmentShader);
-    expect(fragment).toContain('uniform vec4 uDepthFace;');
-    expect(fragment).toContain('uniform vec3 uDepthKeep;');
-    // One scalar on every term the part's light is made of, so the hue is kept and only the value steps down.
-    expect(fragment).toContain('rimLight *= edgeLight * depthLight;');
-    expect(fragment.indexOf('float depthLight')).toBeGreaterThan(fragment.indexOf('#include <lights_physical_fragment>'));
-  });
-
-  it('variant B: sets the frame alone, and only when FRAME_DEPTH is on', () => {
-    const materials = createMaterials();
-    for (const pose of everyPose) {
-      applyFinish(materials, pose, mid);
-      for (const part of [materials.leaves, materials.stars, materials.token, materials.bolts, materials.steps, materials.pin, ...Object.values(materials.roundels)]) {
-        expect(part.uniforms.uDepthFace.value.x).toBe(0);
-      }
-      expect(materials.door.uniforms.uDepthFace.value.x).toBe(FRAME_DEPTH ? DEPTH_FACE.loss : 0);
-    }
-    const frame = createMaterials().door;
-    setDepthFaces(frame);
-    expect(frame.uniforms.uDepthFace.value.toArray()).toEqual([DEPTH_FACE.loss, DEPTH_FACE.at, DEPTH_FACE.crisp, 0]);
-    // The bead's band is kept, and only above the base blocks, whose tops are depth faces.
-    expect(frame.uniforms.uDepthKeep.value.toArray()).toEqual([BEAD.inner - DEPTH_FACE.beadMargin, BEAD.outer + DEPTH_FACE.beadMargin, BASE_BLOCK.height + DEPTH_FACE.beadMargin]);
-    // A step a viewer sees, and the front face kept whole: the break lies on the rounded edge, past the face's own normal.
-    expect(DEPTH_FACE.loss).toBeGreaterThan(0.3);
-    expect(DEPTH_FACE.loss).toBeLessThan(0.7);
-    expect(DEPTH_FACE.at + DEPTH_FACE.crisp).toBeLessThan(1);
-  });
-
-  it("variant A: a roundel's cut takes the room light only when GLYPH_INLAY is on; every other part keeps the cut as it was", () => {
-    const grain = buildGrain();
-    expect(roundelMaterial(grain, true).uniforms.uCut.value.z).toBe(GLYPH_CUT.roomLight);
-    expect(roundelMaterial(grain, false).uniforms.uCut.value.z).toBe(GLAZE.cut.roomLight);
-    const materials = createMaterials();
-    for (const roundel of Object.values(materials.roundels)) expect(roundel.uniforms.uCut.value.z).toBe(GLYPH_INLAY ? GLYPH_CUT.roomLight : GLAZE.cut.roomLight);
-    for (const part of [materials.door, materials.leaves, materials.stars, materials.token, materials.bolts, materials.steps, materials.pin]) {
-      expect(part.uniforms.uCut.value.z).toBe(GLAZE.cut.roomLight);
-    }
   });
 });

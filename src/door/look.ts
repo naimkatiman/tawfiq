@@ -817,28 +817,6 @@ export const BEZEL_CREST = { albedo: 0.62, arc: [0.3, 0.85] } as const;
  */
 export const ROUNDEL_RIM = { lip: 1.6, from: 0.88, contact: 0.92 } as const;
 
-/**
- * Cook round 48, variant A (dims `GLYPH_INLAY`): a glyph cut into the roundel's face and lit by its key. `fill`: the
- * tint of the floor of the cut, the same in every channel, so it is the disc's own neutral made deep (a share of
- * Bisque: a neutral albedo read warm under the warm key); with the face's dome normals and the room light it takes
- * (`roomLight`, the share of it a cut loses, fire.ts `uCut.z`; 0.9 elsewhere), it takes the disc's own falloff.
- * `shadow`: the tint of the chamfer and wall that turn from the key, the cut's wall in shadow on its upper-left inner
- * edge. `lit`: the tint of those that turn to it, the far wall catching the key on its lower-right inner edge.
- * `facing`: how far a wall must turn from or to the key (the cosine of its way to it) to be none and all of either.
- * Every tint is under `GLAZE.cut.full` but `lit`, so the fill and the shadow stay matte.
- */
-export const GLYPH_CUT = { fill: 0.1, shadow: 0.009, lit: 1, roomLight: 0, facing: [0.05, 0.45] } as const;
-
-/**
- * Cook round 48, variant B (dims `FRAME_DEPTH`): the faces of the frame that turn away from the viewer lose `loss` of
- * all their light, diffuse and mirrored alike, so they sit one value step under the front face in the same hue. A
- * face is turned away where its own normal leaves the door's facing by more than `at` (its z, 0.5 is 60 degrees),
- * through a break `crisp` wide either side of it: about one device pixel across the rounded edge, so the arris is
- * a crisp break and not a glow. The bead keeps its light: it is a moulding on the front face, not a depth face, so the
- * band it stands in (dims `BEAD`, `beadMargin` wider either side) is left as it is above the base blocks.
- */
-export const DEPTH_FACE = { loss: 0.5, at: 0.8, crisp: 0.03, beadMargin: 0.004 } as const;
-
 /** The light share of the qibla roundel for how nearly the door `facing` faces the qibla, 0 to 1. */
 export function qiblaCueOf(facing: number): number {
   const f = Math.min(1, Math.max(0, facing));

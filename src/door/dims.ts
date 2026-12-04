@@ -427,27 +427,6 @@ export const ROUNDEL = {
  */
 export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.1, segments: 18 } as const;
 
-/*
- * Cook round 48, split test: two independent ideas, each judged alone against live. Both false is round 47's
- * pixels exactly. Each is vertex values or a uniform value only: no define, no new material or program, no new
- * draw call and no new triangle.
- *
- * GLYPH_INLAY (variant A, spec departure from section 4.1 "filled with Inlay"): the three glyphs read as inlays cut
- * into each roundel's face and lit by its key (r47 S01: "abstract black stencils, placeholder icons"). The floor of
- * each cut takes the face's dome normals and a deep neutral fill in place of the Inlay slate, and takes the room
- * light (look.ts `GLYPH_CUT`), so it is lighter where the disc is lighter; the chamfer and wall of the cut are dark
- * where they turn from the key (the upper-left inner edge, in shadow) and lit where they turn to it (the lower-right
- * inner edge). Outline, size and position of each glyph are unchanged (geometry.stage.ts `inlaidGlyph`).
- *
- * FRAME_DEPTH (variant B, spec departure from section 4.2's one porcelain glaze per part): every face of the frame
- * that turns away from the viewer, the reveal, the outer sides, the intrados and the depth half of each rounded
- * edge, takes a value step under the front face with a crisp break at the arris, its hue the same (look.ts
- * `DEPTH_FACE`, fire.ts `uDepthFace`), in every state (r47 S05, S13: "one smooth plastic, no material break; add a
- * darker band on the side faces"). The front face keeps its value and hue exactly.
- */
-export const GLYPH_INLAY: boolean = false;
-export const FRAME_DEPTH: boolean = false;
-
 /** Hollow steps on the plinth top (filmed build only), bottom step first. */
 export const STEPS = {
   riser: 0.14,

@@ -27,11 +27,10 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { bezelRelief, inlaidGlyph } from './geometry.stage';
-import { extrude } from './extrude';
+import { bezelRelief } from './geometry.stage';
 import { Color } from 'three';
-import { BEYOND, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, GLYPH_INLAY, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
-import { BEZEL_CREST, GLAZE, GLYPH_CUT, PALETTE } from './look';
+import { BEYOND, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEZEL_CREST, PALETTE } from './look';
 import { FIRE_ATTRIBUTE, type MeshData } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
@@ -440,15 +439,6 @@ describe('plinth, roundels and steps', () => {
     expect(outlineLoopsAt(roundel, SPEC.roundel.thickness)).toBe(1 + inlays);
   });
 
-  it.each(['food', 'prayer', 'qibla'] as const)('builds the %s roundel the dims constant asks for, and the round 48 inlay moves no vertex and adds no triangle', (check) => {
-    const plain = buildRoundel(check, false);
-    const inlaid = buildRoundel(check, true);
-    expect(buildRoundel(check).getAttribute('color').array).toEqual(buildRoundel(check, GLYPH_INLAY).getAttribute('color').array);
-    expect(triangleTotal(inlaid)).toBe(triangleTotal(plain));
-    expect(inlaid.getAttribute('position').array).toEqual(plain.getAttribute('position').array);
-    expect(inlaid.getIndex()?.array).toEqual(plain.getIndex()?.array);
-    expect(outlineLoopsAt(inlaid, SPEC.roundel.thickness)).toBe(outlineLoopsAt(plain, SPEC.roundel.thickness));
-  });
   it.each([2, 3, 4] as const)('stacks %i steps with a riser of 0.14, the lowest 1.2 wide', (count) => {
     const extent = extentOf(buildSteps(count));
     close(extent.max[1] - extent.min[1], count * SPEC.steps.riser);
@@ -458,78 +448,6 @@ describe('plinth, roundels and steps', () => {
   it('refuses a step count the prayer does not have', () => {
     expect(() => buildSteps(5 as never)).toThrow(RangeError);
     expect(() => buildSteps(1 as never)).toThrow(RangeError);
-  });
-});
-
-describe('the glyph inlay (round 48, variant A, dims GLYPH_INLAY)', () => {
-  /** A square cut through a slab, and a floor under it: the same shape `buildRoundel` cuts, made small. */
-  const disc: readonly (readonly [number, number])[] = Array.from({ length: 12 }, (_, i) => {
-    const angle = (Math.PI * 2 * i) / 12;
-    return [ROUNDEL.radius * Math.cos(angle), ROUNDEL.radius * Math.sin(angle)] as const;
-  });
-  const floorZ = ROUNDEL.thickness - ROUNDEL.inlay.depth;
-  const floor = extrude({ outline: disc, back: 0, front: floorZ, tints: { front: [0.1, 0.1, 0.1] }, uvTile: 1 });
-  const face = extrude({
-    outline: disc,
-    holes: [[[-0.05, -0.05], [0.05, -0.05], [0.05, 0.05], [-0.05, 0.05]]],
-    back: floorZ,
-    front: ROUNDEL.thickness,
-    holeFrontEdge: { bevel: ROUNDEL.inlay.bevel, segments: ROUNDEL.inlay.bevelSegments },
-    capBack: false,
-    tints: { holeWall: [0.96, 0.96, 0.96], holeWallDeep: [0.07, 0.07, 0.07] },
-    uvTile: 1,
-  });
-  const [inlaidFloor, inlaidFace] = inlaidGlyph(floor, face);
-  const vertices = (mesh: MeshData) =>
-    Array.from({ length: mesh.positions.length / 3 }, (_, v) => ({
-      position: mesh.positions.slice(v * 3, v * 3 + 3),
-      normal: mesh.normals.slice(v * 3, v * 3 + 3),
-      color: mesh.colors.slice(v * 3, v * 3 + 3),
-    }));
-
-  it('keeps every position, index and uv, and the face and its edge at the outline as they were', () => {
-    expect(inlaidFace.positions).toEqual(face.positions);
-    expect(inlaidFace.indices).toEqual(face.indices);
-    expect(inlaidFace.normals).toEqual(face.normals);
-    expect(inlaidFloor.positions).toEqual(floor.positions);
-    expect(inlaidFloor.indices).toEqual(floor.indices);
-    vertices(face).forEach((vertex, v) => {
-      if ((vertex.normal[2] ?? 0) > 0.999) expect(inlaidFace.colors.slice(v * 3, v * 3 + 3)).toEqual(vertex.color);
-    });
-  });
-
-  it('gives the floor the dome of the face and a deep fill of the disc\'s own neutral, matte under the cut threshold', () => {
-    const onFloor = vertices(inlaidFloor).filter((vertex) => Math.abs((vertex.position[2] ?? 0) - floorZ) < 1e-6 && (vertex.normal[2] ?? 0) > 0);
-    expect(onFloor.length).toBeGreaterThan(0);
-    for (const vertex of onFloor) {
-      expect(vertex.color).toEqual([GLYPH_CUT.fill, GLYPH_CUT.fill, GLYPH_CUT.fill]);
-      // At the rim the normal leans out as far as the face's dome does there.
-      const lean = Math.hypot(vertex.normal[0] ?? 0, vertex.normal[1] ?? 0) / (vertex.normal[2] ?? 1);
-      close(lean, ROUNDEL.dome.tilt, 1e-6);
-      const out = ((vertex.normal[0] ?? 0) * (vertex.position[0] ?? 0) + (vertex.normal[1] ?? 0) * (vertex.position[1] ?? 0)) / ROUNDEL.radius;
-      expect(out).toBeGreaterThan(0);
-    }
-    expect(GLYPH_CUT.fill).toBeLessThan(GLAZE.cut.full);
-    expect(GLYPH_CUT.shadow).toBeLessThan(GLYPH_CUT.fill);
-  });
-
-  it('darkens the chamfer that turns from the key (upper left) and lights the one that turns to it (lower right)', () => {
-    // The ring of the chamfer under the face's edge, on the cut's top wall (facing down) and bottom wall (facing up).
-    const chamfer = vertices(inlaidFace).filter((vertex) => (vertex.normal[2] ?? 0) < 0.999 && (vertex.normal[2] ?? 0) > 0.5 && Math.hypot(vertex.position[0] ?? 0, vertex.position[1] ?? 0) < 0.1);
-    const facingDown = chamfer.filter((vertex) => (vertex.normal[1] ?? 0) < -0.5);
-    const facingUp = chamfer.filter((vertex) => (vertex.normal[1] ?? 0) > 0.5);
-    expect(facingDown.length).toBeGreaterThan(0);
-    expect(facingUp.length).toBeGreaterThan(0);
-    for (const vertex of facingDown) expect(vertex.color[0]).toBeCloseTo(GLYPH_CUT.shadow, 6);
-    for (const vertex of facingUp) expect(vertex.color[0]).toBeCloseTo(GLYPH_CUT.lit, 6);
-    // Every channel the same: no hue.
-    for (const vertex of chamfer) expect(new Set(vertex.color).size).toBe(1);
-  });
-
-  it('meets the floor with the fill at the foot of every wall, so no seam lies round the glyph', () => {
-    const foot = vertices(inlaidFace).filter((vertex) => Math.abs((vertex.position[2] ?? 0) - floorZ) < 1e-6 && Math.hypot(vertex.position[0] ?? 0, vertex.position[1] ?? 0) < 0.1);
-    expect(foot.length).toBeGreaterThan(0);
-    for (const vertex of foot) expect(vertex.color[0]).toBeCloseTo(GLYPH_CUT.fill, 6);
   });
 });
 

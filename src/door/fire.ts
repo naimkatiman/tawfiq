@@ -137,14 +137,6 @@ export interface FireUniforms {
    * takes, in value only, full below door height y and none above z. (0, 0, 1) leaves a part as it is.
    */
   readonly uLowerLift: { value: Vector3 };
-  /**
-   * Cook round 48, variant B (dims `FRAME_DEPTH`, look.ts `DEPTH_FACE`): x, the share of all its light a face of the
-   * frame turned away from the viewer loses; y, the z of its own normal at the break; z, half the width of the break.
-   * w is unused. Zero leaves a part as it is.
-   */
-  readonly uDepthFace: { value: Vector4 };
-  /** Cook round 48: the band the bead stands in, from x to y outside the doorway, above door height z: it keeps its light. */
-  readonly uDepthKeep: { value: Vector3 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -181,8 +173,6 @@ export function createFireUniforms(): FireUniforms {
     uEdgeKey: { value: new Vector4(0, 0, 0, 0) },
     uLeafRail: { value: new Vector3(0, 1, 1) },
     uLowerLift: { value: new Vector3(0, 0, 1) },
-    uDepthFace: { value: new Vector4(0, 0.5, 0.03, 0) },
-    uDepthKeep: { value: new Vector3(1, 0, 0) },
   };
 }
 
@@ -240,8 +230,6 @@ uniform float uReturnSheen;
 uniform vec4 uEdgeKey;
 uniform vec3 uLeafRail;
 uniform vec3 uLowerLift;
-uniform vec4 uDepthFace;
-uniform vec3 uDepthKeep;
 varying vec3 vFirePos;
 varying vec4 vModel;
 varying vec3 vCushionX;
@@ -419,12 +407,7 @@ float rollToKey = dot( leafRoll.xy / max( length( leafRoll.xy ), 0.0001 ), vec2(
 float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope * smoothstep( 0.1, 0.8, -rollToKey ) );
 float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - tokenShade );
 float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
-// Cook round 48: a face of the frame turned away from the viewer, past a crisp break on its rounded edge, loses a share
-// of all its light, the same in every channel, so it sits a value step under the front face in the same hue. The bead
-// on the front face keeps its light.
-float depthKeep = step( uDepthKeep.x, revealArch ) * step( revealArch, uDepthKeep.y ) * step( uDepthKeep.z, vFirePos.y );
-float depthLight = 1.0 - uDepthFace.x * ( 1.0 - smoothstep( uDepthFace.y - uDepthFace.z, uDepthFace.y + uDepthFace.z, edgeObject.z ) ) * ( 1.0 - depthKeep );
-rimLight *= edgeLight * depthLight;
+rimLight *= edgeLight;
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 // Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
 float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;
