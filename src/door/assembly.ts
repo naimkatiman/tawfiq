@@ -17,6 +17,7 @@ import {
   buildSealPin,
   buildFeedShade,
   buildDialRing,
+  turnDialPointer,
   buildFloorSpill,
   buildFrame,
   buildGround,
@@ -464,6 +465,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
+  // Cook round 53, variant B (dims `DIAL_READ`): the dial's pointer stands on the door's axis, turned with it.
+  if (rig.dialRing.visible) turnDialPointer(rig.dialRing.geometry, pose.yawRad);
   // Round 15: on a verdict the roundels step back as the glaze comes in, or as the light of an unfired estimate does.
   const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire);
   const roundelLight = (1 - (1 - DIAL_ROUNDELS.light) * rise) * (1 - ROUNDEL_LIGHT.verdict * verdict);

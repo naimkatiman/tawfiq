@@ -93,23 +93,10 @@ export const INNER_FRONT_Z = FRAME_FRONT_Z - INNER_ORDER.setBack;
 
 /**
  * The hole in the frame head that the token covers. Round 11, lead decision: it is a shallow
- * socket, capped `capDepth` behind the frame face by a floor of the glaze at `capTint`. Once the
- * token had left it on an ask, the open hole read as a second ring above the token (r10 S06,
- * strip food-ask). Seated, the token covers it whole, so no pose but the ask shows it.
- */
-/*
- * Round 12, lead decision: the floor of the vacated socket is a dark recess, not a light disc (r11
- * S06, strip food-ask: "a flat light-grey broken disc"). It lies `capDepth` 0.05 deep, from 0.03,
- * at `capTint` 0.3, from 0.9, and its rim at `capRim`, falling to `capRimTop` under the upper lip,
- * which shades it: an inner shadow from the top, and still a glaze, not a hole.
- */
-/*
- * Round 13, lead decision: the vacated seat is closed door glaze. The dark recess read as a ghost
- * empty housing above the offered token, a doubled eye (r12 S06, strip food-ask). The floor now
- * lies `capDepth` 0.0015 behind the face, from 0.05, in the plain glaze (`capTint` 1, from 0.3),
- * and the lip is square at the face, from a 0.012 round (`bevel` now finishes the hole's back edge
- * only): flush, with no ring and no shade (`capRim` and `capRimTop` are gone). Seated, the token
- * still covers it whole.
+ * socket behind the frame face. Once the token had left it on an ask, the open hole read as a
+ * second ring above the token (r10 S06, strip food-ask). Seated, the token covers it whole, so no
+ * pose but the ask shows it. Rounds 12 to 21 tried a dark recess, flush glaze, a lit recess, a
+ * darker recess, a concave dish and round 19's flush lid; cook round 53 made it a porcelain cup (`SOCKET`).
  */
 export const TOKEN_SEAT = {
   x: 0,
@@ -117,35 +104,42 @@ export const TOKEN_SEAT = {
   radius: 0.11,
   segments: 28,
   bevel: 0.012,
-  /*
-   * Round 15, lead decision: a shallow seat again, 0.012 deep at 0.9 of the glaze, from flush (r14
-   * S06: "the arch top reads as a bare surface now that the lens has moved; keep a socket or inlay
-   * there"). Its short wall falls into the seat's shade, a thin inner shadow round a floor of the
-   * same glaze a step down: a seat, never the dark hole of round 12.
-   */
-  /* Round 16: 0.02, from 0.012, so the short wall of the recess shows. */
-  /*
-   * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: every version a ghost, a
-   * hole, a stain or a second disc). 0.002, flush with the face but for a hairline step, from 0.02.
-   */
-  /* Round 20 sank a 0.17 concave dish here; round 21, lead decision: round 19's flush lid again (r20 S06: "a large grey ball"). */
-  capDepth: 0.002,
-  /* Round 16: 0.95, from 0.9, the plain floor lighter now that the recess carries its own shade (`recess`). */
-  /*
-   * Round 18, lead decision: 0.55, from 0.95, a clearly darker shallow recess (r17 S06, strip food-ask:
-   * "the pale socket ghost looks like a rendering leftover"), with a hairline seam round its edge
-   * (`seam`): the floor's shade reaches `from` of the radius and the seam, at `level`, the edge.
-   */
-  /*
-   * Round 19, lead decision: the lid is the crown's own porcelain, 1, from 0.55, with no recess shade (round
-   * 16's `recess` is gone). One hairline seam at its edge, `seam.from` of the radius out to the rim at
-   * `seam.level` (about 1.5 device px), and inside it a tiny lip, from `lip.from` of the radius, whose
-   * normals lean out toward the rim by `lip.tilt`, so the side facing the key catches it and the far side
-   * turns a touch from it: a lit lip by the light alone, no ring painted in another value.
-   */
-  capTint: 1,
-  seam: { from: 0.955, level: 0.3 },
-  lip: { from: 0.9, tilt: 0.4 },
+} as const;
+
+/*
+ * Cook round 53, split test, variant A, promoted (spec departure from section 4.1's seat, the flush lid of round 19):
+ * the seat the token leaves on an ask is a finished porcelain cup, not a hole and not a missing part (r52 S06, all
+ * three critics: the flush lid "is a pale blank disc that reads as an unfinished cap", "an empty grey ghost socket";
+ * round 52's dark cavity lost as "a second dark hole, two eyes"). It shapes the seat's own rings and vertex values
+ * with no mesh, draw call, program or triangle beyond the lid's (geometry.ts `openSocket`): a crisp shaded groove
+ * where the cup meets the arch face, a short inner wall shaded where it turns from the soft key on the upper left,
+ * and a porcelain floor a step under the face (L* about 65 to 80 against the face's 90, never under 55 anywhere
+ * inside), about a third of round 52's depth. Seated, the token covers all of it, so no occupied pose changed. The
+ * offered token keeps round 52's seated contact shade, black only, down and right of it (look.ts
+ * `TOKEN_SEATED_SHADE`), and its fillets catch the key (look.ts `TOKEN_BEVEL`); its face, and so its blue in hue
+ * and value, is untouched.
+ */
+
+/**
+ * The porcelain cup of the token's seat, in shares of `TOKEN_SEAT.radius` and in door units of depth behind the face. Each ring is
+ * `[share, depth, normal tilt from the face normal in degrees]`, the tilt toward the cup's axis. `tint` is the vertex
+ * value (porcelain, grey alone): the lip in the crown's own porcelain, the groove and the wall's foot from `away`
+ * (turned from the key) to `toward` (turned to it), the floor's edge likewise (the wall's shade falls on the floor
+ * under it) and its centre.
+ */
+export const SOCKET = {
+  lip: [1, 0, 30],
+  groove: [0.88, 0.008, 24],
+  foot: [0.74, 0.017, 30],
+  tint: {
+    lip: 1,
+    groove: { away: 0.95, toward: 0.7 },
+    foot: { away: 1, toward: 1 },
+    floorEdge: { away: 0.64, toward: 0.7 },
+    floorCentre: 0.66,
+  },
+  /** The way to the soft key across the face, upper left (fire.ts `firedToKey`). */
+  key: [-0.57, 0.82],
 } as const;
 
 export const BASE_BLOCK = { height: 0.12, proud: 0.02, cornerRadius: 0.02, cornerSegments: 2, bevel: 0.012 } as const;
@@ -980,6 +974,88 @@ export const DIAL_RING = {
   },
   /** Its strength on the dial once there is a reading. */
   opacity: 1,
+} as const;
+
+/*
+ * Cook round 53, split test, variant B (spec departure from section 4.1 and round 19's floor bezel): the dial reads as
+ * an instrument the door stands on (r51 and r52 S14, S14b, every pass: "partly hidden behind the plinth corner", "tick
+ * marks faint", "the pointer is small, a flat grey cone with no shading", "the ring passes in front of the base without
+ * a shadow"). False is live's pixels exactly. True rebuilds the ring mesh from `DIAL_INSTRUMENT` with no new mesh, draw
+ * call or program: a raised round housing whose rim stands `height` over the floor, high and wide enough that no part
+ * of it falls behind the plinth at any reading; a scale on its dark top in porcelain, minors every `everyDeg` and majors
+ * every `majorEveryDeg`; the qibla mark the one longest, brightest major, fixed to the world; a porcelain pointer seated
+ * on the rim on the door's own axis, turned with the door (its vertices follow the yaw, geometry.stage.ts
+ * `turnDialPointer`), with a lit face, a shaded face and a contact shade; and the plinth's soft shade on the far arc.
+ * The camera, the door, the plinth and every label keep their place. Value only: no hue, no number, no letter.
+ */
+export const DIAL_READ: boolean = false;
+
+/** The dial of `DIAL_READ`, in world units about the plinth's centre (the door's turning axis). */
+export const DIAL_INSTRUMENT = {
+  /**
+   * The rim's inner and outer edge at its top, and its height over the floor: `front` within `lowDeg` of +z, so it
+   * passes under the plinth's front and its roundels at every reading, rising to `back` from `highDeg` round, so the
+   * far arc stands clear over the plinth's back corners (geometry.stage.ts `dialTopAt`).
+   */
+  inner: 1.57,
+  outer: 1.7,
+  height: { front: 0.05, back: 0.52, lowDeg: 55, highDeg: 105 },
+  /** The inner wall's run inward to its foot, the lit lip's roll and the outer wall's run on outward to its foot. */
+  innerRun: 0.03,
+  lip: 0.015,
+  lipDrop: 0.012,
+  outerRun: 0.01,
+  /** Radial slope of each band's normal (out positive): steep walls, a rolled lip. */
+  tilt: { inner: -9, lip: 1.4, outer: 9 },
+  /** Linear albedo of each band (geometry.stage.ts `neutral`): a dark top that carries the scale, a lit lip, walls in shade. */
+  level: { innerFoot: 0.035, inner: 0.09, top: 0.03, lip: 0.6, outer: 0.06, outerFoot: 0.03 },
+  /** The scale on the top, out to `uptoDeg` off +z: each mark runs in from `inset` inside the outer edge. Majors twice the minors' length and more. */
+  ticks: {
+    everyDeg: 15,
+    majorEveryDeg: 30,
+    uptoDeg: 140,
+    inset: 0.012,
+    minor: { length: 0.045, width: 0.03, level: 0.42 },
+    major: { length: 0.1, width: 0.08, level: 0.8 },
+  },
+  /** The qibla mark at +z, fixed to the world: across the whole top, and on the floor out to `reach` past the pointer's tip at `floor` of its value. */
+  qibla: { width: 0.07, level: 1.1, reach: 0.1, floor: 0.6 },
+  /** The plinth's soft shade on the far arc, where the ring passes behind it: `strength` at `centreDeg`, gone by `halfDeg` off it. */
+  plinthShade: { centreDeg: 160, halfDeg: 80, strength: 0.7 },
+  /**
+   * The pointer: a porcelain wedge on the rim at the door's heading, its base `baseFrom` out from the axis and
+   * `baseHalf` either side, its tip `tip` out, standing `height` over the rim at its base with a ridge `ridge` higher,
+   * falling to the rim at the tip. The facet toward the key at `lit`, the other at `shade`, the side walls at `wallLit`
+   * and `wallShade`; its contact shade the same wedge on the rim, `dx` and `dz` away from the key.
+   */
+  pointer: {
+    baseFrom: 1.57,
+    baseHalf: 0.17,
+    tip: 1.86,
+    height: 0.15,
+    ridge: 0.06,
+    lit: 0.95,
+    shade: 0.14,
+    wallLit: 0.45,
+    wallShade: 0.06,
+    shadow: { dx: 0.06, dz: 0.05, level: 0.003, alpha: 0.85 },
+  },
+  /**
+   * Seen through the open doorway: at every reading where the leaves stand open at all (look.ts `DIAL_LEAVES.shutByDeg`),
+   * and back by `turnedDeg`, the far arc from `fromDeg` off +z gives way, whole by `toDeg`: it sinks to the floor behind
+   * the plinth and fades, so neither its value nor its depth crosses the corridor. Turned, the shut door hides it.
+   */
+  doorway: { fromDeg: 140, toDeg: 158, turnedDeg: 37 },
+  /**
+   * Columns round the circle, each run from the last `toDeg` off +z to the next at its `stepDeg`, mirrored: fine round the
+   * near side, coarse round the far side, which is foreshortened and mostly behind the door (the triangle budget, spec
+   * 4.1: about 10,500).
+   */
+  columns: [
+    { toDeg: 75, stepDeg: 7.5 },
+    { toDeg: 150, stepDeg: 12.5 },
+    { toDeg: 180, stepDeg: 30 },
+  ],
 } as const;
 
 /**

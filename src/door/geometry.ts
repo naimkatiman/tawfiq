@@ -25,6 +25,7 @@ import {
   PINS,
   REVEAL,
   SEAL_PIN,
+  SOCKET,
   TOKEN,
   TOKEN_SEAT,
   archHeightAt,
@@ -37,7 +38,7 @@ import { discProfile, pinProfile, revolve } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
-export { buildBacking, buildBeyond, buildFeedShade, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps } from './geometry.stage';
+export { buildBacking, buildBeyond, buildFeedShade, buildBlobQuad, buildDialRing, buildFloorSpill, buildGround, buildPlinth, buildRoundel, buildSill, buildSpill, buildSteps, turnDialPointer } from './geometry.stage';
 
 const grey = (level: number): Rgb => [level, level, level];
 
@@ -99,39 +100,50 @@ function frameMesh(): MeshData {
     });
     return transformMesh(lying, STAND_UP);
   };
-  return mergeMeshes([outer, inner, bead, block(-1), block(1), seatCap()]);
+  return mergeMeshes([outer, inner, bead, block(-1), block(1), openSocket()]);
 }
 
 /**
- * Round 11: the floor of the token's seat, a disc of glaze behind the frame face. Round 12: a dark
- * recess. Round 13: flush plain glaze. Round 16: a lit shallow recess. Round 18: a darker recess.
- *
- * Round 19, lead decision: a closed lid (r18 S06, S06b, F03, strip food-ask: "a ghost", "a hole", "a
- * second grey disc"). The crown's own porcelain, flush with the face but for a hairline step
- * (`TOKEN_SEAT.capDepth`), with one hairline seam at its edge and a tiny lip inside it whose normals
- * lean out toward the rim, so the key lights it on its own side (dims `TOKEN_SEAT.lip`). No shade of
- * its own and no ring of another value: it reads as a closed lid in the crown, not an object.
- *
- * Round 20 sank it into a concave dish; round 21, lead decision: round 19's lid again (r20 S06: "the
- * dish reads as a large grey ball", lost to round 19's faint flush lid).
+ * Round 11: the floor of the token's seat. Rounds 12 to 21: a recess, a lid or a dish (dims `TOKEN_SEAT`). Cook round
+ * 53, from the split test's variant A: the seat as a finished porcelain cup, in the 140 triangles of round 19's lid.
+ * From the face (`SOCKET.lip`) a short slope falls into a crisp shaded groove (`groove`), the inner wall falls to its
+ * foot (`foot`), and a fan closes it with a porcelain floor a step under the face. Every point lies inside the hole, so the frame's own hole wall stands behind the cup's and the seated token,
+ * which covers the hole, hides all of it. Values turn with the key on the upper left: the groove and the wall lighter
+ * where they face it, darker where they turn from it, and the floor's edge under the shaded wall a step darker.
+ * The floor ring stands where the foot does with the floor's normal and value: more vertices, no more triangles.
  */
-function seatCap(): MeshData {
+/** A value from `away` (turned from the key) to `toward` (turned to it). */
+const between = (span: { readonly away: number; readonly toward: number }) => (toKey: number): number => span.away + (span.toward - span.away) * toKey;
+
+function openSocket(): MeshData {
   const mesh = collectMesh();
-  const z = FRAME_FRONT_Z - TOKEN_SEAT.capDepth;
-  const { lip, seam: hairline } = TOKEN_SEAT;
-  const vertex = (x: number, y: number, level: number, normal: readonly [number, number, number]): number =>
-    mesh.add({ position: [x, y, z], normal, uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: grey(Math.min(1, level)) });
-  const ring = (share: number, level: number, tilt: number): readonly number[] =>
-    Array.from({ length: TOKEN_SEAT.segments }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / TOKEN_SEAT.segments;
-      const r = TOKEN_SEAT.radius * share;
-      const length = Math.hypot(tilt, 1);
-      return vertex(TOKEN_SEAT.x + r * Math.cos(angle), TOKEN_SEAT.y + r * Math.sin(angle), level, [(tilt * Math.cos(angle)) / length, (tilt * Math.sin(angle)) / length, 1 / length]);
+  const { segments, radius } = TOKEN_SEAT;
+  const [keyX, keyY] = SOCKET.key;
+  const ring = (
+    [share, depth, tiltDeg]: readonly [number, number, number],
+    level: (toKey: number) => number,
+  ): readonly number[] =>
+    Array.from({ length: segments }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / segments;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const tilt = (tiltDeg * Math.PI) / 180;
+      // How square this part of the wall faces the key: its normal leans toward the axis, so -(c, s) across the face.
+      const toKey = (1 - (c * keyX + s * keyY)) / 2;
+      const [x, y] = [TOKEN_SEAT.x + radius * share * c, TOKEN_SEAT.y + radius * share * s];
+      return mesh.add({
+        position: [x, y, FRAME_FRONT_Z - depth],
+        normal: [-c * Math.sin(tilt), -s * Math.sin(tilt), Math.cos(tilt)],
+        uv: [x / GRAIN_TILE, y / GRAIN_TILE],
+        color: grey(Math.min(1, level(toKey))),
+      });
     });
-  const centre = vertex(TOKEN_SEAT.x, TOKEN_SEAT.y, TOKEN_SEAT.capTint, [0, 0, 1]);
-  const inner = ring(lip.from, TOKEN_SEAT.capTint, 0);
-  const rim = ring(hairline.from, TOKEN_SEAT.capTint, lip.tilt);
-  const seam = ring(1, hairline.level, lip.tilt);
+  const { tint } = SOCKET;
+  const lip = ring(SOCKET.lip, () => tint.lip);
+  const groove = ring(SOCKET.groove, between(tint.groove));
+  const foot = ring(SOCKET.foot, between(tint.foot));
+  const floor = ring([SOCKET.foot[0], SOCKET.foot[1], 0], between(tint.floorEdge));
+  const floorZ = FRAME_FRONT_Z - SOCKET.foot[1];
+  const centre = mesh.add({ position: [TOKEN_SEAT.x, TOKEN_SEAT.y, floorZ], normal: [0, 0, 1], uv: [TOKEN_SEAT.x / GRAIN_TILE, TOKEN_SEAT.y / GRAIN_TILE], color: grey(tint.floorCentre) });
   const band = (from: readonly number[], to: readonly number[]): void =>
     to.forEach((point, i) => {
       const next = (i + 1) % to.length;
@@ -139,9 +151,9 @@ function seatCap(): MeshData {
       mesh.triangle(a, point, to[next] ?? point);
       mesh.triangle(a, to[next] ?? point, b);
     });
-  inner.forEach((point, i) => mesh.triangle(centre, point, inner[(i + 1) % inner.length] ?? point));
-  band(inner, rim);
-  band(rim, seam);
+  floor.forEach((point, i) => mesh.triangle(centre, point, floor[(i + 1) % floor.length] ?? point));
+  band(foot, groove);
+  band(groove, lip);
   return mesh.finish();
 }
 

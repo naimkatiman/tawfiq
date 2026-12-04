@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_SEATED_SHADE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -579,6 +579,8 @@ describe('the relief of the leaves and their stars (round 37)', () => {
     for (const pose of everyPose) {
       applyFinish(materials, pose, mid);
       for (const part of [materials.door, materials.token, materials.bolts, materials.steps, materials.pin, ...Object.values(materials.roundels)]) {
+        // Round 53: the token's fillets catch the key once it has left its seat (look.ts TOKEN_BEVEL).
+        if (part === materials.token && pose.arm > 0) continue;
         expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([0, 0, 0, 0]);
         expect(part.uniforms.uLowerLift.value.x).toBe(0);
       }
@@ -589,6 +591,26 @@ describe('the relief of the leaves and their stars (round 37)', () => {
     expect(materials.stars.uniforms.uEdgeKey.value.x).toBe(LEAF_RELIEF.star.catch);
     // Only the leaves' rail rolls.
     expect(materials.stars.uniforms.uEdgeKey.value.z).toBe(0);
+  });
+
+  // Cook round 53, from the split test's variant A: the offered token's fillets catch the key, and its shade takes the direct light.
+  it('lights the fillets of the offered token and shades the key under it only on an ask', () => {
+    const materials = createMaterials();
+    for (const pose of everyPose) {
+      applyFinish(materials, pose, mid);
+      const edge = materials.token.uniforms.uEdgeKey.value.toArray();
+      const direct = materials.door.uniforms.uTokenDirect.value;
+      if (pose.arm <= 0) {
+        expect(edge).toEqual([0, 0, 0, 0]);
+        expect(direct).toBe(0);
+        continue;
+      }
+      expect(edge[0] / TOKEN_BEVEL.catch).toBeCloseTo(edge[1] / TOKEN_BEVEL.away, 6);
+      if (pose.arm >= TOKEN_BEVEL.lift) expect(edge).toEqual([TOKEN_BEVEL.catch, TOKEN_BEVEL.away, 0, 0]);
+      expect([0, TOKEN_SEATED_SHADE.direct]).toContain(direct);
+      for (const part of [materials.leaves, materials.stars]) expect(part.uniforms.uTokenDirect.value).toBe(direct);
+      expect(materials.bolts.uniforms.uTokenDirect.value).toBe(0);
+    }
   });
 
   it('lifts the lower field a step below the bars and none under them, more once the door fires, and a sealed door less', () => {

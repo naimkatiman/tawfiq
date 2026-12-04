@@ -39,6 +39,12 @@ export interface FireUniforms {
   readonly uTokenShade: { value: Vector4 };
   /** Round 18: the share of the token shade's radius it stays full out to (look.ts `TOKEN_SHADE.core`). */
   readonly uTokenCore: { value: number };
+  /**
+   * Cook round 53 (split test variant A, from round 52): the share of the direct light (the key's diffuse, specular and
+   * coat) the token shade takes too, so the glossy seam and leaves under the offered token lose the key's sheen and
+   * not their albedo alone. 0 leaves every part as it was.
+   */
+  readonly uTokenDirect: { value: number };
   /** Share of the room light (diffuse and reflected) a leaf receives. The Sun is left to its shadow. */
   readonly uLeafOcclusion: { value: number };
   /** Cuts and inlays, told by a dark vertex tint: the tint at which they start and are full, and how much room light they lose. */
@@ -154,6 +160,7 @@ export function createFireUniforms(): FireUniforms {
     uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
     uTokenShade: { value: new Vector4(0, 0, 0, 0.4) },
     uTokenCore: { value: 0.45 },
+    uTokenDirect: { value: 0 },
     uLeafOcclusion: { value: 1 },
     uCut: { value: new Vector3(0.5, 0.15, 0) },
     uGlazeRamp: { value: new Vector4(1, 1, 1, 0) },
@@ -211,6 +218,7 @@ uniform vec4 uShadeSize;
 uniform vec4 uBoltShade;
 uniform vec4 uTokenShade;
 uniform float uTokenCore;
+uniform float uTokenDirect;
 uniform float uLeafOcclusion;
 uniform vec3 uCut;
 uniform vec4 uGlazeRamp;
@@ -413,11 +421,13 @@ reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;
 reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
 reflectedLight.indirectSpecular += vec3( edgeCatch ) * uDoorLight.x;
-reflectedLight.directDiffuse *= uDoorLight.y * rimLight;
-reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen;
+// Cook round 53 (from round 52): under the offered token the key's direct light goes too, by uTokenDirect of the shade.
+float tokenDirect = 1.0 - uTokenDirect * tokenShade;
+reflectedLight.directDiffuse *= uDoorLight.y * rimLight * tokenDirect;
+reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen * tokenDirect;
 #ifdef USE_CLEARCOAT
 	clearcoatSpecularIndirect *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
-	clearcoatSpecularDirect *= uDoorLight.y * rimLight * returnSheen;
+	clearcoatSpecularDirect *= uDoorLight.y * rimLight * returnSheen * tokenDirect;
 #endif
 `;
 

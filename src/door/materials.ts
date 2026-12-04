@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BLOB, BOLT, DIAL_READ, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
@@ -39,7 +39,9 @@ import {
   SUN,
   TIERS,
   SEAL_PIN_SHADE,
+  TOKEN_BEVEL,
   TOKEN_PROUD_SHADE,
+  TOKEN_SEATED_SHADE,
   TOKEN_SHADE,
   type Finish,
   type Tier,
@@ -183,7 +185,8 @@ export function createMaterials(): DoorMaterials {
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
     // Round 21: matte, so the plane carries no sheen of the side lights (look.ts `FLOOR_TONE`); a uniform, the same program.
     ground: Object.assign(floor(), { roughness: FLOOR_TONE.roughness }),
-    dialRing: floor(),
+    // Cook round 53, variant B (dims `DIAL_READ`): the raised housing hides the floor and the floor's light behind its walls.
+    dialRing: Object.assign(floor(), { depthWrite: DIAL_READ }),
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),
@@ -370,8 +373,9 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Round 20, lead decision: past its stop the token rides on down its arm, and the shade goes with it, softer
   // (r19 strip food-ask: "a large dark shadow blob at the landing overshoot"), whole again as it settles.
   const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_SHADE.overshoot.arm));
-  const offered = TOKEN_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_SHADE.overshoot.soften * runOn);
-  const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_SHADE.drop;
+  // Cook round 53 (from round 52): the offered token's shade falls down and right of it, away from the key (look.ts `TOKEN_SEATED_SHADE`).
+  const offered = TOKEN_SEATED_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_SHADE.overshoot.soften * runOn);
+  const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_SEATED_SHADE.drop;
   // Round 26, lead decision: the token standing proud on a question lays a lighter ring on the crown round its seat.
   // The two never meet: a token stands proud only while it is seated (poses.ts `proudOf`), and offered only once it has left.
   const proud = Math.min(1, Math.max(0, options.tokenProud ?? 0));
@@ -383,9 +387,10 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     if (proud > 0 && offered === 0) {
       uniforms.uTokenShade.value.set(TOKEN_PROUD_SHADE.strength * proud, TOKEN_SEAT.x + TOKEN_PROUD_SHADE.aside, TOKEN_SEAT.y - TOKEN_PROUD_SHADE.drop, TOKEN_PROUD_SHADE.radius);
     } else {
-      uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SHADE.aside, shadeY, TOKEN_SHADE.radius);
+      uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SEATED_SHADE.aside, shadeY, TOKEN_SEATED_SHADE.radius);
     }
-    uniforms.uTokenCore.value = TOKEN_SHADE.core;
+    uniforms.uTokenCore.value = proud > 0 && offered === 0 ? TOKEN_SHADE.core : TOKEN_SEATED_SHADE.core;
+    uniforms.uTokenDirect.value = offered > 0 ? TOKEN_SEATED_SHADE.direct : 0;
   }
   // Round 37: the relief of the leaves and their stars (look.ts `LEAF_RELIEF`), in value only. The fired share of the
   // lower lift comes in with the glaze change, so an unfired porcelain star and the held doorway keep their value.
@@ -395,6 +400,10 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   materials.leaves.uniforms.uEdgeKey.value.set(LEAF_RELIEF.leaf.catch * relief, LEAF_RELIEF.leaf.away, LEAF_RELIEF.leaf.roll, LEAF_RELIEF.leaf.rollCatch * relief);
   materials.leaves.uniforms.uLowerLift.value.set((lower.leaf + lower.firedLeaf * starFired) * relief, lower.full, lower.none);
   materials.stars.uniforms.uEdgeKey.value.set(LEAF_RELIEF.star.catch * relief, LEAF_RELIEF.star.away, LEAF_RELIEF.star.roll, LEAF_RELIEF.star.rollCatch * relief);
+  // Cook round 53 (from round 52): the token's fillets catch the key once it leaves its seat (look.ts `TOKEN_BEVEL`).
+  const lifted = Math.min(1, Math.max(0, pose.arm / TOKEN_BEVEL.lift));
+  const bevel = lifted * lifted * (3 - 2 * lifted);
+  materials.token.uniforms.uEdgeKey.value.set(TOKEN_BEVEL.catch * bevel, TOKEN_BEVEL.away * bevel, 0, 0);
   materials.stars.uniforms.uLowerLift.value.set((lower.star + lower.firedStar * starFired) * relief, lower.full, lower.none);
   // Round 26, lead decision: the sealed pin's contact shade on the bars round it, by the same ring. Both bars carry the
   // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.

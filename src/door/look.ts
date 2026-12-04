@@ -431,6 +431,22 @@ export const PULSE = { lift: 0.25 } as const;
  */
 export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
 
+/*
+ * Cook round 53 (split test variant A, from round 52): the offered token's contact shade as the shadow the soft key on the
+ * upper left would throw: its centre further `drop` under and `aside` right of the token, wider (`radius`) and soft
+ * from `core` out, full only under the token itself (r51 S06: "a flat sticker over the geometry, with no shadow").
+ * Black only: it takes albedo and room light away, and `direct` of the key's direct light (fire.ts `uTokenDirect`), and adds none. The landing, overshoot and soften are TOKEN_SHADE's.
+ */
+export const TOKEN_SEATED_SHADE = { ...TOKEN_SHADE, strength: 0.95, radius: 0.37, core: 0.58, drop: 0.075, aside: 0.06, direct: 0.85 } as const;
+
+/*
+ * Cook round 53, variant A (from round 52): the offered token's fillets catch the soft key like every porcelain edge (fire.ts
+ * `uEdgeKey`): `catch` the neutral light a fillet turned to the key gains, `away` the share one turned from it loses.
+ * Its face, and so its blue in hue and value (G17, G18), is untouched. It comes in over the arm's first `lift` of
+ * swing, as the token leaves its seat, so a seated token keeps round 51's pixels.
+ */
+export const TOKEN_BEVEL = { catch: 0.1, away: 0.3, lift: 0.13 } as const;
+
 /**
  * Round 26, lead decision: the shade the proud token (dims `TOKEN_PROUD`) lays on the crown round its rim, the same ring
  * as `TOKEN_SHADE` but lighter and tighter, `drop` under its seat and `aside` away from the soft key, so the token reads

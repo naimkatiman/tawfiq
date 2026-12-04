@@ -12,8 +12,9 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
-import { DIAL_RING, GROUND, PLINTH, VIEWS } from './dims';
-import { groundAlphaAt } from './geometry.stage';
+import { DIAL_INSTRUMENT, DIAL_READ, DIAL_RING, DOOR_BASE_Y, DOORWAY, FRAME_FRONT_Z, GROUND, PLINTH, VIEWS } from './dims';
+import { buildDialRing, dialTopAt, groundAlphaAt, turnDialPointer } from './geometry.stage';
+import { dialLeavesOf } from './look';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
 import { poseAt } from './poses';
 
@@ -410,6 +411,156 @@ describe('G16: the dial view', () => {
       expect(leaf.left, `${deltaDeg} degrees`).toBeGreaterThanOrEqual(outline.left);
       expect(leaf.right, `${deltaDeg} degrees`).toBeLessThanOrEqual(outline.right);
     }
+  });
+
+  // Cook round 53, variant B (dims DIAL_READ): the whole ring stands clear of the plinth at every reading, inside the
+  // canvas, its majors at least 2 CSS px wide, and the pointer on the door's own axis.
+  describe('the instrument (round 53)', () => {
+    type Pt = { readonly x: number; readonly y: number };
+    const hullOf = (points: readonly Pt[]): readonly Pt[] => {
+      const sorted = points.toSorted((a, b) => a.x - b.x || a.y - b.y);
+      const cross = (o: Pt, a: Pt, b: Pt): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      const chain = (list: readonly Pt[]): Pt[] =>
+        list.reduce<Pt[]>((kept, q) => {
+          const next = [...kept];
+          while (next.length >= 2 && cross(next[next.length - 2] as Pt, next[next.length - 1] as Pt, q) <= 0) next.pop();
+          return [...next, q];
+        }, []);
+      return [...chain(sorted).slice(0, -1), ...chain(sorted.toReversed()).slice(0, -1)];
+    };
+    /** How far inside a convex outline a point lies, in px; negative outside. */
+    const depthInside = (outline: readonly Pt[], q: Pt): number =>
+      Math.min(
+        ...outline.map((a, i) => {
+          const b = outline[(i + 1) % outline.length] as Pt;
+          return ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y);
+        }),
+      );
+    const camera = makeCamera(VIEWS.dial, VIEWPORT);
+    const project = (x: number, y: number, z: number): Pt => projectPoint(camera, [x, y, z], VIEWPORT);
+    const { inner, outer, lip, outerRun, ticks, pointer } = DIAL_INSTRUMENT;
+    /** The width across a mark of the scale at its outer end, in CSS px. */
+    const widthAt = (deg: number, wide: number): number => {
+      const angle = (deg * Math.PI) / 180;
+      const [s, c, r, y] = [Math.sin(angle), Math.cos(angle), outer - ticks.inset, dialTopAt(angle)];
+      const a = project(r * s + (wide / 2) * c, y, r * c - (wide / 2) * s);
+      const b = project(r * s - (wide / 2) * c, y, r * c + (wide / 2) * s);
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+
+    it('stands the whole rim clear of the plinth at every reading, none of it behind it', () => {
+      for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 5) {
+        const yaw = (deltaDeg * Math.PI) / 180;
+        const corners = [-1, 1].flatMap((sx) =>
+          [-1, 1].flatMap((sz) =>
+            [0, PLINTH.height].map((y) => {
+              const [x, z] = [(sx * PLINTH.width) / 2, (sz * PLINTH.depth) / 2];
+              return project(x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw));
+            }),
+          ),
+        );
+        const outline = hullOf(corners);
+        for (let deg = 0; deg < 360; deg += 2.5) {
+          const angle = (deg * Math.PI) / 180;
+          for (const radius of [inner, outer]) {
+            const [x, z] = [radius * Math.sin(angle), radius * Math.cos(angle)];
+            // Only the far side can fall behind the plinth; the near side passes in front of its foot or under it.
+            if (z > 0) continue;
+            expect(depthInside(outline, project(x, dialTopAt(angle), z)), `${deltaDeg} degrees, rim at ${deg}`).toBeLessThan(0);
+          }
+        }
+      }
+    });
+
+    it('keeps the whole ring and the pointer inside the canvas at every reading', () => {
+      const foot = outer + lip + outerRun;
+      for (let deg = 0; deg < 360; deg += 2.5) {
+        const angle = (deg * Math.PI) / 180;
+        const point = project(foot * Math.sin(angle), 0, foot * Math.cos(angle));
+        expect(point.x).toBeGreaterThan(24);
+        expect(point.x).toBeLessThan(VIEWPORT.width - 24);
+        expect(point.y).toBeLessThan(VIEWPORT.height - 24);
+        if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > (85 * Math.PI) / 180) continue;
+        const tip = project(pointer.tip * Math.sin(angle), dialTopAt(angle), pointer.tip * Math.cos(angle));
+        expect(tip.x).toBeGreaterThan(8);
+        expect(tip.x).toBeLessThan(VIEWPORT.width - 8);
+      }
+    });
+
+    it('draws every major of the scale at least 2 CSS px wide and the minors at least 1', () => {
+      for (let deg = ticks.everyDeg; deg <= ticks.uptoDeg; deg += ticks.everyDeg) {
+        const major = deg % ticks.majorEveryDeg === 0;
+        expect(widthAt(deg, major ? ticks.major.width : ticks.minor.width), `${deg}`).toBeGreaterThanOrEqual(major ? 2 : 1);
+      }
+    });
+
+    it.runIf(DIAL_READ)('stands the pointer on the door axis at every reading', () => {
+      for (const deltaDeg of [0, 40, -40, 85]) {
+        const { rig } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+        const yaw = rig.turn.rotation.y;
+        const { first, count } = rig.dialRing.geometry.userData.pointer as { first: number; count: number };
+        const position = rig.dialRing.geometry.getAttribute('position');
+        const tip = Array.from({ length: count }, (_, k) => first + k).find((i) => Math.abs(Math.hypot(position.getX(i), position.getZ(i)) - pointer.tip) < 1e-4);
+        expect(tip).toBeDefined();
+        const at = tip ?? 0;
+        expect(position.getX(at)).toBeCloseTo(pointer.tip * Math.sin(yaw), 4);
+        expect(position.getZ(at)).toBeCloseTo(pointer.tip * Math.cos(yaw), 4);
+      }
+    });
+
+    // The ring writes depth (materials.ts `dialRing`), so a part faded to nothing still hides what lies behind it: no
+    // triangle of it, at any alpha, may stand where the open doorway looks past the plinth onto the corridor (r85 S14b).
+    it('keeps every part of the ring, faded or not, out of the open doorway at every reading the leaves stand open', () => {
+      const ring = buildDialRing(true);
+      const position = ring.getAttribute('position');
+      const index = ring.getIndex();
+      const [cx, cy, cz] = VIEWS.dial.position;
+      const opening = { half: DOORWAY.halfWidth, top: DOOR_BASE_Y + DOORWAY.spring };
+      /** Whether a world point shows through the doorway at this yaw: its ray crosses the door's front in the opening and misses the plinth. */
+      const seenThrough = (yaw: number, [px, py, pz]: Vec3): boolean => {
+        // Into door space, where the plinth and the doorway stand square.
+        const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+        const local = (x: number, y: number, z: number): Vec3 => [x * c - z * s, y, x * s + z * c];
+        const from = local(cx, cy, cz);
+        const to = local(px, py, pz);
+        const along = (t: number): Vec3 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+        if (to[2] >= FRAME_FRONT_Z) return false;
+        const [x, y] = along((from[2] - FRAME_FRONT_Z) / (from[2] - to[2]));
+        if (Math.abs(x) >= opening.half || y <= DOOR_BASE_Y || y >= opening.top) return false;
+        // The slab test against the plinth's box, the segment from the camera to the point.
+        const box: readonly (readonly [number, number])[] = [[-PLINTH.width / 2, PLINTH.width / 2], [GROUND.y, PLINTH.height], [-PLINTH.depth / 2, PLINTH.depth / 2]];
+        let [enter, leave] = [0, 1];
+        box.forEach(([low, high], axis) => {
+          const [a, d] = [from[axis] ?? 0, (to[axis] ?? 0) - (from[axis] ?? 0)];
+          if (Math.abs(d) < 1e-12) {
+            if (a < low || a > high) [enter, leave] = [1, 0];
+            return;
+          }
+          const [t0, t1] = [(low - a) / d, (high - a) / d].toSorted((p, q) => p - q);
+          [enter, leave] = [Math.max(enter, t0 ?? 0), Math.min(leave, t1 ?? 1)];
+        });
+        return enter > leave;
+      };
+      const corner = (i: number): Vec3 => [position.getX(i), position.getY(i), position.getZ(i)];
+      const triangles = Array.from({ length: (index?.count ?? 0) / 3 }, (_, k) => [0, 1, 2].map((j) => index?.getX(k * 3 + j) ?? 0));
+      let checked = 0;
+      for (let deltaDeg = -30; deltaDeg <= 30; deltaDeg += 1) {
+        if ((dialLeavesOf(deltaDeg) ?? 0) <= 0) continue;
+        const yaw = (-deltaDeg * Math.PI) / 180;
+        turnDialPointer(ring, yaw);
+        checked += 1;
+        for (const [a = 0, b = 0, d = 0] of triangles) {
+          const [p, q, r] = [corner(a), corner(b), corner(d)];
+          // The corners, the edge midpoints and the centre of each triangle.
+          for (const [u, v] of [[1, 0], [0, 1], [0, 0], [0.5, 0.5], [0.5, 0], [0, 0.5], [1 / 3, 1 / 3]] as const) {
+            const w = 1 - u - v;
+            const point: Vec3 = [p[0] * u + q[0] * v + r[0] * w, p[1] * u + q[1] * v + r[1] * w, p[2] * u + q[2] * v + r[2] * w];
+            expect(seenThrough(yaw, point), `reading ${deltaDeg}, ring at ${point.map((n) => n.toFixed(3)).join(', ')}`).toBe(false);
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(40);
+    });
   });
 
   it('stays inside the canvas at every yaw', { timeout: 30_000 }, () => {

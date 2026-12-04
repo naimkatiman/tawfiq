@@ -4,7 +4,7 @@
  * builders return, through `probe.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import type { BufferGeometry } from 'three';
+import type { BufferAttribute, BufferGeometry } from 'three';
 import {
   buildArm,
   buildAstragal,
@@ -27,9 +27,9 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { bezelRelief } from './geometry.stage';
+import { bezelRelief, dialTopAt, turnDialPointer } from './geometry.stage';
 import { Color } from 'three';
-import { BEYOND, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEYOND, BEZEL, BOLT, DIAL_INSTRUMENT, DIAL_READ, DIAL_RING, FRAME_FRONT_Z, GROUND, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SOCKET, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { BEZEL_CREST, PALETTE } from './look';
 import { FIRE_ATTRIBUTE, type MeshData } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -162,46 +162,74 @@ describe('frame', () => {
   it('leaves the doorway open and has exactly one hole in its face, the token seat', () => {
     expect(frontHeightAt(frame, 0, 1)).toBeNull();
     // Round 11: the seat is a shallow socket, its floor a little behind the face, not a hole through the frame.
-    close(frontHeightAt(frame, 0, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
-    close(frontHeightAt(frame, SPEC.frame.seat.radius - 0.02, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth);
+    close(frontHeightAt(frame, 0, SPEC.frame.seat.y) ?? Number.NaN, SPEC.frame.depth / 2 - SOCKET.foot[1]);
     expect(frontHeightAt(frame, SPEC.frame.seat.radius + 0.06, SPEC.frame.seat.y)).not.toBeNull();
     // Counted above the base blocks: the face itself, which is one loop round the open doorway, and the seat.
     expect(outlineLoopsAt(frame, SPEC.frame.depth / 2, SPEC.baseBlock.height)).toBe(2);
   });
 
-  // Round 16: a lit shallow recess. Round 18: a darker recess with a seam. Round 19, lead decision: a closed lid,
-  // the crown's own porcelain, flush, one hairline seam and a tiny lit lip (r18 S06, S06b, F03, strip food-ask).
-  it('closes the seat with a flush lid of the crown porcelain, one hairline seam at its edge and a lip leaning out', () => {
-    const position = frame.getAttribute('position');
-    const color = frame.getAttribute('color');
-    const normal = frame.getAttribute('normal');
-    const floorZ = SPEC.frame.depth / 2 - TOKEN_SEAT.capDepth;
-    expect(TOKEN_SEAT.capDepth).toBeLessThanOrEqual(0.002);
-    let [seamCount, lipCount, plain] = [0, 0, Infinity];
-    for (let i = 0; i < position.count; i += 1) {
-      const [x, y, z] = [position.getX(i) - TOKEN_SEAT.x, position.getY(i) - TOKEN_SEAT.y, position.getZ(i)];
-      const r = Math.hypot(x, y);
-      if (Math.abs(z - floorZ) > 1e-6 || r > TOKEN_SEAT.radius + 1e-6) continue;
-      const level = color.getX(i);
-      if (Math.abs(r - TOKEN_SEAT.radius) < 1e-6) {
-        expect(level).toBeCloseTo(TOKEN_SEAT.seam.level, 6);
-        seamCount += 1;
-      } else {
-        // No shade and no ring of another value: the lid is the porcelain itself.
-        plain = Math.min(plain, level);
-        if (Math.abs(r - TOKEN_SEAT.radius * TOKEN_SEAT.seam.from) < 1e-6) {
-          // The lip's normal leans out toward the rim, so the key lights its own side.
-          expect((normal.getX(i) * x + normal.getY(i) * y) / r).toBeGreaterThan(0.2);
-          lipCount += 1;
-        }
+  // Cook round 53, from the split test's variant A: the vacated seat is a finished porcelain cup, in round 19's lid's triangles.
+  describe('the porcelain cup (round 53)', () => {
+    const socket = frame;
+    const seat = { x: TOKEN_SEAT.x, y: TOKEN_SEAT.y, r: TOKEN_SEAT.radius };
+    const front = SPEC.frame.depth / 2;
+    const inCup = (x: number, y: number, z: number): boolean => Math.hypot(x - seat.x, y - seat.y) <= seat.r + 1e-6 && z <= front + 1e-6 && z >= front - SOCKET.foot[1] - 1e-6;
+
+    it('costs the 140 triangles of the lid it replaced: a floor fan and two bands, five a segment', () => {
+      const cup = trianglesOf(socket).filter((t) => [t.a, t.b, t.c].every(([x, y, z]) => inCup(x, y, z)));
+      expect(cup.length).toBe(TOKEN_SEAT.segments * 5);
+      expect(cup.length).toBe(140);
+    });
+
+    it('keeps every point of the cup inside the hole, so the seated token covers all of it', () => {
+      const position = socket.getAttribute('position');
+      for (let i = 0; i < position.count; i += 1) {
+        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        // Behind the face, within the cup's depth, near the seat: inside the hole's rim.
+        if (z >= front - 1e-6 || z < front - SOCKET.foot[1] - 1e-6 || Math.hypot(x - seat.x, y - seat.y) > seat.r * 1.5) continue;
+        expect(Math.hypot(x - seat.x, y - seat.y)).toBeLessThanOrEqual(seat.r + 1e-6);
       }
-    }
-    expect(plain).toBe(1);
-    expect(TOKEN_SEAT.capTint).toBe(1);
-    expect(seamCount).toBe(TOKEN_SEAT.segments);
-    expect(lipCount).toBe(TOKEN_SEAT.segments);
-    // A hairline: the seam band is under a twentieth of the lid's radius.
-    expect(1 - TOKEN_SEAT.seam.from).toBeLessThan(0.05);
+    });
+
+    it('lays a floor about a third of round 52 deep, the groove between it and the face, the lip at the face', () => {
+      close(frontHeightAt(socket, seat.x, seat.y) ?? Number.NaN, front - SOCKET.foot[1]);
+      close(frontHeightAt(socket, seat.x + seat.r * SOCKET.foot[0] * 0.5, seat.y) ?? Number.NaN, front - SOCKET.foot[1]);
+      // Round 52's cavity was 0.052 deep; the cup is a shallow seat, not a hole.
+      expect(SOCKET.foot[1]).toBeGreaterThan(0.012);
+      expect(SOCKET.foot[1]).toBeLessThan(0.024);
+      expect(SOCKET.groove[1]).toBeGreaterThan(0);
+      expect(SOCKET.groove[1]).toBeLessThan(SOCKET.foot[1]);
+      expect(SOCKET.lip).toEqual([1, 0, SOCKET.lip[2]]);
+    });
+
+    it('is porcelain all through: grey, never dark, the floor a step under the face, the walls leaning to the axis', () => {
+      const position = socket.getAttribute('position');
+      const color = socket.getAttribute('color');
+      const normal = socket.getAttribute('normal');
+      const floorZ = front - SOCKET.foot[1];
+      let [floorMax, darkest, walls] = [-Infinity, Infinity, 0];
+      for (let i = 0; i < position.count; i += 1) {
+        const [x, y, z] = [position.getX(i) - seat.x, position.getY(i) - seat.y, position.getZ(i)];
+        if (Math.hypot(x, y) > seat.r + 1e-6 || z > front + 1e-6 || z < floorZ - 1e-6) continue;
+        // Grey: no hue of its own.
+        expect(color.getX(i)).toBe(color.getY(i));
+        expect(color.getY(i)).toBe(color.getZ(i));
+        darkest = Math.min(darkest, color.getX(i));
+        if (Math.abs(z - floorZ) < 1e-6 && normal.getZ(i) > 0.999) {
+          floorMax = Math.max(floorMax, color.getX(i));
+          continue;
+        }
+        if (Math.hypot(x, y) < 1e-6 || z > front - 1e-6) continue;
+        // A wall or the groove: its normal leans toward the axis.
+        expect(normal.getX(i) * x + normal.getY(i) * y).toBeLessThan(0);
+        walls += 1;
+      }
+      expect(walls).toBe(TOKEN_SEAT.segments * 2);
+      // Round 52's dark floor (0.2) read as a second eye beside the token's bore: nothing here comes near it.
+      expect(darkest).toBeGreaterThanOrEqual(0.6);
+      expect(floorMax).toBeLessThan(SOCKET.tint.lip);
+      expect(floorMax).toBeGreaterThanOrEqual(0.6);
+    });
   });
 
   it('steps the inner order back 0.12 from the face, between the doorway and its 0.10 offset', () => {
@@ -495,7 +523,8 @@ describe('the dial ring and the spill (round 14)', () => {
   // Round 15: a lit wedge in the notch. Round 18: a pointer turning with the door. Round 19, lead decision: the pointer
   // is gone; the qibla mark is a porcelain notch with thickness, fixed to the world, clearly larger than a tick.
   it('models the qibla notch as a porcelain wedge with thickness, a lit facet and its shadow, pointing at the viewer', () => {
-    const ring = buildDialRing();
+    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
+    const ring = buildDialRing(false);
     const position = ring.getAttribute('position');
     const mark = DIAL_RING.notchMark;
     const tipZ = DIAL_RING.outer + DIAL_RING.notch.depth;
@@ -524,7 +553,8 @@ describe('the dial ring and the spill (round 14)', () => {
 
   // Round 19, lead decision: a raised bezel with depth, a lit outer lip and a darker inner groove, not one thin line.
   it('raises the ring as a bezel: a darker groove cut in its top and a lit lip brighter than any other band', () => {
-    const ring = buildDialRing();
+    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
+    const ring = buildDialRing(false);
     const position = ring.getAttribute('position');
     const normal = ring.getAttribute('normal');
     const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
@@ -552,7 +582,8 @@ describe('the dial ring and the spill (round 14)', () => {
 
   // Round 18, lead decision: a tight dark contact shadow round the outside of the ring, in place of a light halo.
   it('lays a dark contact shadow outside the lit lip that falls to nothing', () => {
-    const ring = buildDialRing();
+    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
+    const ring = buildDialRing(false);
     const position = ring.getAttribute('position');
     const color = ring.getAttribute('color');
     const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
@@ -574,12 +605,108 @@ describe('the dial ring and the spill (round 14)', () => {
   });
 
   it('draws every band, the ticks and the notch as neutral greys', () => {
-    const ring = buildDialRing();
+    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
+    const ring = buildDialRing(false);
     for (let i = 0; i < ring.getAttribute('position').count; i += 1) {
       const [r, g, b] = albedoAt(ring, i);
       expect(Math.abs(r - g)).toBeLessThan(1e-6);
       expect(Math.abs(g - b)).toBeLessThan(1e-6);
     }
+  });
+
+  // Cook round 53, variant B (dims DIAL_READ): the dial as an instrument the door stands on.
+  describe('the instrument (round 53)', () => {
+    const ring = buildDialRing(true);
+    const position = ring.getAttribute('position');
+    const { inner, outer, ticks, pointer, height } = DIAL_INSTRUMENT;
+    const GROUND_Y = GROUND.y + DIAL_RING.lift;
+
+    it('builds the ring the dims switch asks for', () => {
+      expect([...buildDialRing().getAttribute('position').array]).toEqual([...buildDialRing(DIAL_READ).getAttribute('position').array]);
+    });
+
+    it('costs no more triangles than the floor bezel it replaces', () => {
+      expect(triangleTotal(ring)).toBeLessThanOrEqual(triangleTotal(buildDialRing(false)));
+    });
+
+    it('draws every band, mark and the pointer as neutral greys', () => {
+      for (let i = 0; i < position.count; i += 1) {
+        const [r, g, b] = albedoAt(ring, i);
+        expect(Math.abs(r - g)).toBeLessThan(1e-6);
+        expect(Math.abs(g - b)).toBeLessThan(1e-6);
+      }
+    });
+
+    it('stands its rim low round the near side and high round the far side, whole round the circle', () => {
+      expect(dialTopAt(0)).toBeCloseTo(height.front, 6);
+      expect(dialTopAt(Math.PI)).toBeCloseTo(height.back, 6);
+      expect(dialTopAt((height.lowDeg * Math.PI) / 180)).toBeCloseTo(height.front, 6);
+      expect(dialTopAt((height.highDeg * Math.PI) / 180)).toBeCloseTo(height.back, 6);
+      // A rim point on columns all the way round (dims DIAL_INSTRUMENT.columns).
+      for (const deg of [0, 15, 30, 45, 60, 75, 100, 125, 150, 180, 210, 235, 260, 285, 300, 330]) {
+        const angle = (deg * Math.PI) / 180;
+        const found = Array.from({ length: position.count }, (_, i) => i).some(
+          (i) => Math.abs(position.getX(i) - outer * Math.sin(angle)) < 1e-4 && Math.abs(position.getZ(i) - outer * Math.cos(angle)) < 1e-4 && Math.abs(position.getY(i) - GROUND_Y - dialTopAt(angle)) < 1e-3,
+        );
+        expect(found, `rim at ${deg}`).toBe(true);
+      }
+      expect(inner - DIAL_INSTRUMENT.innerRun).toBeGreaterThan(Math.hypot(PLINTH.width / 2, PLINTH.depth / 2));
+    });
+
+    it('marks its scale with majors at least twice the minors, and the qibla the widest and brightest of all', () => {
+      expect(ticks.major.length).toBeGreaterThanOrEqual(2 * ticks.minor.length);
+      expect(ticks.major.width).toBeGreaterThan(ticks.minor.width);
+      expect(ticks.major.level).toBeGreaterThan(ticks.minor.level);
+      expect(DIAL_INSTRUMENT.qibla.width).toBeGreaterThanOrEqual(ticks.minor.width * 2);
+      expect(DIAL_INSTRUMENT.qibla.level).toBeGreaterThan(ticks.major.level);
+      expect(ticks.major.level).toBeGreaterThan(DIAL_INSTRUMENT.level.top * 10);
+      expect(outer - inner).toBeGreaterThan(ticks.major.length + ticks.inset);
+    });
+
+    it('turns the pointer with the door: its tip on the door axis at every reading, the rest of the ring left alone', () => {
+      const turned = buildDialRing(true);
+      const before = [...turned.getAttribute('position').array];
+      const { first, count } = turned.userData.pointer as { first: number; count: number };
+      // Facing the viewer the far arc gives way, its height too (tested below); every other coordinate stays.
+      const sinks = new Set((turned.userData.far as { indices: readonly number[] }).indices.map((i) => i * 3 + 1));
+      for (const deg of [0, 40, -40, 85]) {
+        const yaw = (deg * Math.PI) / 180;
+        turnDialPointer(turned, yaw);
+        const at = turned.getAttribute('position');
+        const tips = Array.from({ length: count }, (_, k) => first + k).filter(
+          (i) => Math.abs(Math.hypot(at.getX(i), at.getZ(i)) - pointer.tip) < 1e-4,
+        );
+        expect(tips.length).toBeGreaterThan(0);
+        for (const i of tips) {
+          expect(at.getX(i)).toBeCloseTo(pointer.tip * Math.sin(yaw), 4);
+          expect(at.getZ(i)).toBeCloseTo(pointer.tip * Math.cos(yaw), 4);
+        }
+        for (let i = 0; i < first * 3; i += 1) if (deg !== 0 || !sinks.has(i)) expect(at.array[i]).toBe(before[i]);
+      }
+      // At rest nothing is uploaded again.
+      const attribute = turned.getAttribute('position') as BufferAttribute;
+      const version = attribute.version;
+      turnDialPointer(turned, (85 * Math.PI) / 180);
+      expect(attribute.version).toBe(version);
+    });
+
+    it('lets the far arc give way only while the door faces the viewer, where the doorway shows it', () => {
+      const turned = buildDialRing(true);
+      const color = turned.getAttribute('color');
+      const far = turned.userData.far as { indices: readonly number[]; alphas: readonly number[] };
+      const at = turned.getAttribute('position');
+      const heights = [...at.array].filter((_, i) => i % 3 === 1);
+      const back = far.indices.filter((i) => at.getZ(i) < -outer + 0.05);
+      expect(back.length).toBeGreaterThan(0);
+      expect(Math.max(...back.map((i) => at.getY(i)))).toBeGreaterThan(GROUND_Y + height.back / 2);
+      turnDialPointer(turned, 0);
+      for (const i of back) expect(color.getW(i)).toBe(0);
+      // Sunk as well as faded: the ring writes depth, so a wall faded at full height still hid the corridor (r85 S14b).
+      for (const i of far.indices) expect(at.getY(i)).toBeCloseTo(GROUND_Y, 6);
+      turnDialPointer(turned, (40 * Math.PI) / 180);
+      far.indices.forEach((i, k) => expect(color.getW(i)).toBe(far.alphas[k]));
+      for (const i of far.indices) expect(at.getY(i)).toBeCloseTo(heights[i] ?? Number.NaN, 6);
+    });
   });
 
   it('holds the spill over the band in front of the threshold and lets it fall to nothing at the plinth edge', () => {
