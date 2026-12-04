@@ -27,7 +27,6 @@ import {
   STEPS,
   THRESHOLD,
   VIEWS,
-  archApex,
   offsetArch,
   type Arch,
 } from './dims';
@@ -563,12 +562,7 @@ export function buildFloorSpill(): BufferGeometry {
  */
 export function buildFeedShade(): BufferGeometry {
   const count = archOutline(DOORWAY, FEED_SHADE.segments).length;
-  // Cook round 45: deeper and darker over the arch's head, the arch's shadow on the image (dims `FEED_SHADE.arch`).
-  const head = feedArchShares();
-  const alphas = FEED_SHADE.rings.flatMap(({ alpha }, ring) => {
-    const top = FEED_SHADE.arch.alphas[ring] ?? alpha;
-    return head.map((share) => alpha + (top - alpha) * share);
-  });
+  const alphas = FEED_SHADE.rings.flatMap(({ alpha }) => Array.from({ length: count }, () => alpha));
   const indices: number[] = [];
   for (let ring = 0; ring + 1 < FEED_SHADE.rings.length; ring += 1) {
     for (let i = 0; i < count; i += 1) {
@@ -585,28 +579,12 @@ export function buildFeedShade(): BufferGeometry {
 
 /** The outlines of the shade for an opening `edge` either side of the centre line (the jambs, or the open leaves' edges). */
 export function feedShadeOutlines(edge: number): readonly (readonly Vec2Like[])[] {
-  const head = feedArchShares();
-  const opening = archOutline(DOORWAY, FEED_SHADE.segments, FEED_SHADE.sill);
   return FEED_SHADE.rings.map(({ by }) => {
     const limit = Math.max(0, edge + by);
     // Inside the opening each ring's foot stands on the sill line as seen (dims `FEED_SHADE.sill`); the apron runs on under it.
     const base = by <= 0 ? FEED_SHADE.sill - by : -by;
-    return archOutline(offsetArch(DOORWAY, by), FEED_SHADE.segments, base).map(([x, y], i) => {
-      // Cook round 45: inside the opening, over the head, the ring stands `reach` times as far in (dims `FEED_SHADE.arch`),
-      // and never past the centre line, so the two halves of the head meet at the point and do not cross.
-      const [ox, oy] = opening[i] ?? [x, y];
-      const deeper = by < 0 ? 1 + (FEED_SHADE.arch.reach - 1) * (head[i] ?? 0) : 1;
-      const [dx, dy] = [ox + (x - ox) * deeper, oy + (y - oy) * deeper];
-      const side = x >= 0 ? Math.max(0, dx) : Math.min(0, dx);
-      return { x: Math.min(limit, Math.max(-limit, side)), y: dy };
-    });
+    return archOutline(offsetArch(DOORWAY, by), FEED_SHADE.segments, base).map(([x, y]) => ({ x: Math.min(limit, Math.max(-limit, x)), y }));
   });
-}
-
-/** Cook round 45: how far up the head each point of the opening's outline stands, 0 at the spring line to 1 at the point, eased (dims `FEED_SHADE.arch`). */
-function feedArchShares(): readonly number[] {
-  const rise = archApex(DOORWAY) - DOORWAY.spring;
-  return archOutline(DOORWAY, FEED_SHADE.segments).map(([, y]) => Math.max(0, (y - DOORWAY.spring) / rise) ** FEED_SHADE.arch.power);
 }
 
 /** Round 21: lays the shade's outlines for an opening `edge` wide each side. Only the positions change: no buffer is replaced. */
@@ -691,27 +669,8 @@ export function groundAlphaAt(x: number, z: number, rise = 0, source = 0): numbe
   // Round 31: behind the door, where the frame hides the floor from everywhere but the doorway, the round 30 plane
   // stays, so the doorway's value (G17) does not move.
   const plane = smoothFall(0, 1, beyond(GROUND.plane.side, GROUND.plane.back));
-  // Cook round 45: in front of the plinth, held under the foot's ceiling so it reaches the Ink before the canvas foot.
-  const foot = footAt(x, z);
-  const standard = Math.min(pool + (plane - pool) * throughDoorway, foot + (1 - foot) * far);
+  const standard = pool + (plane - pool) * throughDoorway;
   return Math.max(standard + (dial - standard) * r, (1 - r) * doorway);
-}
-
-/** Cook round 45: the standard view's ceiling on the floor's opacity at a point, straight between the rows of dims `GROUND.foot`. */
-export function footAt(x: number, z: number): number {
-  const { rows, side, inner, outer } = GROUND.foot;
-  return between(rows, z) + (between(side, z) - between(rows, z)) * smoothStep((Math.abs(x) - inner) / (outer - inner));
-}
-
-/** A value straight between the rows `[at, value]` either side of `at`: whole before the first, held past the last. */
-function between(rows: readonly (readonly [number, number])[], at: number): number {
-  const first = rows[0];
-  const last = rows.at(-1);
-  if (first === undefined || last === undefined || at <= first[0]) return 1;
-  if (at >= last[0]) return last[1];
-  const next = rows.findIndex(([row]) => row >= at);
-  const [[a0, v0], [a1, v1]] = [rows[next - 1] ?? first, rows[next] ?? last];
-  return v0 + ((v1 - v0) * (at - a0)) / (a1 - a0);
 }
 
 /** Round 30: how far a point of the floor lies in the band behind the door that only the doorway sees, 0 to 1 (dims `GROUND.throughDoorway`). */
@@ -830,15 +789,6 @@ export function buildGround(): BufferGeometry {
   for (let row = 0; row + 1 < zs.length; row += 1) {
     for (let column = 0; column + 1 < xs.length; column += 1) {
       // Row + 1 is nearer the viewer. Seen from above these run counter-clockwise.
-      // Cook round 45: in front of the plinth (the fine rows, where `GROUND.foot` holds the floor), each cell left of the
-      // centre line is split along its other diagonal, as its mirror on the right is, so the floor falls the same way past
-      // both front corners. Split as the right, the floor by the left corner dropped about 2 L* in 1 px at y 675, along a
-      // diagonal from the lit vertex under the plinth to the dark one beside it. Behind the foot the grid is round 43's.
-      if ((xs[column] ?? 0) + (xs[column + 1] ?? 0) < 0 && (zs[row] ?? 0) >= GROUND.frontFrom - 1e-9) {
-        indices.push(at(row + 1, column), at(row + 1, column + 1), at(row, column));
-        indices.push(at(row + 1, column + 1), at(row, column + 1), at(row, column));
-        continue;
-      }
       indices.push(at(row + 1, column), at(row + 1, column + 1), at(row, column + 1));
       indices.push(at(row + 1, column), at(row, column + 1), at(row, column));
     }
