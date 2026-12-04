@@ -3,8 +3,9 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
-import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, reach, rootVars, scrimVars } from './place';
+import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, SOURCE, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
+import type { ScreenModel } from '../contract';
+import { DOOR_STANDINGS, FEED, SCRIM_EDGE, WASH, WASH_HEAD, WASH_MASKS, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, placeOf, reach, rootVars, scrimVars, washVars, type DoorPlace } from './place';
 import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
@@ -44,14 +45,8 @@ describe('rootVars', () => {
   it('places the stage canvas and the backdrop falloff', () => {
     expect([vars['--stage-t'], vars['--stage-h']]).toEqual([180, 524]);
     expect([vars['--glow-x'], vars['--glow-y']]).toEqual([195, 420]);
-    // Cook round 35: the Ink stage's lift, an ellipse wider than tall behind the arch's upper third, eased to nothing at its rim.
-    const lift = String(vars['--lift-mask']);
-    expect(lift.startsWith('radial-gradient(ellipse calc(360 * var(--u)) calc(240 * var(--u)) at calc(var(--ox) + 195 * var(--u)) calc(var(--oy) + 250 * var(--u)), ')).toBe(true);
-    expect(lift).toContain('rgb(0 0 0 / 1) 0%');
-    expect(lift.endsWith('rgb(0 0 0 / 0) 100%)')).toBe(true);
-    const alphas = [...lift.matchAll(/\/ ([\d.]+)\) [\d.]+%/g)].map((match) => Number(match[1]));
-    expect(alphas).toHaveLength(21);
-    alphas.slice(1).forEach((alpha, i) => expect(alpha).toBeLessThan(alphas[i] ?? 0));
+    // Cook round 46: round 35's lift round the arch head is gone; the wash is set on the falloff itself (`washVars`).
+    expect(vars['--lift-mask']).toBeUndefined();
     expect([vars['--grain-tile'], vars['--grain-opacity']]).toEqual([64, 0.04]);
   });
 
@@ -131,6 +126,89 @@ describe('liftOf (cook round 37)', () => {
     expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'proceed' }, 'verdict')).toBeNull();
     expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'held' }, 'sense')).toBeNull();
     expect(liftOf({ kind: 'black' }, 'watch')).toBeNull();
+  });
+});
+
+/** The wash's numbers for one screen, read back from the style `washVars` gives. */
+function numbers(place: DoorPlace, layout: ScreenModel['layout']) {
+  const vars = washVars(place, layout);
+  const read = (name: string): number => Number(vars[`--wash-${name}`]);
+  return { x: read('x'), inner: read('in'), outer: read('out'), head: read('head'), top: read('top'), low: read('low'), end: read('end') };
+}
+
+/** The wash's share at a y, as the stylesheet draws it: the down ramp's half cosines. */
+function shareAt(place: DoorPlace, layout: ScreenModel['layout'], y: number): number {
+  const { head, top, low, end } = numbers(place, layout);
+  if (y <= head || y >= end) return 0;
+  if (y < top) return (1 - Math.cos((Math.PI * (y - head)) / (top - head))) / 2;
+  if (y <= low) return 1;
+  return (1 + Math.cos((Math.PI * (y - low)) / (end - low))) / 2;
+}
+
+/** Just enough of a screen model for `placeOf`. */
+const model = (layout: ScreenModel['layout'], view: 'standard' | 'source', pose: string): ScreenModel => ({ layout, door: { view, stance: { pose } } }) as unknown as ScreenModel;
+
+describe('the wash on the wall behind the door (cook round 46)', () => {
+  const PLACES: readonly DoorPlace[] = ['standard', 'dial', 'source', 'sheet'];
+
+  it('is gone 30 px in from each screen edge on the standard view, and whole across the door middle', () => {
+    const wash = numbers('standard', 'home');
+    expect(wash.x).toBe(195);
+    expect(wash.x - wash.outer).toBeCloseTo(30, 0);
+    expect(wash.x + wash.outer).toBeCloseTo(FRAME.width - 30, 0);
+    expect(wash.inner).toBeGreaterThan(0);
+    expect(wash.inner).toBeLessThan(wash.outer);
+  });
+
+  it('keeps every header word and top-bar control on the Ink: under the top bar on a bare head, under the line zone elsewhere', () => {
+    for (const place of PLACES) {
+      expect(numbers(place, 'home').head, place).toBeGreaterThanOrEqual(ZONES.topBar.bottom);
+      for (const layout of ['question', 'verdict', 'sealed', 'sense', 'start', 'gate', 'type'] as const) expect(numbers(place, layout).head, `${place} ${layout}`).toBeGreaterThanOrEqual(ZONES.line.bottom);
+    }
+    expect(WASH_HEAD.worded).toBe(ZONES.line.bottom);
+  });
+
+  it('is a broad band behind the door upper half, wider than it is tall above the door, falling to the floor share at its far edge', () => {
+    for (const place of PLACES) {
+      const door = DOOR_STANDINGS[place];
+      const wash = numbers(place, 'home');
+      expect(wash.top, place).toBeGreaterThan(wash.head);
+      expect(wash.top, place).toBeLessThan(door.top + 0.25 * (door.foot - door.top));
+      expect(wash.low - wash.top, place).toBeGreaterThan(0.25 * (door.foot - door.top));
+      expect(2 * wash.outer, place).toBeGreaterThan(door.top - wash.head);
+      expect(shareAt(place, 'home', door.floor), place).toBeCloseTo(WASH.floorShare, 2);
+      expect(wash.end, place).toBeLessThan(ZONES.dock.top);
+    }
+  });
+
+  it('follows the door: the dial, the grown source view and the half-size door over the sheet', () => {
+    expect(DOOR_STANDINGS.standard).toMatchObject({ top: DOOR.frame.top, foot: DOOR.plinthFront.bottom });
+    expect(DOOR_STANDINGS.dial).toMatchObject({ top: DOOR.dial.top, foot: DOOR.dial.bottom });
+    expect(DOOR_STANDINGS.source).toMatchObject({ top: SOURCE_VIEW.door.top, foot: SOURCE_VIEW.door.bottom });
+    expect(DOOR_STANDINGS.sheet).toMatchObject({ top: SOURCE.door.top, foot: SOURCE.door.bottom });
+    expect(DOOR_STANDINGS.source.half / DOOR_STANDINGS.sheet.half).toBeCloseTo(SOURCE_VIEW.scale, 6);
+    expect(numbers('sheet', 'handover').outer).toBeLessThan(numbers('standard', 'home').outer);
+  });
+
+  it('draws each ramp as half a cosine from nothing to whole, so it has no rim and no kink', () => {
+    for (const mask of [WASH_MASKS.across, WASH_MASKS.down]) {
+      const alphas = [...mask.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\)/g)].map((match) => Number(match[1]));
+      expect(alphas).toHaveLength(2 * (WASH.stops + 1));
+      const [rise, fall] = [alphas.slice(0, WASH.stops + 1), alphas.slice(WASH.stops + 1)];
+      expect([rise[0], rise.at(-1), fall[0], fall.at(-1)]).toEqual([0, 1, 1, 0]);
+      rise.slice(1).forEach((alpha, i) => expect(alpha).toBeGreaterThan(rise[i] ?? 1));
+      fall.slice(1).forEach((alpha, i) => expect(alpha).toBeLessThan(fall[i] ?? 0));
+    }
+    // Compound ends are bracketed, so a stop lands between them and not past them.
+    expect(WASH_MASKS.across).toContain('((var(--wash-x) - var(--wash-in)) - (var(--wash-x) - var(--wash-out)))');
+    expect(washVars('standard', 'home')['--wash-across']).toBe(WASH_MASKS.across);
+  });
+
+  it('knows where the door stands from the screen model', () => {
+    expect(placeOf(model('home', 'standard', 'rest'))).toBe('standard');
+    expect(placeOf(model('sense', 'standard', 'dial'))).toBe('dial');
+    expect(placeOf(model('source', 'source', 'stop'))).toBe('source');
+    expect(placeOf(model('handover', 'source', 'ask'))).toBe('sheet');
   });
 });
 

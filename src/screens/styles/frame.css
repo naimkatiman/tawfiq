@@ -151,14 +151,69 @@
 }
 
 /*
- * The Ink stage: slate drawn through the lift's mask (`--lift-mask`, src/screens/place.ts), so it lifts the Ink
- * behind the arch and falls to nothing with no rim. The grain inside it is masked the same way: it breaks the
- * few code values of the lift into noise and leaves the plain Ink round it, the frame's corners among it, untouched.
+ * The Ink stage (cook round 46): a wall the door stands in front of, lit from above and in front. The slate is drawn
+ * through the product of the wash's two masks, across and down (`washVars`, src/screens/place.ts), so it is a broad
+ * band behind the door's upper half that falls to nothing with no rim. The grain inside it is masked the same way: it
+ * breaks the few code values of the wash into noise and leaves the plain Ink round it, the header among it, untouched.
+ * The wash's numbers are registered, so they glide on the slab's spring when the door changes place.
  */
+@property --wash-x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 195;
+}
+
+@property --wash-in {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --wash-out {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --wash-head {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --wash-top {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --wash-low {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --wash-end {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 .tq-falloff {
   background: rgb(var(--stage-centre-rgb));
-  -webkit-mask-image: var(--lift-mask);
-  mask-image: var(--lift-mask);
+  -webkit-mask-image: var(--wash-across), var(--wash-down);
+  mask-image: var(--wash-across), var(--wash-down);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  transition:
+    opacity var(--stage-ms) linear,
+    --wash-x var(--source-ms) var(--source-ease),
+    --wash-in var(--source-ms) var(--source-ease),
+    --wash-out var(--source-ms) var(--source-ease),
+    --wash-head var(--source-ms) var(--source-ease),
+    --wash-top var(--source-ms) var(--source-ease),
+    --wash-low var(--source-ms) var(--source-ease),
+    --wash-end var(--source-ms) var(--source-ease);
 }
 
 /* Over a still (cook round 37) the lift stops at the doorway, so it covers the dimmed room and leaves the camera image in the doorway as it was. */
@@ -262,6 +317,11 @@
 @media (prefers-reduced-motion: reduce) {
   .tq-stage {
     transition: none;
+  }
+
+  /* The wash keeps its fade in and out and moves with the stage, at once. */
+  .tq-falloff {
+    transition: opacity var(--stage-ms) linear;
   }
 }
 

@@ -13,7 +13,7 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
-import { rootVars } from './place';
+import { placeOf, rootVars } from './place';
 import { swapKey } from './motion';
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
@@ -109,7 +109,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
   const touchName = useLast(model.layout === 'watch' ? model.note : null);
   return (
     <div className={cx('tq-root', still && 'is-still')} style={vars} lang={model.lang} data-screen={model.screen} data-layout={model.layout}>
-      <Backdrop backdrop={model.backdrop} layout={model.layout} feed={feed} />
+      <Backdrop backdrop={model.backdrop} layout={model.layout} place={placeOf(model)} feed={feed} />
       <div className="tq-stage" data-visible={model.door.visible}>
         {stage}
       </div>
