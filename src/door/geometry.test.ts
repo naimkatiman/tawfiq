@@ -27,10 +27,11 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
+import { bezelRelief } from './geometry.stage';
 import { Color } from 'three';
 import { BEYOND, BEZEL, BOLT, DIAL_RING, FRAME_FRONT_Z, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
-import { PALETTE } from './look';
-import { FIRE_ATTRIBUTE } from './mesh';
+import { BEZEL_CREST, PALETTE } from './look';
+import { FIRE_ATTRIBUTE, type MeshData } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
 
 const close = (actual: number, expected: number, tolerance = 1e-3): void => {
@@ -649,5 +650,31 @@ describe('the fire and grid coordinates of round 22', () => {
     for (let i = 0; i < position.count; i += 1) {
       expect([fire.getX(i), fire.getY(i), fire.getZ(i)]).toEqual([position.getX(i), position.getY(i), 0]);
     }
+  });
+});
+
+// Round 47: the bezel's lit crest and darker recess are vertex values only, never a position, an index or a triangle.
+describe('the bezel relief of round 47', () => {
+  it('lights the crest of a bezel toward the key in one neutral albedo and darkens its inner edge to the wall', () => {
+    const height = 1;
+    const crest = BEZEL.inner + BEZEL.lip;
+    const toKey = [-0.57, 0.82].map((v) => (v / Math.hypot(0.57, 0.82)) * crest);
+    const lip: MeshData = {
+      // On the crest toward the key, on the crest away from it, on the inner edge, and on the outer foot.
+      positions: [toKey[0] ?? 0, toKey[1] ?? 0, height, 0, -crest, height, BEZEL.inner, 0, height - BEZEL.lip, 0, BEZEL.outer, 0],
+      normals: [0, 0, 1, 0, 0, 1, -1, 0, 0, 0, 1, 0],
+      uvs: [0, 0, 0, 0, 0, 0, 0, 0],
+      colors: Array.from({ length: 12 }, () => 1),
+      indices: [0, 1, 2, 1, 2, 3],
+    };
+    const lit = bezelRelief(lip, height);
+    expect(lit.positions).toEqual(lip.positions);
+    expect(lit.normals).toEqual(lip.normals);
+    const slate = new Color(PALETTE.plinth);
+    const albedo = [0, 1, 2].map((c) => (lit.colors[c] ?? 0) * [slate.r, slate.g, slate.b][c]!);
+    for (const channel of albedo) expect(channel).toBeCloseTo(BEZEL_CREST.albedo, 9);
+    expect(lit.colors.slice(3, 6)).toEqual([1, 1, 1]);
+    expect(lit.colors.slice(6, 9)).toEqual([BEZEL.wallTint, BEZEL.wallTint, BEZEL.wallTint]);
+    expect(lit.colors.slice(9)).toEqual([1, 1, 1]);
   });
 });

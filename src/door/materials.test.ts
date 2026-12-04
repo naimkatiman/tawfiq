@@ -543,7 +543,7 @@ describe('the active roundel', () => {
     const rim = (check: 'food' | 'prayer' | 'qibla'): readonly number[] => materials.roundels[check].uniforms.uRim.value.toArray();
     expect(rim('food')).toEqual([ROUNDEL_RIM.lip, ROUNDEL.radius * ROUNDEL_RIM.from, ROUNDEL.radius, ROUNDEL_RIM.contact]);
     expect([rim('prayer')[0], rim('prayer')[3], rim('qibla')[0], rim('qibla')[3]]).toEqual([0, 0, 0, 0]);
-    // The other two keep the light they had (G18: their inlays stay at 3.4:1).
+    // The other two keep the light they had (G18: their inlays stay over 3.4:1; round 47 lifted them to 4.3).
     expect(materials.roundels.prayer.uniforms.uDoorLight.value.y).toBeCloseTo(ROUNDEL_LIGHT.other, 12);
     applyFinish(materials, POSES.rest, { ...mid, mode: 'food', pressed: 'food' });
     expect([rim('food')[0], rim('food')[3]]).toEqual([0, 0]);

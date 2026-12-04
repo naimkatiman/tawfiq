@@ -32,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, INLAY_TINT, PALETTE } from './look';
+import { BEZEL_CREST, ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -69,11 +69,40 @@ export function buildPlinth(): BufferGeometry {
   const wallTint = [BEZEL.wallTint, BEZEL.wallTint, BEZEL.wallTint] as const;
   const bezel = mergeMeshes([
     revolve(collar.wall, { segments: BEZEL.segments, uvTile: GRAIN_TILE, tint: wallTint }),
-    revolve(collar.lip, { segments: BEZEL.segments, uvTile: GRAIN_TILE }),
+    bezelRelief(revolve(collar.lip, { segments: BEZEL.segments, uvTile: GRAIN_TILE }), BEZEL.height + SOCKET_ROOT),
   ]);
   const sockets = Object.values(ROUNDEL.x).map((x) => translateMesh(bezel, x, ROUNDEL.y, PLINTH_FRONT_Z - SOCKET_ROOT));
   // Round 13: the sill is laid in the plinth top, so it costs no draw call of its own.
   return toGeometry(mergeMeshes([body, ...sockets, translateMesh(sillMesh(), 0, DOOR_BASE_Y, 0)]));
+}
+
+/** The way to the soft key on the upper left, as the viewer sees it (fire.ts `edgeToKey`). */
+const KEY_WAY = [-0.57, 0.82] as const;
+
+/**
+ * Round 47: the lip of a bezel, standing `height` out of the plinth, made a lit button's rim. Its crest, where its
+ * way out from the disc centre turns toward the key, takes a neutral albedo (look.ts `BEZEL_CREST`), so a thin lit
+ * arc runs along its top; its inner edge takes the inner wall's tint, so the recess the disc sits in reads darker
+ * and a step wider. Vertex values only: positions and normals keep theirs.
+ */
+export function bezelRelief(lip: MeshData, height: number): MeshData {
+  const { albedo, arc } = BEZEL_CREST;
+  const slate = new Color(PALETTE.plinth);
+  const lift = [albedo / slate.r, albedo / slate.g, albedo / slate.b] as const;
+  const colors = [...lip.colors];
+  for (let i = 0; i < lip.positions.length; i += 3) {
+    const [x, y, z] = [lip.positions[i] ?? 0, lip.positions[i + 1] ?? 0, lip.positions[i + 2] ?? 0];
+    const r = Math.hypot(x, y);
+    if (Math.abs(r - BEZEL.inner) < 1e-6) {
+      for (let c = 0; c < 3; c += 1) colors[i + c] = BEZEL.wallTint;
+      continue;
+    }
+    if (Math.abs(z - height) > 1e-6 || r === 0) continue;
+    const toKey = (x * KEY_WAY[0] + y * KEY_WAY[1]) / (r * Math.hypot(KEY_WAY[0], KEY_WAY[1]));
+    const on = smoothStep((toKey - arc[0]) / (arc[1] - arc[0]));
+    for (let c = 0; c < 3; c += 1) colors[i + c] = 1 + ((lift[c] ?? 1) - 1) * on;
+  }
+  return { ...lip, colors };
 }
 
 /**

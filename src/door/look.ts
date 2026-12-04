@@ -796,7 +796,18 @@ export const ESTIMATE_BEYOND = 0.8;
  * discs look equally lit"). The active roundel reads lit and raised at a glance, the other two a clear
  * step dimmer; value and relief only, and every glyph stays well over 3:1 against its disc.
  */
-export const ROUNDEL_LIGHT = { active: 1.25, other: 0.45, verdict: 0.1 } as const;
+/*
+ * Round 47 (won 27 to 14 against round 43): `other` 0.6 from 0.45 (r46 S01, S05: "inactive buttons read as
+ * disabled"). The other two stand one value step under the active one, not two; home and the active one keep theirs.
+ */
+export const ROUNDEL_LIGHT = { active: 1.25, other: 0.6, verdict: 0.1 } as const;
+
+/**
+ * Round 47: the bezel's crest as a lit button rim. Where its way out from the disc centre turns toward the key on
+ * the upper left it reaches a neutral linear `albedo` in every channel, through `arc` (none at `arc[0]`, full at
+ * `arc[1]`), so a thin lit arc runs along the top of each roundel (geometry.stage.ts `bezelRelief`).
+ */
+export const BEZEL_CREST = { albedo: 0.62, arc: [0.3, 0.85] } as const;
 
 /**
  * Round 22, lead decision: the active roundel read by relief, the other two left at their light (r21 S02, S09,

@@ -421,9 +421,11 @@ export const ROUNDEL = {
  * front, a little past the roundel's face, so the disc sits inlaid in a recess and not stuck
  * on (r08 S01, S14b: "flat white circles with no bevel, rim or inset shadow"). Its inner wall
  * is darkened by `wallTint`, a dark ring round the disc; its rounded lip catches the top light.
+ * Round 47 (won 27 to 14 against round 43): `wallTint` 0.1 from 0.3, and the lip's inner edge takes it too, so the
+ * recess the disc sits in reads a step darker and wider; the crest is lit toward the key (look.ts `BEZEL_CREST`).
  * The outer radius keeps it on the plinth front, above the plinth's foot.
  */
-export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.3, segments: 18 } as const;
+export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.1, segments: 18 } as const;
 
 /** Hollow steps on the plinth top (filmed build only), bottom step first. */
 export const STEPS = {
