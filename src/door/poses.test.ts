@@ -11,7 +11,7 @@ import { STANCES } from '../contract/samples';
 import { POSES } from '../contract/samples.poses';
 import { ASK, DIAL, ESTIMATE, FIRST_READ, HELD, HELD_ON_INK, LOOKING, OVER_CAMERA, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
 import { VIEWS } from './dims';
-import { dialFacingOf, dialLightOf } from './look';
+import { dialLightOf } from './look';
 import { LEAF_DEG, MOVES } from './motion';
 import { frameAt, poseAt, settleMsOf } from './poses';
 
@@ -54,7 +54,8 @@ describe('settled poses: the state table', () => {
    */
   it('stands in the dial row from the first frame, lit and opened by how nearly it faces the viewer', () => {
     const light = dialLightOf(40);
-    const leafDeg = LEAF_DEG.dial + (LEAF_DEG.dialFacing - LEAF_DEG.dial) * (dialFacingOf(40) ?? 0);
+    // Round 50: a door turned 40 degrees away stands shut (look.ts DIAL_LEAVES).
+    const leafDeg = LEAF_DEG.shut;
     // Round 11: the dial camera is the door's own (dims VIEWS.dial), tuned from the contract's sample.
     expect(poseAt(standing(DIAL), 0)).toEqual({ ...POSES.dial, camera: VIEWS.dial, leafDeg, beyond: light, spill: light });
     expect(poseAt(standing(DIAL), 5000)).toEqual({ ...POSES.dial, camera: VIEWS.dial, leafDeg, beyond: light, spill: light });
@@ -266,5 +267,35 @@ describe('the token standing proud on a question', () => {
     expect(frameAt(travel(HELD, STOP), 1200, true).proud).toBe(0);
     expect(frameAt(travel(HELD_ON_INK, ASK), 1200, true).proud).toBe(0);
     expect(frameAt(standing(setting({ pose: 'ask', fired: false })), 0, true).proud).toBe(0);
+  });
+});
+
+/**
+ * Cook round 50. Round 49's S14 critics read the near leaf of a door turned 40 degrees, ajar at 31, as clipping past
+ * the jamb. The leaves stand shut while the door is turned away and open as it comes round to face the viewer (look.ts
+ * DIAL_LEAVES).
+ */
+const leafAt = (deltaDeg: number | null): number => poseAt(standing(setting({ pose: 'dial', deltaDeg, hint: false })), 0).leafDeg;
+
+describe('the leaves on a turned dial (cook round 50)', () => {
+  it('stands the leaves shut from 25 degrees away and open to 62 as the door faces the viewer', () => {
+    for (const deltaDeg of [25, 40, -40, 85, 170]) expect(leafAt(deltaDeg)).toBe(LEAF_DEG.shut);
+    for (const deltaDeg of [0, 5, -5]) expect(leafAt(deltaDeg)).toBe(LEAF_DEG.dialFacing);
+    // Between, they open steadily as the door comes round.
+    [24, 20, 15, 10, 6].map(leafAt).reduce((before, leaf) => {
+      expect(leaf).toBeGreaterThan(before);
+      return leaf;
+    }, 0);
+    // Before the first reading the door faces the viewer at the dial's own angle, as before.
+    expect(leafAt(null)).toBe(LEAF_DEG.dial);
+  });
+
+  it('keeps the leaves in step with the turning door when the reading changes', () => {
+    const poses = trace(travel(setting({ pose: 'dial', deltaDeg: 0, hint: false }), DIAL));
+    expect(poses.at(-1)?.leafDeg).toBe(LEAF_DEG.shut);
+    for (const pose of poses) {
+      const turned = pose.yawRad / ((-40 * Math.PI) / 180);
+      expect(Math.abs(1 - pose.leafDeg / LEAF_DEG.dialFacing - turned)).toBeLessThan(0.01);
+    }
   });
 });

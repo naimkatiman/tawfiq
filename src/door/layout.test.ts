@@ -400,6 +400,18 @@ describe('G16: the dial view', () => {
     }
   });
 
+  // Cook round 50: ajar at 30 and turned past about 60, the near leaf stood out past the frame's side
+  // (round 49 at 85: a dark slab beside the jamb). Shut while turned away, no leaf shows outside the frame at any reading.
+  it('keeps both leaves inside the frame on the canvas at every reading', { timeout: 30_000 }, () => {
+    for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 5) {
+      const { rig, camera } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+      const outline = boundsOf(camera, [rig.root.getObjectByName('frame') as Mesh]);
+      const leaf = boundsOf(camera, [...rig.leaves.left.children, ...rig.leaves.right.children] as Mesh[]);
+      expect(leaf.left, `${deltaDeg} degrees`).toBeGreaterThanOrEqual(outline.left);
+      expect(leaf.right, `${deltaDeg} degrees`).toBeLessThanOrEqual(outline.right);
+    }
+  });
+
   it('stays inside the canvas at every yaw', { timeout: 30_000 }, () => {
     for (let deltaDeg = -180; deltaDeg <= 180; deltaDeg += 5) {
       const box = dialBox(deltaDeg);

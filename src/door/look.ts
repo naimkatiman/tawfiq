@@ -698,10 +698,28 @@ export const DIAL_LIGHT = { aligned: 1, turned: 0.65, fullWithinDeg: 5, goneByDe
  * from `goneByDeg` out, eased between. Null before the first reading, when there is no direction.
  */
 export function dialFacingOf(deltaDeg: number | null): number | null {
+  return easedBand(deltaDeg, DIAL_LIGHT.fullWithinDeg, DIAL_LIGHT.goneByDeg);
+}
+
+/** 1 within `fullDeg` of facing, 0 from `goneDeg` out, eased between; null with no reading. */
+function easedBand(deltaDeg: number | null, fullDeg: number, goneDeg: number): number | null {
   if (deltaDeg === null || !Number.isFinite(deltaDeg)) return null;
-  const { fullWithinDeg, goneByDeg } = DIAL_LIGHT;
-  const t = Math.min(1, Math.max(0, (Math.abs(deltaDeg) - fullWithinDeg) / (goneByDeg - fullWithinDeg)));
+  const t = Math.min(1, Math.max(0, (Math.abs(deltaDeg) - fullDeg) / (goneDeg - fullDeg)));
   return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * Cook round 50: how far the leaves stand open on the dial, 0 shut to 1 at `LEAF_DEG.dialFacing`. Open within the
+ * aligned band and shut from `shutByDeg` out. Turned 25 degrees or more, the near leaf of a door ajar at 30 stood nearly
+ * edge on beside the stowed bar (0.16 proud of the jamb) and read as clipping past the frame (r49 S14), and past about
+ * 60 degrees it stood outside the frame's silhouette; shut, it stands flat in the doorway. By 15 degrees off the door
+ * shows the near leaf's face at 46 degrees or less. The dial's light keeps its values: it is also the "there is a
+ * reading" signal of the ring and the qibla roundel (assembly.ts).
+ */
+export const DIAL_LEAVES = { openWithinDeg: DIAL_LIGHT.fullWithinDeg, shutByDeg: 25 } as const;
+
+export function dialLeavesOf(deltaDeg: number | null): number | null {
+  return easedBand(deltaDeg, DIAL_LEAVES.openWithinDeg, DIAL_LEAVES.shutByDeg);
 }
 
 /**

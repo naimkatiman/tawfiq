@@ -5,7 +5,7 @@
  */
 import { CHECKS, hueOf, type Check, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
 import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
-import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialFacingOf, dialLightOf } from './look';
+import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialLeavesOf, dialLightOf } from './look';
 import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
 import { fallTo, planOf, rampAfter, rampTo, springTo, type Channel, type Limit, type Plan, type Segment, type Values } from './sim';
 import { stepsOfMs } from './spring';
@@ -16,12 +16,21 @@ const plain = (value: number): number => value + 0;
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 const share = (value: number): number => (Number.isFinite(value) ? clamp(value, 0, 1) : 0);
 
+/**
+ * Round 50: the dial's leaves stand shut while the door is turned away and open toward `dialFacing` as
+ * it comes round (look.ts `DIAL_LEAVES`). Before the first reading the door faces you at `dial`, as before.
+ */
+function clearDialLeaf(deltaDeg: number | null): number {
+  const open = dialLeavesOf(deltaDeg);
+  return open === null ? LEAF_DEG.dial : plain(LEAF_DEG.shut + (LEAF_DEG.dialFacing - LEAF_DEG.shut) * open);
+}
+
 function leafOf(stance: DoorStance): number {
   switch (stance.pose) {
     case 'looking':
       return stance.read === 'first' ? LEAF_DEG.firstRead : LEAF_DEG.looking;
     case 'dial':
-      return plain(LEAF_DEG.dial + (LEAF_DEG.dialFacing - LEAF_DEG.dial) * (dialFacingOf(stance.deltaDeg) ?? 0));
+      return clearDialLeaf(stance.deltaDeg);
     case 'closing':
       // Each condition met, or each share of the bytes, closes the leaves by that much.
       return plain(LEAF_DEG.looking * (1 - share(stance.progress)));
@@ -146,6 +155,8 @@ function leafSpring(from: DoorStance, to: DoorStance): Spring {
   if (to.pose === 'looking' && to.read === 'first') return SPRINGS.seat;
   if (to.pose === 'held' && from.pose === 'looking' && from.read === 'first') return SPRINGS.seat;
   if (to.pose === 'estimate') return SPRINGS.estimate;
+  // Round 50: the leaves keep step with the turning door, so it never stands turned away with them open.
+  if (from.pose === 'dial' && to.pose === 'dial') return SPRINGS.follow;
   return SPRINGS.swing;
 }
 
