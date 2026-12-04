@@ -9,8 +9,10 @@ import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './f
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
-import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
-import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
+import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD, VIEWS, archApex } from './dims';
+import { feedShadeOutlines, floorCastAt, footAt, groundAlphaAt } from './geometry.stage';
+import { makeCamera, projectPoint } from './layout';
+import { CANVAS } from '../contract/stage';
 import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
@@ -87,6 +89,29 @@ describe('the shade round the opening over a camera image', () => {
     // The clear middle keeps about half the opening.
     expect(-(rings.at(-1)?.by ?? 0) / DOORWAY.halfWidth).toBeLessThan(0.6);
   });
+
+  // Cook round 45, lead decision: seen through the door, darkest at the frame, with the arch's shadow over the top (r44 S02, S04).
+  it('reaches further down and darker under the arch than beside the jambs, and its halves meet at the point', () => {
+    const outlines = feedShadeOutlines(DOORWAY.halfWidth);
+    const apex = archApex(DOORWAY);
+    // How far below the point of the opening each ring's point stands, against its depth at a jamb.
+    const top = outlines.map((outline) => apex - Math.max(...outline.map((point) => point.y)));
+    FEED_SHADE.rings.forEach(({ by }, ring) => {
+      if (by >= 0) return;
+      expect(top[ring]).toBeGreaterThan(-by * 1.5);
+      // Never past the centre line: the left half stays left and the right half right.
+      const outline = outlines[ring] ?? [];
+      expect(Math.max(...outline.map((point) => Math.abs(point.x)))).toBeLessThanOrEqual(DOORWAY.halfWidth + by + 1e-9);
+    });
+    // The innermost ring still leaves the middle third of the opening, from its spring line down, clear.
+    const inner = outlines.at(-1) ?? [];
+    expect(Math.min(...inner.filter((point) => point.y < DOORWAY.spring).map((point) => Math.abs(point.x)))).toBeGreaterThan(DOORWAY.halfWidth / 3);
+    expect(apex - (top.at(-1) ?? 0)).toBeGreaterThan(FEED_SHADE.sill + ((apex - FEED_SHADE.sill) * 2) / 3);
+    // Darker under the arch than at the jambs, ring by ring, and black only.
+    FEED_SHADE.rings.forEach(({ alpha }, ring) => expect(FEED_SHADE.arch.alphas[ring]).toBeGreaterThanOrEqual(alpha));
+    expect(FEED_SHADE.arch.alphas).toHaveLength(FEED_SHADE.rings.length);
+    expect(FEED_SHADE.arch.alphas.at(-1)).toBe(0);
+  });
 });
 
 // Round 21, lead decision: a floor plane, not a lit pool round the plinth (r20: "a halo"). Round 30, lead decision: a
@@ -118,8 +143,10 @@ describe('the floor plane', () => {
       return z;
     };
     // Cook round 43: a rounder square in front (dims `GROUND.pool.power`), so the bend shows further out.
-    const front = [0, 0.6, 1.2].map((x) => half(x, 0.6, 1));
-    for (let i = 1; i < front.length; i += 1) expect(front[i]).toBeLessThan(front[i - 1] ?? Number.NaN);
+    // Cook round 45: past the plinth's foot the floor is held under the foot's ceiling (dims `GROUND.foot`), which falls
+    // across the front by rows, so the half point there is the ceiling's; the pool still never stands over it.
+    for (const x of [0, 0.6, 1.2]) for (const z of [0.72, 0.84, 0.96, 1.08]) expect(groundAlphaAt(x, z)).toBeLessThanOrEqual(footAt(x, z) + 1e-12);
+    expect(half(0, 0.6, 1)).toBeLessThan(0.72);
     // Behind, outside the band the doorway sees.
     const behind = [1.3, 1.45, 1.6].map((x) => half(x, -0.65, -1));
     for (let i = 1; i < behind.length; i += 1) expect(behind[i]).toBeGreaterThan(behind[i - 1] ?? Number.NaN);
@@ -164,10 +191,13 @@ describe('the floor plane', () => {
 
   // Round 35, lead decision: the contact shadow falls into a floor (r34 S01: "a faint smudge on flat black").
   it('holds the floor under the whole plinth front, a step lighter there, and nowhere else lighter', () => {
-    // Whole at the foot across the front, still most of the way at the end of the shadow's band (about 13 px out).
+    // Whole at the foot across the front. Cook round 45: past the shadow's band it is held under the foot's ceiling
+    // (dims `GROUND.foot`), still there for the contact line to fall into, and gone before the canvas foot.
     for (const x of [0, 0.43, 0.83]) expect(groundAlphaAt(x, 0.6)).toBeGreaterThan(0.85);
-    expect(groundAlphaAt(0, 0.85)).toBeGreaterThan(0.7);
-    expect(groundAlphaAt(0.83, 0.72)).toBeGreaterThan(0.5);
+    expect(groundAlphaAt(0, 0.85)).toBeCloseTo(footAt(0, 0.85), 9);
+    expect(groundAlphaAt(0, 0.85)).toBeGreaterThan(0.1);
+    expect(groundAlphaAt(0.83, 0.72)).toBeGreaterThan(0.3);
+    expect(groundAlphaAt(0, 1.08)).toBe(0);
     const rig = buildDoorRig('mid');
     applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
     const color = rig.ground.geometry.getAttribute('color');
@@ -183,6 +213,28 @@ describe('the floor plane', () => {
       // Behind its front half nothing is lifted but the floor beside the plinth, so the floor the doorway sees (G17) keeps its value.
       if (z <= FLOOR_KEY.from) expect(value).toBeCloseTo(cast * near, 5);
     }
+  });
+
+  // Cook round 45, lead decision: the floor in front falls to the Ink before the canvas foot, as a fall and not a line (r44
+  // S01, S05, S07, S09, S12, S13, S15: "the lit floor stops in a hard horizontal edge where the canvas ends").
+  it('falls to the Ink in front of the plinth by rows, gone at least 6 px above the canvas foot, and keeps the floor behind its foot', () => {
+    const camera = makeCamera(VIEWS.standard);
+    const screenY = (z: number): number => CANVAS.top + projectPoint(camera, [0, GROUND.y, z]).y;
+    const { rows, side } = GROUND.foot;
+    for (const ceiling of [rows, side]) {
+      // Whole at the plinth's foot, falling row by row, and gone on the first row 6 px or more above the canvas foot.
+      expect(ceiling[0]).toEqual([GROUND.frontFrom, 1]);
+      ceiling.slice(1).forEach(([, value], i) => expect(value).toBeLessThan(ceiling[i]?.[1] ?? Number.NaN));
+      const [gone, none] = ceiling.at(-1) ?? [Number.NaN, Number.NaN];
+      expect(none).toBe(0);
+      expect(screenY(gone)).toBeLessThanOrEqual(CANVAS.bottom - 6);
+      // Each row of the ceiling is a row of the grid in front of the plinth, so the vertex values carry it exactly.
+      for (const [z] of ceiling) expect(Math.abs((z - GROUND.frontFrom) / GROUND.stepFront - Math.round((z - GROUND.frontFrom) / GROUND.stepFront))).toBeLessThan(1e-9);
+    }
+    // Behind the plinth's foot, and on the source view and the dial, the ceiling holds nothing back.
+    for (const x of [0, 0.72, 1.44, 2.16]) for (const z of [-2, 0, 0.3, 0.6]) expect(footAt(x, z)).toBe(1);
+    expect(groundAlphaAt(0, 0.84, 0, 1)).toBeGreaterThan(footAt(0, 0.84) * 2);
+    expect(groundAlphaAt(0, 1.5, 1)).toBeGreaterThan(0.5);
   });
 
   // Cook round 43: the source view (S08), far back above the sheet, keeps the round 31 floor: no lift beside the plinth.

@@ -817,6 +817,26 @@ export const GROUND = {
    * fall. In front it is whole a little further and still gone by about y 697, before the canvas foot.
    */
   pool: { across: 1.75, widest: -0.35, back: -4.5, core: 0.78, power: 3.5 },
+  /*
+   * Cook round 45, lead decision: the floor in front of the plinth reaches the Ink before the canvas foot, as a fall and
+   * never a line (r44, S01, S05, S07, S09, S12, S13, S15: "the lit floor stops in a hard horizontal edge where the canvas
+   * ends"). From the standard view the pool's own rim ran from about L* 21 to the Ink's 4 in some 14 px above y 696, the
+   * canvas ending at 704. Now its opacity is held under `foot`, a ceiling at each of the fine rows in front of the plinth
+   * (z, ceiling; the rows of `frontFrom` and `stepFront`), whole at the plinth's foot (z 0.6, y 670) and none by y 696:
+   * once past the contact line (about L* 8 on S13, 7 on S01, from 27 and 21) the floor falls to the Ink by at most about
+   * 1.5 L* in 4 px, and is within 1 L* of it by about y 692, 12 px above the canvas foot. Everything above y 670 is as
+   * round 43 laid it. Not from the source view (`sourcePool`), whose floor ends far above its sheet, or the dial, which
+   * has its own fall (`dial`). `rows` hold under the plinth's middle, out to `inner` either side; past its front corners,
+   * from `outer`, where the floor is dimmer and is seen running on from beside the plinth, `side` hold, falling later, so
+   * the floor beside each corner does not drop in one row. The cells of these rows left of the centre line are split as
+   * their mirror on the right is (geometry.stage.ts `buildGround`).
+   */
+  foot: {
+    rows: [[0.6, 1], [0.72, 0.31], [0.84, 0.125], [0.96, 0.072], [1.08, 0]],
+    side: [[0.6, 1], [0.72, 0.42], [0.84, 0.18], [0.96, 0.095], [1.08, 0]],
+    inner: 0.48,
+    outer: 0.96,
+  },
   /** Cook round 43: the source view (S08), far back above the sheet, keeps round 31's ellipse (geometry.stage.ts `groundAlphaAt`). */
   sourcePool: { across: 1.95, widest: -0.35, back: -4.5, core: 0.7, power: 2 },
   /** Round 10: the grid ends where the pool has fallen to nothing, from 7 and -7.2, which keeps the scene in its triangle budget with the dial ring. */
@@ -883,7 +903,12 @@ export const GROUND = {
    */
   /* Round 23: 2.15 to 2.55, from 2.2 to 2.75, about 1.83 to 2.17 in the world, so the floor is still gone before the canvas foot of the nearer, lower round 23 dial view. */
   /* Round 26 tried 1.85 to 2.2 for its higher dial camera; round 27, lead decision: back to round 25's 2.15 to 2.55 with round 25's camera. */
-  dial: { frontFrom: 2.15, frontTo: 2.55, curveFrom: 0, bend: 0.2 },
+  /*
+   * Cook round 45, lead decision: from 1.84, from 2.15, the same end: the dial floor's front fall is 1.8 times as long, so it
+   * reaches the Ink before the canvas foot by about 1.4 L* in 4 px at its steepest, from about 2.1 (S14, S14b). Darker
+   * only, by up to about 4 L* in front of the ring.
+   */
+  dial: { frontFrom: 1.84, frontTo: 2.55, curveFrom: 0, bend: 0.2 },
 } as const;
 
 /**
@@ -1060,16 +1085,27 @@ export const BACKING = { z: -0.8, halfWidth: 0.76, top: 2.62, bottom: -0.6 } as 
  * the standard view the plinth top hides the doorway's foot up to about 0.144 of its height as seen (its back edge,
  * z -0.6, carried onto the doorway's plane), so the rings inside the opening stand on that line, not on the floor.
  */
+/*
+ * Cook round 45, lead decision: the camera image is seen through the door, lit from the front and darkest at the frame
+ * (r44 S02, S04, every critic: "a flat grey card with no falloff; vignette it toward the jambs and let the arch cast a
+ * shadow over its top"). The rings step in as before, a step deeper toward the jambs (0.95 at the edge, from 0.82, and
+ * about half as much again as round 22's alpha over the first 0.16 in, about 8 to 13 L* darker in the 12 px next to each
+ * jamb on S02 and S04), and still clear by 0.38, so the barcode in the middle keeps its light. The proceed over a camera
+ * (S04) keeps its doorway at 3.0 times the held one's (G17): the jamb shade is held to the band next to the edge. `arch`: over the head the shade reaches further down and darker, the arch's own shadow on the image: each ring's
+ * depth inside the opening is `reach` times round 22's at the point of the arch and its alpha is `alphas` there (one per
+ * ring), both eased in from the spring line by `power` of the height above it, so the jambs keep the rings above.
+ */
 export const FEED_SHADE = {
   rings: [
-    { by: 0.2, alpha: 0.82 },
-    { by: 0, alpha: 0.82 },
-    { by: -0.03, alpha: 0.6 },
-    { by: -0.08, alpha: 0.4 },
-    { by: -0.16, alpha: 0.2 },
-    { by: -0.26, alpha: 0.07 },
+    { by: 0.2, alpha: 0.95 },
+    { by: 0, alpha: 0.95 },
+    { by: -0.04, alpha: 0.76 },
+    { by: -0.09, alpha: 0.54 },
+    { by: -0.16, alpha: 0.27 },
+    { by: -0.25, alpha: 0.08 },
     { by: -0.38, alpha: 0 },
   ],
+  arch: { reach: 1.9, alphas: [0.95, 0.95, 0.88, 0.78, 0.64, 0.38, 0], power: 1.5 },
   sill: 0.14,
   z: -0.84,
   segments: 20,
