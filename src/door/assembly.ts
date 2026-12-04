@@ -30,7 +30,7 @@ import {
   buildToken,
   mirrorLeaf,
 } from './geometry';
-import { setBeyondRise, setFeedShade, setGroundRise, setRoomWall } from './geometry.stage';
+import { setBeyondRise, setFeedShade, setGroundRise } from './geometry.stage';
 import { sourceShare } from './layout';
 import { lightingOf, type Lighting } from './dissolve';
 import { finishAt } from './glaze';
@@ -470,14 +470,6 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 16, lead decision: the roundels keep the room light of rest when a stop darkens the stage, so
   // their glyphs stay at 7:1 against the disc (r15 S05: 4.1:1). The plinth and the floor still darken.
   const roundelRoom = Math.max(1, environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6));
-  // Cook round 44: the room's wall (dims `ROOM`) keeps the room light of rest too, so it stands a step above the Ink under
-  // a stop's darker stage and a proceed's lighter one alike. Only a change of light rewrites its twelve vertices.
-  const wallLight = environmentOf(ENV_INTENSITY.rest) / Math.max(stage.env, 1e-6);
-  const wallShown = (1 - rise) * (1 - source);
-  if (rig.ground.geometry.userData.wallLight !== wallLight || rig.ground.userData.wallShown !== wallShown) {
-    setRoomWall(rig.ground.geometry, wallShown, wallLight);
-    rig.ground.userData.wallShown = wallShown;
-  }
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
   applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY, tokenProud, sealPin });

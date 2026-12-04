@@ -762,14 +762,15 @@ export const FLOOR_CAST = { strength: 0.7, size: 0.3, samples: 4 } as const;
 export const FLOOR_KEY = { lift: 0.4, from: 0.2, to: 0.6 } as const;
 
 /**
- * Cook round 44, lead decision: the value of the room (dims `ROOM`), as a share of the floor's colour (`FLOOR_TONE`).
- * The floor is `near` from `nearZ` forward, round 43's lift in front of the plinth (L* about 18 there and 14 to 18 beside
- * its foot on S01), and falls toward the wall to `wall` at its foot by the `power` of the way there, so it darkens a step
- * faster near the wall: the occlusion at the wall's foot. It replaces, on the room's floor, round 30's baked cast shadow and
- * round 35's and 43's lifts, which changed across a cell and showed its diagonal. The wall is `wall.value` of the floor's
- * colour, a step above the Ink at its foot, and fades out upward into the stage lift (dims `ROOM.rows`). Value only, matte.
+ * Cook round 43, lead decision: the floor reads as a surface at a glance (r37 to r41, 29 notes, every critic: "the plinth
+ * stands on nothing; add a faint ground plane"). From the standard view the floor beside the plinth, out past `inner`
+ * (whole from `outer`, the plinth's side) and from `from` behind its centre to `to` toward its front, is lifted by `lift`
+ * of its value: about L* 15 beside the plinth's foot and 18 in front of it on S01, against the Ink's 4. Never in the band
+ * behind the door that only the doorway sees (dims `GROUND.throughDoorway`), so the doorway's value (G17) does not move,
+ * and not from the source view (S08) or the dial view, which keep their own floors. Value only, matte; the cast shadow
+ * and the contact line lie on it as before, darker than the floor round them.
  */
-export const ROOM_TONE = { floor: { near: 1.4, nearZ: 0.2, wall: 0.3, power: 1.6 }, wall: { value: 0.6 } } as const;
+export const FLOOR_NEAR = { lift: 0.6, from: -0.7, to: 0.3, inner: 1, outer: 1.3 } as const;
 
 /**
  * Round 18, lead decision: the light beyond an unfired estimate (S15) takes this share of the proceed's,

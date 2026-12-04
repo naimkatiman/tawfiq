@@ -22,7 +22,6 @@ import {
   GROUND,
   PLINTH,
   PLINTH_FRONT_Z,
-  ROOM,
   ROUNDEL,
   SPILL,
   STEPS,
@@ -33,7 +32,7 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { glyphOutlines } from './glyphs';
-import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, INLAY_TINT, PALETTE, ROOM_TONE } from './look';
+import { ENV_LIGHTS, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, INLAY_TINT, PALETTE } from './look';
 import { mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData } from './mesh';
 import { collarProfiles, pinProfile, revolve } from './revolve';
 import { archOutline, circleOutline, rectOutline, roundedRect } from './shapes';
@@ -658,10 +657,7 @@ export function groundAlphaAt(x: number, z: number, rise = 0, source = 0): numbe
   const r = Math.min(1, Math.max(0, rise));
   // Cook round 43: the source view (S08) keeps the round 31 ellipse (dims `GROUND.sourcePool`).
   const far = Math.min(1, Math.max(0, source));
-  // Cook round 44: from the standard view the room's floor (dims `ROOM`), but where only the doorway sees the floor.
-  const room = roomShareAt(x, z);
-  const seenPool = seenPoolAt(x, z, GROUND.pool) * (1 - room) + roomAlphaAt(x, z) * room;
-  const pool = seenPool * (1 - far) + seenPoolAt(x, z, GROUND.sourcePool) * far;
+  const pool = seenPoolAt(x, z, GROUND.pool) * (1 - far) + seenPoolAt(x, z, GROUND.sourcePool) * far;
   const beyond = (side: number, back: number): number =>
     Math.hypot(Math.max(0, Math.abs(x) - GROUND.footprint.halfX) / side, Math.max(0, -z - GROUND.footprint.halfZ) / back);
   const beside = Math.max(0, Math.abs(x) - GROUND.dial.curveFrom);
@@ -675,50 +671,6 @@ export function groundAlphaAt(x: number, z: number, rise = 0, source = 0): numbe
   const plane = smoothFall(0, 1, beyond(GROUND.plane.side, GROUND.plane.back));
   const standard = pool + (plane - pool) * throughDoorway;
   return Math.max(standard + (dial - standard) * r, (1 - r) * doorway);
-}
-
-const ramp = (from: number, to: number, value: number): number => Math.min(1, Math.max(0, (value - from) / (to - from)));
-
-/**
- * Cook round 44: how far a point of the floor is the room's (dims `ROOM.from`), 0 to 1: all of it out from 1.56 across
- * or forward of -0.8, none of it at 1.44 and in behind -1.4, where the doorway sees the floor and round 43's stays.
- */
-export function roomShareAt(x: number, z: number): number {
-  const { from } = ROOM;
-  return Math.max(ramp(from.x[0], from.x[1], Math.abs(x)), ramp(from.z[0], from.z[1], z));
-}
-
-/** Cook round 44: a share the room's floor loses toward the canvas sides (dims `ROOM.side`), laid straight between columns. */
-function sideFallAt(x: number, points: readonly (readonly [number, number])[]): number {
-  const s = Math.abs(x);
-  const first = points[0] ?? [0, 0];
-  if (s <= first[0]) return first[1];
-  for (let i = 1; i < points.length; i += 1) {
-    const [a, b] = [points[i - 1] ?? first, points[i] ?? first];
-    if (s <= b[0]) return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]);
-  }
-  return points[points.length - 1]?.[1] ?? 1;
-}
-
-/**
- * Cook round 44: the room's floor from the standard view (dims `ROOM`): round 43's fall toward the viewer on the centre
- * line and the fall toward the wall, times what is left of the falls toward the canvas sides, whole back to the wall's
- * foot and gone behind it. Each changes little across a cell where another changes much, and the floor goes to nothing
- * by the fall along z, never by a clamp across a cell, so no diagonal of a cell shows.
- */
-export function roomAlphaAt(x: number, z: number): number {
-  if (z < ROOM.wallZ - 1e-6) return 0;
-  const { from, fall, power } = ROOM.toWall;
-  const toward = z > 0 ? seenPoolAt(0, z, GROUND.pool) : 1 - fall * ramp(from, ROOM.wallZ, z) ** power;
-  const front = sideFallAt(x, ROOM.front.side) * ramp(ROOM.front.from, ROOM.front.to, z);
-  return toward * Math.min(1, Math.max(0, 1 - sideFallAt(x, ROOM.side) - front));
-}
-
-/** Cook round 44: the value of the room's floor (look.ts `ROOM_TONE.floor`), along z alone, so no cell shows its diagonal. */
-export function roomValueAt(z: number): number {
-  const { near, nearZ, wall, power } = ROOM_TONE.floor;
-  const t = ramp(nearZ, ROOM.wallZ, z);
-  return near + (wall - near) * t ** power;
 }
 
 /** Round 30: how far a point of the floor lies in the band behind the door that only the doorway sees, 0 to 1 (dims `GROUND.throughDoorway`). */
@@ -785,56 +737,38 @@ export function floorCastAt(x: number, z: number): number {
  * Round 6: lays the floor's falloff for a camera that has risen `rise` of the way to the dial
  * view (assembly.ts). Only the alpha of each vertex changes: no buffer is replaced.
  * Round 30: and the value of each, the cast shadow (`floorCastAt`) from the standard view, gone on the dial.
- * Cook round 44: and the room's (dims `ROOM`): its floor's value from the standard view, and its wall (`setRoomWall`),
- * gone as the camera rises to the dial or travels back to the source view. Where the floor is drawn, so is the wall: over
- * the Ink, and under a stop over the scrimmed still, which lands with the floor (assembly.ts).
  */
 export function setGroundRise(geometry: BufferGeometry, rise: number, source = 0): void {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const cast = geometry.userData.cast as readonly number[];
-  const floorCount = geometry.userData.floorCount as number;
   const standard = 1 - Math.min(1, Math.max(0, rise));
-  const far = Math.min(1, Math.max(0, source));
   const share = FLOOR_CAST.strength * standard;
-  for (let i = 0; i < floorCount; i += 1) {
-    const [x, z] = [position.getX(i), position.getZ(i)];
+  for (let i = 0; i < position.count; i += 1) {
     // Round 35: the floor in front of the plinth a step lighter from the standard view (look.ts `FLOOR_KEY`).
-    const lift = 1 + FLOOR_KEY.lift * standard * (1 - smoothFall(FLOOR_KEY.from, FLOOR_KEY.to, z));
-    const kept = (1 - share * (cast[i] ?? 0)) * lift;
-    // Cook round 44: the room's floor from the standard view, its value along z alone (look.ts `ROOM_TONE`).
-    const room = roomShareAt(x, z) * standard * (1 - far);
-    const value = kept + (roomValueAt(z) - kept) * room;
-    color.setXYZW(i, value, value, value, groundAlphaAt(x, z, rise, source));
-  }
-  color.needsUpdate = true;
-  setRoomWall(geometry, standard * (1 - far), (geometry.userData.wallLight as number | undefined) ?? 1);
-}
-
-/**
- * Cook round 44: lays the room's wall (dims `ROOM`), each row whole across, at `shown` of its opacity and `light` times
- * its value (look.ts `ROOM_TONE.wall`): assembly.ts gives it the room light of rest over the light of the stage, so the
- * wall stands a step above the Ink under every verdict, as the roundels keep the room light of rest. Twelve vertices.
- */
-export function setRoomWall(geometry: BufferGeometry, shown: number, light: number): void {
-  const position = geometry.getAttribute('position');
-  const color = geometry.getAttribute('color');
-  geometry.userData.wallLight = light;
-  for (let i = geometry.userData.floorCount as number; i < position.count; i += 1) {
-    const row = ROOM.rows.find((candidate) => Math.abs(GROUND.y + candidate.height - position.getY(i)) < 1e-6);
-    const value = ROOM_TONE.wall.value * light;
-    color.setXYZW(i, value, value, value, (row?.alpha ?? 0) * Math.min(1, Math.max(0, shown)));
+    const lift = 1 + FLOOR_KEY.lift * standard * (1 - smoothFall(FLOOR_KEY.from, FLOOR_KEY.to, position.getZ(i)));
+    // Cook round 43: and the whole floor round the plinth a step lighter again, all but the band the doorway sees (look.ts `FLOOR_NEAR`).
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const beside = (1 - smoothFall(FLOOR_NEAR.inner, FLOOR_NEAR.outer, Math.abs(x))) * (1 - smoothFall(FLOOR_NEAR.from, FLOOR_NEAR.to, z));
+    // Not from the source view (S08), far back above the sheet, where a lighter floor beside the plinth read as a glow.
+    const near = 1 + FLOOR_NEAR.lift * standard * (1 - Math.min(1, Math.max(0, source))) * beside * (1 - throughDoorwayAt(x, z));
+    const value = (1 - share * (cast[i] ?? 0)) * lift * near;
+    color.setXYZW(i, value, value, value, groundAlphaAt(position.getX(i), position.getZ(i), rise, source));
   }
   color.needsUpdate = true;
 }
 
-/**
- * The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges.
- * Cook round 44: and the room's back wall standing on it either side of the door (dims `ROOM`), after it in the index
- * order so it is laid over the floor, facing the viewer.
- */
+/** The floor: a grid on the ground, opaque round the plinth and falling to nothing at its edges. */
 export function buildGround(): BufferGeometry {
-  const xs = [...GROUND.columns.map((x) => -x).toReversed(), ...GROUND.columns];
+  const xs: number[] = [];
+  // Cook round 43: the column either side just inside `besideX` stands at it, in the strip of floor the standard view sees
+  // beside the plinth, so the triangle budget holds.
+  const columns = Math.round((2 * GROUND.halfWidth) / GROUND.stepX);
+  for (let k = 0; k <= columns; k += 1) {
+    const x = -GROUND.halfWidth + k * GROUND.stepX;
+    const inside = Math.abs(x) < GROUND.besideX && Math.abs(x) > GROUND.besideX - GROUND.stepX;
+    xs.push(inside ? Math.sign(x) * GROUND.besideX : x);
+  }
   const zs: number[] = [];
   // Round 21: coarse behind `near`, where only the floor seen through the doorway lies and it falls slowly.
   for (let z = GROUND.back; z < GROUND.near.back - 1e-9; z += GROUND.farStep) zs.push(z);
@@ -859,26 +793,7 @@ export function buildGround(): BufferGeometry {
       indices.push(at(row + 1, column), at(row, column + 1), at(row, column));
     }
   }
-  const floorCount = positions.length / 3;
-  // The wall's panels: each row a pair of vertices, inner edge first, and the quads between rows facing the viewer.
-  const outer = GROUND.columns[GROUND.columns.length - 1] ?? GROUND.halfWidth;
-  for (const side of [-1, 1]) {
-    const first = positions.length / 3;
-    for (const { height } of ROOM.rows) {
-      positions.push(side * ROOM.inner, GROUND.y + height, ROOM.wallZ, side * outer, GROUND.y + height, ROOM.wallZ);
-      alphas.push(0, 0);
-    }
-    for (let row = 0; row + 1 < ROOM.rows.length; row += 1) {
-      const [a, b, c, d] = [first + 2 * row, first + 2 * row + 1, first + 2 * row + 3, first + 2 * row + 2];
-      // Counter-clockwise as the viewer sees them: on the right the outer edge is to the right, on the left to the left.
-      if (side > 0) indices.push(a, b, c, a, c, d);
-      else indices.push(a, c, b, a, d, c);
-    }
-  }
   const geometry = flatGeometry(positions, alphas, indices, [0, 1, 0]);
-  const normal = geometry.getAttribute('normal');
-  for (let i = floorCount; i < normal.count; i += 1) normal.setXYZ(i, 0, 0, 1);
-  geometry.userData.floorCount = floorCount;
   geometry.userData.cast = zs.flatMap((z) => xs.map((x) => floorCastAt(x, z)));
   setGroundRise(geometry, 0);
   return geometry;
