@@ -9,9 +9,10 @@ import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './f
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { poseAt } from './poses';
-import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
-import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
-import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
+import { REFERENCE_VIEWPORT, makeCamera, projectPoint } from './layout';
+import { BOLT, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FRAME, FRAME_FRONT_Z, GROUND, ROOM, TOKEN_PROUD, VIEWS } from './dims';
+import { feedShadeOutlines, floorCastAt, groundAlphaAt, roomShareAt, roomValueAt } from './geometry.stage';
+import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_TONE, PALETTE, ROOM_TONE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -94,7 +95,9 @@ describe('the shade round the opening over a camera image', () => {
 describe('the floor plane', () => {
   it('falls to the Ink behind the plinth from the standard view and draws in to the pool on the dial', () => {
     expect(groundAlphaAt(1.6, -2)).toBeGreaterThan(0.2);
-    expect(groundAlphaAt(1.6, -4)).toBe(0);
+    // Cook round 44: beside the door it runs back to the room's wall (dims `ROOM`), and is gone behind it.
+    expect(groundAlphaAt(2, ROOM.wallZ)).toBeGreaterThan(0.1);
+    expect(groundAlphaAt(2, ROOM.wallZ - 0.01)).toBe(0);
     expect(groundAlphaAt(0, -4.1, 1)).toBe(0);
     // Behind the door, seen only through the doorway, the round 21 plane's light stays (dims `GROUND.throughDoorway`).
     expect(groundAlphaAt(0, -8)).toBeGreaterThan(0);
@@ -109,23 +112,104 @@ describe('the floor plane', () => {
     expect(groundAlphaAt(0, GROUND.back, 1)).toBe(0);
   });
 
-  // Round 31, lead decision: an ellipse round the plinth as the camera sees it (dims `GROUND.pool`), never a band.
-  it('is an ellipse from the standard view: its rim bends back toward the plinth away from the centre line', () => {
-    /** Where the floor has fallen to half, walking from the plinth along z at `x`, toward (+1) or away from (-1) the viewer. */
-    const half = (x: number, from: number, way: 1 | -1): number => {
-      let z = from;
-      while (groundAlphaAt(x, z) > 0.5) z += way * 0.005;
+  // Cook round 44, lead decision: a room from the standard view (dims `ROOM`): the floor runs back beside the plinth to a
+  // dark wall, darkening toward it, and its near edge bends back toward the plinth at the canvas sides.
+  it('is a room from the standard view: its floor darkens toward the wall and its near edge bends back at the sides', () => {
+    /** Where the floor has fallen to half, walking from the plinth's foot toward the viewer at `x`. */
+    const half = (x: number): number => {
+      let z = 0.6;
+      while (groundAlphaAt(x, z) > 0.5) z += 0.005;
       return z;
     };
-    // Cook round 43: a rounder square in front (dims `GROUND.pool.power`), so the bend shows further out.
-    const front = [0, 0.6, 1.2].map((x) => half(x, 0.6, 1));
+    const front = [0, 1.2, 1.8].map(half);
     for (let i = 1; i < front.length; i += 1) expect(front[i]).toBeLessThan(front[i - 1] ?? Number.NaN);
-    // Behind, outside the band the doorway sees.
-    const behind = [1.3, 1.45, 1.6].map((x) => half(x, -0.65, -1));
-    for (let i = 1; i < behind.length; i += 1) expect(behind[i]).toBeGreaterThan(behind[i - 1] ?? Number.NaN);
-    // In front of the plinth's front corners, where the canvas side is, it has gone to the Ink.
-    expect(groundAlphaAt(1.68, 0.6)).toBe(0);
     expect(groundAlphaAt(0, GROUND.frontTo)).toBe(0);
+    // Toward the wall, beside the door, the floor's opacity and value both fall.
+    for (const x of [1.8, 2.2]) {
+      expect(groundAlphaAt(x, -1)).toBeGreaterThan(groundAlphaAt(x, -3));
+      expect(groundAlphaAt(x, -3)).toBeGreaterThan(groundAlphaAt(x, ROOM.wallZ));
+    }
+    expect(roomValueAt(-1)).toBeGreaterThan(roomValueAt(-3));
+    expect(roomValueAt(-3)).toBeGreaterThan(roomValueAt(ROOM.wallZ));
+    expect(roomValueAt(ROOM.wallZ)).toBeCloseTo(ROOM_TONE.floor.wall, 9);
+    // Toward the canvas sides it falls too, and never rises.
+    for (const z of [-3, -1, 0.3]) {
+      const across = [1.6, 2, 2.4, 2.8].map((x) => groundAlphaAt(x, z));
+      for (let i = 1; i < across.length; i += 1) expect(across[i]).toBeLessThanOrEqual(across[i - 1] ?? Number.NaN);
+    }
+  });
+
+  // Cook round 44 (r43 S01, S13: "faint diagonal wedges on the lit floor beside the plinth's front corners", "a faint
+  // light streak in front of the plinth"): each cell of the grid is two triangles, and where the four corners of a cell the
+  // standard view sees do not lie in one plane the two triangles shade apart and the cell's diagonal shows. On the room's
+  // floor, the cells it sees, the opacity and the light a corner carries (its value times its opacity) stay within a
+  // small twist of a plane (round 43's carried about 0.5 in opacity and 0.8 in light there), and the wall changes only
+  // with height.
+  it('lays the room so no diagonal of a cell shows from the standard view', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
+    const camera = makeCamera(VIEWS.standard);
+    const geometry = rig.ground.geometry;
+    const color = geometry.getAttribute('color');
+    const position = geometry.getAttribute('position');
+    const floorCount = geometry.userData.floorCount as number;
+    const xs = [...new Set(Array.from({ length: floorCount }, (_, i) => position.getX(i)))].toSorted((a, b) => a - b);
+    const at = (x: number, z: number): number => {
+      for (let i = 0; i < floorCount; i += 1) if (position.getX(i) === x && Math.abs(position.getZ(i) - z) < 1e-6) return i;
+      throw new Error(`no vertex at ${x}, ${z}`);
+    };
+    const zs = [...new Set(Array.from({ length: floorCount }, (_, i) => Math.round(position.getZ(i) * 1e6) / 1e6))].toSorted((a, b) => a - b);
+    let worst = 0;
+    for (let row = 0; row + 1 < zs.length; row += 1) {
+      const [z0, z1] = [zs[row] ?? 0, zs[row + 1] ?? 0];
+      // From the wall's foot to the canvas foot, the floor the standard view sees beside and in front of the plinth.
+      if (z0 < ROOM.wallZ - 1e-6 || z1 > 1.3) continue;
+      for (let column = 0; column + 1 < xs.length; column += 1) {
+        const [x0, x1] = [xs[column] ?? 0, xs[column + 1] ?? 0];
+        const corners = [at(x0, z0), at(x1, z0), at(x0, z1), at(x1, z1)];
+        if (corners.some((i) => roomShareAt(position.getX(i), position.getZ(i)) < 1)) continue;
+        // Only the cells on the canvas: their corner nearest the centre line and the viewer lands inside it.
+        const inner = projectPoint(camera, [Math.abs(x0) < Math.abs(x1) ? x0 : x1, 0, z1]).x;
+        if (inner < 0 || inner > REFERENCE_VIEWPORT.width) continue;
+        const [a, b, c, d] = corners.map((i) => color.getW(i));
+        const [la, lb, lc, ld] = corners.map((i) => color.getW(i) * color.getX(i));
+        const twist = Math.max(Math.abs((a ?? 0) + (d ?? 0) - (b ?? 0) - (c ?? 0)), Math.abs((la ?? 0) + (ld ?? 0) - (lb ?? 0) - (lc ?? 0)));
+        worst = Math.max(worst, twist);
+      }
+    }
+    expect(worst).toBeLessThan(0.3);
+    // The wall: each row's two corners carry the same value and opacity.
+    for (let i = floorCount; i < position.count; i += 2) {
+      expect(color.getW(i + 1)).toBe(color.getW(i));
+      expect(color.getX(i + 1)).toBe(color.getX(i));
+    }
+  });
+
+  // Cook round 44: the wall stands where the frame hides its inner edge and the doorway never sees it (G17).
+  it('stands the wall out of the view through the doorway, its inner edge behind the frame, and draws it only from the standard view', () => {
+    const [eyeX, eyeY, eyeZ] = VIEWS.standard.position;
+    const { halfWidth, spring, radius, centre } = FRAME.arch;
+    const frameTop = (x: number): number => (Math.abs(x) > halfWidth ? -1 : spring + Math.sqrt(Math.max(0, radius ** 2 - (Math.abs(x) + centre) ** 2)));
+    const lit = ROOM.rows.filter((row) => row.alpha > 0);
+    for (const { height } of lit) {
+      // Where the line from the eye to the wall's inner edge crosses the door's front face.
+      const t = (eyeZ - FRAME_FRONT_Z) / (eyeZ - ROOM.wallZ);
+      const [x, y] = [eyeX + (ROOM.inner - eyeX) * t, eyeY + (height - eyeY) * t];
+      expect(x).toBeGreaterThan(DOORWAY.halfWidth);
+      expect(y - DOOR_BASE_Y).toBeLessThan(frameTop(x));
+    }
+    const rig = buildDoorRig('mid');
+    const wallAlphas = (): readonly number[] => {
+      const color = rig.ground.geometry.getAttribute('color');
+      const floorCount = rig.ground.geometry.userData.floorCount as number;
+      return Array.from({ length: color.count - floorCount }, (_, i) => color.getW(floorCount + i));
+    };
+    applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
+    expect(Math.max(...wallAlphas())).toBe(Math.max(...ROOM.rows.map((row) => row.alpha)));
+    for (const view of [setting({ pose: 'dial', deltaDeg: 0, hint: false }), setting(STANCES.rest, { view: 'source' })]) {
+      applyPose(rig, poseAt(view, 3000), mid);
+      expect(Math.max(...wallAlphas())).toBe(0);
+    }
   });
 
   it('is laid whole in a neutral grey from the standard view and is the darker dial ground there', () => {
@@ -148,9 +232,10 @@ describe('the floor plane', () => {
     expect(floorCastAt(-1.6, -2)).toBe(0);
     expect(floorCastAt(0, 1)).toBe(0);
     const rig = buildDoorRig('mid');
+    // The floor's vertices: the wall's (cook round 44) follow them in the buffer.
     const values = (): readonly number[] => {
       const color = rig.ground.geometry.getAttribute('color');
-      return Array.from({ length: color.count }, (_, i) => color.getX(i));
+      return Array.from({ length: rig.ground.geometry.userData.floorCount as number }, (_, i) => color.getX(i));
     };
     applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
     expect(Math.min(...values())).toBeCloseTo(1 - FLOOR_CAST.strength, 1);
@@ -163,26 +248,31 @@ describe('the floor plane', () => {
   });
 
   // Round 35, lead decision: the contact shadow falls into a floor (r34 S01: "a faint smudge on flat black").
-  it('holds the floor under the whole plinth front, a step lighter there, and nowhere else lighter', () => {
+  // Cook round 44: the room's floor (dims `ROOM`) takes its value along z alone (look.ts `ROOM_TONE`); where only the
+  // doorway sees the floor it keeps the cast shadow, so the doorway's value (G17) does not move.
+  it('holds the floor under the whole plinth front, a step lighter there, and keeps the floor the doorway sees', () => {
     // Whole at the foot across the front, still most of the way at the end of the shadow's band (about 13 px out).
     for (const x of [0, 0.43, 0.83]) expect(groundAlphaAt(x, 0.6)).toBeGreaterThan(0.85);
     expect(groundAlphaAt(0, 0.85)).toBeGreaterThan(0.7);
     expect(groundAlphaAt(0.83, 0.72)).toBeGreaterThan(0.5);
+    expect(roomValueAt(0.72)).toBeCloseTo(1 + FLOOR_KEY.lift, 9);
     const rig = buildDoorRig('mid');
     applyPose(rig, poseAt(setting(STANCES.rest), 0), mid);
     const color = rig.ground.geometry.getAttribute('color');
     const position = rig.ground.geometry.getAttribute('position');
-    for (let i = 0; i < color.count; i += 1) {
+    const floorCount = rig.ground.geometry.userData.floorCount as number;
+    let kept = 0;
+    for (let i = 0; i < floorCount; i += 1) {
       const [x, z, value] = [position.getX(i), position.getZ(i), color.getX(i)];
-      const cast = 1 - FLOOR_CAST.strength * floorCastAt(x, z);
-      // Cook round 43: beside the plinth, out past `FLOOR_NEAR.outer`, and toward the front, the floor is lifted by `FLOOR_NEAR.lift`.
-      const near = Math.abs(x) >= FLOOR_NEAR.outer && z >= FLOOR_NEAR.to ? 1 + FLOOR_NEAR.lift : Math.abs(x) <= FLOOR_NEAR.inner || z <= FLOOR_NEAR.from ? 1 : null;
-      if (near === null) continue;
-      // In front of the plinth's foot row the floor's value, cast shadow and all, is lifted by the whole of `FLOOR_KEY.lift`.
-      if (z > FLOOR_KEY.to + 0.01) expect(value).toBeCloseTo(cast * (1 + FLOOR_KEY.lift) * near, 5);
-      // Behind its front half nothing is lifted but the floor beside the plinth, so the floor the doorway sees (G17) keeps its value.
-      if (z <= FLOOR_KEY.from) expect(value).toBeCloseTo(cast * near, 5);
+      const room = roomShareAt(x, z);
+      if (room === 1) expect(value).toBeCloseTo(roomValueAt(z), 5);
+      if (room === 0) {
+        kept += 1;
+        expect(z).toBeLessThanOrEqual(FLOOR_KEY.from);
+        expect(value).toBeCloseTo(1 - FLOOR_CAST.strength * floorCastAt(x, z), 5);
+      }
     }
+    expect(kept).toBeGreaterThan(0);
   });
 
   // Cook round 43: the source view (S08), far back above the sheet, keeps the round 31 floor: no lift beside the plinth.
@@ -193,7 +283,7 @@ describe('the floor plane', () => {
     applyPose(rig, poseAt(setting(STANCES.rest, { view: 'source' }), 3000), mid);
     const color = rig.ground.geometry.getAttribute('color');
     const position = rig.ground.geometry.getAttribute('position');
-    for (let i = 0; i < color.count; i += 1) {
+    for (let i = 0; i < (rig.ground.geometry.userData.floorCount as number); i += 1) {
       const [x, z] = [position.getX(i), position.getZ(i)];
       if (z > FLOOR_KEY.from) continue;
       expect(color.getX(i)).toBeCloseTo(1 - FLOOR_CAST.strength * floorCastAt(x, z), 5);

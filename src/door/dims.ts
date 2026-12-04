@@ -813,7 +813,7 @@ export const GROUND = {
    * 2; behind that line it stays the ellipse): on the centre line and straight out to the sides it falls as an ellipse does,
    * and at the plinth's front corners it stays lit (about 0.6 at the
    * foot, from under 0.1). `across` 1.75 and `core` 0.78, from 1.95 and 0.7: whole out to about 10 px beside the plinth, then
-   * gone to the Ink before the canvas sides beside the plinth's front half, with the new grid column (`besideX`) to lay that
+   * gone to the Ink before the canvas sides beside the plinth's front half, with the new grid column (`columns`, 1.44) to lay that
    * fall. In front it is whole a little further and still gone by about y 697, before the canvas foot.
    */
   pool: { across: 1.75, widest: -0.35, back: -4.5, core: 0.78, power: 3.5 },
@@ -830,16 +830,17 @@ export const GROUND = {
   back: -12,
   near: { back: -4.4 },
   farStep: 3.8,
-  /** Grid steps: across and behind, and fine in front where the floor falls off quickly. */
-  stepX: 0.48,
+  /** Grid steps: behind, and fine in front where the floor falls off quickly. */
   stepBack: 0.6,
   stepFront: 0.12,
   /**
-   * Cook round 43: the grid's column nearest this x either side (1.2, under the plinth's side) stands here instead, between
-   * the plinth's side (1.3) and the canvas side, so the floor beside the plinth is lit and falls to the Ink before the canvas
-   * side across about 30 px, not across one 0.48 step from under the plinth. The column count, and the budget, are kept.
+   * The grid's columns either side of the centre line, out to `halfWidth`: round 30's 0.48 steps, but for two.
+   * Cook round 43: 1.44, from 1.2, between the plinth's side (1.3) and the canvas side.
+   * Cook round 44: 1.56, from 1.68, so the cell between it and 1.44 lies hidden behind the plinth and the frame from the
+   * standard view: the column at 1.44 keeps the floor the doorway sees (`ROOM.from`), the one at 1.56 is the room's, and
+   * no cell the standard view sees mixes the two (a mixed cell showed its diagonal as a wedge, r43 S01, S13).
    */
-  besideX: 1.44,
+  columns: [0.24, 0.72, 1.44, 1.56, 2.16, 2.64, 3.12],
   /**
    * Round 4: seen from the dial view, high above the door, the far floor reached the top of
    * the canvas and its edge showed as a seam, and its straight fall toward the viewer cut
@@ -884,6 +885,64 @@ export const GROUND = {
   /* Round 23: 2.15 to 2.55, from 2.2 to 2.75, about 1.83 to 2.17 in the world, so the floor is still gone before the canvas foot of the nearer, lower round 23 dial view. */
   /* Round 26 tried 1.85 to 2.2 for its higher dial camera; round 27, lead decision: back to round 25's 2.15 to 2.55 with round 25's camera. */
   dial: { frontFrom: 2.15, frontTo: 2.55, curveFrom: 0, bend: 0.2 },
+} as const;
+
+/**
+ * Cook round 44, lead decision: the door stands in a room, not a void (critic 3, r38 to r42: "the door stands in a flat
+ * black void with no ground plane beyond a faint shadow, where the reference sets its object in a lit rock niche"). From
+ * the standard view the floor runs back beside the plinth to a dark back wall standing on the grid row at `wallZ` (about
+ * y 508 on the reference frame), and the wall rises from it into the stage lift (look.ts `ROOM_TONE`).
+ *
+ * The floor is the room's (geometry.stage.ts `roomAlphaAt`) on every vertex but those under and behind the door that only
+ * the doorway sees: out from `from.x` across, or forward of `from.z`, wholly from the far end of each span. Its opacity is
+ * a fall toward the viewer along z (round 43's on the centre line) and toward the wall, times what the falls toward the
+ * canvas sides leave (`side`, `front`), and its value a fall along z alone (`ROOM_TONE.floor`), so the corners of no
+ * cell the standard view sees stand far out of one plane and no diagonal of a cell shows (r43 S01, S13: "faint diagonal
+ * wedges", "a light streak in front of the plinth"). Gone behind the wall.
+ *
+ * The wall is two panels of the floor's own mesh and material, one each side, `inner` to the grid's edge either side of
+ * the centre line, so the doorway never sees it (at `wallZ` the doorway sees out to about 1.08) and the frame hides its
+ * inner edges up to about 3.1 high. Its rows stand at `rows` high, each laid whole across, so its value and opacity
+ * change only with height. Only from the standard view: gone on the dial and the source views.
+ */
+export const ROOM = {
+  wallZ: GROUND.near.back,
+  inner: 1.3,
+  /** Where the room's floor begins: from 1.44 to 1.56 across (dims `GROUND.columns`), or from -1.4 to -0.8 along z. */
+  from: { x: [1.44, 1.56], z: [-1.4, -0.8] },
+  /** The share of opacity the floor loses toward the canvas sides, from nothing under the plinth's side, at each column out. */
+  side: [
+    [1.3, 0],
+    [1.44, 0.15],
+    [1.56, 0.4],
+    [2.16, 0.72],
+    [2.64, 0.75],
+    [3.12, 1],
+  ],
+  /**
+   * And a further share toward the canvas sides that grows toward the viewer, from nothing at `from` to all of it at `to`,
+   * so the floor's near edge bends back toward the plinth at the sides and no lit band runs to the canvas sides at the
+   * label row (r43 S01, critic 1: "reads as a horizon stripe").
+   */
+  front: {
+    from: -0.2,
+    to: 0.96,
+    side: [
+      [0.72, 0],
+      [1.44, 0.08],
+      [1.56, 0.2],
+      [2.16, 0.45],
+      [2.64, 0.5],
+    ],
+  },
+  /** The share of opacity it loses toward the wall, from `from` along z to the wall's foot, by the `power` of the way there. */
+  toWall: { from: -0.8, fall: 0.09, power: 1 },
+  /** The wall's rows: height above the floor and opacity. */
+  rows: [
+    { height: 0, alpha: 0.5 },
+    { height: 0.5, alpha: 0.75 },
+    { height: 2.4, alpha: 0 },
+  ],
 } as const;
 
 /**
