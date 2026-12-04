@@ -148,25 +148,13 @@ const STAIRS = vars({ '--tile-r': seat.radius, '--stair-gap': START.gap, '--foot
 const PRAYED_REACH = reach(START.prayedHit, START.prayed);
 
 /**
- * Departure (cook round 38, lead decision): a stack is one finished glyph, no longer n square bars. Every stack keeps
- * round 23's footprint, `base` wide and `bar` a tread, so its block weight is one tread for every count; its outer
- * corners round at `OUTER`, its inner ones at `INNER`, as a round-joined line would, and it stands `optical(n)` right
- * of the tile's axis, half way from its box's middle to the middle of its mass (a staircase is heavy on the left).
+ * Departure (cook round 38, lead decision): a stack is one finished glyph, no longer n square bars, `base` wide as
+ * round 23's footprint; its outer corners round at `OUTER`, its inner ones at `INNER`, as a round-joined line would.
  */
 const OUTER = 3;
 const INNER = 1.5;
 
 type Point = readonly [number, number];
-
-/** The staircase of n treads, clockwise from the foot of its left side, stepping down to the right. */
-function outline(count: RakaatCount): readonly Point[] {
-  const tread = seat.base / count;
-  const steps = Array.from({ length: count }, (_, i): readonly Point[] => [
-    [(i + 1) * tread, i * seat.bar],
-    [(i + 1) * tread, (i + 1) * seat.bar],
-  ]).flat();
-  return [[0, count * seat.bar], [0, 0], ...steps];
-}
 
 /** A closed path round `points` with every corner turned on an arc: `OUTER` where the line turns clockwise, `INNER` where it turns back. */
 function rounded(points: readonly Point[]): string {
@@ -184,27 +172,43 @@ function rounded(points: readonly Point[]): string {
   return `M${corners.join('').slice(1)}Z`;
 }
 
-/** How far right of its box's middle the middle of a stack's ink stands, halved. */
-function optical(count: RakaatCount): number {
-  const tread = seat.base / count;
-  const columns = Array.from({ length: count }, (_, i) => ({ x: (i + 0.5) * tread, area: (count - i) * tread }));
-  const mass = columns.reduce((sum, column) => sum + column.area, 0);
-  const middle = columns.reduce((sum, column) => sum + column.x * column.area, 0) / mass;
-  return (seat.base / 2 - middle) / 2;
+/**
+ * Cook round 51: critics counted round 38's staircase of two as one step (its low right tread
+ * read as the floor) and called the three crude. A stack of n is now n slabs, `SLAB_GAP` apart, each `SLAB` thick, as
+ * the hollow steps the count sets on the plinth stand (S10): widest at the foot, `base` wide, each slab over it `base / n`
+ * narrower, a tread of `base / 2n` showing on both sides, so every slab is one count and none reads as the floor. The
+ * stack of four keeps round 38's height, `4 * bar`, so the tallest still stands `seat.head` under the tile's top edge
+ * and the three keep their one baseline; a stack is symmetric, so it stands on the tile's axis.
+ */
+const SLAB_GAP = 3;
+const SLAB = (TALLEST - (Math.max(...COUNTS) - 1) * SLAB_GAP) / Math.max(...COUNTS);
+
+/** How tall a stack of n stands. */
+const stackHeight = (count: RakaatCount): number => count * SLAB + (count - 1) * SLAB_GAP;
+
+/** The n slabs of a stack of n, from the foot up, each clockwise from the foot of its left side. */
+export function treads(count: RakaatCount): readonly (readonly Point[])[] {
+  const foot = stackHeight(count);
+  const tread = seat.base / (2 * count);
+  return Array.from({ length: count }, (_, k): readonly Point[] => {
+    const bottom = foot - k * (SLAB + SLAB_GAP);
+    const [left, right] = [k * tread, seat.base - k * tread];
+    return [[left, bottom], [left, bottom - SLAB], [right, bottom - SLAB], [right, bottom]];
+  });
 }
 
-/** A stair stack drawn like the prayer roundel's glyph: one solid staircase of n even treads on the same bottom tread, stepping down to the right. */
+/** A stack of n slabs on the shared foot, the front view of the steps the count sets on the plinth. */
 function Stack({ count }: { readonly count: RakaatCount }) {
-  const tall = count * seat.bar;
+  const tall = stackHeight(count);
   return (
     <svg
       className="tq-stack"
-      style={vars({ '--stack': seat.base, '--stack-h': tall, '--shift': optical(count) })}
+      style={vars({ '--stack': seat.base, '--stack-h': tall })}
       viewBox={`0 0 ${seat.base} ${tall}`}
       aria-hidden="true"
       focusable="false"
     >
-      <path d={rounded(outline(count))} fill="currentColor" />
+      <path d={treads(count).map(rounded).join('')} fill="currentColor" />
     </svg>
   );
 }

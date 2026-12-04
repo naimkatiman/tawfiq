@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
 import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, reach, rootVars, scrimVars } from './place';
+import { treads } from './parts/Plain';
 import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
@@ -436,6 +437,27 @@ describe('S09 as drawn (cook round 23)', () => {
     // Cook round 29: round 27's 11 px over the stack of four again, and 9 under it.
     expect(head).toBe(11);
     expect(START.stairs.bottom - START.stairs.top - 4 * bar - head).toBe(9);
+  });
+
+  it('draws a stack of n as n equal slabs a gap apart, widest at the foot, in the tallest staircase height (cook round 51)', () => {
+    const { base, bar } = START.seat;
+    const tallest = treads(4)[0]?.[0]?.[1];
+    expect(tallest).toBeCloseTo(4 * bar, 9);
+    for (const n of [2, 3, 4] as const) {
+      const slabs = treads(n);
+      expect(slabs).toHaveLength(n);
+      const box = (slab: (typeof slabs)[number]) => ({ left: slab[0]?.[0] ?? NaN, bottom: slab[0]?.[1] ?? NaN, top: slab[1]?.[1] ?? NaN, right: slab[2]?.[0] ?? NaN });
+      const boxes = slabs.map(box);
+      // One thickness for every slab of every stack, and 3 px of tile between neighbours.
+      for (const b of boxes) expect(b.bottom - b.top).toBeCloseTo(8.75, 9);
+      for (let k = 1; k < n; k += 1) expect((boxes[k - 1]?.top ?? 0) - (boxes[k]?.bottom ?? 0)).toBeCloseTo(3, 9);
+      // The foot slab is the full base; each slab over it is base / n narrower, the same tread showing on both sides.
+      expect([boxes[0]?.left, boxes[0]?.right]).toEqual([0, base]);
+      for (const [k, b] of boxes.entries()) {
+        expect(b.left).toBeCloseTo((k * base) / (2 * n), 9);
+        expect(base - b.right).toBeCloseTo(b.left, 9);
+      }
+    }
   });
 });
 

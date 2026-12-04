@@ -498,10 +498,9 @@
   background: var(--line);
 }
 
-/* A stack of n steps: one solid staircase on the shared base, its treads one weight (cook round 38; Plain.tsx). */
+/* A stack of n slabs on the shared base, centred in its tile (cook round 51; Plain.tsx). */
 .tq-stack {
   position: relative;
-  left: calc(var(--shift) * var(--u));
   display: block;
   width: calc(var(--stack) * var(--u));
   height: calc(var(--stack-h) * var(--u));
