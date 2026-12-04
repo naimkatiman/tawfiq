@@ -174,9 +174,9 @@ export const DOOR = {
   /* Cook round 26 moved this with a higher dial camera; round 27, lead decision: back to round 25's box and camera. */
   dial: { left: 55, right: 335, top: 195, bottom: 646 },
   /**
-   * Cook round 23, derived: the lowest mark the dial draws at any reading, the end of the tick at its qibla notch on the
-   * centre line (the ring's own foot, with its contact shadow, ends at the same y). Words placed under the dial hang
-   * from here.
+   * Cook round 23, derived: the lowest mark the dial draws at any reading, on the centre line. Words placed under the
+   * dial hang from here. Cook round 53: the end of the qibla mark on the floor, past the pointer's tip (door/layout.test.ts
+   * pins it here).
    */
   dialFoot: 694,
 } as const;

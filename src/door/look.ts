@@ -407,9 +407,9 @@ export const PULSE = { lift: 0.25 } as const;
 /**
  * Round 12, lead decision: the contact shade of the offered token (fire.ts `uTokenShade`) on the
  * frame head and the shut leaves behind it (r11 S06: "the blue lens sits on the leaves with no
- * contact shadow, so it floats"). An occlusion ring: full under the token and falling off just
- * past its rim (radius 0.25) to nothing at `radius`, about a point `drop` under its landed centre
- * and `aside` away from the Sun, at `strength` of the albedo and the room light, so the inner order
+ * contact shadow, so it floats"). An occlusion ring about a point `drop` under the token's landed
+ * centre and `aside` right of it, full out to `core` of its `radius` (fire.ts `uTokenCore`) and
+ * falling to nothing at `radius`, at `strength` of the albedo and the room light, so the inner order
  * round its rim and the leaves under it darken where it stands close. It comes in over the last
  * `landing` of the arm's swing, as the token lands.
  */
@@ -429,15 +429,14 @@ export const PULSE = { lift: 0.25 } as const;
  * `overshoot.soften`, reached at `overshoot.arm` past the stop (the landing overshoot peaks near 1.066), so the
  * overshoot frame shows no dark blob above the token (r19 strip food-ask).
  */
-export const TOKEN_SHADE = { strength: 0.92, radius: 0.3, core: 0.8, drop: 0.03, aside: 0.03, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
-
 /*
- * Cook round 53 (split test variant A, from round 52): the offered token's contact shade as the shadow the soft key on the
- * upper left would throw: its centre further `drop` under and `aside` right of the token, wider (`radius`) and soft
- * from `core` out, full only under the token itself (r51 S06: "a flat sticker over the geometry, with no shadow").
- * Black only: it takes albedo and room light away, and `direct` of the key's direct light (fire.ts `uTokenDirect`), and adds none. The landing, overshoot and soften are TOKEN_SHADE's.
+ * Cook round 53 (split test variant A, from round 52): the shadow the soft key on the upper left would throw: strength
+ * 0.95, from 0.92, its centre `drop` 0.075 under and `aside` 0.06 right of the token, from 0.03 and 0.03, wider
+ * (`radius` 0.37, from 0.3) and soft from `core` 0.58 out, from 0.8, full only under the token itself (r51 S06: "a flat
+ * sticker over the geometry, with no shadow"). Black only: it takes albedo and room light away, and `direct` of the
+ * key's direct light (fire.ts `uTokenDirect`), and adds none.
  */
-export const TOKEN_SEATED_SHADE = { ...TOKEN_SHADE, strength: 0.95, radius: 0.37, core: 0.58, drop: 0.075, aside: 0.06, direct: 0.85 } as const;
+export const TOKEN_OFFERED_SHADE = { strength: 0.95, radius: 0.37, core: 0.58, drop: 0.075, aside: 0.06, direct: 0.85, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
 
 /*
  * Cook round 53, variant A (from round 52): the offered token's fillets catch the soft key like every porcelain edge (fire.ts
@@ -449,10 +448,10 @@ export const TOKEN_BEVEL = { catch: 0.1, away: 0.3, lift: 0.13 } as const;
 
 /**
  * Round 26, lead decision: the shade the proud token (dims `TOKEN_PROUD`) lays on the crown round its rim, the same ring
- * as `TOKEN_SHADE` but lighter and tighter, `drop` under its seat and `aside` away from the soft key, so the token reads
- * as standing off the face. It comes in with the token's stand.
+ * as the offered token's (`TOKEN_OFFERED_SHADE`) but lighter and tighter, `drop` under its seat and `aside` away from the
+ * soft key, full out to round 18's `core`, so the token reads as standing off the face. It comes in with the token's stand.
  */
-export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, drop: 0.035, aside: 0.03 } as const;
+export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, core: 0.8, drop: 0.035, aside: 0.03 } as const;
 
 /**
  * Round 26, lead decision: the contact shade of the sealed pin (dims `SEAL_PIN`) on the two bars round it, the same

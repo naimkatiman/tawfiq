@@ -103,18 +103,20 @@ function frameMesh(): MeshData {
   return mergeMeshes([outer, inner, bead, block(-1), block(1), openSocket()]);
 }
 
+/** A value from `away` (turned from the key) to `toward` (turned to it). */
+const between = (span: { readonly away: number; readonly toward: number }) => (toKey: number): number => span.away + (span.toward - span.away) * toKey;
+
 /**
  * Round 11: the floor of the token's seat. Rounds 12 to 21: a recess, a lid or a dish (dims `TOKEN_SEAT`). Cook round
  * 53, from the split test's variant A: the seat as a finished porcelain cup, in the 140 triangles of round 19's lid.
  * From the face (`SOCKET.lip`) a short slope falls into a crisp shaded groove (`groove`), the inner wall falls to its
- * foot (`foot`), and a fan closes it with a porcelain floor a step under the face. Every point lies inside the hole, so the frame's own hole wall stands behind the cup's and the seated token,
- * which covers the hole, hides all of it. Values turn with the key on the upper left: the groove and the wall lighter
- * where they face it, darker where they turn from it, and the floor's edge under the shaded wall a step darker.
- * The floor ring stands where the foot does with the floor's normal and value: more vertices, no more triangles.
+ * foot (`foot`), and a fan closes it with a porcelain floor a step under the face. Every point lies inside the hole, so
+ * the frame's own hole wall stands behind the cup's and the seated token, which covers the hole, hides all of it.
+ * Values turn with the key on the upper left (dims `SOCKET.tint`): the groove darker where it faces the key, lighter
+ * where it turns from it; the wall's foot full porcelain all round; the floor's edge a step darker under the wall turned
+ * from the key. The floor ring stands where the foot does with the floor's normal and value: more vertices, no more
+ * triangles.
  */
-/** A value from `away` (turned from the key) to `toward` (turned to it). */
-const between = (span: { readonly away: number; readonly toward: number }) => (toKey: number): number => span.away + (span.toward - span.away) * toKey;
-
 function openSocket(): MeshData {
   const mesh = collectMesh();
   const { segments, radius } = TOKEN_SEAT;

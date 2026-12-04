@@ -40,9 +40,8 @@ import {
   TIERS,
   SEAL_PIN_SHADE,
   TOKEN_BEVEL,
+  TOKEN_OFFERED_SHADE,
   TOKEN_PROUD_SHADE,
-  TOKEN_SEATED_SHADE,
-  TOKEN_SHADE,
   type Finish,
   type Tier,
 } from './look';
@@ -310,7 +309,7 @@ const BOLT_SHADE_FROM_DEG = 60;
 
 /** How far the offered token has landed, 0 until the last of the arm's swing and 1 on its stop. */
 export function tokenLandedOf(arm: number): number {
-  const t = Math.min(1, Math.max(0, (arm - (1 - TOKEN_SHADE.landing)) / TOKEN_SHADE.landing));
+  const t = Math.min(1, Math.max(0, (arm - (1 - TOKEN_OFFERED_SHADE.landing)) / TOKEN_OFFERED_SHADE.landing));
   return t * t * (3 - 2 * t);
 }
 const BOLT_DOWN_DEG = 90;
@@ -372,10 +371,10 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   const bolted = Math.min(1, Math.max(0, (pose.boltDeg - BOLT_SHADE_FROM_DEG) / (BOLT_DOWN_DEG - BOLT_SHADE_FROM_DEG)));
   // Round 20, lead decision: past its stop the token rides on down its arm, and the shade goes with it, softer
   // (r19 strip food-ask: "a large dark shadow blob at the landing overshoot"), whole again as it settles.
-  const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_SHADE.overshoot.arm));
-  // Cook round 53 (from round 52): the offered token's shade falls down and right of it, away from the key (look.ts `TOKEN_SEATED_SHADE`).
-  const offered = TOKEN_SEATED_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_SHADE.overshoot.soften * runOn);
-  const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_SEATED_SHADE.drop;
+  const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_OFFERED_SHADE.overshoot.arm));
+  // Cook round 53 (from round 52): the offered token's shade falls down and right of it, away from the key (look.ts `TOKEN_OFFERED_SHADE`).
+  const offered = TOKEN_OFFERED_SHADE.strength * tokenLandedOf(pose.arm) * (1 - TOKEN_OFFERED_SHADE.overshoot.soften * runOn);
+  const shadeY = (options.tokenY ?? TOKEN_LANDED.y) - TOKEN_OFFERED_SHADE.drop;
   // Round 26, lead decision: the token standing proud on a question lays a lighter ring on the crown round its seat.
   // The two never meet: a token stands proud only while it is seated (poses.ts `proudOf`), and offered only once it has left.
   const proud = Math.min(1, Math.max(0, options.tokenProud ?? 0));
@@ -387,10 +386,10 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
     if (proud > 0 && offered === 0) {
       uniforms.uTokenShade.value.set(TOKEN_PROUD_SHADE.strength * proud, TOKEN_SEAT.x + TOKEN_PROUD_SHADE.aside, TOKEN_SEAT.y - TOKEN_PROUD_SHADE.drop, TOKEN_PROUD_SHADE.radius);
     } else {
-      uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_SEATED_SHADE.aside, shadeY, TOKEN_SEATED_SHADE.radius);
+      uniforms.uTokenShade.value.set(offered, TOKEN_LANDED.x + TOKEN_OFFERED_SHADE.aside, shadeY, TOKEN_OFFERED_SHADE.radius);
     }
-    uniforms.uTokenCore.value = proud > 0 && offered === 0 ? TOKEN_SHADE.core : TOKEN_SEATED_SHADE.core;
-    uniforms.uTokenDirect.value = offered > 0 ? TOKEN_SEATED_SHADE.direct : 0;
+    uniforms.uTokenCore.value = proud > 0 && offered === 0 ? TOKEN_PROUD_SHADE.core : TOKEN_OFFERED_SHADE.core;
+    uniforms.uTokenDirect.value = offered > 0 ? TOKEN_OFFERED_SHADE.direct : 0;
   }
   // Round 37: the relief of the leaves and their stars (look.ts `LEAF_RELIEF`), in value only. The fired share of the
   // lower lift comes in with the glaze change, so an unfired porcelain star and the held doorway keep their value.

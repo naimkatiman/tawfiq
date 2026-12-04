@@ -1044,7 +1044,8 @@ export function buildDialRing(): BufferGeometry {
   };
   wallOf(left, mark.wallLit, -1);
   wallOf(right, mark.wallShade, 1);
-  // The back of the wedge, toward the door, in shade.
+  // The back of the wedge, toward the door, in shade, wound to face the door: the dial camera sees it only from about 80
+  // degrees off, where it closes the wedge; nearer the facets and walls stand in front of it.
   {
     const normal: Rgb3 = [0, 0.3, -1];
     const a = add(-mark.baseHalf, base, mark.baseFrom, normal, mark.wallShade, 1);
@@ -1052,7 +1053,7 @@ export function buildDialRing(): BufferGeometry {
     const c = add(mark.baseHalf, base, mark.baseFrom, normal, mark.wallShade, 1);
     const d = add(mark.baseHalf, top, mark.baseFrom, normal, mark.wallShade, 1);
     const e = add(-mark.baseHalf, top, mark.baseFrom, normal, mark.wallShade, 1);
-    indices.push(a, c, b, a, d, c, a, e, d);
+    indices.push(a, b, c, a, c, d, a, d, e);
   }
   const pointerCount = positions.length / 3 - pointerFirst;
 

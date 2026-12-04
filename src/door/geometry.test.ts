@@ -38,6 +38,12 @@ const close = (actual: number, expected: number, tolerance = 1e-3): void => {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 };
 
+/** The value of a ring of the token's cup at its point on the key's side of the axis and at the point opposite. */
+const ends = (ring: readonly { readonly along: number; readonly value: number }[]): readonly [number, number] => {
+  const sorted = ring.toSorted((a, b) => b.along - a.along);
+  return [sorted[0]?.value ?? Number.NaN, sorted[sorted.length - 1]?.value ?? Number.NaN];
+};
+
 /** Spec 4.1 sizes, world units. */
 const SPEC = {
   frame: { halfWidth: 1.1, apex: 3.2, depth: 0.35, seat: { y: 2.88, radius: 0.11 } },
@@ -191,15 +197,53 @@ describe('frame', () => {
       }
     });
 
+    /** Every vertex of the cup: its radius off the seat's axis, its depth behind the face, its value and normal. */
+    const cupVertices = (): readonly { readonly r: number; readonly depth: number; readonly along: number; readonly value: number; readonly flat: boolean }[] => {
+      const position = socket.getAttribute('position');
+      const color = socket.getAttribute('color');
+      const normal = socket.getAttribute('normal');
+      const floorDepth = front - (frontHeightAt(socket, seat.x, seat.y) ?? Number.NaN);
+      const [keyX, keyY] = SOCKET.key;
+      return Array.from({ length: position.count }, (_, i) => i).flatMap((i) => {
+        const [x, y, depth] = [position.getX(i) - seat.x, position.getY(i) - seat.y, front - position.getZ(i)];
+        const r = Math.hypot(x, y);
+        if (r > seat.r + 1e-6 || depth < -1e-6 || depth > floorDepth + 1e-6) return [];
+        // How far round toward the key this vertex stands, from the axis: 1 on the cup's upper left, -1 on its lower right.
+        const along = r < 1e-6 ? 0 : (x * keyX + y * keyY) / r;
+        return [{ r, depth, along, value: color.getX(i), flat: normal.getZ(i) > 0.999 }];
+      });
+    };
+
     it('lays a floor about a third of round 52 deep, the groove between it and the face, the lip at the face', () => {
-      close(frontHeightAt(socket, seat.x, seat.y) ?? Number.NaN, front - SOCKET.foot[1]);
-      close(frontHeightAt(socket, seat.x + seat.r * SOCKET.foot[0] * 0.5, seat.y) ?? Number.NaN, front - SOCKET.foot[1]);
+      const floorDepth = front - (frontHeightAt(socket, seat.x, seat.y) ?? Number.NaN);
+      close(front - (frontHeightAt(socket, seat.x + seat.r * 0.35, seat.y) ?? Number.NaN), floorDepth);
       // Round 52's cavity was 0.052 deep; the cup is a shallow seat, not a hole.
-      expect(SOCKET.foot[1]).toBeGreaterThan(0.012);
-      expect(SOCKET.foot[1]).toBeLessThan(0.024);
-      expect(SOCKET.groove[1]).toBeGreaterThan(0);
-      expect(SOCKET.groove[1]).toBeLessThan(SOCKET.foot[1]);
-      expect(SOCKET.lip).toEqual([1, 0, SOCKET.lip[2]]);
+      expect(floorDepth).toBeGreaterThan(0.012);
+      expect(floorDepth).toBeLessThan(0.024);
+      const cup = cupVertices();
+      // The lip: every point of the cup at the hole's rim lies on the face.
+      const rim = cup.filter((v) => v.r > seat.r - 1e-6);
+      expect(rim.length).toBeGreaterThanOrEqual(TOKEN_SEAT.segments);
+      for (const v of rim) expect(v.depth).toBeCloseTo(0, 6);
+      // The groove: a ring of points under the face and above the floor, inside the rim and outside the floor's edge.
+      const groove = cup.filter((v) => v.depth > 1e-6 && v.depth < floorDepth - 1e-6);
+      expect(groove.length).toBe(TOKEN_SEAT.segments);
+      const floorEdge = Math.max(...cup.filter((v) => v.depth > floorDepth - 1e-6).map((v) => v.r));
+      for (const v of groove) expect(v.r > floorEdge && v.r < seat.r).toBe(true);
+      // A cup, not a ridge: nothing nearer the axis stands shallower than a point further out.
+      for (const inner of cup) for (const outer of cup) if (inner.r < outer.r - 1e-6) expect(inner.depth).toBeGreaterThanOrEqual(outer.depth - 1e-6);
+    });
+
+    it('turns its values with the key: the groove darker where it faces it, the foot even, the floor edge darker under the wall turned from it', () => {
+      const cup = cupVertices();
+      const floorDepth = Math.max(...cup.map((v) => v.depth));
+      const [grooveFrom, grooveFacing] = ends(cup.filter((v) => v.depth > 1e-6 && v.depth < floorDepth - 1e-6));
+      // The groove on the upper left turns from the key; on the lower right it faces it, and is darker there.
+      expect(grooveFacing).toBeLessThan(grooveFrom - 0.1);
+      const foot = cup.filter((v) => v.depth > floorDepth - 1e-6 && !v.flat && v.r > 1e-6);
+      expect(new Set(foot.map((v) => v.value)).size).toBe(1);
+      const [edgeUnderTurned, edgeUnderFacing] = ends(cup.filter((v) => v.depth > floorDepth - 1e-6 && v.flat && v.r > 1e-6));
+      expect(edgeUnderTurned).toBeLessThan(edgeUnderFacing);
     });
 
     it('is porcelain all through: grey, never dark, the floor a step under the face, the walls leaning to the axis', () => {
@@ -586,6 +630,31 @@ describe('the dial ring and the spill (round 14)', () => {
       const version = attribute.version;
       turnDialPointer(turned, (85 * Math.PI) / 180);
       expect(attribute.version).toBe(version);
+    });
+
+    // The ring is drawn front faces only (materials.ts `floor`): a face wound against its normal is culled where it should
+    // show. The wedge's back, toward the door, faces the dial camera from about 80 degrees off, where it closes the wedge.
+    it('winds every face of the pointer the way its normals face, at every reading', () => {
+      const turned = buildDialRing();
+      const index = turned.getIndex();
+      const { first, count } = turned.userData.pointer as { first: number; count: number };
+      for (const deg of [0, 40, -85, 85]) {
+        turnDialPointer(turned, (deg * Math.PI) / 180);
+        const normal = turned.getAttribute('normal');
+        const triangles = trianglesOf(turned);
+        let checked = 0;
+        triangles.forEach((triangle, t) => {
+          const corners = [0, 1, 2].map((corner) => index?.getX(t * 3 + corner) ?? 0);
+          if (corners.some((i) => i < first || i >= first + count)) return;
+          checked += 1;
+          for (const i of corners) {
+            const facing = normal.getX(i) * triangle.normal[0] + normal.getY(i) * triangle.normal[1] + normal.getZ(i) * triangle.normal[2];
+            expect(facing, `${deg} degrees, triangle ${t}`).toBeGreaterThan(0);
+          }
+        });
+        // The contact shade, two facets, two side walls and the three triangles of the back.
+        expect(checked).toBe(8);
+      }
     });
 
     it('lets the far arc give way only while the door faces the viewer, where the doorway shows it', () => {

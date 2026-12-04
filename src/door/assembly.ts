@@ -72,7 +72,7 @@ export interface DoorRig {
   /** Round 21: the shade round the opening over a camera image (dims `FEED_SHADE`), in door space. */
   readonly feedShade: Mesh;
   readonly ground: Mesh;
-  /** Round 10: the ring on the floor on the dial, fixed to the world with its notch at the qibla. Round 19: a raised bezel with a porcelain notch. */
+  /** Round 10: the ring on the floor on the dial, fixed to the world with its qibla mark toward the viewer. Cook round 53: a raised housing with a scale and a pointer on the door's heading (geometry.stage.ts `buildDialRing`). */
   readonly dialRing: Mesh;
   readonly blob: Mesh;
   readonly beyond: Mesh;
@@ -205,7 +205,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const ground = part(buildGround(), materials.ground, 'ground');
   const dialRing = part(buildDialRing(), materials.dialRing, 'dial-ring');
   const blob = part(buildBlobQuad(), materials.blob, 'blob');
-  // Round 19: the round 18 pointer is gone; the door is the needle and the notch is fixed to the world.
+  // Cook round 53: the dial's pointer is part of the ring's mesh, turned with the door in `applyPose`; the qibla mark stays fixed to the world.
   const shadowTurn = group('shadow-turn', 0, 0, 0, blob);
   backing.renderOrder = ORDER.backdrop;
   ground.renderOrder = ORDER.ground;
@@ -462,7 +462,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 9: on the dial, once there is a reading, the qibla roundel brightens as the door faces the qibla.
   const reading = Math.min(1, Math.max(0, pose.spill / DIAL_LIGHT.turned));
   const qiblaCue = 1 + (qiblaCueOf(facing) - 1) * rise * reading;
-  // Round 10: the dial ring is cut in the floor once there is a reading, and only from the dial view.
+  // Round 10: the dial ring shows once there is a reading, and only from the dial view.
   rig.materials.dialRing.opacity = DIAL_RING.opacity * rise * reading;
   rig.dialRing.visible = rig.ground.visible && rig.materials.dialRing.opacity > 0;
   // Cook round 53: the dial's pointer stands on the door's axis, turned with it (geometry.stage.ts `turnDialPointer`).

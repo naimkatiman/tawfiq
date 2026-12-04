@@ -9,8 +9,8 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_SEATED_SHADE, environmentOf } from './look';
-import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, type DoorMaterials, type FiredMaterial } from './materials';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_OFFERED_SHADE, TOKEN_PROUD_SHADE, environmentOf } from './look';
+import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, tokenLandedOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
 function oklabL(c: Color): number {
@@ -579,9 +579,10 @@ describe('the relief of the leaves and their stars (round 37)', () => {
     for (const pose of everyPose) {
       applyFinish(materials, pose, mid);
       for (const part of [materials.door, materials.token, materials.bolts, materials.steps, materials.pin, ...Object.values(materials.roundels)]) {
-        // Round 53: the token's fillets catch the key once it has left its seat (look.ts TOKEN_BEVEL).
-        if (part === materials.token && pose.arm > 0) continue;
-        expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([0, 0, 0, 0]);
+        const [, , roll, rollCatch] = part.uniforms.uEdgeKey.value.toArray();
+        // Round 53: the token's fillets catch the key once it has left its seat (look.ts TOKEN_BEVEL, tested below); it never rolls.
+        if (part === materials.token && pose.arm > 0) expect([roll, rollCatch]).toEqual([0, 0]);
+        else expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([0, 0, 0, 0]);
         expect(part.uniforms.uLowerLift.value.x).toBe(0);
       }
     }
@@ -607,9 +608,23 @@ describe('the relief of the leaves and their stars (round 37)', () => {
       }
       expect(edge[0] / TOKEN_BEVEL.catch).toBeCloseTo(edge[1] / TOKEN_BEVEL.away, 6);
       if (pose.arm >= TOKEN_BEVEL.lift) expect(edge).toEqual([TOKEN_BEVEL.catch, TOKEN_BEVEL.away, 0, 0]);
-      expect([0, TOKEN_SEATED_SHADE.direct]).toContain(direct);
+      // The key's direct light goes under the token from the first frame its shade comes in (it lands over the arm's last swing).
+      expect(direct).toBe(tokenLandedOf(pose.arm) > 0 ? TOKEN_OFFERED_SHADE.direct : 0);
       for (const part of [materials.leaves, materials.stars]) expect(part.uniforms.uTokenDirect.value).toBe(direct);
       expect(materials.bolts.uniforms.uTokenDirect.value).toBe(0);
+    }
+    // Offered and landed (an ask): the shade takes the direct light, on the frame and the leaves behind it.
+    applyFinish(materials, POSES.ask, mid);
+    for (const part of [materials.door, materials.leaves, materials.stars]) {
+      expect(part.uniforms.uTokenDirect.value).toBe(TOKEN_OFFERED_SHADE.direct);
+      expect(part.uniforms.uTokenCore.value).toBe(TOKEN_OFFERED_SHADE.core);
+    }
+    // Proud on its seat (a question open), not offered: its ring takes albedo and room light alone.
+    applyFinish(materials, POSES.rest, { ...mid, tokenProud: 1 });
+    for (const part of [materials.door, materials.leaves, materials.stars]) {
+      expect(part.uniforms.uTokenDirect.value).toBe(0);
+      expect(part.uniforms.uTokenCore.value).toBe(TOKEN_PROUD_SHADE.core);
+      expect(part.uniforms.uTokenShade.value.x).toBe(TOKEN_PROUD_SHADE.strength);
     }
   });
 

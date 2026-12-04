@@ -116,16 +116,18 @@ export const TOKEN_SEAT = {
  * and a porcelain floor a step under the face (L* about 65 to 80 against the face's 90, never under 55 anywhere
  * inside), about a third of round 52's depth. Seated, the token covers all of it, so no occupied pose changed. The
  * offered token keeps round 52's seated contact shade, black only, down and right of it (look.ts
- * `TOKEN_SEATED_SHADE`), and its fillets catch the key (look.ts `TOKEN_BEVEL`); its face, and so its blue in hue
+ * `TOKEN_OFFERED_SHADE`), and its fillets catch the key (look.ts `TOKEN_BEVEL`); its face, and so its blue in hue
  * and value, is untouched.
  */
 
 /**
  * The porcelain cup of the token's seat, in shares of `TOKEN_SEAT.radius` and in door units of depth behind the face. Each ring is
  * `[share, depth, normal tilt from the face normal in degrees]`, the tilt toward the cup's axis. `tint` is the vertex
- * value (porcelain, grey alone): the lip in the crown's own porcelain, the groove and the wall's foot from `away`
- * (turned from the key) to `toward` (turned to it), the floor's edge likewise (the wall's shade falls on the floor
- * under it) and its centre.
+ * value (porcelain, grey alone), each pair running from `away`, where the ring's surface turns from the key (the cup's
+ * upper left), to `toward`, where it faces the key (lower right): the lip in the crown's own porcelain; the groove
+ * darker where it faces the key than where it turns from it; the wall's foot full porcelain all round, the same either
+ * way; the floor's edge a step darker under the wall turned from the key, where that wall's shade falls; the floor's
+ * centre.
  */
 export const SOCKET = {
   lip: [1, 0, 30],
@@ -359,7 +361,7 @@ export const TOKEN_LANDED = {
   y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
 } as const;
 
-/* Round 19 to 20: `LANDING_SEAT`, a cradle on the shut leaves under the landed token. Round 20, lead decision: removed (r19 S01, S03, S05, S08, S09: "a crescent seam" on every shut door); the token's contact shade (look.ts `TOKEN_SHADE`) seats it. */
+/* Round 19 to 20: `LANDING_SEAT`, a cradle on the shut leaves under the landed token. Round 20, lead decision: removed (r19 S01, S03, S05, S08, S09: "a crescent seam" on every shut door); the token's contact shade (look.ts `TOKEN_OFFERED_SHADE`) seats it. */
 
 
 export const ROUNDEL = {
@@ -910,9 +912,12 @@ export const DIAL_INSTRUMENT = {
     shadow: { dx: 0.06, dz: 0.05, level: 0.003, alpha: 0.85 },
   },
   /**
-   * Seen through the open doorway: at every reading where the leaves stand open at all (look.ts `DIAL_LEAVES.shutByDeg`),
-   * and back by `turnedDeg`, the far arc from `fromDeg` off +z gives way, whole by `toDeg`: it sinks to the floor behind
-   * the plinth and fades, so neither its value nor its depth crosses the corridor. Turned, the shut door hides it.
+   * Seen through the open doorway: within `DIAL_LEAVES.shutByDeg` (look.ts, 25 degrees) of facing, which covers every
+   * reading where the leaves stand open at all, the far arc past `fromDeg` off +z gives way in full: it sinks whole to the
+   * floor behind the plinth and fades, from none at `fromDeg` to all of it from `toDeg`, so neither its value nor its
+   * depth crosses the corridor. From
+   * there to `turnedDeg` (37), with the leaves already shut, it rises and comes back in, whole from `turnedDeg` out,
+   * where the turned, shut door hides it (geometry.stage.ts `turnDialPointer`).
    */
   doorway: { fromDeg: 140, toDeg: 158, turnedDeg: 37 },
   /**

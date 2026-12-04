@@ -37,7 +37,7 @@ export interface FireUniforms {
    * strength, its centre in door space (x, y) and its outer radius. Zero but on an ask.
    */
   readonly uTokenShade: { value: Vector4 };
-  /** Round 18: the share of the token shade's radius it stays full out to (look.ts `TOKEN_SHADE.core`). */
+  /** Round 18: the share of the token shade's radius it stays full out to (look.ts `TOKEN_OFFERED_SHADE.core`, `TOKEN_PROUD_SHADE.core`). */
   readonly uTokenCore: { value: number };
   /**
    * Cook round 53 (split test variant A, from round 52): the share of the direct light (the key's diffuse, specular and

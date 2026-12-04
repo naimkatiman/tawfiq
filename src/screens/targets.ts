@@ -285,14 +285,15 @@ const FLAT_STEP = 28;
 /**
  * Departure (cook round 15, lead decision): on the dial (S14, S14b) the privacy words hang a
  * fixed step under the dial, not on the dock row (round 14), where they floated 95 px under it.
- * `DIAL_FOOT` is the lowest point the dial draws, the tip of its notch, measured at y 648 on
- * round 14's S14 and S14b (the 25 degree dial camera; the ring's own foot is at 623). The
- * notch is the lowest mark at every yaw, so the words clear the dial however it turns.
+ * `DIAL_FOOT` is the lowest point the dial draws at every yaw, so the words clear the dial however
+ * it turns; on round 14's S14 and S14b (the 25 degree dial camera) the tip of its notch, at y 648.
  */
 /*
  * Cook round 23: 694, from 648. The door's dial camera stands lower and nearer (`VIEWS.dial`,
- * position (0, 4.988, 8.784), looking at 1.56), so the dial is about 42 px lower and its notch's
- * point ends at y 694 on S14 and S14b, measured on the render. The privacy words keep their
+ * position (0, 4.988, 8.784), looking at 1.56), so the dial is about 42 px lower and its lowest
+ * point ends at y 694 on S14 and S14b, measured on the render. Cook round 53: that point is the
+ * end of the qibla mark on the floor, past the pointer's tip, still at 694 (contract/stage.ts
+ * `DOOR.dialFoot`). The privacy words keep their
  * 28 px step under it (722 to 742), in the lower fifth the dial no longer leaves empty, and the
  * hint keeps its row under the instruction, about 23 px over the arch's apex (near 195).
  */
