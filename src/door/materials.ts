@@ -13,7 +13,7 @@ import {
   Vector2,
 } from 'three';
 import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
-import { BLOB, BOLT, DIAL_READ, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
 import {
@@ -185,8 +185,8 @@ export function createMaterials(): DoorMaterials {
     steel: new MeshStandardMaterial({ color: PALETTE.steel, ...STEEL_FINISH }),
     // Round 21: matte, so the plane carries no sheen of the side lights (look.ts `FLOOR_TONE`); a uniform, the same program.
     ground: Object.assign(floor(), { roughness: FLOOR_TONE.roughness }),
-    // Cook round 53, variant B (dims `DIAL_READ`): the raised housing hides the floor and the floor's light behind its walls.
-    dialRing: Object.assign(floor(), { depthWrite: DIAL_READ }),
+    // Cook round 53: the raised housing hides the floor and the floor's light behind its walls (dims `DIAL_INSTRUMENT`).
+    dialRing: Object.assign(floor(), { depthWrite: true }),
     // Unlit and untoned, so it renders exactly Ink and meets the DOM stage at the canvas edge without a seam.
     backdrop: new MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, depthWrite: false }),
     beyond: unlit(),

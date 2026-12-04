@@ -12,7 +12,6 @@ import {
   BLOB,
   CORRIDOR,
   DIAL_INSTRUMENT,
-  DIAL_READ,
   DIAL_RING,
   DOOR_BASE_Y,
   DOORWAY,
@@ -902,164 +901,17 @@ export function buildGround(): BufferGeometry {
   return geometry;
 }
 
-/**
- * Round 10: the dial ring in the floor (dims `DIAL_RING`), flat on the ground about the plinth's
- * centre, fixed to the world with its qibla notch toward the viewer (+z). Its vertex colour is a
- * value on the floor's colour; its alpha is the ring's. Round 12: every edge is hard
- * (`DIAL_RING.edge`), and the ring carries its ticks.
- *
- * Round 19, lead decision: a raised bezel with depth, and the notch a porcelain wedge with thickness
- * (r18 S14, S14b: "a thin outline", "a paper plane off the dial"). Across the bezel, from the plinth
- * out: its inner wall rising to its top, the top with a darker groove cut in it, the lit outer lip
- * rounding over, the outer wall falling to the floor in shade and the tight contact shadow. Each band
- * carries a normal sloped as its face is (`DIAL_RING.tilt`), so the key lights the lip. In index
- * order, so later triangles lie over earlier ones: the notch's shadow, the bezel, the ticks, the notch.
- */
-export function buildDialRing(read: boolean = DIAL_READ): BufferGeometry {
-  if (read) return buildDialInstrument();
-  const { inner, outer, bevel, lip, edge: hard, height, groove, wall, tilt, segments, lift, level, shadow: rim } = DIAL_RING;
-  const y = GROUND.y + lift;
-  const step = (2 * Math.PI) / segments;
-  // Round 14: a neutral albedo in linear light, as a tint on the floor's own colour, channel by channel.
-  const floor = new Color(PALETTE.ground);
-  const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const add = (x: number, up: number, z: number, normal: Rgb3, value: number, alpha: number): number => {
-    const length = Math.hypot(...normal);
-    positions.push(x, y + up, z);
-    normals.push(normal[0] / length, normal[1] / length, normal[2] / length);
-    colors.push(...neutral(value), alpha);
-    return positions.length / 3 - 1;
-  };
-  // Seen from above, counter-clockwise.
-  const quad = (a: number, b: number, c: number, d: number): void => {
-    indices.push(a, b, c, a, c, d);
-  };
-
-  // The notch's shadow on the floor, first, so the bezel lies over it where they meet.
-  const mark = DIAL_RING.notchMark;
-  const base = outer - mark.baseInset;
-  const tip = outer + DIAL_RING.notch.depth;
-  const up: Rgb3 = [0, 1, 0];
-  {
-    const { dx, dz, level: dark, alpha } = mark.shadow;
-    const a = add(-mark.baseHalf + dx, 0, base + dz, up, dark, alpha);
-    const b = add(mark.baseHalf + dx, 0, base + dz, up, dark, alpha);
-    const c = add(dx, 0, tip + dz, up, dark, alpha);
-    indices.push(a, c, b);
-  }
-
-  // The bezel: radius, height, slope of the normal (radial, out positive), value and alpha across it.
-  const lipTop = outer + lip;
-  const foot = lipTop + wall;
-  const bands: readonly (readonly [number, number, number, number, number])[] = [
-    [inner - bevel, 0, tilt.wall, level.bevel, 1],
-    [inner, height, 0, level.top, 1],
-    // The groove: a V cut in the top, darkest at its root.
-    [inner + groove.from, height, 0, level.top, 1],
-    [inner + (groove.from + groove.to) / 2, height - groove.depth, 0, level.groove, 1],
-    [inner + groove.to, height, 0, level.top, 1],
-    [outer, height, tilt.lip, level.lip, 1],
-    [lipTop, height * 0.8, tilt.outer, level.outer, 1],
-    [foot, 0, tilt.outer, level.outer, 1],
-    // Round 18: a tight dark contact shadow outside the ring, falling to nothing (dims `DIAL_RING.shadow`).
-    [foot + hard, 0, 0, rim.level, rim.alpha],
-    [foot + hard + rim.width, 0, 0, rim.level, 0],
-  ];
-  const across = bands.length;
-  const reach = Math.floor((DIAL_RING.reachDeg * Math.PI) / 180 / step + 1e-9);
-  const fadeFrom = (DIAL_RING.fadeDeg * Math.PI) / 180;
-  const fadeTo = reach * step;
-  const first = positions.length / 3;
-  // Column 0 is at +z, nearest the viewer; the angle runs from +z toward +x.
-  for (let i = -reach; i <= reach; i += 1) {
-    const angle = i * step;
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    const fade = smoothFall(fadeFrom, fadeTo, Math.abs(angle));
-    // Round 20: the far side of the bezel a step lighter, so it does not thin to a wire (dims `DIAL_RING.far`).
-    const far = 1 + DIAL_RING.far.lift * (1 - smoothFall((DIAL_RING.far.fromDeg * Math.PI) / 180, (DIAL_RING.far.toDeg * Math.PI) / 180, Math.abs(angle)));
-    bands.forEach(([radius, rise, slope, value, alpha], band) => {
-      // The contact shadow outside the ring (the last two bands) keeps its dark.
-      const lit = band < across - 2 ? value * far : value;
-      add(radius * sin, rise, radius * cos, [slope * sin, 1, slope * cos], lit, alpha * fade);
-    });
-    if (i > -reach) {
-      const column = i + reach;
-      for (let band = 0; band + 1 < across; band += 1) {
-        const a = first + (column - 1) * across + band;
-        const c = a + across;
-        quad(a, a + 1, c + 1, c);
-      }
-    }
-  }
-
-  // The ticks: thin radial quads on the floor outside the bezel, evenly round, none near the notch.
-  const { everyDeg, clearDeg, gap, length, width } = DIAL_RING.ticks;
-  const tick = (deg: number, from: number, long: number, wide: number, value: number): void => {
-    const angle = (deg * Math.PI) / 180;
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    const corners = [from, from + long].flatMap((radius) =>
-      [-1, 1].map((side) => {
-        const half = (side * wide) / 2;
-        return add(radius * sin + half * cos, 0, radius * cos - half * sin, up, value, 1);
-      }),
-    );
-    const [a = 0, b = 0, c = 0, d = 0] = corners;
-    indices.push(a, d, b, a, c, d);
-  };
-  for (let deg = 0; deg < 360; deg += everyDeg) {
-    const fromNotch = Math.min(deg, 360 - deg);
-    if (fromNotch <= clearDeg || fromNotch > DIAL_RING.fadeDeg) continue;
-    tick(deg, foot + gap, length, width, level.tick);
-  }
-  // Round 23: the tick at the notch, from under it on past its tip, longer and heavier than the rest (dims `DIAL_RING.qiblaTick`).
-  const qibla = DIAL_RING.qiblaTick;
-  tick(0, foot + gap, tip + qibla.reach - (foot + gap), qibla.width, level.lip);
-
-  // The notch: a porcelain wedge on the bezel, its ridge down the centre line, its side walls down to the floor.
-  const top = height + mark.height;
-  const left = [-mark.baseHalf, base] as const;
-  const right = [mark.baseHalf, base] as const;
-  const point = [0, tip] as const;
-  const facet = (corner: readonly [number, number], value: number, side: number): void => {
-    const normal: Rgb3 = [side * 0.35, 1, 0];
-    const a = add(corner[0], top, corner[1], normal, value, 1);
-    const b = add(0, top + mark.ridge, base, normal, value, 1);
-    const c = add(point[0], top, point[1], normal, value, 1);
-    if (side < 0) indices.push(a, c, b);
-    else indices.push(a, b, c);
-  };
-  facet(left, mark.lit, -1);
-  facet(right, mark.shade, 1);
-  const side = (corner: readonly [number, number], value: number, sign: number): void => {
-    const [ex, ez] = [point[0] - corner[0], point[1] - corner[1]];
-    const normal: Rgb3 = [sign * ez, 0.3, -sign * ex];
-    const a = add(corner[0], top, corner[1], normal, value, 1);
-    const b = add(point[0], top, point[1], normal, value, 1);
-    const c = add(point[0], 0, point[1], normal, value, 1);
-    const d = add(corner[0], 0, corner[1], normal, value, 1);
-    if (sign < 0) quad(a, d, c, b);
-    else quad(a, b, c, d);
-  };
-  side(left, mark.wallLit, -1);
-  side(right, mark.wallShade, 1);
-
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: positions.length / 3 }, () => [0, 0]).flat(), 2));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
-  geometry.setIndex(indices);
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
+/** Cook round 53: the height of the dial's rim over the floor at an angle from +z (dims `DIAL_INSTRUMENT.height`). */
+export function dialTopAt(angle: number): number {
+  const { front, back, lowDeg, highDeg } = DIAL_INSTRUMENT.height;
+  const off = (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * 180) / Math.PI;
+  return front + (back - front) * (1 - smoothFall(lowDeg, highDeg, off));
 }
 
 /**
- * Cook round 53, variant B (dims `DIAL_READ`): the dial as an instrument the door stands on (dims `DIAL_INSTRUMENT`).
+ * Round 10: the dial ring about the plinth, fixed to the world, its qibla mark toward the viewer (+z); rounds 11 to 27
+ * cut it in the floor as a groove, then a raised bezel with a porcelain notch. Cook round 53, from the split test's
+ * variant B: the dial as an instrument the door stands on (dims `DIAL_INSTRUMENT`).
  * A raised round housing about the plinth, whole round the circle and clear of the plinth at every reading: its inner
  * wall, its dark top carrying the scale, its lit lip, its outer wall in shade and the tight contact shadow on the
  * floor, the far arc under the plinth's soft shade. On the top the porcelain scale, minors and majors, and the qibla
@@ -1067,14 +919,7 @@ export function buildDialRing(read: boolean = DIAL_READ): BufferGeometry {
  * door's heading with its contact shade, built at +z and turned with the door (`turnDialPointer`). In index order,
  * so later triangles lie over earlier ones.
  */
-/** Cook round 53, variant B: the height of the dial's rim over the floor at an angle from +z (dims `DIAL_INSTRUMENT.height`). */
-export function dialTopAt(angle: number): number {
-  const { front, back, lowDeg, highDeg } = DIAL_INSTRUMENT.height;
-  const off = (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * 180) / Math.PI;
-  return front + (back - front) * (1 - smoothFall(lowDeg, highDeg, off));
-}
-
-function buildDialInstrument(): BufferGeometry {
+export function buildDialRing(): BufferGeometry {
   const { inner, outer, innerRun, lip, lipDrop, outerRun, tilt, level, ticks, qibla, plinthShade, pointer: mark, columns } = DIAL_INSTRUMENT;
   const y = GROUND.y + DIAL_RING.lift;
   const floor = new Color(PALETTE.ground);
@@ -1241,7 +1086,7 @@ function buildDialInstrument(): BufferGeometry {
   return geometry;
 }
 
-/** The far arc of `buildDialInstrument`: its vertices, their alpha and height over the ring's floor as built, and how far each gives way. */
+/** The far arc of `buildDialRing`: its vertices, their alpha and height over the ring's floor as built, and how far each gives way. */
 interface DialFar {
   readonly indices: readonly number[];
   readonly alphas: readonly number[];
@@ -1259,13 +1104,13 @@ interface DialPointer {
 }
 
 /**
- * Cook round 53, variant B: turns the dial's pointer (built at +z by `buildDialInstrument`) to the door's heading, the
- * same turn about y as the door's own (assembly.ts `rig.turn.rotation.y`). It writes only the pointer's vertices, and
- * only when the yaw has changed, so a dial at rest uploads nothing. A ring without a pointer is left alone.
+ * Cook round 53: turns the dial's pointer (built at +z by `buildDialRing`) to the door's heading, the same turn about y
+ * as the door's own (assembly.ts `rig.turn.rotation.y`), and lets the far arc give way where the open doorway shows
+ * it. It writes only those vertices, and only when the yaw has changed, so a dial at rest uploads nothing.
  */
 export function turnDialPointer(geometry: BufferGeometry, yawRad: number): void {
-  const pointer = geometry.userData.pointer as DialPointer | undefined;
-  if (pointer === undefined || pointer.yaw === yawRad) return;
+  const pointer = geometry.userData.pointer as DialPointer;
+  if (pointer.yaw === yawRad) return;
   pointer.yaw = yawRad;
   // The far arc stands behind the shut door, but wherever the leaves stand open the doorway shows it, where it read as a
   // seam across the corridor (round 12). There it gives way, and it is whole again once the door is shut and turned off.

@@ -29,7 +29,7 @@ import {
 } from './geometry';
 import { bezelRelief, dialTopAt, turnDialPointer } from './geometry.stage';
 import { Color } from 'three';
-import { BEYOND, BEZEL, BOLT, DIAL_INSTRUMENT, DIAL_READ, DIAL_RING, FRAME_FRONT_Z, GROUND, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SOCKET, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEYOND, BEZEL, BOLT, DIAL_INSTRUMENT, DIAL_RING, FRAME_FRONT_Z, GROUND, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SOCKET, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { BEZEL_CREST, PALETTE } from './look';
 import { FIRE_ATTRIBUTE, type MeshData } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -520,114 +520,12 @@ describe('the dial ring and the spill (round 14)', () => {
     return [color.getX(i) * floor.r, color.getY(i) * floor.g, color.getZ(i) * floor.b];
   };
 
-  // Round 15: a lit wedge in the notch. Round 18: a pointer turning with the door. Round 19, lead decision: the pointer
-  // is gone; the qibla mark is a porcelain notch with thickness, fixed to the world, clearly larger than a tick.
-  it('models the qibla notch as a porcelain wedge with thickness, a lit facet and its shadow, pointing at the viewer', () => {
-    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
-    const ring = buildDialRing(false);
-    const position = ring.getAttribute('position');
-    const mark = DIAL_RING.notchMark;
-    const tipZ = DIAL_RING.outer + DIAL_RING.notch.depth;
-    const all = Array.from({ length: position.count }, (_, i) => i);
-    // Its shadow is the first triangle: the wedge on the floor, moved away from the key and toward the viewer.
-    expect(albedoAt(ring, 0)[0]).toBeCloseTo(mark.shadow.level, 6);
-    expect(position.getZ(2)).toBeCloseTo(tipZ + mark.shadow.dz, 6);
-    expect(position.getX(2)).toBeCloseTo(mark.shadow.dx, 6);
-    // Its top stands over the bezel, with the lit facet toward the key brighter than the shaded one.
-    const top = DIAL_RING.height + mark.height;
-    const raised = all.filter((i) => position.getY(i) - position.getY(0) > top - 1e-6);
-    const levels = new Set(raised.map((i) => albedoAt(ring, i)[0].toFixed(3)));
-    // The two facets of its top and the top edges of its two walls.
-    expect([...levels].toSorted()).toEqual([mark.lit, mark.shade, mark.wallLit, mark.wallShade].map((v) => v.toFixed(3)).toSorted());
-    expect(mark.lit).toBeGreaterThan(mark.shade);
-    // Its side walls run down to the floor: it has thickness.
-    const walls = all.filter((i) => [mark.wallLit, mark.wallShade].some((v) => Math.abs(albedoAt(ring, i)[0] - v) < 1e-6));
-    expect(Math.min(...walls.map((i) => position.getY(i) - position.getY(0)))).toBeCloseTo(0, 6);
-    // Fixed at +z, the viewer's side, its point outside the bezel; far larger than a tick.
-    const tip = raised.find((i) => Math.abs(position.getZ(i) - tipZ) < 1e-6);
-    expect(tip).toBeDefined();
-    expect(position.getX(tip ?? 0)).toBeCloseTo(0, 6);
-    expect(2 * mark.baseHalf).toBeGreaterThan(5 * DIAL_RING.ticks.width);
-    expect(DIAL_RING.notch.depth + mark.baseInset).toBeGreaterThan(4 * DIAL_RING.ticks.length);
-  });
-
-  // Round 19, lead decision: a raised bezel with depth, a lit outer lip and a darker inner groove, not one thin line.
-  it('raises the ring as a bezel: a darker groove cut in its top and a lit lip brighter than any other band', () => {
-    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
-    const ring = buildDialRing(false);
-    const position = ring.getAttribute('position');
-    const normal = ring.getAttribute('normal');
-    const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
-    const all = Array.from({ length: position.count }, (_, i) => i);
-    const floorY = position.getY(0);
-    const at = (r: number): readonly number[] => all.filter((i) => Math.abs(radiusOf(i) - r) < 1e-6);
-    const height = (r: number): number => position.getY(at(r)[0] ?? 0) - floorY;
-    expect(height(DIAL_RING.outer)).toBeCloseTo(DIAL_RING.height, 6);
-    const root = DIAL_RING.inner + (DIAL_RING.groove.from + DIAL_RING.groove.to) / 2;
-    expect(height(root)).toBeCloseTo(DIAL_RING.height - DIAL_RING.groove.depth, 6);
-    const near = (r: number): number => at(r).find((i) => Math.abs(position.getX(i)) < 1e-6 && position.getZ(i) > 0) ?? 0;
-    expect(albedoAt(ring, near(root))[0]).toBeCloseTo(DIAL_RING.level.groove, 6);
-    // Round 20: the far side of the bezel a step lighter than the near side, its shape the same (dims `DIAL_RING.far`).
-    const farthest = (r: number): number => at(r).reduce((best, i) => (position.getZ(i) < position.getZ(best) ? i : best), near(r));
-    expect(albedoAt(ring, farthest(DIAL_RING.outer))[0]).toBeGreaterThan(albedoAt(ring, near(DIAL_RING.outer))[0] * 1.5);
-    expect(albedoAt(ring, farthest(DIAL_RING.outer))[0]).toBeLessThanOrEqual(albedoAt(ring, near(DIAL_RING.outer))[0] * (1 + DIAL_RING.far.lift) + 1e-9);
-    expect(height(DIAL_RING.outer)).toBeCloseTo(position.getY(farthest(DIAL_RING.outer)) - floorY, 9);
-    // The lip's normal leans out, toward the viewer on the near side.
-    const lip = at(DIAL_RING.outer + DIAL_RING.lip).find((i) => Math.abs(position.getX(i)) < 1e-6) ?? 0;
-    expect(normal.getZ(lip)).toBeGreaterThan(0.3);
-    const { level } = DIAL_RING;
-    expect(level.lip).toBeGreaterThan(Math.max(level.bevel, level.top, level.groove, level.outer, level.tick));
-    expect(level.groove).toBeLessThan(level.top / 2);
-  });
-
-  // Round 18, lead decision: a tight dark contact shadow round the outside of the ring, in place of a light halo.
-  it('lays a dark contact shadow outside the lit lip that falls to nothing', () => {
-    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
-    const ring = buildDialRing(false);
-    const position = ring.getAttribute('position');
-    const color = ring.getAttribute('color');
-    const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
-    // Round every column, outside the foot of the bezel's outer wall.
-    const outer = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.wall + DIAL_RING.edge;
-    const all = Array.from({ length: position.count }, (_, i) => i);
-    const starts = all.filter((i) => Math.abs(radiusOf(i) - outer) < 1e-5);
-    // Each column's next vertex is the shadow's far edge.
-    const ends = starts.map((i) => i + 1);
-    expect(starts.length).toBeGreaterThan(15);
-    for (const i of ends) expect(radiusOf(i)).toBeCloseTo(outer + DIAL_RING.shadow.width, 5);
-    for (const i of starts) {
-      expect(albedoAt(ring, i)[0]).toBeCloseTo(DIAL_RING.shadow.level, 6);
-      expect(color.getW(i)).toBeLessThanOrEqual(DIAL_RING.shadow.alpha + 1e-6);
-    }
-    expect(Math.max(...starts.map((i) => color.getW(i)))).toBeCloseTo(DIAL_RING.shadow.alpha, 6);
-    for (const i of ends) expect(color.getW(i)).toBe(0);
-    expect(DIAL_RING.shadow.level).toBeLessThan(0.01);
-  });
-
-  it('draws every band, the ticks and the notch as neutral greys', () => {
-    // Round 53: live's floor bezel (dims DIAL_READ false); the instrument of variant B is tested below.
-    const ring = buildDialRing(false);
-    for (let i = 0; i < ring.getAttribute('position').count; i += 1) {
-      const [r, g, b] = albedoAt(ring, i);
-      expect(Math.abs(r - g)).toBeLessThan(1e-6);
-      expect(Math.abs(g - b)).toBeLessThan(1e-6);
-    }
-  });
-
-  // Cook round 53, variant B (dims DIAL_READ): the dial as an instrument the door stands on.
+  // Cook round 53, from the split test's variant B: the dial as an instrument the door stands on.
   describe('the instrument (round 53)', () => {
-    const ring = buildDialRing(true);
+    const ring = buildDialRing();
     const position = ring.getAttribute('position');
     const { inner, outer, ticks, pointer, height } = DIAL_INSTRUMENT;
     const GROUND_Y = GROUND.y + DIAL_RING.lift;
-
-    it('builds the ring the dims switch asks for', () => {
-      expect([...buildDialRing().getAttribute('position').array]).toEqual([...buildDialRing(DIAL_READ).getAttribute('position').array]);
-    });
-
-    it('costs no more triangles than the floor bezel it replaces', () => {
-      expect(triangleTotal(ring)).toBeLessThanOrEqual(triangleTotal(buildDialRing(false)));
-    });
 
     it('draws every band, mark and the pointer as neutral greys', () => {
       for (let i = 0; i < position.count; i += 1) {
@@ -664,7 +562,7 @@ describe('the dial ring and the spill (round 14)', () => {
     });
 
     it('turns the pointer with the door: its tip on the door axis at every reading, the rest of the ring left alone', () => {
-      const turned = buildDialRing(true);
+      const turned = buildDialRing();
       const before = [...turned.getAttribute('position').array];
       const { first, count } = turned.userData.pointer as { first: number; count: number };
       // Facing the viewer the far arc gives way, its height too (tested below); every other coordinate stays.
@@ -691,7 +589,7 @@ describe('the dial ring and the spill (round 14)', () => {
     });
 
     it('lets the far arc give way only while the door faces the viewer, where the doorway shows it', () => {
-      const turned = buildDialRing(true);
+      const turned = buildDialRing();
       const color = turned.getAttribute('color');
       const far = turned.userData.far as { indices: readonly number[]; alphas: readonly number[] };
       const at = turned.getAttribute('position');

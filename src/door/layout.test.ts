@@ -12,7 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
-import { DIAL_INSTRUMENT, DIAL_READ, DIAL_RING, DOOR_BASE_Y, DOORWAY, FRAME_FRONT_Z, GROUND, PLINTH, VIEWS } from './dims';
+import { DIAL_INSTRUMENT, DOOR_BASE_Y, DOORWAY, FRAME_FRONT_Z, GROUND, PLINTH, VIEWS } from './dims';
 import { buildDialRing, dialTopAt, groundAlphaAt, turnDialPointer } from './geometry.stage';
 import { dialLeavesOf } from './look';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
@@ -308,78 +308,20 @@ describe('G16: the dial view', () => {
     }
     // The fall toward the viewer bends: beside the plinth it is further on than on the centre line, so its edge is no straight line.
     // Round 10: the floor reaches on past the dial ring before it falls, so the ring is cut in a floor.
-    // Round 11: the ring and its notch lie further out (dims DIAL_RING), and the floor with them.
+    // Round 11: the ring and its qibla mark lie further out (cook round 53: dims DIAL_INSTRUMENT), and the floor with them.
     const falling = (GROUND.dial.frontFrom + GROUND.dial.frontTo) / 2;
     expect(groundAlphaAt(2, falling, 1)).toBeLessThan(groundAlphaAt(0, falling, 1));
     expect(groundAlphaAt(0, falling, 1)).toBeLessThan(1);
-    expect(groundAlphaAt(0, DIAL_RING.inner / GROUND.rise.squash, 1)).toBeGreaterThan(0.5);
-    expect(groundAlphaAt(0, (DIAL_RING.outer + DIAL_RING.notch.depth) / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
-  });
-
-  it('keeps the ring and its notch clear of the plinth at every yaw, and the notch above the canvas foot (rounds 11, 12)', () => {
-    // The notch's point and the two ends of its base, on the bezel (round 19: a porcelain wedge, dims `DIAL_RING.notchMark`).
-    const base = DIAL_RING.outer - DIAL_RING.notchMark.baseInset;
-    const notch: readonly (readonly [number, number])[] = [
-      [0, DIAL_RING.outer + DIAL_RING.notch.depth],
-      [DIAL_RING.notchMark.baseHalf, base],
-      [-DIAL_RING.notchMark.baseHalf, base],
-    ];
-    const reach = Math.hypot(PLINTH.width / 2 - PLINTH.cornerRadius, PLINTH.depth / 2 - PLINTH.cornerRadius) + PLINTH.cornerRadius;
-    // Round 12: the whole ring, its lit inner bevel included, lies outside the plinth's reach.
-    expect(DIAL_RING.inner - DIAL_RING.bevel - DIAL_RING.edge).toBeGreaterThan(reach);
-    for (let deltaDeg = -85; deltaDeg <= 85; deltaDeg += 1) {
-      const yaw = (-deltaDeg * Math.PI) / 180;
-      for (const [x, z] of notch) {
-        // Into the plinth's own frame, turned with the door.
-        const px = x * Math.cos(yaw) - z * Math.sin(yaw);
-        const pz = x * Math.sin(yaw) + z * Math.cos(yaw);
-        const outside = Math.abs(px) > PLINTH.width / 2 || Math.abs(pz) > PLINTH.depth / 2;
-        expect(outside || Math.hypot(px, pz) > reach).toBe(true);
-      }
-    }
-    // Round 23, lead decision: the dial lower and larger, its lowest mark the tick past the notch, on its target and inside the canvas.
-    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
-    const { qiblaTick } = DIAL_RING;
-    const tickEnd = projectPoint(camera, [0, 0, DIAL_RING.outer + DIAL_RING.notch.depth + qiblaTick.reach], VIEWPORT);
-    near(tickEnd.y, toCanvas(DOOR.dial).bottom + DOOR.dialFoot - DOOR.dial.bottom);
-    expect(tickEnd.y).toBeLessThan(VIEWPORT.height - 8);
-    const ring = boundsOf(camera, [posed(setting({ pose: 'dial', deltaDeg: 0, hint: false })).rig.dialRing]);
-    expect(ring.bottom).toBeLessThan(VIEWPORT.height - 8);
-  });
-
-  // Round 23, lead decision: the notch is the one mark the door lines up with; the tick at it is longer and heavier than the rest.
-  it('marks the qibla with a notch larger than any tick and one tick past it, longer and heavier than the others', () => {
-    const { qiblaTick, ticks, notch, notchMark, level } = DIAL_RING;
-    // What shows of it past the notch's tip alone is more than twice a tick.
-    expect(qiblaTick.reach).toBeGreaterThanOrEqual(2 * ticks.length);
-    expect(qiblaTick.width).toBeGreaterThanOrEqual(1.4 * ticks.width);
-    expect(level.lip).toBeGreaterThan(level.tick);
-    expect(notch.depth).toBeGreaterThan(0.26);
-    expect(notchMark.baseHalf).toBeGreaterThan(0.14);
-    expect(notchMark.height).toBeGreaterThan(0.04);
-    // On the door's axis: the tick points straight at the viewer from the notch's tip.
-    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
-    const from = projectPoint(camera, [0, 0, DIAL_RING.outer + notch.depth], VIEWPORT);
-    const to = projectPoint(camera, [0, 0, DIAL_RING.outer + notch.depth + qiblaTick.reach], VIEWPORT);
-    expect(Math.abs(from.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
-    expect(Math.abs(to.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
-    expect(to.y - from.y).toBeGreaterThan(4);
+    expect(groundAlphaAt(0, DIAL_INSTRUMENT.inner / GROUND.rise.squash, 1)).toBeGreaterThan(0.5);
+    expect(groundAlphaAt(0, (DIAL_INSTRUMENT.pointer.tip + DIAL_INSTRUMENT.qibla.reach) / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
   });
 
   // Round 14, lead decision: the camera tilted 15 degrees toward the front, so the door reads less squat, the ring still whole.
   // Round 23, lead decision: 22 degrees, from 25, with the camera nearer and the dial lower in the canvas.
-  it('looks down at 22 degrees and keeps the whole ring, its ticks and its notch inside the canvas', () => {
+  // Cook round 53: the whole ring inside the canvas is the instrument's own test (below).
+  it('looks down at 22 degrees', () => {
     const [x, y, z] = VIEWS.dial.position.map((value, i) => value - (VIEWS.dial.lookAt[i] ?? 0));
     expect((Math.atan2(y ?? 0, Math.hypot(x ?? 0, z ?? 0)) * 180) / Math.PI).toBeCloseTo(22, 1);
-    const { camera } = posed(setting({ pose: 'dial', deltaDeg: 0, hint: false }));
-    const outerMost = DIAL_RING.outer + DIAL_RING.lip + DIAL_RING.wall + DIAL_RING.ticks.gap + DIAL_RING.ticks.length;
-    for (let deg = -DIAL_RING.reachDeg; deg <= DIAL_RING.reachDeg; deg += 2.5) {
-      const angle = (deg * Math.PI) / 180;
-      const point = projectPoint(camera, [outerMost * Math.sin(angle), 0, outerMost * Math.cos(angle)], VIEWPORT);
-      expect(point.x).toBeGreaterThan(24);
-      expect(point.x).toBeLessThan(VIEWPORT.width - 24);
-      expect(point.y).toBeLessThan(VIEWPORT.height - 24);
-    }
   });
 
   it('lays the path of light on the floor and fades it out inside the canvas at every reading (round 7)', { timeout: 30_000 }, () => {
@@ -413,7 +355,7 @@ describe('G16: the dial view', () => {
     }
   });
 
-  // Cook round 53, variant B (dims DIAL_READ): the whole ring stands clear of the plinth at every reading, inside the
+  // Cook round 53, from the split test's variant B: the whole ring stands clear of the plinth at every reading, inside the
   // canvas, its majors at least 2 CSS px wide, and the pointer on the door's own axis.
   describe('the instrument (round 53)', () => {
     type Pt = { readonly x: number; readonly y: number };
@@ -472,6 +414,14 @@ describe('G16: the dial view', () => {
       }
     });
 
+    // Round 23, lead decision: the dial's lowest mark, the qibla mark on the floor past the pointer, ends at the stage's dial foot.
+    it('ends the qibla mark on the floor at the dial foot, on the door axis', () => {
+      const end = project(0, 0, pointer.tip + DIAL_INSTRUMENT.qibla.reach);
+      near(end.y, toCanvas(DOOR.dial).bottom + DOOR.dialFoot - DOOR.dial.bottom);
+      expect(end.y).toBeLessThan(VIEWPORT.height - 8);
+      expect(Math.abs(end.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
+    });
+
     it('keeps the whole ring and the pointer inside the canvas at every reading', () => {
       const foot = outer + lip + outerRun;
       for (let deg = 0; deg < 360; deg += 2.5) {
@@ -494,7 +444,7 @@ describe('G16: the dial view', () => {
       }
     });
 
-    it.runIf(DIAL_READ)('stands the pointer on the door axis at every reading', () => {
+    it('stands the pointer on the door axis at every reading', () => {
       for (const deltaDeg of [0, 40, -40, 85]) {
         const { rig } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
         const yaw = rig.turn.rotation.y;
@@ -511,7 +461,7 @@ describe('G16: the dial view', () => {
     // The ring writes depth (materials.ts `dialRing`), so a part faded to nothing still hides what lies behind it: no
     // triangle of it, at any alpha, may stand where the open doorway looks past the plinth onto the corridor (r85 S14b).
     it('keeps every part of the ring, faded or not, out of the open doorway at every reading the leaves stand open', () => {
-      const ring = buildDialRing(true);
+      const ring = buildDialRing();
       const position = ring.getAttribute('position');
       const index = ring.getIndex();
       const [cx, cy, cz] = VIEWS.dial.position;

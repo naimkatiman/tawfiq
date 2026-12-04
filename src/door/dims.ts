@@ -834,163 +834,32 @@ export const GROUND = {
 } as const;
 
 /**
- * Round 10, lead decision: the dial (S14, S14b). A ring engraved in the floor round the plinth's
- * foot, fixed to the world, with one wedge notch on the side nearest the viewer: the qibla. The
- * door turns over it and is the needle: aligned, the doorway faces the notch. Value only, no
- * colour, no mark, one notch. The ring is a groove with real width; the wall toward the viewer
- * is its lit bevel and its outer lip catches the key. World units.
- *
- * Round 11, lead decision: an instrument part, not a faint line (r10 S14, S14b: "faint, and its
- * notch hides under the base"). The groove is 0.16 wide, from 0.12, darker, with a brighter
- * bevel and a lit outer lip, at full strength. It lies outside the plinth's reach: the plinth's
- * rounded corner sweeps out to about 1.41 from its centre as the door turns, so the groove's
- * outer edge stands at 1.42 and the notch points out from it, toward the viewer, to 1.58. No
- * yaw of the plinth covers the notch.
+ * Round 10, lead decision: the dial (S14, S14b), a ring about the plinth's foot, fixed to the world, its qibla mark on
+ * the side nearest the viewer; the door turns over it and is the needle. Value only, no colour, no letter. Rounds 11
+ * to 27 cut it in the floor as a groove, then raised it as a bezel with a porcelain notch; cook round 53 made it an
+ * instrument the door stands on (`DIAL_INSTRUMENT`). Of the ring it keeps its `lift` off the floor, the hard `edge`
+ * between the housing's foot and the qibla mark on the floor, and its strength on the dial once there is a reading.
  */
 export const DIAL_RING = {
-  /**
-   * Inner and outer edge of the groove. Round 12, lead decision: 1.46 and 1.6, from 1.26 and 1.42,
-   * so the lit bevel inside the groove starts outside the plinth's reach (about 1.41) and no yaw of
-   * the plinth stands on the ring (r11 S14: "the door crops the dial ring").
-   */
-  inner: 1.46,
-  outer: 1.6,
-  /** The lit bevel on the groove's inner wall and the lit lip outside its outer edge, as widths. */
-  bevel: 0.04,
-  lip: 0.025,
-  /**
-   * Round 12, lead decision: hard edges, from soft shoulders 0.05 wide that read as a halo (r11
-   * S14b: "the ring is a soft halo, not a crisp dial"). The lit bevel and the lit lip rise out of
-   * the floor and fall back to it over `edge`, about half a pixel, and the groove meets each of
-   * them over `edge` too.
-   */
-  edge: 0.005,
-  /**
-   * The notch: a wedge from the groove's outer edge out toward the viewer, `depth` long, `halfSteps`
-   * segments either side of its point. Round 12: 0.22 by two steps either side (30 degrees across
-   * its base), from 0.16 by one, so it is clearly larger than any tick (r11 S14: "the notch is tiny").
-   */
-  /* Round 19: the notch is the porcelain wedge (`notchMark`); `depth` is how far its tip stands outside the bezel. The outline no longer runs out into it. */
-  /* Round 23, lead decision: 0.32, from 0.26, the one mark the door lines up with (r22 S14, S14b: "no single mark the door visibly lines up with"). */
-  /* Round 26 tried 0.08 with no qibla tick; round 27, lead decision: back to round 25's 0.3 and its tick (r26 S14 scored lower). */
-  notch: { depth: 0.3 },
-  /**
-   * Round 12, lead decision: fine ticks engraved round the ring, outside its lip, one every
-   * `everyDeg` and all alike: no letter, no number, nothing that marks a north. None stands within
-   * `clearDeg` of the notch, which is the only mark that means anything. Each is `length` long from
-   * `gap` outside the lip and `width` across.
-   */
-  /* Round 15: 0.075 long and 0.016 wide, from 0.055 and 0.012, at level 0.22 (`level.tick`), so they are just visible at phone size (r14 S14). */
-  /* Round 18, lead decision: bolder and shorter, 0.05 long and 0.034 wide at level 0.28 (r17 S14: "thin, sparse hairlines"), still one every 10 degrees, no letter, no number, no north. */
-  ticks: { everyDeg: 10, clearDeg: 20, gap: 0.02, length: 0.05, width: 0.034 },
-  /**
-   * Round 23, lead decision: the tick at the notch, the one heavier and longer than the rest, so the door, the notch and
-   * this tick stand on one line toward the viewer. It starts where every tick starts, under the notch, and runs on
-   * `reach` past the notch's tip, unbroken (a gap left it a detached dot), `width` across (about 1.5 times a tick), at
-   * the lit lip's value (`level.lip`): value only, no colour, no letter, no cardinal mark.
-   */
-  /* Round 26 removed it; round 27, lead decision: restored as round 25 had it. */
-  qiblaTick: { reach: 0.135, width: 0.05 },
-  /**
-   * Round 18, lead decision: a tight dark contact shadow round the outside of the ring, where the lit
-   * lip meets the floor (r17 S14, S14b: "replace the halo with a tight dark contact shadow under the
-   * ring"). `width` wide, from `alpha` at the lip to nothing, at the near-black `level` (linear).
-   */
-  shadow: { width: 0.11, alpha: 0.85, level: 0.003 },
-  /**
-   * Round 12: the ring is drawn round the front and the sides only, out to `reachDeg` either side
-   * of the notch, and fades out from `fadeDeg`. Its far arc lies behind the plinth at every yaw but
-   * through the open doorway, where a lit arc read as a seam across the floor beyond (S14b).
-   */
-  /* Round 19: 115 and 95, from 127.5 and 105, for the budget of the raised bezel; the far arc lies behind the plinth. */
-  reachDeg: 115,
-  fadeDeg: 95,
-  /** Round 11: 48, from 64, so the lit lip's band fits the budget. Round 18: 42, so its contact shadow band (`shadow`) fits it too. */
-  /* Round 19: 28, so the raised bezel's bands fit the budget (about a pixel off round at phone size). */
-  segments: 28,
   lift: 0.003,
-  /**
-   * Vertex values on the floor's colour: the groove, the lit bevel, the lit lip and the ticks. Above
-   * 1 is lighter than the floor. Round 12: a darker groove, 0.12 from 0.2, and a brighter lip, 2.8 from 2.2.
-   */
-  /*
-   * Round 14, lead decision: the groove keeps its value on the floor's colour (`tone.groove`); the lit
-   * parts are now neutral albedos in linear light (`level`), each channel set against the floor's own,
-   * so they read as lit porcelain edges and not as a blue-grey line (r13 S14b: "the dial markings are
-   * barely visible"). The lip and the bevel come up about two and a half times (the r12 lip was about
-   * 0.08 to 0.15 by channel); the ticks stay fine and dimmer than the lip.
-   */
-  /* Round 18: ticks 0.28, from 0.22, bolder and still under the lip. */
-  /* Round 19: the bezel's bands (`height`): the inner wall at `bevel`, the top, the groove, the lit lip, the outer wall. */
-  /* Round 20, lead decision: ticks 0.4, from 0.28, a step more contrast on the dark ground (r19 S14b: "tiny and grey, vanish at phone size"). */
-  level: { bevel: 0.12, top: 0.17, groove: 0.025, lip: 0.55, outer: 0.05, tick: 0.4 },
-  /**
-   * Round 20, lead decision: the far side of the ring keeps its value (r19 S14, S14b: "it thins to a wire at
-   * the back"). Seen from the dial view the far arc is foreshortened and turned from the key, so from
-   * `fromDeg` off the notch the bezel's lit bands come up by up to `lift` of their value at `toDeg` and past.
-   * Value only: no change to its shape.
-   */
-  far: { fromDeg: 50, toDeg: 105, lift: 0.8 },
-  /*
-   * Round 14 to 18: `inlay`, a porcelain wedge in the notch; round 18 turned it with the door as a pointer.
-   * Round 19, lead decision: the pointer is gone (r18 S14: "a paper plane off the dial"; the door is the
-   * needle, spec 6.3). The qibla mark is the porcelain notch (`notch`), fixed to the world.
-   */
-  /**
-   * Round 19, lead decision: the ring is a raised bezel with depth, not a single thin line (r18 S14,
-   * S14b: "a thin outline", "build a raised bezel"). Across it, from the plinth out: its inner wall
-   * (`bevel` wide), rising to `height` above the floor; its top, with a darker V groove cut in it
-   * (`groove`, `from` and `to` past the inner edge, `depth` deep at its root, midway); the lit outer lip (`lip` wide),
-   * rounding over; the outer wall (`wall` wide), falling to the floor in shade; and the contact shadow
-   * (`shadow`). `level` holds each band's value, linear; `tilt` the slope of its normal, radial, out
-   * positive, so the key lights the lip and leaves the walls in shade.
-   */
-  height: 0.035,
-  groove: { from: 0.035, to: 0.08, depth: 0.014 },
-  wall: 0.028,
-  tilt: { wall: -1.2, lip: 0.7, outer: 1.6 },
-  /**
-   * Round 19, lead decision: the qibla notch, a porcelain wedge with thickness seated on the bezel and
-   * pointing out at the viewer, fixed to the world (r18 S14: "no target marker"; the lead: "a modelled
-   * notch with thickness, a lit edge and a small shadow, clearly larger than a tick"). Its base stands
-   * `baseInset` inside the bezel's outer edge, `baseHalf` either side of the centre line; its tip
-   * `depth` outside that edge. Its top stands `height` over the bezel with a ridge `ridge` higher down
-   * its centre line, the half toward the key at `lit` and the other at `shade`; its side walls fall to
-   * the floor at `wallLit` and `wallShade`; its shadow is the same wedge on the floor, moved `dx`
-   * and `dz` away from the key and toward the viewer.
-   */
-  /* Round 23, lead decision: larger and taller (r22 S14b: "make the pointer larger"): half base 0.19 from 0.14, 0.075 over the bezel from 0.04, its ridge 0.03 from 0.018. */
-  /* Round 26 tried a base 0.16 inside the bezel's outer edge; round 27: back to round 25's 0.12 with the longer notch. */
-  notchMark: {
-    baseInset: 0.12,
-    baseHalf: 0.19,
-    height: 0.075,
-    ridge: 0.03,
-    lit: 0.92,
-    shade: 0.42,
-    wallLit: 0.5,
-    wallShade: 0.12,
-    shadow: { dx: 0.045, dz: 0.04, level: 0.003, alpha: 0.85 },
-  },
-  /** Its strength on the dial once there is a reading. */
+  edge: 0.005,
   opacity: 1,
 } as const;
 
 /*
- * Cook round 53, split test, variant B (spec departure from section 4.1 and round 19's floor bezel): the dial reads as
- * an instrument the door stands on (r51 and r52 S14, S14b, every pass: "partly hidden behind the plinth corner", "tick
- * marks faint", "the pointer is small, a flat grey cone with no shading", "the ring passes in front of the base without
- * a shadow"). False is live's pixels exactly. True rebuilds the ring mesh from `DIAL_INSTRUMENT` with no new mesh, draw
- * call or program: a raised round housing whose rim stands `height` over the floor, high and wide enough that no part
- * of it falls behind the plinth at any reading; a scale on its dark top in porcelain, minors every `everyDeg` and majors
- * every `majorEveryDeg`; the qibla mark the one longest, brightest major, fixed to the world; a porcelain pointer seated
- * on the rim on the door's own axis, turned with the door (its vertices follow the yaw, geometry.stage.ts
+ * Cook round 53, split test, variant B, promoted (spec departure from section 4.1 and round 19's floor bezel): the dial
+ * reads as an instrument the door stands on (r51 and r52 S14, S14b, every pass: "partly hidden behind the plinth
+ * corner", "tick marks faint", "the pointer is small, a flat grey cone with no shading", "the ring passes in front of
+ * the base without a shadow"). The ring mesh is built from `DIAL_INSTRUMENT` with no new mesh, draw call or program: a
+ * raised round housing whose rim stands `height` over the floor, high and wide enough that no part of it falls behind
+ * the plinth at any reading; a scale on its dark top in porcelain, minors every `everyDeg` and majors every
+ * `majorEveryDeg`; the qibla mark the one longest, brightest major, fixed to the world; a porcelain pointer seated on
+ * the rim on the door's own axis, turned with the door (its vertices follow the yaw, geometry.stage.ts
  * `turnDialPointer`), with a lit face, a shaded face and a contact shade; and the plinth's soft shade on the far arc.
  * The camera, the door, the plinth and every label keep their place. Value only: no hue, no number, no letter.
  */
-export const DIAL_READ: boolean = false;
 
-/** The dial of `DIAL_READ`, in world units about the plinth's centre (the door's turning axis). */
+/** The dial, in world units about the plinth's centre (the door's turning axis). */
 export const DIAL_INSTRUMENT = {
   /**
    * The rim's inner and outer edge at its top, and its height over the floor: `front` within `lowDeg` of +z, so it

@@ -757,7 +757,7 @@ export const DIAL_ROUNDELS = { light: 0.6 } as const;
  * Round 18, lead decision: the ground of the dial view (S14, S14b). The pool of floor round the plinth
  * read from above as a soft blue-grey halo round the ring, a glowing aura (r17 S14, S14b). On the dial
  * view the floor takes `ground` of its colour, a darker ground, and the ring carries a tight dark
- * contact shadow outside its lip (dims `DIAL_RING.shadow`).
+ * contact shadow outside its lip (since cook round 53 the instrument's outer foot, dims `DIAL_INSTRUMENT.level`).
  */
 export const DIAL_GROUND = { ground: 0.28 } as const;
 
