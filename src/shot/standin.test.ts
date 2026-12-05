@@ -182,8 +182,9 @@ describe('buildStandin', () => {
     }
   });
 
-  it('is brighter in the doorway than over the frame, so the proceed still keeps its G17 margin', () => {
-    // S04's doorway is this rect over the stand-in. 0.203 was the doorway mean when G17 passed at 2.81.
+  it('is brighter in the doorway than over the frame, where the looking doorway shows it', () => {
+    // The doorway is this rect over the stand-in. S04 measured it for G17 (2.81 at a mean of 0.203) until cook round 56,
+    // when its doorway came to show the lit corridor instead of the still; the margin is kept.
     const inset = 4;
     const { left, right, top, bottom } = DOOR.doorway;
     expect(rectMean(image, left + inset, right - inset, top + inset, bottom - inset)).toBeGreaterThan(0.21);

@@ -38,9 +38,9 @@ const OTHER_VERDICTS = ['S04', 'S06', 'S13', 'S15', 'S20', 'S21', 'S22'];
 const CVD_STILLS = ['S04', 'S05', 'S06', 'S07', 'S13'];
 // Silhouettes are compared only between the verdicts a user can see: proceed (S13), stop (S05), ask (S06).
 // S04 is the reviewer-only preview (L21 keeps it unfired; never shown to users) and stays in the
-// value-order check above. Its open doorway shows the 0.18 camera still, which a value threshold puts
-// in the same class as shut slate leaves, so a pair with S04 measures the camera, not the door's shape.
-// Lead decision, cook round 3, 2 Dec 2026.
+// value-order check above. It was left out of the pairs when its open doorway showed the 0.18 camera
+// still, which a value threshold put in the same class as shut slate leaves (lead decision, cook round 3,
+// 2 Dec 2026). Since cook round 56 its doorway shows the lit corridor, and the pairs stay the user's verdicts.
 const CVD_PAIRS = [['S13', 'S05'], ['S13', 'S06'], ['S05', 'S06']];
 
 // ---------------------------------------------------------------- PNG

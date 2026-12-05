@@ -93,8 +93,8 @@ function faceAt(m: Inverse, x: number, y: number): Point | null {
  * The carton stands on the counter a hand's width in front of the wall and is held close, as a
  * scan is: its back panel fills the width of the frame, its top edge shows above the door's
  * shoulders and its foot meets the stone just under the plinth. Its sides stand well clear of
- * the door's outline (reference x 63 to 327, the plinth 40 to 350), so the proceed still's blur
- * outside the doorway reads as a box behind the door and never as a rim that follows the arch.
+ * the door's outline (reference x 63 to 327, the plinth 40 to 350), so the still outside the
+ * doorway reads as a box behind the door and never as a rim that follows the arch.
  * It is seen a little from above and from the right, so its top and right side show.
  */
 const FRONT_TL: Point = [26, 252];
