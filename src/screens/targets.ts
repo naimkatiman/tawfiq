@@ -293,7 +293,9 @@ const FLAT_STEP = 28;
  * position (0, 4.988, 8.784), looking at 1.56), so the dial is about 42 px lower and its lowest
  * point ends at y 694 on S14 and S14b, measured on the render. Cook round 53: that point is the
  * end of the qibla mark on the floor, past the pointer's tip, still at 694 (contract/stage.ts
- * `DOOR.dialFoot`). The privacy words keep their
+ * `DOOR.dialFoot`). Cook round 61: the qibla mark stops at the housing's foot, and the lowest
+ * point is the outer edge of the contact shadow on the floor, faded to nothing there, at about
+ * 692; the words still hang from 694. The privacy words keep their
  * 28 px step under it (722 to 742), in the lower fifth the dial no longer leaves empty, and the
  * hint keeps its row under the instruction, about 23 px over the arch's apex (near 195).
  */

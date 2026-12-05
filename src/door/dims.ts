@@ -881,12 +881,13 @@ export const GROUND = {
  * Round 10, lead decision: the dial (S14, S14b), a ring about the plinth's foot, fixed to the world, its qibla mark on
  * the side nearest the viewer; the door turns over it and is the needle. Value only, no colour, no letter. Rounds 11
  * to 27 cut it in the floor as a groove, then raised it as a bezel with a porcelain notch; cook round 53 made it an
- * instrument the door stands on (`DIAL_INSTRUMENT`). Of the ring it keeps its `lift` off the floor, the hard `edge`
- * between the housing's foot and the qibla mark on the floor, and its strength on the dial once there is a reading.
+ * instrument the door stands on (`DIAL_INSTRUMENT`). Of the ring it keeps its `lift` off the floor and its strength on
+ * the dial once there is a reading. Cook round 61 promoted the solid dial: a thick bezel with a dark top, a lit lip and a
+ * lighter outer wall, a finished faceted needle seated on the rim and a soft contact shadow on the floor round the near
+ * side of its foot (`DIAL_SOLID_FORM`).
  */
 export const DIAL_RING = {
   lift: 0.003,
-  edge: 0.005,
   opacity: 1,
 } as const;
 
@@ -903,6 +904,34 @@ export const DIAL_RING = {
  * The camera, the door, the plinth and every label keep their place. Value only: no hue, no number, no letter.
  */
 
+/*
+ * Cook round 60 (dial): every round 59 critic named the dial the weakest screen (cook/defects-r74.md S14,
+ * S14b): "the ring is a thin black band floating on black with no dial face or shadow", "small grey spike at lower left
+ * looks like a stray shard", "a grey cone with a white stem that reads as a debug marker; replace with a finished needle".
+ * The housing keeps its outer edge and grows inward to `inner` (the band 0.22 across, from 0.13); its rim stands
+ * `height.front` over the floor round the near side (from 0.05) and `height.back` round the far side (from 0.52, so the
+ * wider far arc still clears the plinth at every reading); its top is a dark grey over the floor (`level.top`, from 0.03,
+ * where it matched the floor inside it) with its walls a step lighter. The scale's marks grow with the band. The
+ * pointer is a porcelain arrowhead lying across the rim (`addNeedle` in geometry.stage.ts): its back corners `baseHalf`
+ * either side at `baseFrom`, over the floor inside the rim, a notch between them (`DIAL_SOLID_FORM.needle`), its point
+ * at `tip` just past the lip, its ridge `ridge` over its edge, which stands `height` over the rim; lit by the scene's
+ * own light on its true facets, the key's side `lit`, the other `shade`, with a wall in shade round its edge and its
+ * contact shade on the rim. Seen aligned its point lands on the qibla mark, which keeps its bar across the top and runs
+ * on down the lip and the outer wall to the floor (`DIAL_SOLID_FORM.qiblaWall`) in place of round 23's stem on the
+ * floor. Under the housing's foot a soft contact shadow lies on the floor (`DIAL_SOLID_FORM.skirt`). Value only: no
+ * hue, no number, no letter.
+ * Cook round 61 (dial): r76 S14 lost 2 to 1, "a flat white triangle with no shading, reading as a paper cut-out": turned
+ * 40 degrees its ridge (0.26 high at 1.48, a 62 degree facet) turned the facet away from the camera back on it, so one
+ * facet filled the needle. The ridge is now `ridge` 0.08 over its back edge at 1.40 (`DIAL_SOLID_FORM.needle.apexAt`),
+ * so both front facets face the camera out to 75 degrees either way; the edge stands `height` 0.13 at the back (from 0.06) and
+ * falls to 0.06 at the point (`needle.tipHeight`), so the aligned needle's top and point land near where round 60's did;
+ * the shade facet's albedo `shade` 0.22 (from 0.5) keeps it about 30 L* under the lit one at every reading, under the
+ * scene's light shared by the pair (`needle.even`); its cast shade is swept `dx` 0.11, `dz` 0.09 (from 0.06, 0.05) and
+ * lies on the floor too. "Y's ring has a visible side wall and bevel, where X's ring is a thin flat band": the outer
+ * wall was already taller than round 59's (7 px on S14 against 4) but at the top's value it merged with it; it takes
+ * its own values, a step over the top (`DIAL_SOLID_FORM.wall`). Round 61 won S14 and S14b 3 to 0 and shipped.
+ */
+
 /** The dial, in world units about the plinth's centre (the door's turning axis). */
 export const DIAL_INSTRUMENT = {
   /**
@@ -910,9 +939,9 @@ export const DIAL_INSTRUMENT = {
    * passes under the plinth's front and its roundels at every reading, rising to `back` from `highDeg` round, so the
    * far arc stands clear over the plinth's back corners (geometry.stage.ts `dialTopAt`).
    */
-  inner: 1.57,
+  inner: 1.48,
   outer: 1.7,
-  height: { front: 0.05, back: 0.52, lowDeg: 55, highDeg: 105 },
+  height: { front: 0.08, back: 0.6, lowDeg: 55, highDeg: 105 },
   /** The inner wall's run inward to its foot, the lit lip's roll and the outer wall's run on outward to its foot. */
   innerRun: 0.03,
   lip: 0.015,
@@ -920,39 +949,31 @@ export const DIAL_INSTRUMENT = {
   outerRun: 0.01,
   /** Radial slope of each band's normal (out positive): steep walls, a rolled lip. */
   tilt: { inner: -9, lip: 1.4, outer: 9 },
-  /** Linear albedo of each band (geometry.stage.ts `neutral`): a dark top that carries the scale, a lit lip, walls in shade. */
-  level: { innerFoot: 0.035, inner: 0.09, top: 0.03, lip: 0.6, outer: 0.06, outerFoot: 0.03 },
+  /**
+   * Linear albedo of each band (geometry.stage.ts `neutral`): a dark top that carries the scale, a lit lip, the inner
+   * wall in shade, `outer` at the lip's foot; the outer wall under it takes `DIAL_SOLID_FORM.wall`.
+   */
+  level: { innerFoot: 0.035, inner: 0.09, top: 0.075, lip: 0.6, outer: 0.08 },
   /** The scale on the top, out to `uptoDeg` off +z: each mark runs in from `inset` inside the outer edge. Majors twice the minors' length and more. */
   ticks: {
     everyDeg: 15,
     majorEveryDeg: 30,
     uptoDeg: 140,
-    inset: 0.012,
-    minor: { length: 0.045, width: 0.03, level: 0.42 },
-    major: { length: 0.1, width: 0.08, level: 0.8 },
+    inset: 0.014,
+    minor: { length: 0.065, width: 0.032, level: 0.5 },
+    major: { length: 0.14, width: 0.085, level: 0.85 },
   },
-  /** The qibla mark at +z, fixed to the world: across the whole top, and on the floor out to `reach` past the pointer's tip at `floor` of its value. */
-  qibla: { width: 0.07, level: 1.1, reach: 0.1, floor: 0.6 },
+  /** The qibla mark at +z, fixed to the world: across the whole top, and down the lip and the outer wall (`DIAL_SOLID_FORM.qiblaWall`). */
+  qibla: { width: 0.08, level: 1.1 },
   /** The plinth's soft shade on the far arc, where the ring passes behind it: `strength` at `centreDeg`, gone by `halfDeg` off it. */
   plinthShade: { centreDeg: 160, halfDeg: 80, strength: 0.7 },
   /**
-   * The pointer: a porcelain wedge on the rim at the door's heading, its base `baseFrom` out from the axis and
-   * `baseHalf` either side, its tip `tip` out, standing `height` over the rim at its base with a ridge `ridge` higher,
-   * falling to the rim at the tip. The facet toward the key at `lit`, the other at `shade`, the side walls at `wallLit`
-   * and `wallShade`; its contact shade the same wedge on the rim, `dx` and `dz` away from the key.
+   * The pointer: a porcelain arrowhead lying across the rim at the door's heading (geometry.stage.ts `addNeedle`), its
+   * back corners `baseFrom` out from the axis and `baseHalf` either side, its point `tip` out, its edge standing `height`
+   * over the rim at the back with a ridge `ridge` higher. The front facet toward the key at `lit`, the other at `shade`,
+   * the walls round its edge at `wallLit` and `wallShade`; its cast shade its outline swept `dx` and `dz` away from the key.
    */
-  pointer: {
-    baseFrom: 1.57,
-    baseHalf: 0.17,
-    tip: 1.86,
-    height: 0.15,
-    ridge: 0.06,
-    lit: 0.95,
-    shade: 0.14,
-    wallLit: 0.45,
-    wallShade: 0.06,
-    shadow: { dx: 0.06, dz: 0.05, level: 0.003, alpha: 0.85 },
-  },
+  pointer: { baseFrom: 1.22, baseHalf: 0.25, tip: 1.84, height: 0.13, ridge: 0.08, lit: 0.95, shade: 0.22, wallLit: 0.5, wallShade: 0.07, shadow: { dx: 0.11, dz: 0.09, level: 0.003, alpha: 0.85 } },
   /**
    * Seen through the open doorway: within `DIAL_LEAVES.shutByDeg` (look.ts, 25 degrees) of facing, which covers every
    * reading where the leaves stand open at all, the far arc past `fromDeg` off +z gives way in full: it sinks whole to the
@@ -972,6 +993,37 @@ export const DIAL_INSTRUMENT = {
     { toDeg: 150, stepDeg: 12.5 },
     { toDeg: 180, stepDeg: 30 },
   ],
+} as const;
+
+/**
+ * Cook round 60 (dial): the solid dial's parts round 59's dial had no number for. `needle`: the notch between the
+ * arrowhead's back corners, where its ridge rises to its highest (`apexAt`), and the albedo of its two rear facets (the
+ * front pair takes `pointer.lit` and `pointer.shade`). `qiblaWall`: the qibla mark's albedo down the lip and the outer
+ * wall. `culled`: the housing's faces the dial camera only ever sees from behind, left out so the skirt fits the triangle
+ * budget (spec 4.1): the inner wall within `innerWithinDeg` of +z and the outer wall from `outerFromDeg` round. `skirt`:
+ * the contact shadow on the floor, black at each row's alpha `by` out from the housing's outer foot, on its own columns
+ * (`columnsDeg`, off +z toward +x), whole to `fullToDeg` and gone by `goneByDeg`, where it ends, well short of the far arc
+ * the open doorway shows (`doorway.fromDeg`), since the ring writes depth even where it is faded.
+ * Cook round 61: `needle.tipHeight`, the edge's height over the rim at the point, and `needle.even`, the share of the way
+ * each pair of facets leans its normal to the one they share (geometry.stage.ts `addNeedle`). `wall`: the outer wall's
+ * albedo at its top, under the lip, and at its foot. `culled.lipFromDeg` to `lipToDeg`: the lip round the far side,
+ * which rolls away from the dial camera there (layout.test.ts), left out to pay for the needle's shade on the floor.
+ */
+export const DIAL_SOLID_FORM = {
+  needle: { notch: 1.34, apexAt: 1.4, tipHeight: 0.06, litBack: 0.8, shadeBack: 0.35, even: 1 },
+  qiblaWall: { level: 0.85 },
+  wall: { top: 0.14, foot: 0.07 },
+  culled: { innerWithinDeg: 75, outerFromDeg: 112.5, lipFromDeg: 112.5, lipToDeg: 137.5 },
+  skirt: {
+    rows: [
+      { by: 0, alpha: 0.85 },
+      { by: 0.1, alpha: 0.4 },
+      { by: 0.28, alpha: 0 },
+    ],
+    columnsDeg: [-112.5, -100, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 100, 112.5],
+    fullToDeg: 75,
+    goneByDeg: 112.5,
+  },
 } as const;
 
 /**

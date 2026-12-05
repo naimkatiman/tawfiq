@@ -12,7 +12,7 @@ import type { DoorPose, DoorSetting, DoorStance, DoorState, Vec3 } from '../cont
 import { STANCES } from '../contract/samples';
 import { CANVAS, CENTRE_X, DOOR, HOME, LIMITS, SOURCE, boxOfDisc, height, toCanvas, width, type Box } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes, type DoorRig } from './assembly';
-import { DIAL_INSTRUMENT, DOOR_BASE_Y, DOORWAY, FRAME_FRONT_Z, GROUND, PLINTH, VIEWS } from './dims';
+import { DIAL_INSTRUMENT, DIAL_SOLID_FORM, DOOR_BASE_Y, DOORWAY, FRAME_FRONT_Z, GROUND, PLINTH, VIEWS } from './dims';
 import { buildDialRing, dialTopAt, groundAlphaAt, turnDialPointer } from './geometry.stage';
 import { dialLeavesOf } from './look';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from './layout';
@@ -334,7 +334,7 @@ describe('G16: the dial view', () => {
     expect(groundAlphaAt(2, falling, 1)).toBeLessThan(groundAlphaAt(0, falling, 1));
     expect(groundAlphaAt(0, falling, 1)).toBeLessThan(1);
     expect(groundAlphaAt(0, DIAL_INSTRUMENT.inner / GROUND.rise.squash, 1)).toBeGreaterThan(0.5);
-    expect(groundAlphaAt(0, (DIAL_INSTRUMENT.pointer.tip + DIAL_INSTRUMENT.qibla.reach) / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
+    expect(groundAlphaAt(0, DIAL_INSTRUMENT.pointer.tip / GROUND.rise.squash, 1)).toBeGreaterThan(0.3);
   });
 
   // Round 14, lead decision: the camera tilted 15 degrees toward the front, so the door reads less squat, the ring still whole.
@@ -435,12 +435,13 @@ describe('G16: the dial view', () => {
       }
     });
 
-    // Round 23, lead decision: the dial's lowest mark, the qibla mark on the floor past the pointer, ends at the stage's dial foot.
-    it('ends the qibla mark on the floor at the dial foot, on the door axis', () => {
-      const end = project(0, 0, pointer.tip + DIAL_INSTRUMENT.qibla.reach);
-      near(end.y, toCanvas(DOOR.dial).bottom + DOOR.dialFoot - DOOR.dial.bottom);
-      expect(end.y).toBeLessThan(VIEWPORT.height - 8);
-      expect(Math.abs(end.x - VIEWPORT.width / 2)).toBeLessThan(0.5);
+    // Round 23, lead decision: the dial draws nothing under the stage's dial foot (contract/stage.ts DOOR.dialFoot), and the
+    // words under the dial hang from it (screens/targets.ts DIAL_FOOT). Cook round 61: the qibla mark stops at the
+    // housing's foot, and the lowest the ring draws is the outer edge of its contact shadow on the floor (dims
+    // DIAL_SOLID_FORM.skirt), faded to nothing there, about 2 px over that line. No vertex of it, at any alpha, falls below.
+    it.each([0, 40, -40, 85, -85])('keeps every vertex of the ring at or above the stage dial foot at a reading of %i degrees', (deltaDeg) => {
+      const { rig, camera: seen } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+      expect(boundsOf(seen, [rig.dialRing]).bottom).toBeLessThanOrEqual(toCanvas(DOOR.dial).bottom + DOOR.dialFoot - DOOR.dial.bottom);
     });
 
     it('keeps the whole ring and the pointer inside the canvas at every reading', () => {
@@ -462,6 +463,80 @@ describe('G16: the dial view', () => {
       for (let deg = ticks.everyDeg; deg <= ticks.uptoDeg; deg += ticks.everyDeg) {
         const major = deg % ticks.majorEveryDeg === 0;
         expect(widthAt(deg, major ? ticks.major.width : ticks.minor.width), `${deg}`).toBeGreaterThanOrEqual(major ? 2 : 1);
+      }
+    });
+
+    // Cook round 60: round 59's pointer (no contact shade) measured 36.9 x 34.6 CSS px turned 40 degrees off
+    // (S14) and 39.2 x 40.3 aligned (S14b); critics called it "a small grey spike, easily missed". The needle is at least 1.3
+    // times that each way, and aligned its point lands on the qibla mark's run down the outer wall, which shows past it.
+    it('draws the needle at least 1.3 times round 59 pointer each way, its point on the qibla mark when aligned', () => {
+      const round59 = { 40: [36.9, 34.6], 0: [39.2, 40.3] } as const;
+      for (const deltaDeg of [40, 0] as const) {
+        const { rig } = posed(setting({ pose: 'dial', deltaDeg, hint: false }));
+        const { first, count } = rig.dialRing.geometry.userData.pointer as { first: number; count: number };
+        const position = rig.dialRing.geometry.getAttribute('position');
+        const color = rig.dialRing.geometry.getAttribute('color');
+        const points = Array.from({ length: count }, (_, k) => first + k)
+          .filter((i) => color.getW(i) === 1)
+          .map((i) => project(position.getX(i), position.getY(i), position.getZ(i)));
+        const [w, h] = [Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y))];
+        expect(w, `${deltaDeg} wide`).toBeGreaterThanOrEqual(1.3 * round59[deltaDeg][0]);
+        expect(h, `${deltaDeg} tall`).toBeGreaterThanOrEqual(1.3 * round59[deltaDeg][1]);
+      }
+      // Cook round 61: the needle's edge falls to `tipHeight` at its point, round 60's height there, so the point lands where it did.
+      const point = project(0, GROUND.y + dialTopAt(0) + DIAL_SOLID_FORM.needle.tipHeight, pointer.tip);
+      const lipEnd = project(0, GROUND.y + dialTopAt(0) - DIAL_INSTRUMENT.lipDrop, outer + lip);
+      const foot = project(0, GROUND.y, outer + lip + outerRun);
+      expect(point.y).toBeGreaterThan(lipEnd.y);
+      expect(point.y).toBeLessThan(foot.y - 1);
+    });
+
+    // Cook round 61: r76 S14 read the needle "a flat white triangle": turned 40 degrees, the facet away
+    // from the camera had its back to it, so one facet filled the needle. With the lower ridge both facets either side of
+    // it face the camera, each over 30 CSS px square, at every reading out to 60 degrees either way.
+    it('shows both facets either side of the needle ridge at every reading to 60 degrees off', () => {
+      const ring = buildDialRing();
+      const { first, count } = ring.userData.pointer as { first: number; count: number };
+      // The body's four facets and four walls, 28 vertices, follow its cast shade (geometry.stage.ts `addNeedle`).
+      const facets = [0, 6].map((at) => first + count - 28 + at);
+      for (let deltaDeg = -60; deltaDeg <= 60; deltaDeg += 5) {
+        turnDialPointer(ring, (-deltaDeg * Math.PI) / 180);
+        const position = ring.getAttribute('position');
+        for (const start of facets) {
+          const [a, b, c] = [0, 1, 2].map((k) => project(position.getX(start + k), position.getY(start + k), position.getZ(start + k)));
+          if (a === undefined || b === undefined || c === undefined) throw new Error('facet');
+          // Screen y runs down, so a face toward the camera, wound counter-clockwise, has a negative cross product.
+          const area = -((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2;
+          expect(area, `${deltaDeg} degrees, facet at ${start - first}`).toBeGreaterThan(30);
+        }
+      }
+    });
+
+    // Cook round 60 and 61 (dims DIAL_SOLID_FORM.culled): each band of the housing it leaves out turns its normal (its own
+    // tilt, geometry.stage.ts `bandsAt`) away from the dial camera, which stands highest at the dial view (the travel to it
+    // comes up from the standard view, lower still): the inner wall round the near side, the lip and the outer wall round
+    // the far side. Each is checked at its two edges, every 2.5 degrees over the span it is left out on, either side of +z.
+    it('leaves out only inner wall, lip and outer wall turned away from the dial camera', () => {
+      const { innerWithinDeg, outerFromDeg, lipFromDeg, lipToDeg } = DIAL_SOLID_FORM.culled;
+      const { innerRun, lipDrop, tilt } = DIAL_INSTRUMENT;
+      const [cx, cy, cz] = VIEWS.dial.position;
+      const left = [
+        { band: 'inner wall', fromDeg: 0, toDeg: innerWithinDeg, slope: tilt.inner, edges: (top: number) => [[inner - innerRun, 0], [inner, top]] as const },
+        { band: 'lip', fromDeg: lipFromDeg, toDeg: lipToDeg, slope: tilt.lip, edges: (top: number) => [[outer, top], [outer + lip, top - lipDrop]] as const },
+        { band: 'outer wall', fromDeg: outerFromDeg, toDeg: 180, slope: tilt.outer, edges: (top: number) => [[outer + lip, top - lipDrop], [outer + lip + outerRun, 0]] as const },
+      ];
+      for (const { band, fromDeg, toDeg, slope, edges } of left) {
+        for (let deg = fromDeg; deg <= toDeg; deg += 2.5) {
+          for (const side of [-1, 1]) {
+            const angle = (side * deg * Math.PI) / 180;
+            const [s, c] = [Math.sin(angle), Math.cos(angle)];
+            for (const [radius, up] of edges(dialTopAt(angle))) {
+              const toward = [cx - radius * s, cy - GROUND.y - up, cz - radius * c];
+              const facing = slope * s * (toward[0] ?? 0) + (toward[1] ?? 0) + slope * c * (toward[2] ?? 0);
+              expect(facing, `${band} at ${side * deg}`).toBeLessThan(0);
+            }
+          }
+        }
       }
     });
 

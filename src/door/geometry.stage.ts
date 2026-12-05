@@ -14,6 +14,7 @@ import {
   CORRIDOR_FALL_LIGHT,
   DIAL_INSTRUMENT,
   DIAL_RING,
+  DIAL_SOLID_FORM,
   DOOR_BASE_Y,
   DOORWAY,
   FEED_SHADE,
@@ -957,19 +958,106 @@ export function dialTopAt(angle: number): number {
   return front + (back - front) * (1 - smoothFall(lowDeg, highDeg, off));
 }
 
+/** Cook round 60: how far a column of the dial ring, `deg` round from +z (0 to 360), stands off +z either way. */
+const offOf = (deg: number): number => Math.min(deg, 360 - deg);
+
+/** Cook round 60: adds a flat convex face to the dial ring (`buildDialRing`), its alpha one for all corners or one for each. */
+type DialFace = (corners: readonly Rgb3[], value: number, toward: Rgb3, alpha?: number | readonly number[], lean?: { readonly normal: Rgb3; readonly share: number }) => void;
+
+/** Cook round 61: the convex hull of points (x, z, alpha) on a plane, in order round it (Andrew's monotone chain). */
+function hullOf(points: readonly (readonly [number, number, number])[]): readonly (readonly [number, number, number])[] {
+  const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o: readonly number[], a: readonly number[], b: readonly number[]): number => ((a[0] ?? 0) - (o[0] ?? 0)) * ((b[1] ?? 0) - (o[1] ?? 0)) - ((a[1] ?? 0) - (o[1] ?? 0)) * ((b[0] ?? 0) - (o[0] ?? 0));
+  const half = (run: readonly (readonly [number, number, number])[]): (readonly [number, number, number])[] => {
+    const chain: (readonly [number, number, number])[] = [];
+    for (const p of run) {
+      while (chain.length >= 2 && turn(chain[chain.length - 2] ?? p, chain[chain.length - 1] ?? p, p) <= 1e-12) chain.pop();
+      chain.push(p);
+    }
+    return chain.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.toReversed())];
+}
+
+/**
+ * Cook round 60 (dims `DIAL_SOLID_FORM`): the dial's pointer as a finished needle lying across the rim, built at +z on a rim
+ * `top` over the ring's floor: an arrowhead, its two back corners `baseHalf` either side at `baseFrom`, a notch between
+ * them forward to `DIAL_SOLID_FORM.needle.notch` and its point at `tip`. A ridge runs from the notch up to its highest
+ * point at `apexAt` and down to the point, between four facets: the front pair `lit` on the key's side and `shade` on the
+ * other, the rear pair `litBack` and `shadeBack`. A low wall stands round its edge down to the rim.
+ * Cook round 61: the ridge stands lower (dims `DIAL_INSTRUMENT.pointer.ridge`), so the front facet away from the camera
+ * still faces it out to 75 degrees either way, where round 60's turned its back from about 35; the edge falls from
+ * `pointer.height` at the back to `DIAL_SOLID_FORM.needle.tipHeight` at the point; each pair of facets takes the normal
+ * the two share in place of its own (`needle.even` 1), so its two sides take the light alike and their albedo alone
+ * splits them, the same at every reading. Its shade is built before the needle, in three pieces, each the needle's
+ * outline over a run swept `dx`, `dz` away from the key, dark where it meets the needle and clear at the far edge: first
+ * two on the floor, from the outer wall's foot to the point and from the back corners to `dz` short of the inner wall's
+ * foot, then one on the rim's top, from its inner edge to `dz` short of its outer edge. The number of the floor pieces'
+ * vertices is returned: they stay on the floor, where the rest rides the rim whole, lifted to the rim's height under the
+ * needle's axis (`turnDialPointer`).
+ */
+function addNeedle(top: number, face: DialFace): number {
+  const { inner, outer, innerRun, lip, outerRun, pointer: mark } = DIAL_INSTRUMENT;
+  const { notch, apexAt, litBack, shadeBack, even, tipHeight } = DIAL_SOLID_FORM.needle;
+  const { baseFrom: back, baseHalf: half, tip } = mark;
+  const edge = top + mark.height;
+  const { dx, dz, level: dark, alpha } = mark.shadow;
+  const halfAt = (r: number): number => (half * Math.min(tip - back, tip - r)) / (tip - back);
+  let floorVertices = 0;
+  // The needle's outline from `from` to `to` out, and the same swept away from the key, `up` over the ring's floor.
+  const cast = (from: number, to: number, up: number): void => {
+    if (to <= from) return;
+    const outline: readonly (readonly [number, number])[] = [[-halfAt(from), from], [-halfAt(to), to], [halfAt(to), to], [halfAt(from), from]];
+    const hull = hullOf([...outline.map(([x, z]) => [x, z, alpha] as const), ...outline.map(([x, z]) => [x + dx, z + dz, 0] as const)]);
+    face(hull.map(([x, z]): Rgb3 => [x, up, z]), dark, [0, 1, 0], hull.map(([, , a]) => a));
+    if (up < top) floorVertices += hull.length;
+  };
+  // On the floor: past the outer wall's foot out beyond the point, and under its back, short of the inner wall's foot.
+  cast(outer + lip + outerRun, tip, 0.004);
+  cast(back, inner - innerRun - dz, 0.004);
+  // Over the rim the needle is past its notch, so its slice there is a plain taper to the point.
+  cast(Math.max(inner, notch), Math.min(outer - dz, tip), top + 0.004);
+  // Cook round 61: its edge stands `pointer.height` over the rim at the back, falling to `tipHeight` at the point.
+  const [rear, front, left, right, ridge]: readonly [Rgb3, Rgb3, Rgb3, Rgb3, Rgb3] = [[0, edge, notch], [0, top + tipHeight, tip], [-half, edge, back], [half, edge, back], [0, edge + mark.ridge, apexAt]];
+  // Cook round 61: each pair of facets either side of the ridge leans `even` of the way to the normal they share, so the
+  // scene's light falls on the two nearly alike at every reading and their albedo splits them by side of the ridge.
+  const upOf = (a: Rgb3, b: Rgb3, c: Rgb3): Rgb3 => {
+    const [u, v] = [[b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]] as const;
+    const n: Rgb3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const length = Math.hypot(...n) * Math.sign(n[1]);
+    return [n[0] / length, n[1] / length, n[2] / length];
+  };
+  const shared = (one: Rgb3, other: Rgb3): { readonly normal: Rgb3; readonly share: number } => ({ normal: [one[0] + other[0], one[1] + other[1], one[2] + other[2]], share: even });
+  const frontPair = shared(upOf(left, front, ridge), upOf(right, ridge, front));
+  const rearPair = shared(upOf(left, ridge, rear), upOf(right, rear, ridge));
+  face([left, front, ridge], mark.lit, [-1, 1, 0], 1, frontPair);
+  face([left, ridge, rear], litBack, [-1, 1, 0], 1, rearPair);
+  face([right, ridge, front], mark.shade, [1, 1, 0], 1, frontPair);
+  face([right, rear, ridge], shadeBack, [1, 1, 0], 1, rearPair);
+  const down = ([x, , z]: Rgb3): Rgb3 => [x, top, z];
+  const centre = (back + tip) / 2;
+  const wall = (a: Rgb3, b: Rgb3, value: number): void => face([a, b, down(b), down(a)], value, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2 - centre]);
+  wall(left, front, mark.wallLit);
+  wall(rear, left, mark.wallLit);
+  wall(front, right, mark.wallShade);
+  wall(right, rear, mark.wallShade);
+  return floorVertices;
+}
+
 /**
  * Round 10: the dial ring about the plinth, fixed to the world, its qibla mark toward the viewer (+z); rounds 11 to 27
  * cut it in the floor as a groove, then a raised bezel with a porcelain notch. Cook round 53, from the split test's
  * variant B: the dial as an instrument the door stands on (dims `DIAL_INSTRUMENT`).
- * A raised round housing about the plinth, whole round the circle and clear of the plinth at every reading: its inner
- * wall, its dark top carrying the scale, its lit lip, its outer wall in shade and the tight contact shadow on the
- * floor, the far arc under the plinth's soft shade. On the top the porcelain scale, minors and majors, and the qibla
- * mark at +z, fixed to the world, on across the top and down the outer wall. Last, the pointer on the rim at the
- * door's heading with its contact shade, built at +z and turned with the door (`turnDialPointer`). In index order,
- * so later triangles lie over earlier ones.
+ * Cook round 61, promoted: first the soft contact shadow on the floor round the near side of the housing's foot, then a
+ * raised round housing about the plinth, whole round the circle and clear of the plinth at every reading: its inner
+ * wall, its dark top carrying the scale, its lit lip and its outer wall a step lighter than the top, the far arc under
+ * the plinth's soft shade. On the top the porcelain scale, minors and majors, and the qibla mark at +z, fixed to the
+ * world, across the top and on down the lip and the outer wall. Last, the needle across the rim at the door's heading
+ * with its shade, built at +z and turned with the door (`turnDialPointer`). In index order, so later triangles lie over
+ * earlier ones.
  */
 export function buildDialRing(): BufferGeometry {
-  const { inner, outer, innerRun, lip, lipDrop, outerRun, tilt, level, ticks, qibla, plinthShade, pointer: mark, columns } = DIAL_INSTRUMENT;
+  const { inner, outer, innerRun, lip, lipDrop, outerRun, tilt, level, ticks, qibla, plinthShade, columns } = DIAL_INSTRUMENT;
   const y = GROUND.y + DIAL_RING.lift;
   const floor = new Color(PALETTE.ground);
   const neutral = (value: number): Rgb3 => [value / floor.r, value / floor.g, value / floor.b];
@@ -987,6 +1075,26 @@ export function buildDialRing(): BufferGeometry {
   const quad = (a: number, b: number, c: number, d: number): void => {
     indices.push(a, b, c, a, c, d);
   };
+  // Cook round 60: a flat convex face from its corners (x, height over the ring's floor, z), wound to face its own normal,
+  // the one that leans `toward`, and lit by it; cook round 61: or by the normal `lean` mixes in.
+  const face: DialFace = (corners, value, toward, alpha = 1, lean) => {
+    const [o = [0, 0, 0], p = [0, 0, 0], q = [0, 0, 0]] = corners;
+    const [u, v] = [[p[0] - o[0], p[1] - o[1], p[2] - o[2]], [q[0] - o[0], q[1] - o[1], q[2] - o[2]]] as const;
+    const cross: Rgb3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const flip = cross[0] * toward[0] + cross[1] * toward[1] + cross[2] * toward[2] < 0;
+    const length = Math.hypot(...cross) * (flip ? -1 : 1);
+    const own: Rgb3 = [cross[0] / length, cross[1] / length, cross[2] / length];
+    // Cook round 61: a face may lean its normal part way to a shared one (`add` makes it unit length again).
+    const mix = (i: 0 | 1 | 2): number => (lean === undefined ? own[i] : own[i] * (1 - lean.share) + lean.normal[i] * lean.share);
+    const normal: Rgb3 = [mix(0), mix(1), mix(2)];
+    const alphaOf = (k: number): number => (typeof alpha === 'number' ? alpha : (alpha[k] ?? 1));
+    const order = corners.map((_, k) => (flip ? corners.length - 1 - k : k));
+    const ids = order.map((k) => {
+      const [x, up, z] = corners[k] ?? [0, 0, 0];
+      return add(x, up, z, normal, value, alphaOf(k));
+    });
+    for (let k = 1; k + 1 < ids.length; k += 1) indices.push(ids[0] ?? 0, ids[k] ?? 0, ids[k + 1] ?? 0);
+  };
   // The plinth's soft shade on the far arc, by the angle from +z toward +x.
   const centre = (plinthShade.centreDeg * Math.PI) / 180;
   const half = (plinthShade.halfDeg * Math.PI) / 180;
@@ -997,7 +1105,8 @@ export function buildDialRing(): BufferGeometry {
 
   // The housing: radius, height, slope of the normal (radial, out positive), value, alpha and whether the shade takes it.
   // Across it, from the plinth out: the inner wall, the top (its edges hard, one vertex for each face), the lit lip
-  // rolling over and the outer wall falling to the floor in shade, darkest at its foot where it meets the floor.
+  // rolling over and the outer wall falling to the floor, a step lighter than the top under the lip (cook round 61) and
+  // darkest at its foot where it meets the floor.
   const lipEnd = outer + lip;
   const foot = lipEnd + outerRun;
   const bandsAt = (top: number): readonly (readonly [number, number, number, number, number, boolean])[] => [
@@ -1007,15 +1116,36 @@ export function buildDialRing(): BufferGeometry {
     [outer, top, 0, level.top, 1, true],
     [outer, top, tilt.lip, level.lip, 1, true],
     [lipEnd, top - lipDrop, tilt.outer, level.outer, 1, true],
-    [foot, 0, tilt.outer, level.outerFoot, 1, true],
+    // Cook round 61 (dims `DIAL_SOLID_FORM.wall`): the outer wall starts again at the lip's foot with its own value, a
+    // step over the top's, so it reads as a side wall under the lip; the lip keeps its own.
+    [lipEnd, top - lipDrop, tilt.outer, DIAL_SOLID_FORM.wall.top, 1, true],
+    [foot, 0, tilt.outer, DIAL_SOLID_FORM.wall.foot, 1, true],
   ];
-  const faces: readonly (readonly [number, number])[] = [[0, 1], [2, 3], [4, 5], [5, 6]];
+  const faces: readonly (readonly [number, number])[] = [[0, 1], [2, 3], [4, 5], [6, 7]];
   const across = bandsAt(0).length;
   // Columns: fine round the near side, coarser round the far side, foreshortened and mostly behind the door, at the
   // steps of `columns` from +z to the back, mirrored. Every mark of the scale stands on a column, so none overhangs.
   const run: number[] = [0];
   for (const { toDeg, stepDeg } of columns) while ((run[run.length - 1] ?? 0) + stepDeg <= toDeg + 1e-9) run.push((run[run.length - 1] ?? 0) + stepDeg);
   const degrees = [...run, ...run.slice(1, -1).toReversed().map((deg) => 360 - deg), 360];
+  // Cook round 60 (dims `DIAL_SOLID_FORM`): faces the dial camera only ever sees from behind are left out, so the skirt
+  // fits the triangle budget: the inner wall round the near side and the outer wall round the far side.
+  const { skirt, culled } = DIAL_SOLID_FORM;
+  // Cook round 61: and the lip round the far side short of the doorway's arc, which rolls away from the camera there.
+  const lipCulled = (from: number, to: number): boolean => Math.min(offOf(from), offOf(to)) >= culled.lipFromDeg - 1e-9 && Math.max(offOf(from), offOf(to)) <= culled.lipToDeg + 1e-9;
+  const drawn = (band: number, from: number, to: number): boolean =>
+    band === 0 ? Math.max(offOf(from), offOf(to)) > culled.innerWithinDeg : band === faces.length - 1 ? Math.min(offOf(from), offOf(to)) < culled.outerFromDeg : band === 2 ? !lipCulled(from, to) : true;
+  // Cook round 60 (dims `DIAL_SOLID_FORM.skirt`): the contact shadow on the floor round the housing's foot, laid first so
+  // the housing lies over it, on its own coarser columns out to `goneByDeg` either side of +z and no further.
+  const start = positions.length / 3;
+  const n = skirt.rows.length;
+  skirt.columnsDeg.forEach((deg, c) => {
+    const angle = (deg * Math.PI) / 180;
+    const fade = smoothFall(skirt.fullToDeg, skirt.goneByDeg, Math.abs(deg));
+    for (const { by, alpha } of skirt.rows) add((foot + by) * Math.sin(angle), 0, (foot + by) * Math.cos(angle), [0, 1, 0], 0, alpha * fade);
+    // Each quad faces up: wound from the smaller radius to the larger, and toward the larger angle.
+    if (c > 0) for (let r = 1; r < n; r += 1) quad(start + (c - 1) * n + r - 1, start + (c - 1) * n + r, start + c * n + r, start + c * n + r - 1);
+  });
   const first = positions.length / 3;
   degrees.forEach((deg, i) => {
     const angle = (deg * Math.PI) / 180;
@@ -1023,7 +1153,8 @@ export function buildDialRing(): BufferGeometry {
     const shade = shadeAt(angle);
     bandsAt(dialTopAt(angle)).forEach(([radius, up, slope, value, alpha, shaded]) => add(radius * sin, up, radius * cos, [slope * sin, 1, slope * cos], shaded ? value * shade : value, alpha));
     if (i > 0) {
-      for (const [from, to] of faces) {
+      for (const [k, [from, to]] of faces.entries()) {
+        if (!drawn(k, degrees[i - 1] ?? 0, deg)) continue;
         const a = first + (i - 1) * across + from;
         const b = first + (i - 1) * across + to;
         quad(a, b, b + across, a + across);
@@ -1053,57 +1184,18 @@ export function buildDialRing(): BufferGeometry {
     const angle = (deg * Math.PI) / 180;
     markAt(angle, outer - ticks.inset - kind.length, outer - ticks.inset, kind.width, kind.level * shadeAt(angle), dialTopAt(angle) + lift);
   }
-  // The qibla mark: across the whole top, and on along the floor past the pointer's tip, so it shows beyond the pointer
-  // that lines up on it.
-  markAt(0, inner + ticks.inset, outer - ticks.inset, qibla.width, qibla.level, dialTopAt(0) + lift);
-  markAt(0, foot + DIAL_RING.edge, mark.tip + qibla.reach, qibla.width, qibla.level * qibla.floor, lift);
   const top = dialTopAt(0);
+  // The qibla mark: across the whole top. Cook round 60 (dims `DIAL_SOLID_FORM.qiblaWall`): it runs on down the lip and
+  // the outer wall to the floor, part of the housing, and the floor past it is bare.
+  markAt(0, inner + ticks.inset, outer - ticks.inset, qibla.width, qibla.level, dialTopAt(0) + lift);
+  const [w, proud, value] = [qibla.width / 2, 0.002, DIAL_SOLID_FORM.qiblaWall.level];
+  face([[-w, top, outer + proud], [w, top, outer + proud], [w, top - lipDrop, lipEnd + proud], [-w, top - lipDrop, lipEnd + proud]], value, [0, 1, tilt.lip]);
+  face([[-w, top - lipDrop, lipEnd + proud], [w, top - lipDrop, lipEnd + proud], [w, 0, foot + proud], [-w, 0, foot + proud]], value, [0, 1, tilt.outer]);
 
-  // The pointer, built at +z: its contact shade on the rim, then the wedge.
+  // The pointer, built at +z: its shade, then the needle.
   const pointerFirst = positions.length / 3;
-  {
-    const { dx, dz, level: dark, alpha } = mark.shadow;
-    const a = add(-mark.baseHalf + dx, top + lift * 2, mark.baseFrom + dz, up, dark, alpha);
-    const b = add(mark.baseHalf + dx, top + lift * 2, mark.baseFrom + dz, up, dark, alpha);
-    const c = add(dx, top + lift * 2, Math.min(outer, mark.tip) + dz, up, dark, alpha);
-    indices.push(a, c, b);
-  }
-  const base = top + mark.height;
-  const left = [-mark.baseHalf, mark.baseFrom] as const;
-  const right = [mark.baseHalf, mark.baseFrom] as const;
-  const point = [0, mark.tip] as const;
-  const facet = (corner: readonly [number, number], value: number, side: number): void => {
-    const normal: Rgb3 = [side * 0.45, 1, 0.35];
-    const a = add(corner[0], base, corner[1], normal, value, 1);
-    const b = add(0, base + mark.ridge, mark.baseFrom, normal, value, 1);
-    const c = add(point[0], top, point[1], normal, value, 1);
-    if (side < 0) indices.push(a, c, b);
-    else indices.push(a, b, c);
-  };
-  facet(left, mark.lit, -1);
-  facet(right, mark.shade, 1);
-  const wallOf = (corner: readonly [number, number], value: number, sign: number): void => {
-    const [ex, ez] = [point[0] - corner[0], point[1] - corner[1]];
-    const normal: Rgb3 = [sign * ez, 0.3, -sign * ex];
-    const a = add(corner[0], base, corner[1], normal, value, 1);
-    const b = add(point[0], top, point[1], normal, value, 1);
-    const d = add(corner[0], top, corner[1], normal, value, 1);
-    if (sign < 0) indices.push(a, d, b);
-    else indices.push(a, b, d);
-  };
-  wallOf(left, mark.wallLit, -1);
-  wallOf(right, mark.wallShade, 1);
-  // The back of the wedge, toward the door, in shade, wound to face the door: the dial camera sees it only from about 80
-  // degrees off, where it closes the wedge; nearer the facets and walls stand in front of it.
-  {
-    const normal: Rgb3 = [0, 0.3, -1];
-    const a = add(-mark.baseHalf, base, mark.baseFrom, normal, mark.wallShade, 1);
-    const b = add(0, base + mark.ridge, mark.baseFrom, normal, mark.wallShade, 1);
-    const c = add(mark.baseHalf, base, mark.baseFrom, normal, mark.wallShade, 1);
-    const d = add(mark.baseHalf, top, mark.baseFrom, normal, mark.wallShade, 1);
-    const e = add(-mark.baseHalf, top, mark.baseFrom, normal, mark.wallShade, 1);
-    indices.push(a, b, c, a, c, d, a, d, e);
-  }
+  // Cook round 61: the needle's vertices that lie on the floor, which stay there as it rides the rim (`turnDialPointer`).
+  const grounded = addNeedle(top, face);
   const pointerCount = positions.length / 3 - pointerFirst;
 
   const geometry = new BufferGeometry();
@@ -1127,6 +1219,7 @@ export function buildDialRing(): BufferGeometry {
   geometry.userData.pointer = {
     first: pointerFirst,
     count: pointerCount,
+    grounded,
     positions: positions.slice(pointerFirst * 3),
     normals: normals.slice(pointerFirst * 3),
     yaw: Number.NaN,
@@ -1148,6 +1241,8 @@ interface DialFar {
 interface DialPointer {
   readonly first: number;
   readonly count: number;
+  /** Cook round 61: the first `grounded` of them lie on the floor and do not ride the rim. */
+  readonly grounded: number;
   readonly positions: readonly number[];
   readonly normals: readonly number[];
   yaw: number;
@@ -1178,13 +1273,13 @@ export function turnDialPointer(geometry: BufferGeometry, yawRad: number): void 
   });
   color.needsUpdate = true;
   const [cos, sin] = [Math.cos(yawRad), Math.sin(yawRad)];
-  // It rides on the rim, which stands higher round the far side.
-  const rise = dialTopAt(yawRad) - dialTopAt(0);
+  // It rides on the rim, which stands higher round the far side; its shade on the floor stays on the floor.
+  const riseOnRim = dialTopAt(yawRad) - dialTopAt(0);
   const normal = geometry.getAttribute('normal') as Float32BufferAttribute;
   for (let k = 0; k < pointer.count; k += 1) {
     const [x = 0, py = 0, z = 0] = pointer.positions.slice(k * 3, k * 3 + 3);
     const [nx = 0, ny = 0, nz = 0] = pointer.normals.slice(k * 3, k * 3 + 3);
-    position.setXYZ(pointer.first + k, x * cos + z * sin, py + rise, -x * sin + z * cos);
+    position.setXYZ(pointer.first + k, x * cos + z * sin, py + (k < pointer.grounded ? 0 : riseOnRim), -x * sin + z * cos);
     normal.setXYZ(pointer.first + k, nx * cos + nz * sin, ny, -nx * sin + nz * cos);
   }
   position.needsUpdate = true;

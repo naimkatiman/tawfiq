@@ -178,8 +178,10 @@ export const DOOR = {
   dial: { left: 55, right: 335, top: 195, bottom: 646 },
   /**
    * Cook round 23, derived: the lowest mark the dial draws at any reading, on the centre line. Words placed under the
-   * dial hang from here. Cook round 53: the end of the qibla mark on the floor, past the pointer's tip (door/layout.test.ts
-   * pins it here).
+   * dial hang from here. Cook round 53: the end of the qibla mark on the floor, past the pointer's tip. Cook round 61:
+   * the qibla mark stops at the housing's foot, and the lowest the dial draws is the outer edge of its contact shadow on
+   * the floor (door/dims.ts `DIAL_SOLID_FORM.skirt`), faded to nothing there, at about 692 on the centre line;
+   * door/layout.test.ts holds every vertex of the ring at or above this line at readings of 0, 40 and 85 either way.
    */
   dialFoot: 694,
 } as const;

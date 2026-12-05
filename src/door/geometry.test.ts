@@ -29,7 +29,7 @@ import {
 } from './geometry';
 import { bezelRelief, dialTopAt, turnDialPointer } from './geometry.stage';
 import { Color } from 'three';
-import { BEYOND, BEZEL, BOLT, DIAL_INSTRUMENT, DIAL_RING, FRAME_FRONT_Z, GROUND, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SOCKET, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
+import { BEYOND, BEZEL, BOLT, DIAL_INSTRUMENT, DIAL_RING, DIAL_SOLID_FORM, FRAME_FRONT_Z, GROUND, PLINTH, PLINTH_FRONT_Z, ROUNDEL, SOCKET, SPILL, THRESHOLD, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { BEZEL_CREST, PALETTE } from './look';
 import { FIRE_ATTRIBUTE, type MeshData } from './mesh';
 import { capTJunctions, extentOf, frontHeightAt, outlineLoopsAt, signedVolume, triangleTotal, trianglesOf } from './probe';
@@ -633,7 +633,7 @@ describe('the dial ring and the spill (round 14)', () => {
     });
 
     // The ring is drawn front faces only (materials.ts `floor`): a face wound against its normal is culled where it should
-    // show. The wedge's back, toward the door, faces the dial camera from about 80 degrees off, where it closes the wedge.
+    // show.
     it('winds every face of the pointer the way its normals face, at every reading', () => {
       const turned = buildDialRing();
       const index = turned.getIndex();
@@ -642,18 +642,23 @@ describe('the dial ring and the spill (round 14)', () => {
         turnDialPointer(turned, (deg * Math.PI) / 180);
         const normal = turned.getAttribute('normal');
         const triangles = trianglesOf(turned);
+        const tint = turned.getAttribute('color');
         let checked = 0;
+        let cast = 0;
         triangles.forEach((triangle, t) => {
           const corners = [0, 1, 2].map((corner) => index?.getX(t * 3 + corner) ?? 0);
           if (corners.some((i) => i < first || i >= first + count)) return;
           checked += 1;
+          if (corners.some((i) => tint.getW(i) < 1)) cast += 1;
           for (const i of corners) {
             const facing = normal.getX(i) * triangle.normal[0] + normal.getY(i) * triangle.normal[1] + normal.getZ(i) * triangle.normal[2];
             expect(facing, `${deg} degrees, triangle ${t}`).toBeGreaterThan(0);
           }
         });
-        // The contact shade, two facets, two side walls and the three triangles of the back.
-        expect(checked).toBe(8);
+        // Cook round 60: four facets and four walls of two triangles each, and the shade. Cook round 61: its shade is cast
+        // in three pieces.
+        expect(checked).toBe(12 + cast);
+        expect(cast).toBeGreaterThanOrEqual(6);
       }
     });
 
@@ -673,6 +678,147 @@ describe('the dial ring and the spill (round 14)', () => {
       turnDialPointer(turned, (40 * Math.PI) / 180);
       far.indices.forEach((i, k) => expect(color.getW(i)).toBe(far.alphas[k]));
       for (const i of far.indices) expect(at.getY(i)).toBeCloseTo(heights[i] ?? Number.NaN, 6);
+    });
+
+    // Cook round 60, promoted in round 61: a solid instrument lying on the ground.
+    const radiusOf = (i: number): number => Math.hypot(position.getX(i), position.getZ(i));
+    const offOf = (i: number): number => (Math.abs(Math.atan2(position.getX(i), position.getZ(i))) * 180) / Math.PI;
+    describe('the solid dial (cook round 60)', () => {
+      const foot = DIAL_INSTRUMENT.outer + DIAL_INSTRUMENT.lip + DIAL_INSTRUMENT.outerRun;
+      const color = ring.getAttribute('color');
+      const { first } = ring.userData.pointer as { first: number; count: number };
+      const { skirt } = DIAL_SOLID_FORM;
+      const skirtRows = Array.from({ length: first }, (_, i) => i).filter((i) => color.getW(i) < 1 && radiusOf(i) > foot - 1e-6 && Math.abs(position.getY(i) - GROUND_Y) < 1e-6);
+
+      it('lays a soft black shadow on the floor round the housing foot, falling off outward, gone short of the far arc', () => {
+        expect(skirtRows.length).toBe(skirt.columnsDeg.length * skirt.rows.length);
+        for (const i of skirtRows) {
+          expect(albedoAt(ring, i)).toEqual([0, 0, 0]);
+          expect(radiusOf(i)).toBeLessThanOrEqual(foot + (skirt.rows.at(-1)?.by ?? 0) + 1e-6);
+          expect(offOf(i)).toBeLessThan(DIAL_INSTRUMENT.doorway.fromDeg);
+        }
+        // Darkest at the foot, nothing at its outer edge, and whole round the near side.
+        const front = skirtRows.filter((i) => offOf(i) < 1).toSorted((a, b) => radiusOf(a) - radiusOf(b)).map((i) => color.getW(i));
+        expect(front).toEqual(skirt.rows.map(({ alpha }) => expect.closeTo(alpha, 6)));
+        for (const i of skirtRows.filter((k) => offOf(k) > skirt.goneByDeg - 1e-6)) expect(color.getW(i)).toBe(0);
+      });
+
+      it('runs the qibla mark down the outer wall to the floor, with nothing of the ring drawn whole on the floor past its foot', () => {
+        const whole = Array.from({ length: first }, (_, i) => i).filter((i) => color.getW(i) === 1);
+        for (const i of whole) expect(radiusOf(i)).toBeLessThan(foot + 0.003);
+        const qibla = whole.filter((i) => Math.abs(position.getX(i)) <= DIAL_INSTRUMENT.qibla.width / 2 + 1e-6 && radiusOf(i) > foot - 1e-6 && albedoAt(ring, i)[0] > 0.5);
+        expect(Math.min(...qibla.map((i) => position.getY(i)))).toBeCloseTo(GROUND_Y, 6);
+      });
+
+      it('shapes the pointer as a raised arrowhead across the rim, lit on one side and shaded on the other, its shade on the rim', () => {
+        const fresh = buildDialRing();
+        turnDialPointer(fresh, 0);
+        const at = fresh.getAttribute('position');
+        const tint = fresh.getAttribute('color');
+        const needle = Array.from({ length: at.count - first }, (_, k) => first + k);
+        const shadeOf = needle.filter((i) => tint.getW(i) < 1);
+        const body = needle.filter((i) => tint.getW(i) === 1);
+        // Its point on the axis past the rim's lip, its back corners and notch inside the rim, its ridge higher than its edge.
+        const zs = body.map((i) => at.getZ(i));
+        expect(Math.max(...zs)).toBeCloseTo(pointer.tip, 6);
+        expect(pointer.tip).toBeGreaterThan(outer);
+        // Cook round 61: its edge falls to `tipHeight` at the point.
+        const point = body.filter((k) => Math.abs(at.getZ(k) - pointer.tip) < 1e-6).map((i) => at.getY(i) - GROUND_Y - dialTopAt(0));
+        expect(Math.max(...point)).toBeCloseTo(DIAL_SOLID_FORM.needle.tipHeight, 6);
+        expect(Math.min(...zs)).toBeCloseTo(pointer.baseFrom, 6);
+        expect(DIAL_SOLID_FORM.needle.notch).toBeGreaterThan(pointer.baseFrom);
+        expect(Math.max(...body.map((i) => at.getY(i))) - GROUND_Y - dialTopAt(0)).toBeCloseTo(pointer.height + pointer.ridge, 6);
+        const values = body.map((i) => albedoAt(fresh, i)[0]);
+        expect(Math.max(...values)).toBeCloseTo(pointer.lit, 6);
+        expect(pointer.lit).toBeGreaterThanOrEqual(1.8 * pointer.shade);
+        // The contact shade lies on the rim's top and nowhere off it. Cook round 61: and on the floor past the outer wall's
+        // foot and inside the inner wall's, never under the housing; dark where it meets the needle and clear at its far edge.
+        const { innerRun, lip, outerRun } = DIAL_INSTRUMENT;
+        const { grounded } = fresh.userData.pointer as { grounded: number };
+        const onFloor = shadeOf.filter((i) => at.getY(i) < GROUND_Y + dialTopAt(0) / 2);
+        expect(onFloor).toEqual(needle.slice(0, grounded));
+        for (const i of onFloor) {
+          expect(at.getY(i)).toBeCloseTo(GROUND_Y + 0.004, 6);
+          expect(at.getZ(i) >= outer + lip + outerRun - 1e-6 || at.getZ(i) <= inner - innerRun + 1e-6, `floor shade at ${at.getZ(i)}`).toBe(true);
+        }
+        expect(onFloor.some((i) => at.getZ(i) > outer)).toBe(true);
+        expect(onFloor.some((i) => at.getZ(i) < inner)).toBe(true);
+        for (const i of shadeOf.filter((k) => !onFloor.includes(k))) {
+          expect(at.getZ(i)).toBeGreaterThanOrEqual(inner - 1e-6);
+          expect(at.getZ(i)).toBeLessThanOrEqual(outer + 1e-6);
+          expect(at.getY(i)).toBeGreaterThan(GROUND_Y + dialTopAt(0));
+        }
+        for (const i of shadeOf) expect([0, Math.fround(pointer.shadow.alpha)]).toContain(tint.getW(i));
+        expect(shadeOf.filter((i) => tint.getW(i) === 0).length).toBeGreaterThan(0);
+        // Turned round to the far side the needle rides the higher rim, and its shade on the floor stays on the floor.
+        turnDialPointer(fresh, (85 * Math.PI) / 180);
+        for (const i of onFloor) expect(at.getY(i)).toBeCloseTo(GROUND_Y + 0.004, 6);
+        expect(Math.max(...body.map((i) => at.getY(i))) - GROUND_Y).toBeCloseTo(dialTopAt((85 * Math.PI) / 180) + pointer.height + pointer.ridge, 6);
+      });
+
+      // Cook round 61: r76 S14 read the needle as "a flat white triangle": the facet away from the camera had turned its
+      // back on it. Each pair of facets now shares its normal, so the scene lights the two alike and the albedo alone
+      // splits them by side of the ridge, the same at every reading.
+      it('lights the two facets either side of the ridge alike and splits them by albedo alone', () => {
+        const fresh = buildDialRing();
+        turnDialPointer(fresh, (40 * Math.PI) / 180);
+        const tint = fresh.getAttribute('color');
+        const normal = fresh.getAttribute('normal');
+        const body = Array.from({ length: fresh.getAttribute('position').count - first }, (_, k) => first + k).filter((i) => tint.getW(i) === 1);
+        const front = [pointer.lit, pointer.shade].map((level) => body.filter((i) => Math.abs(albedoAt(fresh, i)[0] - level) < 1e-6));
+        for (const facet of front) expect(facet.length).toBe(3);
+        const [one = 0, other = 0] = front.map((facet) => facet[0] ?? 0);
+        const unit = (i: number): readonly number[] => {
+          const n = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+          const length = Math.hypot(...n);
+          return n.map((v) => v / length);
+        };
+        expect(DIAL_SOLID_FORM.needle.even).toBe(1);
+        unit(one).forEach((v, k) => expect(v).toBeCloseTo(unit(other)[k] ?? Number.NaN, 6));
+      });
+
+      // Cook round 60 (dims DIAL_SOLID_FORM.culled): faces of the housing turned away from the dial camera (layout.test.ts) are
+      // left out to pay for the skirt, the inner wall within `innerWithinDeg` of +z and the outer wall from `outerFromDeg` round. Cook
+      // round 61: and the lip from `lipFromDeg` to `lipToDeg` round, to pay for the needle's shade on the floor, only over
+      // outer wall left out too and short of the doorway's arc. Counted on the built triangles, band by band, on each span
+      // between two columns either side of +z (dims DIAL_INSTRUMENT.columns).
+      it('leaves out the inner wall round the near side, the outer wall round the far side and the lip between, nothing else', () => {
+        const { innerRun, lip, outerRun, columns, doorway } = DIAL_INSTRUMENT;
+        const { culled } = DIAL_SOLID_FORM;
+        // Each band by the radii of its two edges (geometry.stage.ts `bandsAt`), and whether it stands on a span lo to hi off +z.
+        const bands: readonly (readonly [string, number, number, (lo: number, hi: number) => boolean])[] = [
+          ['inner wall', inner - innerRun, inner, (_lo, hi) => hi > culled.innerWithinDeg],
+          ['top', inner, outer, () => true],
+          ['lip', outer, outer + lip, (lo, hi) => lo < culled.lipFromDeg || hi > culled.lipToDeg],
+          ['outer wall', outer + lip, outer + lip + outerRun, (lo) => lo < culled.outerFromDeg],
+        ];
+        const index = ring.getIndex();
+        const built: Record<string, number> = {};
+        for (let t = 0; t < (index?.count ?? 0); t += 3) {
+          const corners = [0, 1, 2].map((k) => index?.getX(t + k) ?? 0);
+          if (corners.some((i) => i >= first)) continue;
+          const radii = corners.map(radiusOf);
+          const band = bands.find(([, from, to]) => radii.every((r) => Math.min(Math.abs(r - from), Math.abs(r - to)) < 1e-5) && radii.some((r) => Math.abs(r - from) < 1e-5) && radii.some((r) => Math.abs(r - to) < 1e-5));
+          if (band === undefined) continue;
+          const [lo = Number.NaN, hi = Number.NaN] = [...new Set(corners.map((i) => Math.round(offOf(i) * 100) / 100))].toSorted((a, b) => a - b);
+          built[`${band[0]} ${lo} to ${hi}`] = (built[`${band[0]} ${lo} to ${hi}`] ?? 0) + 1;
+        }
+        // The columns off +z, mirrored either side, so each span drawn is a quad of two triangles on each side.
+        const edges = [0];
+        for (const { toDeg, stepDeg } of columns) while ((edges.at(-1) ?? 0) + stepDeg <= toDeg + 1e-9) edges.push((edges.at(-1) ?? 0) + stepDeg);
+        const spans = edges.slice(1).map((hi, k) => [edges[k] ?? 0, hi] as const);
+        const expected: Record<string, number> = {};
+        for (const [lo, hi] of spans) for (const [name, , , stands] of bands) if (stands(lo, hi)) expected[`${name} ${lo} to ${hi}`] = 4;
+        expect(built).toEqual(expected);
+        // Some of each of the three is left out, never the top; the lip only over outer wall left out too, short of the doorway's arc.
+        const leftOut = (name: string): readonly (readonly [number, number])[] => spans.filter(([lo, hi]) => built[`${name} ${lo} to ${hi}`] === undefined);
+        for (const name of ['inner wall', 'lip', 'outer wall']) expect(leftOut(name).length, name).toBeGreaterThan(0);
+        expect(leftOut('top')).toEqual([]);
+        for (const [lo, hi] of leftOut('lip')) {
+          expect(built[`outer wall ${lo} to ${hi}`], `outer wall under the lip, ${lo} to ${hi}`).toBeUndefined();
+          expect(hi).toBeLessThan(doorway.fromDeg);
+        }
+      });
     });
   });
 
