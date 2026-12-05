@@ -39,6 +39,7 @@ import {
   SUN,
   TIERS,
   SEAL_PIN_SHADE,
+  STOP_CAST_SHADE,
   TOKEN_BEVEL,
   TOKEN_OFFERED_SHADE,
   TOKEN_PROUD_SHADE,
@@ -128,12 +129,45 @@ function firedMaterial(grain: Grain, color: number): FiredMaterial {
   uniforms.uShadeArch.value.set(DOORWAY.halfWidth, DOORWAY.spring, DOORWAY.radius, DOORWAY.centre);
   uniforms.uShadeSize.value.set(SHADE.jambWidth, SHADE.headDepth, SHADE.core, 0);
   uniforms.uShadeSide.value = Math.sign(SUN.position[0]) || 1;
-  uniforms.uBoltShade.value.set(0, BOLT.hinge.y - BOLT.width / 2, SHADE.bolt.full, SHADE.bolt.fade);
-  uniforms.uBoltReach.value = BOLT.hinge.x + BOLT.cornerRadius;
+  setBoltCastShape(uniforms);
   uniforms.uGlazeMottle.value.set(GLAZE.mottle, GRAIN_LOWEST);
   uniforms.uReveal.value.set(FRAME_FRONT_Z, INNER_FRONT_Z, REVEAL);
   uniforms.uCut.value.set(GLAZE.cut.from, GLAZE.cut.full, GLAZE.cut.roomLight);
   return { material, uniforms };
+}
+
+const DEG_TO_RAD = Math.PI / 180;
+
+/** Cook round 58 (stop): where each bar's cast lies and how soft it is (look.ts `STOP_CAST_SHADE`), the same on every fired part. */
+function setBoltCastShape(uniforms: FireUniforms): void {
+  const { frame, leaf, form } = STOP_CAST_SHADE;
+  uniforms.uBoltCastShift.value.set(frame.aside, frame.drop, leaf.aside, leaf.drop);
+  uniforms.uBoltCastSoft.value.set(frame.soft, leaf.soft, frame.strength, leaf.strength);
+  uniforms.uBoltBar.value.set(BOLT.hinge.x, BOLT.hinge.y, BOLT.length, BOLT.width / 2);
+  uniforms.uBoltForm.value.set(0, 0, form.from, form.to);
+}
+
+/** How far a bar's cast and relief have come in at this drop, 0 upright and 1 from `STOP_CAST_SHADE.ramp.toDeg` on. */
+export function boltCastOf(boltDeg: number): number {
+  const { fromDeg, toDeg } = STOP_CAST_SHADE.ramp;
+  const t = Math.min(1, Math.max(0, (boltDeg - fromDeg) / (toDeg - fromDeg)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Cook round 58 (stop): each bar's cast on the frame, the leaves and the stars, turned with the bar,
+ * and the bars' own relief, at this instant. `leadDeg` is the right bar's drop and `trailDeg` the left's (assembly.ts).
+ * Upright bars cast nothing and keep their glaze as it is, so every pose but a stop is untouched.
+ */
+export function applyBoltCast(materials: DoorMaterials, leadDeg: number, trailDeg: number): void {
+  const lead = boltCastOf(leadDeg);
+  const trail = boltCastOf(trailDeg);
+  for (const part of ['door', 'leaves', 'stars'] as const) {
+    materials[part].uniforms.uBoltCast.value.set(trailDeg * DEG_TO_RAD, leadDeg * DEG_TO_RAD, trail, lead);
+  }
+  const relief = Math.max(lead, trail);
+  materials.bolts.uniforms.uBoltForm.value.x = STOP_CAST_SHADE.form.lift * relief;
+  materials.bolts.uniforms.uBoltForm.value.y = STOP_CAST_SHADE.form.under * relief;
 }
 
 /** A part of the door itself, frame, leaf or star: it carries the ramp from foot to crown. */
@@ -305,14 +339,12 @@ const NO_PARTS = { inner: 0, bevel: 0, key: 0, away: 0 } as const;
 const BISQUE = new Color(PALETTE.bisque);
 const STEEL = new Color(PALETTE.steel);
 const PRESSED = new Color(PALETTE.pressed);
-const BOLT_SHADE_FROM_DEG = 60;
 
 /** How far the offered token has landed, 0 until the last of the arm's swing and 1 on its stop. */
 export function tokenLandedOf(arm: number): number {
   const t = Math.min(1, Math.max(0, (arm - (1 - TOKEN_OFFERED_SHADE.landing)) / TOKEN_OFFERED_SHADE.landing));
   return t * t * (3 - 2 * t);
 }
-const BOLT_DOWN_DEG = 90;
 
 /** How much of the room light the leaves receive at this swing: occluded shut, all of it open. */
 export function leafOcclusionOf(leafDeg: number): number {
@@ -366,9 +398,8 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // The steps and the roundels stand on the plinth, not in the door: a sealed door leaves them as they were.
   setBase(materials.steps, FINISH.rest);
 
-  // The shadow map of the High tier shades the leaves itself. The band under the bolts is on every tier.
+  // The shadow map of the High tier shades the leaves itself. The bars' own casts (`applyBoltCast`) are on every tier.
   // Only the leaves and their stars carry the leaf mark the shade reads; the frame ignores it.
-  const bolted = Math.min(1, Math.max(0, (pose.boltDeg - BOLT_SHADE_FROM_DEG) / (BOLT_DOWN_DEG - BOLT_SHADE_FROM_DEG)));
   // Round 20, lead decision: past its stop the token rides on down its arm, and the shade goes with it, softer
   // (r19 strip food-ask: "a large dark shadow blob at the landing overshoot"), whole again as it settles.
   const runOn = Math.min(1, Math.max(0, (pose.arm - 1) / TOKEN_OFFERED_SHADE.overshoot.arm));
@@ -381,7 +412,6 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   for (const part of ['door', 'leaves', 'stars'] as const) {
     const { uniforms } = materials[part];
     uniforms.uShade.value = TIERS[options.tier].shadowMap ? 0 : SHADE.strength;
-    uniforms.uBoltShade.value.x = SHADE.bolt.strength * bolted;
     uniforms.uLeafOcclusion.value = leafOcclusionOf(pose.leafDeg);
     if (proud > 0 && offered === 0) {
       uniforms.uTokenShade.value.set(TOKEN_PROUD_SHADE.strength * proud, TOKEN_SEAT.x + TOKEN_PROUD_SHADE.aside, TOKEN_SEAT.y - TOKEN_PROUD_SHADE.drop, TOKEN_PROUD_SHADE.radius);

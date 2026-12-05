@@ -44,7 +44,7 @@ import { BOLT_DOWN_DEG, MOVES } from './motion';
 
 /** Round 26: the sealed pin stands only through bars that are down on their pins, to within this. */
 const SEAL_PIN_SEATED_DEG = 0.5;
-import { applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
+import { applyBoltCast, applyFinish, createMaterials, disposeMaterials, type DoorMaterials, type Pulse } from './materials';
 import { buildSun, configureSun } from './rig';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -499,6 +499,9 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Round 20: where the token's centre stands in door space, so its contact shade follows it past its stop.
   const tokenDoorY = ARM.hingeY + tokenY * Math.cos(pose.arm * ARM_SWING_DEG * DEG_TO_RAD);
   applyFinish(rig.materials, shown, { tier: options.tier, pressed: options.pressed?.check ?? null, doorLight, chroma: options.chroma, qiblaCue, roundelLight, roundelRoom, pulse: options.pulse, mode: options.mode, tokenY: tokenDoorY, tokenProud, sealPin });
+  // Cook round 58 (stop): each bar's cast follows the bar's own drop, the left trailing as it is turned above. The two
+  // bars share one material, so their relief follows the further dropped of the two (materials.ts `applyBoltCast`).
+  applyBoltCast(rig.materials, pose.boltDeg, options.trailBoltDeg ?? pose.boltDeg);
   rig.root.updateMatrixWorld(true);
 }
 

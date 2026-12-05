@@ -10,6 +10,7 @@
  * one of them, `patchFragment` throws at startup, and `materials.test.ts` fails before that.
  */
 import { Color, Vector2, Vector3, Vector4 } from 'three';
+import { BOLT } from './dims';
 import { FIRE_ATTRIBUTE } from './mesh';
 
 export interface FireUniforms {
@@ -30,8 +31,6 @@ export interface FireUniforms {
   readonly uShadeArch: { value: Vector4 };
   /** Width of the jamb shade, depth of the head shade, and the share of each that is full. */
   readonly uShadeSize: { value: Vector4 };
-  /** The band under the dropped bolts: strength, its top edge, full depth, fade depth. */
-  readonly uBoltShade: { value: Vector4 };
   /**
    * Round 12: the contact shade round the offered token, on the frame and the leaves behind it:
    * strength, its centre in door space (x, y) and its outer radius. Zero but on an ask.
@@ -103,11 +102,6 @@ export interface FireUniforms {
    * the side away from the key loses toward the right edge. (0, 0, 0, 0) leaves a part as it is.
    */
   readonly uFiredParts: { value: Vector4 };
-  /**
-   * Round 16: how far either side of the centre line the bars reach over the frame, in door space.
-   * Within it the frame takes the bars' contact shade (`uBoltShade`) in a tight band under them.
-   */
-  readonly uBoltReach: { value: number };
   /* Round 14 to 18: `uSheen`, light added on the bars of a sealed repeat. Round 19: the pulse lifts their albedo instead (materials.ts). */
   /**
    * Round 17: how far the grain moves the fired coat's roughness either way (look.ts
@@ -143,6 +137,23 @@ export interface FireUniforms {
    * takes, in value only, full below door height y and none above z. (0, 0, 1) leaves a part as it is.
    */
   readonly uLowerLift: { value: Vector3 };
+  /**
+   * Cook round 58 (stop): each bar's cast (look.ts `STOP_CAST_SHADE`). x, y: the left and the right
+   * bar's drop in radians (the left trails); z, w: how far each cast has come in, 0 to 1. Zero but on the frame,
+   * the leaves and the stars, so the bars never shade themselves.
+   */
+  readonly uBoltCast: { value: Vector4 };
+  /** Cook round 58: how far the cast lies right (x) and down (y) of the bar on the frame, and (z, w) on the leaves. */
+  readonly uBoltCastShift: { value: Vector4 };
+  /** Cook round 58: the softness of the cast's edge on the frame (x) and the leaves (y), and its strength on each (z, w). */
+  readonly uBoltCastSoft: { value: Vector4 };
+  /** Cook round 58: a bar in door space: its hinge's distance from the centre line, the hinge height, its length, half its width. */
+  readonly uBoltBar: { value: Vector4 };
+  /**
+   * Cook round 58: a dropped bar's own relief, on the bars only: x, how much its bevel turned up toward the key gains;
+   * y, how much the one turned down loses; z, w: the view slope over which each comes in. (0, 0, 1, 1) leaves a part as it is.
+   */
+  readonly uBoltForm: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -157,7 +168,6 @@ export function createFireUniforms(): FireUniforms {
     uShadeSide: { value: 1 },
     uShadeArch: { value: new Vector4(1, 1, 1, 0) },
     uShadeSize: { value: new Vector4(0.1, 0.1, 0.6, 0) },
-    uBoltShade: { value: new Vector4(0, 0, 0.1, 0.2) },
     uTokenShade: { value: new Vector4(0, 0, 0, 0.4) },
     uTokenCore: { value: 0.45 },
     uTokenDirect: { value: 0 },
@@ -173,13 +183,17 @@ export function createFireUniforms(): FireUniforms {
     uKeyAway: { value: new Vector4(0, 0, 1, 0) },
     uFiredShade: { value: new Vector4(1, 0, 0, 0) },
     uFiredParts: { value: new Vector4(0, 0, 0, 0) },
-    uBoltReach: { value: 0 },
     uCoatGrain: { value: 0 },
     uRim: { value: new Vector4(0, 1, 1, 0) },
     uReturnSheen: { value: 0 },
     uEdgeKey: { value: new Vector4(0, 0, 0, 0) },
     uLeafRail: { value: new Vector3(0, 1, 1) },
     uLowerLift: { value: new Vector3(0, 0, 1) },
+    uBoltCast: { value: new Vector4(0, 0, 0, 0) },
+    uBoltCastShift: { value: new Vector4(0, 0, 0, 0) },
+    uBoltCastSoft: { value: new Vector4(0.01, 0.01, 0, 0) },
+    uBoltBar: { value: new Vector4(1, 1, 1, 0.1) },
+    uBoltForm: { value: new Vector4(0, 0, 1, 1) },
   };
 }
 
@@ -204,6 +218,95 @@ vCushionY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
 vKeyFacing = normalMatrix * objectNormal;
 `;
 
+/*
+ * Cook round 60 (stop): where `p` lies against one bar's cast, as (run along the bar from its hinge,
+ * distance across its middle line). The cast's `shift` (right and down, look.ts `STOP_CAST_SHADE`) is what it is
+ * under a bar seated level at 90 degrees, and it turns with the bar as it swings, so at every drop the cast keeps
+ * the place under its bar it has at rest. Round 59 moved the turned outline by the same right and down at every
+ * angle: mid-swing that put the cast up to 0.35 under a steep or dipped bar, against 0.30 at rest, and slid it along
+ * the bar past its end, a dark band wider than the settled one (r74 strip-food-stop frame 9, c2: "reads as a hole").
+ * At 90 degrees the two agree to float rounding, so the settled pose is the same picture.
+ */
+const CAST_AT_PARS = /* glsl */ `
+vec2 boltCastAt( vec2 p, float side, float angle, vec2 shift ) {
+	vec2 along = vec2( -side * sin( angle ), cos( angle ) );
+	vec2 q = p - vec2( side * uBoltBar.x, uBoltBar.y );
+	return vec2( dot( q, along ) + side * shift.x, abs( dot( q, vec2( along.y, -along.x ) ) + side * shift.y ) );
+}`;
+
+/*
+ * Cook round 59 (stop): one bar's cast on the frame. It falls straight down by `shift.y` and ends where
+ * the bar ends: at the outer end its corners are rounded as the bar's (dims `BOLT.cornerRadius`) and it fades over
+ * `2 * soft` inside that end, so none of it reaches the jamb beside the bar. Its other edges are `boltCastOf`'s.
+ */
+const FRAME_CAST_PARS = /* glsl */ `
+float boltFrameCastOf( vec2 p, float side, float angle, vec2 shift, float soft ) {
+	vec2 bar = boltCastAt( p, side, angle, shift );
+	float run = bar.x;
+	float across = bar.y;
+	float cornerR = ${BOLT.cornerRadius.toFixed(4)};
+	float corner = clamp( across - ( uBoltBar.w - cornerR ), 0.0, cornerR );
+	float end = cornerR - sqrt( cornerR * cornerR - corner * corner );
+	return smoothstep( end, end + 2.0 * soft, run ) * ( 1.0 - smoothstep( uBoltBar.z - soft, uBoltBar.z + soft, run ) ) * ( 1.0 - smoothstep( uBoltBar.w - soft, uBoltBar.w + soft, across ) );
+}
+`;
+
+/*
+ * Cook round 60 (stop): a cast as it comes in, `grow` 0 to 1 (materials.ts `boltCastOf`): the part of
+ * the settled cast that the outline moved only `grow` of its shift also covers, so it spreads out from under its bar
+ * to its settled reach as the bar comes down, and draws back the same way as the bar lifts. It never lies where the
+ * settled cast does not lie, and at `grow` 1 it is the settled cast exactly.
+ */
+const GROWN_CAST_PARS = /* glsl */ `
+float boltCastGrownOf( vec2 p, float side, float angle, vec2 shift, float soft, float grow ) {
+	return min( boltCastOf( p, side, angle, shift, soft ), boltCastOf( p, side, angle, shift * grow, soft ) );
+}
+float boltFrameCastGrownOf( vec2 p, float side, float angle, vec2 shift, float soft, float grow ) {
+	return min( boltFrameCastOf( p, side, angle, shift, soft ), boltFrameCastOf( p, side, angle, shift * grow, soft ) );
+}`;
+
+/*
+ * Cook round 58 (stop): the cast of one bar, `side` -1 the left and 1 the right, dropped `angle` from
+ * upright about its hinge: its outline moved right and down by `shift` and softened by `soft` either side of its edge.
+ * Seated, the far ends of the two casts meet `shift.x` right of the centre line, the leaf casts at x = 0.18 (look.ts
+ * `STOP_CAST_SHADE.leaf.aside`), and sum to whole there, so the joint leaves no light seam.
+ */
+const CAST_PARS = /* glsl */ `
+uniform vec4 uBoltCast;
+uniform vec4 uBoltCastShift;
+uniform vec4 uBoltCastSoft;
+uniform vec4 uBoltBar;
+uniform vec4 uBoltForm;
+${CAST_AT_PARS}
+float boltCastOf( vec2 p, float side, float angle, vec2 shift, float soft ) {
+	vec2 bar = boltCastAt( p, side, angle, shift );
+	float run = bar.x;
+	float across = bar.y;
+	return smoothstep( -soft, soft, run ) * ( 1.0 - smoothstep( uBoltBar.z - soft, uBoltBar.z + soft, run ) ) * ( 1.0 - smoothstep( uBoltBar.w - soft, uBoltBar.w + soft, across ) );
+}
+${FRAME_CAST_PARS}${GROWN_CAST_PARS}`;
+
+/*
+ * Cook round 58 (stop): each bar's cast, on the leaves through `boltLeafCast` (albedo, room light, the key's catch)
+ * and on the frame through `boltFrameCast` (albedo and room light). Then a dropped bar's own relief: lit
+ * where its bevel turns up toward the key, each channel held at 1, deeper where it turns down. Zero uniforms leave
+ * every part exactly as it was.
+ */
+const CAST_COLOR = /* glsl */ `
+vec2 castShift = mix( uBoltCastShift.xy, uBoltCastShift.zw, leafMark );
+float castSoft = mix( uBoltCastSoft.x, uBoltCastSoft.y, leafMark );
+float boltCast = min( 1.0, boltCastGrownOf( vFirePos.xy, -1.0, uBoltCast.x, castShift, castSoft, uBoltCast.z ) * uBoltCast.z + boltCastGrownOf( vFirePos.xy, 1.0, uBoltCast.y, castShift, castSoft, uBoltCast.w ) * uBoltCast.w );
+boltCast *= mix( uBoltCastSoft.z, uBoltCastSoft.w, leafMark );
+float boltLeafCast = max( 0.0, leafMark * boltCast );
+float boltFrameCast = ( 1.0 - leafMark ) * uBoltCastSoft.z * min( 1.0, boltFrameCastGrownOf( vFirePos.xy, -1.0, uBoltCast.x, uBoltCastShift.xy, uBoltCastSoft.x, uBoltCast.z ) * uBoltCast.z + boltFrameCastGrownOf( vFirePos.xy, 1.0, uBoltCast.y, uBoltCastShift.xy, uBoltCastSoft.x, uBoltCast.w ) * uBoltCast.w );
+float boltUp = normalize( vKeyFacing ).y;
+float boltLift = uBoltForm.x * smoothstep( uBoltForm.z, uBoltForm.w, boltUp );
+float boltUnder = uBoltForm.y * smoothstep( uBoltForm.z, uBoltForm.w, -boltUp );
+diffuseColor.rgb = min( diffuseColor.rgb * ( 1.0 + boltLift ), max( diffuseColor.rgb, vec3( 1.0 ) ) ) * ( 1.0 - boltUnder );`;
+
+/** Cook round 58 (stop): the frame under a bar takes the bar's cast. */
+const CAST_FRAME = /* glsl */ `diffuseColor.rgb *= 1.0 - max( 0.0, boltFrameCast );`;
+
 const FRAGMENT_PARS = /* glsl */ `
 uniform float uFire;
 uniform float uFireGloss;
@@ -215,7 +318,6 @@ uniform float uShade;
 uniform float uShadeSide;
 uniform vec4 uShadeArch;
 uniform vec4 uShadeSize;
-uniform vec4 uBoltShade;
 uniform vec4 uTokenShade;
 uniform float uTokenCore;
 uniform float uTokenDirect;
@@ -231,7 +333,6 @@ uniform vec2 uDoorLight;
 uniform vec4 uKeyAway;
 uniform vec4 uFiredShade;
 uniform vec4 uFiredParts;
-uniform float uBoltReach;
 uniform float uCoatGrain;
 uniform vec4 uRim;
 uniform float uReturnSheen;
@@ -243,7 +344,7 @@ varying vec4 vModel;
 varying vec3 vCushionX;
 varying vec3 vCushionY;
 varying vec3 vKeyFacing;
-`;
+${CAST_PARS}`;
 
 /**
  * After the vertex color: a fired part is the colour of the glaze change all over, and on a
@@ -328,13 +429,9 @@ diffuseColor.rgb *= 1.0 - modelShade;
 float shadeAcross = abs( vFirePos.x ) + uShadeArch.w;
 float shadeArchY = uShadeArch.y + sqrt( max( uShadeArch.z * uShadeArch.z - shadeAcross * shadeAcross, 0.0 ) );
 float jambShade = 1.0 - smoothstep( uShadeSize.x * uShadeSize.z, uShadeSize.x, uShadeArch.x - vFirePos.x * uShadeSide );
-float headShade = 1.0 - smoothstep( uShadeSize.y * uShadeSize.z, uShadeSize.y, shadeArchY - vFirePos.y );
-float boltDrop = uBoltShade.y - vFirePos.y;
-float boltShade = uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( uBoltShade.z, uBoltShade.w, boltDrop ) );
-diffuseColor.rgb *= 1.0 - leafMark * max( uShade * max( jambShade, headShade ), boltShade );
-// Round 16: where a bar lies over the frame, a tight contact shade on the frame under it.
-float frameBolt = ( 1.0 - leafMark ) * uBoltShade.x * step( 0.0, boltDrop ) * ( 1.0 - smoothstep( 0.015, 0.09, boltDrop ) ) * step( abs( vFirePos.x ), uBoltReach );
-diffuseColor.rgb *= 1.0 - frameBolt;
+float headShade = 1.0 - smoothstep( uShadeSize.y * uShadeSize.z, uShadeSize.y, shadeArchY - vFirePos.y );${CAST_COLOR}
+diffuseColor.rgb *= 1.0 - leafMark * max( uShade * max( jambShade, headShade ), boltLeafCast );
+${CAST_FRAME}
 // Round 12: the offered token's contact shade, a soft disc a little below it on whatever stands behind.
 float tokenShade = uTokenShade.x * ( 1.0 - smoothstep( uTokenShade.w * uTokenCore, uTokenShade.w, length( ( vFirePos.xy - uTokenShade.yz ) * vec2( 1.0, 1.15 ) ) ) );
 diffuseColor.rgb *= 1.0 - tokenShade;
@@ -395,11 +492,12 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  * leaf stands inside the reveal and sees little of the room, and a cut or an inlay sees less,
  * so their share of the environment, diffuse and reflected, is cut. Under the dropped bolts the leaf sees less again: on a glossy slate leaf most of the
  * value is what it mirrors, so a shade on the albedo alone left the band under the bolts as
- * bright as the leaf above it (G18). The Sun is not touched: its occlusion is the shadow map
+ * bright as the leaf above it (G18). Cook round 58: the frame under a bar's cast loses the same share of the room
+ * (`1 - boltFrameCast`) as of its albedo. The Sun is not touched: its occlusion is the shadow map
  * or the baked shade.
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
-float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade );
+float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltLeafCast ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade ) * ( 1.0 - boltFrameCast );
 // Round 22: the active roundel's lit lip, and the contact line of its side wall where it stands out of its socket.
 float rimAt = smoothstep( uRim.y, uRim.z, length( vFirePos.xy ) );
 float rimFacing = abs( vModel.z );
@@ -413,7 +511,7 @@ float edgeToKey = dot( normalize( normalize( vKeyFacing ).xy + vec2( 0.0, 0.0001
 float rollSlope = sqrt( length( leafRoll.xy ) / max( uEdgeKey.z, 0.0001 ) );
 float rollToKey = dot( leafRoll.xy / max( length( leafRoll.xy ), 0.0001 ), vec2( -0.57, 0.82 ) );
 float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope * smoothstep( 0.1, 0.8, -rollToKey ) );
-float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltShade ) * ( 1.0 - tokenShade );
+float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltLeafCast ) * ( 1.0 - tokenShade );
 float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
 rimLight *= edgeLight;
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;

@@ -473,8 +473,7 @@ export const SEAL_PIN_SHADE = { strength: 0.95, radius: 0.09, core: 0.9, drop: 0
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the
  * jamb's shadow down the hinge edge of the leaf the Sun reaches last, and the arch head's
- * shadow under the point. The band under the dropped bolts is on every tier, because the
- * mapped shadow of a bolt falls well below it (G18).
+ * shadow under the point.
  */
 export const SHADE = {
   /** How much of the albedo the baked shadow takes. A real shadow removes the Sun and keeps the environment. */
@@ -483,19 +482,35 @@ export const SHADE = {
   headDepth: 0.275,
   /** The shade is full up to this share of its width, then fades out. */
   core: 0.6,
-  /**
-   * Round 2: 0.42 left the band at 0.81 of the leaf. Round 3: the fade is shorter, so the
-   * stars of the row below the band stay lit, and the shade cuts the room light the glossy
-   * slate mirrors as well as its albedo (fire.ts).
-   */
-  /* Round 16: the frame takes it too, in a tight band, where a bar lies over it (fire.ts `frameBolt`). */
-  /*
-   * Round 20, lead decision: a soft cast shadow, from a hard band (r19 S05, S07: "the bar has no cast shadow on
-   * the doors, so it floats", "dim the stars under the bar's shadow line"). Full for `full` under each bar, then
-   * falling off to nothing by `fade`, so the row of stars under the bars sits in its shade, darkest at their tips,
-   * and the bars read in front of them. The frame's tight contact band is unchanged (fire.ts `frameBolt`).
-   */
-  bolt: { strength: 0.75, full: 0.1, fade: 0.42 },
+} as const;
+
+/*
+ * Cook round 58 (stop): the bars read as painted on (r66 and r67 S05, all three critics: "sits
+ * flush on the doors with weak cast shadow"). Each bar now throws its own outline, turned with the bar about its hinge,
+ * moved down and right away from the soft key on the upper left by how far it stands off the surface: `frame` where it
+ * lies over the jambs (its back is on the frame face, its front 0.16 out) and `leaf` on the leaves 0.22 further back,
+ * each soft over `soft` either side of its edge and taking `strength` of the albedo and the room light (fire.ts
+ * `boltCastOf`). It grows from nothing as a bar leaves its jamb (`ramp`, degrees of drop) and goes as it lifts, so it
+ * never appears in one frame. The casts replace the round 20 level band under the bars, which floated above the bars
+ * where they dip past level. The row of stars under the cast keeps its light below the cast's
+ * edge, so the edge reads as a shadow, not a gradient.
+ * `form`: a dropped bar's own relief in value only, read off its view normal: the bevel that turns up toward the key
+ * takes `lift` more of its fired glaze (each channel held at 1), the one that turns down loses `under`, between view
+ * slopes `from` and `to`. No light, program, draw or triangle is added.
+ * Cook round 59 (stop): the frame cast was shifted aside 0.09, so past each bar's outer end it fell on the jamb as a hard
+ * dark block (r71 S05, S07, S08, all three critics: "spills past the right end onto the jamb"). It now falls straight
+ * down (`frame.aside` 0) and ends where the bar ends, its corners rounded as the bar's, feathered over `2 * soft`
+ * inside that end (fire.ts `boltFrameCastOf`), the same at the left and the right end. The leaf cast is as judged.
+ * Cook round 60 (stop): `aside` and `drop` are no longer a fixed right and down. They are the shift under a bar seated
+ * level at 90 degrees, along the bar and across it, and turn with the bar as it swings (fire.ts `boltCastAt`), so
+ * mid-swing each cast keeps the place under its bar it has once settled and grows out from under it with the drop
+ * (fire.ts `boltCastGrownOf`). Seated, it is the round 59 picture.
+ */
+export const STOP_CAST_SHADE = {
+  frame: { aside: 0, drop: 0.13, soft: 0.045, strength: 0.85 },
+  leaf: { aside: 0.18, drop: 0.27, soft: 0.045, strength: 0.92 },
+  ramp: { fromDeg: 3, toDeg: 75 },
+  form: { lift: 0.6, under: 0.75, from: 0.2, to: 0.7 },
 } as const;
 
 /**

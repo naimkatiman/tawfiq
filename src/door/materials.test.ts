@@ -7,7 +7,7 @@ import { Color, type Material, ShaderLib } from 'three';
 import type { DoorPose } from '../contract';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
-import { BLOB, BOLT, LEAF, PLINTH, ROUNDEL } from './dims';
+import { BLOB, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
 import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_OFFERED_SHADE, TOKEN_PROUD_SHADE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, tokenLandedOf, type DoorMaterials, type FiredMaterial } from './materials';
@@ -58,7 +58,7 @@ describe('the fire patch on the r187 physical shader', () => {
     const fragment = patchFragment(fragmentShader);
     expect(vertex).toContain('attribute vec3 firePos;');
     expect(vertex).toContain('vFirePos = firePos;');
-    for (const name of ['uFire', 'uFireColor', 'uFireGloss', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uBoltShade', 'uLeafOcclusion', 'uGlazeRamp', 'uGlazeMottle', 'uCut']) {
+    for (const name of ['uFire', 'uFireColor', 'uFireGloss', 'uFireRoughness', 'uFireClearcoat', 'uShade', 'uLeafOcclusion', 'uGlazeRamp', 'uGlazeMottle', 'uCut']) {
       expect(fragment).toContain(`uniform`);
       expect(fragment).toContain(name);
     }
@@ -303,10 +303,8 @@ describe('applyFinish', () => {
     expect(hex(materials.token.uniforms.uFireColor.value)).toBe(toned(0xd55e00, FIRE_TONE.token));
     // The parts of the frame part by value on a stop.
     expect(materials.door.uniforms.uFiredParts.value.toArray()).toEqual([GLAZE.stopParts.inner, GLAZE.stopParts.bevel, GLAZE.stopParts.key, GLAZE.stopParts.away]);
-    // Round 16: the crown lit from the upper left on a stop, and the frame takes the bars' contact shade where they lie over it.
+    // Round 16: the crown lit from the upper left on a stop. Cook round 58: the bars' own casts shade the frame under them (cast.test.ts).
     expect(GLAZE.stopParts.key).toBeGreaterThan(GLAZE.stopParts.away);
-    expect(materials.door.uniforms.uBoltReach.value).toBeCloseTo(BOLT.hinge.x + BOLT.cornerRadius, 9);
-    expect(materials.door.uniforms.uBoltShade.value.x).toBeGreaterThan(0);
   });
 
   it('starts the glaze change from the rest albedo of each part, so the first fired frame has the lightness of the last unfired one', () => {
@@ -465,23 +463,6 @@ describe('applyFinish', () => {
     }
     // The doorway arch the shade is measured from: half width 0.7, spring line 1.55.
     expect([materials.door.uniforms.uShadeArch.value.x, materials.door.uniforms.uShadeArch.value.y]).toEqual([0.7, 1.55]);
-  });
-
-  it('shades the band under the bolts only when they are down, by at least a quarter, on every tier (G18)', () => {
-    const materials = createMaterials();
-    for (const tier of ['high', 'mid', 'low'] as const) {
-      applyFinish(materials, POSES.stop, { tier, pressed: null });
-      expect(materials.door.uniforms.uBoltShade.value.x).toBeGreaterThanOrEqual(0.25);
-      // The band starts at the underside of the bolts: 1.155 less half their 0.23 (round 23, from 0.20). The leaves and stars carry it.
-      for (const part of [materials.door, materials.leaves, materials.stars]) {
-        expect(part.uniforms.uBoltShade.value.x).toBeGreaterThanOrEqual(0.25);
-        expect(part.uniforms.uBoltShade.value.y).toBeCloseTo(1.04, 9);
-      }
-      applyFinish(materials, POSES.held, { tier, pressed: null });
-      expect(materials.door.uniforms.uBoltShade.value.x).toBe(0);
-    }
-    applyFinish(materials, { ...POSES.stop, boltDeg: 45 }, mid);
-    expect(materials.door.uniforms.uBoltShade.value.x).toBe(0);
   });
 
   it('lights the Beyond plane and the spill by the pose', () => {
