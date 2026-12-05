@@ -24,8 +24,8 @@ const FINDER_PATHS = finderPaths();
 
 /**
  * Cook round 62: the scan view's shade over the camera image, in frame px (place.ts `FINDER`): the opening dimmed round
- * the scan window and the frame's shadow under the head and down the sides. It stays mounted and fades with the
- * camera image, so it never arrives or leaves in one frame.
+ * the scan window and the frame's shadow under the head and down the sides. It stays mounted and fades as the scrim
+ * leaves looking (from S02 to S24 the still stays and the finder fades alone), so it never arrives or leaves in one frame.
  */
 function Finder({ on }: { readonly on: boolean }) {
   return (

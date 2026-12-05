@@ -4,7 +4,8 @@
  * angle or a leaf could move the door and leave the finder's shade where it was (gate G16, from the screens' side).
  *
  * The door S02 draws is built, posed and seen through its own camera as `src/door/layout.test.ts` does it, and every
- * `STEP` px along the opening's edges the door's own edge is found on the line across the finder's.
+ * `STEP` px along the opening's edges the door's own edge is found on the line across the finder's. Both of the finder's
+ * layers end on its apron (`finderApron`), which the frame and the plinth have to cover all round, its blur with it.
  */
 import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +17,7 @@ import { extentOf } from '../door/probe';
 import { RULESET } from '../ruleset/ruleset';
 import { stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
-import { finderOpening, findsOver } from './place';
+import { FINDER, finderApron, finderOpening, findsOver } from './place';
 import { SCAN } from './targets';
 
 const VIEWPORT = { width: width(CANVAS), height: height(CANVAS) };
@@ -30,6 +31,8 @@ const SLACK = 1;
 const REACH = 4;
 /** The finder's edges are sampled this many px apart. */
 const STEP = 4;
+/** How far past its edge a layer's Gaussian blur still darkens the image: three sigmas of the wider one, under 0.2% of its ink. */
+const BLUR_REACH = 3 * Math.max(FINDER.window.soft, FINDER.shade.soft);
 
 type Triangle = readonly [Point, Point, Point];
 interface Part {
@@ -155,5 +158,24 @@ describe("the finder's opening against the door S02 draws (cook round 62, G16)",
     expect(xs.some((x) => Math.abs(x - CENTRE_X) < STEP)).toBe(true);
     expect(missesOf(arch)).toEqual([]);
     expect(new Set(arch.map((one) => one.part))).toEqual(new Set(['frame']));
+  });
+
+  it('ends both layers under the frame and the plinth: all round the apron, and as far past it as their blur reaches', () => {
+    const apron = finderApron();
+    const found = apron.flatMap((from, i) => {
+      const to = apron[(i + 1) % apron.length] ?? from;
+      const length = Math.hypot(to.x - from.x, to.y - from.y);
+      // Clockwise on a y-down screen, so outside is to the left of the way round.
+      const outward = { x: (to.y - from.y) / length, y: -(to.x - from.x) / length };
+      const count = Math.max(1, Math.round(length / STEP));
+      return Array.from({ length: count }, (_, k): Point => ({ x: from.x + ((to.x - from.x) * (k + 0.5)) / count, y: from.y + ((to.y - from.y) * (k + 0.5)) / count }))
+        .flatMap((at) => [0, BLUR_REACH].map((by): Point => ({ x: at.x + outward.x * by, y: at.y + outward.y * by })))
+        .map((at) => ({ at, part: partAt(at) }));
+    });
+    const misses = found
+      .filter(({ part }) => part !== 'frame' && part !== 'plinth')
+      .map(({ at, part }) => `(${at.x.toFixed(1)}, ${at.y.toFixed(1)}): ${part ?? 'the camera image'}`);
+    expect(misses).toEqual([]);
+    expect(new Set(found.map(({ part }) => part))).toEqual(new Set(['frame', 'plinth']));
   });
 });

@@ -7,7 +7,6 @@ import { CENTRE_X, DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DRO
 import {
   FEED,
   FINDER,
-  FINDER_WINDOW_RADIUS,
   SCRIM_EDGE,
   at,
   centredAt,
@@ -252,6 +251,15 @@ const crossingAt = (polygon: readonly Point[], y: number, side: 1 | -1): number 
   });
   return side < 0 ? Math.min(...crossings) : Math.max(...crossings);
 };
+/** Where a polygon's top edge crosses the vertical line at x: the highest of its crossings there. */
+const topAt = (polygon: readonly Point[], x: number): number =>
+  Math.min(
+    ...polygon.flatMap((from, i) => {
+      const to = polygon[(i + 1) % polygon.length] ?? from;
+      if ((from.x - x) * (to.x - x) > 0 || from.x === to.x) return [];
+      return [from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x)];
+    }),
+  );
 
 describe('the scan view as a viewfinder through the doorway (cook round 62)', () => {
   const apron = finderApron();
@@ -268,10 +276,7 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
     expect(findsOver({ kind: 'black' })).toBe(false);
   });
 
-  it('dims the opening round the window, a view kept and never blacked out, and leaves the window clear under the heavy corners', () => {
-    // On S02 0.42 puts the band round the window 58 percent under the window in L* (round 61: 23), where the lead asked for 35.
-    expect(FINDER.dim).toBeGreaterThanOrEqual(0.4);
-    expect(FINDER.dim).toBeLessThanOrEqual(0.6);
+  it('leaves the scan window clear under the heavy corners: inside the scan box, outside their inner edge', () => {
     const window = finderWindow();
     // The clear edge runs under the corners: inside the scan box, outside the corners' inner edge.
     for (const side of ['left', 'top'] as const) {
@@ -282,27 +287,33 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
       expect(SCAN.box[side] - window[side]).toBeGreaterThan(0);
       expect(SCAN.box[side] - window[side]).toBeLessThan(SCAN.stroke / 2);
     }
-    // Round about the corners' own centres, and soft over a few px, not a hard cut.
-    expect(FINDER_WINDOW_RADIUS + FINDER.window.inset).toBe(SCAN.radius + SCAN.stroke / 2);
-    expect(FINDER.window.soft).toBeGreaterThanOrEqual(1);
-    expect(FINDER.window.soft).toBeLessThanOrEqual(3);
+    // That the window rounds about the drawn corners' own centres is measured on S02's markup (render.test.ts).
   });
 
+  // The one design guard in this block: it holds targets.ts's own `SCAN` numbers to the rule they are chosen by and reads
+  // nothing the screens draw. render.test.ts measures the same inner edge on the corners S02 draws.
   it('rounds each corner wider than half its stroke, so its inner edge still turns a corner', () => {
     expect(SCAN.radius).toBeGreaterThan(SCAN.stroke / 2);
   });
 
   it('draws the opening as the looking pose shows it: under the arch, between the open leaves, inside the doorway', () => {
     const xs = opening.map((point) => point.x);
-    const ys = opening.map((point) => point.y);
-    // The apex is the doorway's own; the leaves' edges stand inside the contract's looking opening and close in lower down.
-    expect(Math.min(...ys)).toBeCloseTo(DOOR.doorway.top, 6);
+    // The leaves' edges stand inside the contract's looking opening and close in lower down, to the doorway's foot.
     expect(Math.min(...xs)).toBeGreaterThan(CENTRE_X - DOOR.lookingOpening / 2);
     expect(Math.max(...xs)).toBeLessThan(CENTRE_X + DOOR.lookingOpening / 2);
-    expect(Math.max(...ys)).toBe(DOOR.doorway.bottom);
     const footLeft = opening.filter((point) => point.y === DOOR.doorway.bottom).map((point) => point.x);
+    expect(footLeft).toHaveLength(2);
     expect(Math.min(...footLeft)).toBeGreaterThan(Math.min(...xs));
-    for (const point of opening) expect(opening.some((other) => Math.abs(other.x - (390 - point.x)) < 1e-6 && Math.abs(other.y - point.y) < 1e-6), `${point.x} ${point.y}`).toBe(true);
+    // The arch is the doorway's raised about the apex: each point of it stands at one share of the doorway's rise at its x,
+    // so it springs about 12 px over the doorway's spring line (y 408), at about y 395.68, where the open leaves hide it.
+    const { top, bottom } = DOOR.doorway;
+    const arch = opening.filter((point) => point.y > top && point.y < bottom);
+    expect(arch.length).toBeGreaterThan(0);
+    for (const point of arch) {
+      const share = (point.y - top) / (topAt(doorwayPoints(), point.x) - top);
+      expect(top + (DOOR.doorwaySpring - top) * share, `${point.x} ${point.y}`).toBeCloseTo(395.68, 2);
+    }
+    for (const point of opening) expect(opening.some((other) => Math.abs(other.x - (2 * CENTRE_X - point.x)) < 1e-6 && Math.abs(other.y - point.y) < 1e-6), `${point.x} ${point.y}`).toBe(true);
   });
 
   it('nests: the opening inside the apron the door covers, the lit part inside the opening, the whole scan box inside the lit part', () => {
@@ -310,13 +321,7 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
     for (const point of lit) expect(inside(opening, point), `lit ${point.x} ${point.y}`).toBe(true);
     // The frame's shadow ends before the scan box, so the code is drawn as it was.
     for (const point of corners(SCAN.box)) expect(inside(lit, point), `scan box ${point.x} ${point.y}`).toBe(true);
-    // The apron stays under the door: inside the frame's box, its foot under the plinth's top.
-    for (const point of apron) {
-      expect(point.x).toBeGreaterThan(DOOR.frame.left);
-      expect(point.x).toBeLessThan(DOOR.frame.right);
-      expect(point.y).toBeGreaterThan(DOOR.frame.top);
-      expect(point.y).toBeLessThan(DOOR.plinthTop.bottom);
-    }
+    // That the frame and the plinth cover the apron, and the blur past it, is measured on the posed door (place.projection.test.ts).
   });
 
   it('casts the frame\'s shadow away from the key light: deepest under the head and down the left side, thin down the right', () => {
@@ -332,8 +337,6 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
     expect(head).toBeGreaterThan(right);
     // A few px wide, never a band across the opening.
     for (const gap of [left, head]) expect(gap).toBeLessThanOrEqual(12);
-    expect(FINDER.shade.ink).toBeGreaterThan(0);
-    expect(FINDER.shade.ink).toBeLessThan(1);
   });
 
   it('writes both shapes as two closed rings of finite frame px, each filled even-odd', () => {
@@ -341,8 +344,9 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
     for (const path of [dim, shade]) {
       expect(path.match(/M/g)).toHaveLength(2);
       expect(path.match(/Z/g)).toHaveLength(2);
-      const numbers = [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
-      expect(numbers.every(Number.isFinite)).toBe(true);
+      // A point the geometry cannot place is written into the path as NaN or Infinity: a vertex written twice, for one,
+      // leaves an edge of no length, with no normal to inset it along.
+      expect(path).not.toMatch(/NaN|Infinity/);
     }
     // The window is cut out of the dim with four round corners.
     expect(dim.match(/A/g)).toHaveLength(4);
@@ -362,6 +366,22 @@ describe('insetConvex', () => {
       [8, 2],
       [8, 8],
       [2, 8],
+    ]);
+  });
+
+  it('moves a sharp corner further than a square one, so each side still keeps the distance', () => {
+    // A square's sides meet square, their inward normals' dot is 0, so the mitre's division changes nothing there: `by`,
+    // by / (1 + dot) and by / (1 - dot) move its corners alike. The triangle's apex is 53 degrees, so it has to move
+    // 1 / sin(26.57 degrees), about 2.24, down its bisector; without the division it would stop at 0.89.
+    const triangle: readonly Point[] = [
+      { x: 0, y: 10 },
+      { x: 5, y: 0 },
+      { x: 10, y: 10 },
+    ];
+    expect(insetConvex(triangle, 1).map((point) => [Math.round(point.x * 100) / 100, Math.round(point.y * 100) / 100])).toEqual([
+      [1.62, 9],
+      [5, 2.24],
+      [8.38, 9],
     ]);
   });
 });

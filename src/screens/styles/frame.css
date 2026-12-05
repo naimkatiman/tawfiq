@@ -121,7 +121,7 @@
 
 /*
  * Cook round 62: the scan view's shade over the camera image (place.ts `FINDER`), drawn in frame px over the frame's
- * own box, under the canvas, so the door stands in front of it. It fades with the camera image. Black, as the door's
+ * own box, under the canvas, so the door stands in front of it. It fades as the scrim leaves looking. Black, as the door's
  * own shade over the image is: Ink's slight blue turned the dimmed image teal.
  */
 .tq-back > .tq-finder {

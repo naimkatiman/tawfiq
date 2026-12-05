@@ -319,10 +319,10 @@ export function feedVars(name: ScrimName): Style {
  * Cook round 62 (lead decision, won S02 3 to 0): S02 draws the camera image as a viewfinder seen through the doorway.
  * Round 61's critics read S02's camera image as "a flat grey card pasted inside the arch" and its scan window as hard
  * to find: the image in the open door was one evenly lit picture whose only shade was the door's wide soft falloff
- * (src/door/dims.ts `FEED_SHADE`, about 0.6 under the leaves' edges to nothing 40 px in), so nothing in it read as lying
- * behind the frame, and the band round the window was only a fifth darker than the window. Over the camera image of the
- * looking scrim, under the door, two layers of black, as the door's own shade over the image is (Ink's slight blue
- * turned the dimmed image teal):
+ * (src/door/dims.ts `FEED_SHADE`, 0.82 at the leaves' edges, 0.6 about 3 px in and nothing about 43 px in), so nothing
+ * in it read as lying behind the frame, and the band round the window was only a fifth darker than the window. Over the
+ * camera image of the looking scrim, under the door, two layers of black, as the door's own shade over the image is
+ * (Ink's slight blue turned the dimmed image teal):
  *
  * - `dim` over the whole opening outside the scan window, clear from `window.inset` inside `SCAN.box`, under the heavy
  *   corners and rounded as they are, over a soft edge (`window.soft`, a Gaussian sigma in px). On the box's edge, the
@@ -383,7 +383,8 @@ const leafHalf = (y: number): number => DOOR.lookingOpening / 2 - FINDER.opening
 
 /**
  * The opening the camera image shows through in the looking pose, as drawn: the doorway's arch at `archRise` of its
- * rise, cut at each side by an open leaf's edge, down to the doorway's foot under the plinth. Clockwise from the left foot.
+ * rise, cut at each side by an open leaf's edge, down to the doorway's foot under the plinth. Clockwise from where the
+ * left leaf's edge meets the arch.
  */
 export function finderOpening(): readonly Point[] {
   const { archRise } = FINDER.opening;

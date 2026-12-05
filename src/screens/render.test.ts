@@ -8,9 +8,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ITEM_SLOT, WORDMARK, textsOf, type AppState, type Lang, type ScreenModel } from '../contract';
+import type { Point } from '../contract/stage';
 import { RULESET } from '../ruleset/ruleset';
 import { SHOT_SLUGS, longestFoodFixture, stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
+import { finderPaths } from './place';
 import { DIGITS_INPUT_ID, Screen } from './Screen';
 import { Hyphened } from './parts/text';
 import { FOOT_OUT, SCAN } from './targets';
@@ -56,6 +58,85 @@ const ALL = [...SHOTS, ...EVERY];
 
 /** The pieces a string is drawn as: a sentence with a slot is drawn around its record phrase. */
 const pieces = (text: string): readonly string[] => text.split(ITEM_SLOT).flatMap((part) => part.split(/\s+/)).filter((word) => word.length > 0);
+
+/** A circular arc of drawn path data. */
+interface Arc {
+  readonly centre: Point;
+  readonly radius: number;
+}
+
+/** One subpath of drawn path data: its centre line point by point, each arc traced along its turn, and its arcs. */
+interface Run {
+  readonly points: readonly Point[];
+  readonly arcs: readonly Arc[];
+}
+
+/** How many numbers each command takes, one set to a command, as the screens write them. */
+const ARITY: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, A: 7, Z: 0 };
+/** Each arc is traced in this many steps along its turn. */
+const ARC_STEPS = 16;
+
+/**
+ * Path data read back into runs: M, L, H, V and A, absolute or relative, one set of numbers to each, and Z. An arc is a
+ * circle's, its centre found from its ends, radius and flags as SVG 1.1 finds it (appendix F.6.5), and a sweep flag of 1
+ * turns it clockwise on the screen. Anything else throws, so a test never measures a path it misread.
+ */
+function readPath(d: string): readonly Run[] {
+  const runs: { readonly points: Point[]; readonly arcs: Arc[] }[] = [];
+  let at: Point = { x: 0, y: 0 };
+  for (const [command = '', letter = ''] of d.matchAll(/([MLHVAZ])[^MLHVAZ]*/gi)) {
+    const kind = letter.toUpperCase();
+    const values = [...command.matchAll(/-?(?:\d+\.?\d*|\.\d+)/g)].map((match) => Number(match[0]));
+    const run = runs.at(-1);
+    if (values.length !== ARITY[kind] || (kind !== 'M' && run === undefined)) throw new Error(`path data the tests do not read: ${command}`);
+    if (kind === 'Z') {
+      at = run?.points[0] ?? at;
+      continue;
+    }
+    const base = letter === kind ? { x: 0, y: 0 } : at;
+    const [a = 0, b = 0, rotation = 0, large = 0, sweep = 0, x = 0, y = 0] = values;
+    const to: Point = kind === 'H' ? { x: base.x + a, y: at.y } : kind === 'V' ? { x: at.x, y: base.y + a } : kind === 'A' ? { x: base.x + x, y: base.y + y } : { x: base.x + a, y: base.y + b };
+    if (kind === 'M') runs.push({ points: [to], arcs: [] });
+    else if (kind !== 'A') run?.points.push(to);
+    else {
+      if (a !== b || rotation !== 0) throw new Error(`an arc that is not a circle's: ${command}`);
+      const half = { x: (at.x - to.x) / 2, y: (at.y - to.y) / 2 };
+      const chord = Math.hypot(half.x, half.y);
+      const k = ((large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, a ** 2 - chord ** 2))) / chord;
+      const centre = { x: (at.x + to.x) / 2 + k * half.y, y: (at.y + to.y) / 2 - k * half.x };
+      const start = Math.atan2(at.y - centre.y, at.x - centre.x);
+      const end = Math.atan2(to.y - centre.y, to.x - centre.x);
+      const whole = 2 * Math.PI;
+      const turn = sweep === 1 ? (((end - start) % whole) + whole) % whole : -((((start - end) % whole) + whole) % whole);
+      const along = Array.from({ length: ARC_STEPS - 1 }, (_, i): Point => {
+        const angle = start + (turn * (i + 1)) / ARC_STEPS;
+        return { x: centre.x + a * Math.cos(angle), y: centre.y + a * Math.sin(angle) };
+      });
+      run?.points.push(...along, to);
+      run?.arcs.push({ centre, radius: a });
+    }
+    at = to;
+  }
+  return runs;
+}
+
+/** S02's scan corners as drawn, in frame px: the svg's placed box (`at`) and its viewBox carry its own px onto the frame. */
+function scanCorners(markup: string): { readonly stroke: number; readonly cap: string | undefined; readonly runs: readonly Run[] } {
+  const found = /<svg class="tq-at tq-scan"([^>]*)><path d="([^"]+)"><\/path><\/svg>/.exec(markup);
+  if (found === null) throw new Error('no scan corners are drawn');
+  const [, attributes = '', d = ''] = found;
+  const read = (pattern: RegExp): string | undefined => pattern.exec(attributes)?.[1];
+  const [left = Number.NaN, top = Number.NaN, wide = Number.NaN, tall = Number.NaN] = ['l', 't', 'w', 'h'].map((name) => Number(read(new RegExp(`--${name}:(-?[\\d.]+)`))));
+  const [vx = Number.NaN, vy = Number.NaN, vw = Number.NaN, vh = Number.NaN] = (read(/viewBox="([^"]*)"/) ?? '').split(' ').map(Number);
+  const scale = wide / vw;
+  if (!(Math.abs(tall / vh - scale) < 1e-9)) throw new Error(`the scan corners are not drawn at one scale: ${attributes}`);
+  const onFrame = (point: Point): Point => ({ x: left + (point.x - vx) * scale, y: top + (point.y - vy) * scale });
+  return {
+    stroke: Number(read(/stroke-width="([^"]*)"/)) * scale,
+    cap: read(/stroke-linecap="([^"]*)"/),
+    runs: readPath(d).map((run) => ({ points: run.points.map(onFrame), arcs: run.arcs.map((arc) => ({ centre: onFrame(arc.centre), radius: arc.radius * scale })) })),
+  };
+}
 
 describe('every string of the model is on the screen', () => {
   it('draws each counted string and each record phrase as text', () => {
@@ -228,6 +309,7 @@ describe('the document', () => {
   });
 
   it('marks where the code goes with four corners on S02 alone, value only, with no words (cook round 19)', () => {
+    expect(ALL.some(({ model }) => model.screen === 'S02')).toBe(true);
     for (const { model, markup, label } of ALL) {
       const scan = /<svg class="tq-at tq-scan"[^>]*aria-hidden="true"[^>]*><path d="[^"]+"><\/path><\/svg>/;
       if (model.screen === 'S02') expect(markup, label).toMatch(scan);
@@ -235,19 +317,61 @@ describe('the document', () => {
     }
   });
 
-  // Cook round 62: the corners carry weight, round ended, on the scan box.
-  it('draws the corners of S02 with their stroke and round ends, on the scan box', () => {
+  // Cook round 62: the corners carry weight on the scan box (targets.ts `SCAN`): each one's outer edge runs on the box and,
+  // round ended, it reaches `arm` + `stroke` along both edges from the box's corner, its inner edge still turning a corner.
+  it('draws each corner of S02 as a round-ended stroke on the scan box, reaching arm and stroke along both edges', () => {
+    expect(ALL.some(({ model }) => model.screen === 'S02')).toBe(true);
+    const { box } = SCAN;
+    const reach = SCAN.arm + SCAN.stroke;
     for (const { model, markup, label } of ALL) {
       if (model.screen !== 'S02') continue;
-      const svg = /<svg class="tq-at tq-scan"[^>]*>/.exec(markup)?.[0] ?? '';
-      expect(svg, label).toContain(`stroke-width="${SCAN.stroke}"`);
-      expect(svg, label).toContain('stroke-linecap="round"');
-      expect(svg, label).toContain(`--w:${SCAN.box.right - SCAN.box.left}`);
+      const { stroke, cap, runs } = scanCorners(markup);
+      // Round ends and joins grow the centre line by half the stroke all round, so a corner's ink is its box grown that much.
+      expect(cap, label).toBe('round');
+      expect(runs, label).toHaveLength(4);
+      const seen = new Set<string>();
+      for (const { points, arcs } of runs) {
+        const xs = points.map((point) => point.x);
+        const ys = points.map((point) => point.y);
+        const ink = { left: Math.min(...xs) - stroke / 2, right: Math.max(...xs) + stroke / 2, top: Math.min(...ys) - stroke / 2, bottom: Math.max(...ys) + stroke / 2 };
+        const onLeft = ink.left + ink.right < box.left + box.right;
+        const onTop = ink.top + ink.bottom < box.top + box.bottom;
+        const corner = `the ${onTop ? 'top' : 'bottom'} ${onLeft ? 'left' : 'right'} corner`;
+        seen.add(corner);
+        const wanted = {
+          left: onLeft ? box.left : box.right - reach,
+          right: onLeft ? box.left + reach : box.right,
+          top: onTop ? box.top : box.bottom - reach,
+          bottom: onTop ? box.top + reach : box.bottom,
+        };
+        for (const side of ['left', 'right', 'top', 'bottom'] as const) expect(ink[side], `${label}: ${corner}, its ink's ${side} edge`).toBeCloseTo(wanted[side], 6);
+        expect(arcs, `${label}: ${corner}`).toHaveLength(1);
+        for (const arc of arcs) expect(arc.radius - stroke / 2, `${label}: ${corner}, its inner edge's radius`).toBeGreaterThan(0);
+      }
+      expect(seen.size, label).toBe(4);
     }
   });
 
-  // Cook round 62: the finder stays mounted on every screen, so it fades with the camera image, and is on behind S02 alone.
+  // Cook round 62: the finder's clear window (place.ts `finderWindow`) rounds about the drawn corners' own centres, so its
+  // clear edge follows each corner round its turn: at the top left both centres stand at about (146, 423).
+  it('rounds the clear scan window of S02 about the centres of the corners drawn over it', () => {
+    expect(ALL.some(({ model }) => model.screen === 'S02')).toBe(true);
+    const window = readPath(finderPaths().dim).flatMap((run) => run.arcs);
+    expect(window).toHaveLength(4);
+    for (const { model, markup, label } of ALL) {
+      if (model.screen !== 'S02') continue;
+      const arcs = scanCorners(markup).runs.flatMap((run) => run.arcs);
+      expect(arcs, label).toHaveLength(4);
+      for (const { centre } of window) {
+        const apart = Math.min(...arcs.map((arc) => Math.hypot(arc.centre.x - centre.x, arc.centre.y - centre.y)));
+        expect(apart, `${label}: the window's round about (${centre.x}, ${centre.y})`).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  // Cook round 62: the finder stays mounted on every screen, so it fades as the scrim leaves looking, and is on behind S02 alone.
   it('lays the scan view\'s shade over the camera image of S02 alone, with no words in it (cook round 62)', () => {
+    expect(ALL.some(({ model }) => model.screen === 'S02')).toBe(true);
     for (const { model, markup, label } of ALL) {
       const finder = /<svg class="tq-finder" data-on="(true|false)"[^>]*aria-hidden="true"[^>]*>(.*?)<\/svg>/.exec(markup);
       expect(finder, label).not.toBeNull();
