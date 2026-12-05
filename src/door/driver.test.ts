@@ -17,6 +17,7 @@ const setting = (stance: DoorStance, patch: Partial<DoorSetting> = {}): DoorSett
   token: 'hollow',
   view: 'standard',
   backing: 'ink',
+  corridor: false,
   steps: null,
   roundel: null,
   visible: true,

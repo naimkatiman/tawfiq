@@ -202,16 +202,15 @@ export const BACKDROP = {
 
 /**
  * Ink over the camera image (section 4.3): `outside` the doorway and `inside` its window, as
- * opacity, and the blur of the still outside the doorway. The ask pose leaves the scrim as
- * it was, so it has no row of its own.
+ * opacity. The ask pose leaves the scrim as it was, so it has no row of its own. Cook round 56:
+ * a proceed no longer stands on the still, so its blurred row is gone.
  */
 export const SCRIM = {
-  looking: { outside: 0.45, inside: 0, blurPx: 0 },
-  held: { outside: 0.62, inside: 0, blurPx: 0 },
-  proceed: { outside: 0.5, inside: 0, blurPx: 14 },
-  stop: { outside: 0.8, inside: 0.8, blurPx: 0 },
+  looking: { outside: 0.45, inside: 0 },
+  held: { outside: 0.62, inside: 0 },
+  stop: { outside: 0.8, inside: 0.8 },
   /** S10: the front camera sits under one even scrim, with no window. */
-  framing: { outside: 0.6, inside: 0.6, blurPx: 0 },
+  framing: { outside: 0.6, inside: 0.6 },
 } as const;
 export type ScrimName = keyof typeof SCRIM;
 

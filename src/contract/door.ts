@@ -58,7 +58,8 @@ export type DoorStance =
   | { readonly pose: 'dial'; readonly deltaDeg: number | null; readonly hint: boolean }
   /**
    * Open. `fired` is false for an entry that may not carry a ruling's color (L21). `light` is
-   * the Beyond plane and the spill: off over a camera image and for `qibla.best-estimate`.
+   * the Beyond plane and the spill: off on a still preview and on a qibla ruling. Cook round 56: on
+   * over a scanned still too, as the corridor of `DoorSetting.corridor`.
    */
   | { readonly pose: 'proceed'; readonly fired: boolean; readonly light: boolean }
   /** Shut and bolted. */
@@ -114,8 +115,19 @@ export interface DoorSetting {
   readonly token: 'hollow' | 'solid';
   /** `source` stands the door at about half size above the slab (S08, S16). */
   readonly view: 'standard' | 'source';
-  /** What is behind the canvas. Over a camera image the ground disc is hidden. */
+  /**
+   * Whether the door stands where the camera is: on `camera` the ground disc is hidden. Usually the camera image is
+   * behind the canvas too; a proceed with `corridor` keeps this backing on the plain Ink stage.
+   */
   readonly backing: 'ink' | 'camera';
+  /**
+   * Cook round 56: a proceed reached over a scanned still. Its open doorway shows the lit corridor at a proceed's
+   * whole light, fired or not, with no spill on the threshold and the roundels not stepped back for it. The door keeps
+   * its camera backing, so it stands on no floor, the room stays the plain Ink the still's scrim left, and the still
+   * goes in the frame the verdict comes, with no fade. True only there: the screen model sets it, and the door, the lift
+   * and the backdrop read it.
+   */
+  readonly corridor: boolean;
   readonly steps: DoorSteps | null;
   /** The roundel sitting flush on its socket: the check that was tapped. */
   readonly roundel: Check | null;
@@ -179,6 +191,12 @@ export interface DoorPose {
   /** Opacity of the Beyond plane and of the spill decal, 0 to 1. */
   readonly beyond: number;
   readonly spill: number;
+  /**
+   * The share of `beyond` that is the corridor of a setting with `corridor` (cook round 56), 0 to `beyond`: it is
+   * drawn whole, lays no spill and does not step the roundels back. It moves with the light, so a door that leaves
+   * or reaches that setting changes over the light's own run and never in one frame.
+   */
+  readonly corridor: number;
   /** `scene.environmentIntensity` and the Sun's intensity. */
   readonly env: number;
   readonly sun: number;
@@ -193,7 +211,7 @@ export interface DoorPose {
   readonly roundels: Readonly<Record<Check, number>>;
   readonly steps: DoorSteps | null;
   readonly token: 'hollow' | 'solid';
-  /** False over a camera image. */
+  /** False on a camera backing, the corridor's plain Ink stage included. */
   readonly ground: boolean;
   readonly visible: boolean;
   /**

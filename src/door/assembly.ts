@@ -407,9 +407,14 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
 
   const light = options.cameraBehind ? 0 : 1;
   const rise = riseShare(pose.camera);
+  // Cook round 56: the corridor of a proceed over a scanned still (S04, contract `DoorSetting.corridor`) is the round 49
+  // corridor at a proceed's whole light, fired or not, with no spill on the threshold in front of it, and it does not step
+  // the roundels back (below), so only the doorway changes. `pose.corridor` is its share of the light beyond; it runs
+  // with the light, so leaving or reaching S04 changes these over the light's run and never in one frame.
+  const corridor = Math.min(Math.max(0, pose.corridor), pose.beyond);
   // Round 18: the light beyond an unfired door is a step under the proceed's from the standard view (look.ts `ESTIMATE_BEYOND`).
   const estimate = pose.hue === null ? ESTIMATE_BEYOND + (1 - ESTIMATE_BEYOND) * rise : 1;
-  const shown: DoorPose = { ...pose, beyond: pose.beyond * light * estimate, spill: pose.spill * light };
+  const shown: DoorPose = { ...pose, beyond: (corridor + (pose.beyond - corridor) * estimate) * light, spill: Math.max(0, pose.spill - corridor) * light };
   const onInk = pose.ground && !options.cameraBehind;
   // Round 30, lead decision: a stop over a camera still stands on the floor too, with its leaves shut and its doorway
   // never open on the still. The floor comes in with the glaze, so it lands with the verdict and never pops.
@@ -468,7 +473,8 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   // Cook round 53: the dial's pointer stands on the door's axis, turned with it (geometry.stage.ts `turnDialPointer`).
   if (rig.dialRing.visible) turnDialPointer(rig.dialRing.geometry, pose.yawRad);
   // Round 15: on a verdict the roundels step back as the glaze comes in, or as the light of an unfired estimate does.
-  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond)) * (1 - rise) : finishAt(pose.fire);
+  // Cook round 56: not as the corridor of a scanned proceed, so its icons keep the contrast they had over the still.
+  const verdict = pose.hue === null ? Math.min(1, Math.max(0, pose.beyond - corridor)) * (1 - rise) : finishAt(pose.fire);
   const roundelLight = (1 - (1 - DIAL_ROUNDELS.light) * rise) * (1 - ROUNDEL_LIGHT.verdict * verdict);
   // Round 16, lead decision: the roundels keep the room light of rest when a stop darkens the stage, so
   // their glyphs stay at 7:1 against the disc (r15 S05: 4.1:1). The plinth and the floor still darken.

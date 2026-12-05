@@ -120,7 +120,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
       data-layout={model.layout}
       data-reframe={reframe || undefined}
     >
-      <Backdrop backdrop={model.backdrop} layout={model.layout} feed={feed} />
+      <Backdrop backdrop={model.backdrop} layout={model.layout} feed={feed} corridor={model.door.corridor} />
       <div className="tq-stage" data-visible={model.door.visible}>
         {stage}
       </div>

@@ -161,6 +161,7 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
     recoil: door.recoil,
     beyond: door.beyond * dip,
     spill: door.spill * dip,
+    corridor: door.corridor * dip,
   };
   return { pose: drawn, lighting: { stage, door: scaled(doorLightOf(door), dip) }, chroma: 1 };
 }

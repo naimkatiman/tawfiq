@@ -354,6 +354,5 @@ describe('source view and scrims', () => {
     expect(SCRIM.looking.outside).toBeLessThan(SCRIM.held.outside);
     expect(SCRIM.held.outside).toBeLessThan(SCRIM.stop.outside);
     expect(SCRIM.stop.inside).toBe(Math.max(...Object.values(SCRIM).map((s) => s.inside)));
-    expect(Object.values(SCRIM).filter((s) => s.blurPx > 0)).toEqual([SCRIM.proceed]);
   });
 });

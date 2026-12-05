@@ -86,7 +86,7 @@ function originOf(doubt: Doubt, token: Token): DoorSetting {
 
 /** Section 4.3: the scrim follows the pose, and the ask pose leaves it as the question had it. */
 function stillBehind(stance: DoorStance): Backdrop {
-  const scrim = stance.pose === 'proceed' ? 'proceed' : stance.pose === 'stop' ? 'stop' : 'held';
+  const scrim = stance.pose === 'stop' ? 'stop' : 'held';
   return { kind: 'camera', feed: 'still', scrim };
 }
 
@@ -108,14 +108,20 @@ export function verdictModel(phase: PhaseOf<'verdict'>, frame: Frame): ModelOf<'
   // The quiet form of section 8: no travel, no camera still, the matte finish on the Ink stage.
   const quiet = phase.form === 'sealed';
   const overStill = !quiet && phase.doubt.check === 'food' && phase.doubt.via === 'scan';
-  const stance = stanceOf(entry, { still: false, onInk: !overStill });
-  const to = setting(stance, token, { form: quiet ? 'sealed' : 'live', backing: overStill ? 'camera' : 'ink' });
+  // Cook round 56: a proceed over a scanned still opens on the lit corridor on the Ink stage, not on the still again
+  // (`DoorSetting.corridor`); its door keeps the camera backing, so it gains no floor. Every other verdict over a scan,
+  // the estimate of an `app` entry among them, keeps the still behind it and no light through it, as before. The
+  // corridor follows the stance, so it is never set on a door with no light beyond.
+  const stance = stanceOf(entry, { still: false });
+  const corridor = overStill && stance.pose === 'proceed' && stance.light;
+  const onStill = overStill && !corridor;
+  const to = setting(stance, token, { form: quiet ? 'sealed' : 'live', backing: overStill ? 'camera' : 'ink', corridor });
   const key = textIn(entry.key, lang, `${entry.id}.key`);
   const rest = restOf(found, frame);
   const dock = found.preview ? reviewerLine(lang) : ((phase.firstMaxim ? maximOf(entry, lang) : null) ?? closingOf(entry, lang));
   return {
     ...shared(lang, arrive(to, originOf(phase.doubt, token), quiet ? 'dissolve' : 'travel'), {
-      backdrop: quiet ? INK : overStill ? stillBehind(stance) : stageBehind(stance),
+      backdrop: quiet ? INK : onStill ? stillBehind(stance) : stageBehind(stance),
       announce: rest === null ? key : `${key} ${rest}`,
     }),
     layout: 'verdict',
@@ -150,9 +156,9 @@ export function sealedModel(phase: PhaseOf<'sealed'>, frame: Frame): ModelOf<'se
   const line = phase.doubt.check === 'food' ? notice.rest : notice.closing;
   if (line === null) throw new Error('notice.sealed holds no time line for this kind of key');
   const title = textIn(notice.key, lang, 'notice.sealed.key');
-  // The door keeps its earlier pose. A verdict given over a camera still had no light through the doorway, and gains none here.
-  const overStill = phase.doubt.check === 'food' && phase.doubt.via === 'scan';
-  const stance: DoorStance = entry === null ? { pose: 'rest' } : stanceOf(entry, { still: false, onInk: !overStill });
+  // The door keeps its earlier pose and the light the first answer had, with no travel (L13). Whether it is lit is
+  // `stanceOf`'s alone, the one copy of that rule for a first answer and its repeat.
+  const stance: DoorStance = entry === null ? { pose: 'rest' } : stanceOf(entry, { still: false });
   const dock = found === null ? null : found.preview ? reviewerLine(lang) : (maximOf(found.entry, lang) ?? closingOf(found.entry, lang));
   return {
     ...shared(lang, arrive(setting(stance, token, { form: 'sealed' }), sealedOrigin(phase.doubt, token), 'dissolve'), { announce: title }),

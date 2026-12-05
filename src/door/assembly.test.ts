@@ -4,14 +4,18 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Color, type Mesh } from 'three';
+import type { DoorSetting, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
+import { MODELS } from '../contract/samples.models';
 import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './fixture';
 import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
 import { setting as settingOf, standing } from './fixture';
+import { dissolveFrame } from './dissolve';
+import { settledPose } from './plan';
 import { poseAt } from './poses';
 import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
 import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
-import { DIAL_GROUND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
+import { DIAL_GROUND, ESTIMATE_BEYOND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -307,6 +311,98 @@ describe('the scene as drawn', () => {
   });
 });
 
+// Cook round 56: the open doorway of a proceed over a scanned still (S04) shows the round 49 corridor, not the still.
+const SCANNED: DoorSetting = (({ from: _from, arrival: _arrival, ...rest }: DoorState): DoorSetting => rest)(MODELS.S04.door);
+const ON_FLOOR: DoorSetting = { ...SCANNED, backing: 'ink', corridor: false };
+/** The same door seen from the source view over the slab, on its floor, as S08 stands it. */
+const IN_SOURCE: DoorSetting = { ...ON_FLOOR, view: 'source' };
+const scannedAt = (state: DoorState, tMs = 5000, cameraBehind = false): DoorRig => {
+  const rig = buildDoorRig('high');
+  applyPose(rig, poseAt(state, tMs), { tier: 'high', cameraBehind, pressed: null });
+  return rig;
+};
+const roundelLightOf = (rig: DoorRig): number => rig.materials.roundels.food.uniforms.uDoorLight.value.y;
+/** What the doorway and the threshold show on one frame: the spill, the light beyond and the food roundel's light. */
+const lightOf = (rig: DoorRig): readonly number[] => [rig.spill.visible ? rig.materials.spill.opacity : 0, rig.beyond.visible ? rig.materials.beyond.opacity : 0, roundelLightOf(rig)];
+/** The largest change of each from one 60 Hz frame to the next, the standing door it leaves included. */
+function largestStep(from: DoorSetting, to: DoorSetting, arrival: 'travel' | 'dissolve'): readonly number[] {
+  const state: DoorState = { ...to, from, arrival };
+  const rig = buildDoorRig('high');
+  let last = lightOf(scannedAt(standing(from), 0));
+  let largest = [0, 0, 0];
+  for (let t = 0; t <= 900; t += 1000 / 60) {
+    const frame = dissolveFrame(poseAt(state, t), arrival === 'dissolve' ? settledPose(from) : null);
+    applyPose(rig, frame.pose, { tier: 'high', cameraBehind: false, pressed: null, lighting: frame.lighting, chroma: frame.chroma });
+    const now = lightOf(rig);
+    largest = largest.map((value, i) => Math.max(value, Math.abs((now[i] ?? 0) - (last[i] ?? 0))));
+    last = now;
+  }
+  return largest;
+}
+
+describe('a proceed over a scanned still', () => {
+  it('shows the corridor at a proceed whole light though unfired, on no floor and with no shade round the opening', () => {
+    expect([SCANNED.stance, SCANNED.backing, SCANNED.corridor]).toEqual([{ pose: 'proceed', fired: false, light: true }, 'camera', true]);
+    const rig = scannedAt(standing(SCANNED));
+    expect([rig.beyond.visible, rig.ground.visible, rig.feedShade.visible, rig.backing.visible]).toEqual([true, false, false, false]);
+    expect(rig.materials.beyond.opacity).toBe(1);
+    // The same unfired door with no corridor keeps the estimate's step under the proceed's light (look.ts `ESTIMATE_BEYOND`).
+    expect(scannedAt(standing(ON_FLOOR)).materials.beyond.opacity).toBeCloseTo(ESTIMATE_BEYOND, 10);
+  });
+
+  it('lays no spill on the threshold, where the same door with no corridor does', () => {
+    expect(scannedAt(standing(SCANNED)).spill.visible).toBe(false);
+    expect(scannedAt(standing(ON_FLOOR)).spill.visible).toBe(true);
+  });
+
+  it('does not step the roundels back for its light, where an unfired door with no corridor does', () => {
+    const unlit = scannedAt(standing({ ...SCANNED, stance: { pose: 'proceed', fired: false, light: false } }));
+    expect(roundelLightOf(scannedAt(standing(SCANNED)))).toBe(roundelLightOf(unlit));
+    expect(roundelLightOf(scannedAt(standing(ON_FLOOR)))).toBeLessThan(roundelLightOf(scannedAt(standing(SCANNED))));
+  });
+
+  it('opens on nothing while the still itself is behind it: no corridor, no spill, no floor', () => {
+    const rig = scannedAt(standing(SCANNED), 5000, true);
+    expect([rig.beyond.visible, rig.spill.visible, rig.ground.visible]).toEqual([false, false, false]);
+  });
+
+  it('draws at rest in at most 18 calls and about 10,500 triangles', () => {
+    const rig = scannedAt(standing(SCANNED));
+    expect(visibleMeshes(rig).length).toBeLessThanOrEqual(18);
+    expect(trianglesDrawn(rig)).toBeLessThanOrEqual(10_500 * 1.15);
+  });
+
+  // The verify of round 56 measured a one-frame pop leaving S04 (sill 0.05 to 0.29): the end setting's floor turned the corridor off.
+  it('leaves for Home with the corridor fading out as it is: no spill and no roundel step on any frame', () => {
+    const home = settingOf(STANCES.rest);
+    for (const arrival of ['travel', 'dissolve'] as const) {
+      const [spill, beyond, roundel] = largestStep(SCANNED, home, arrival);
+      expect([spill, roundel], arrival).toEqual([0, 0]);
+      expect(beyond, arrival).toBeLessThan(arrival === 'travel' ? 0.06 : 0.37);
+    }
+  });
+
+  it('turns into the lit source view and back over the light run, never in one frame', () => {
+    for (const [from, to] of [[SCANNED, IN_SOURCE], [IN_SOURCE, SCANNED]] as const) {
+      const [spill, beyond, roundel] = largestStep(from, to, 'travel');
+      expect(spill).toBeGreaterThan(0);
+      expect(spill).toBeLessThan(0.11);
+      expect(beyond).toBeLessThan(0.025);
+      expect(roundel).toBeLessThan(0.011);
+    }
+  });
+
+  it('carries the corridor as a share of the light, which never outruns the light beyond', () => {
+    for (const state of [travel(SCANNED, IN_SOURCE), travel(IN_SOURCE, SCANNED), travel(SCANNED, settingOf(STANCES.rest)), travel(HELD, SCANNED)]) {
+      for (let t = 0; t <= 900; t += 25) {
+        const pose = poseAt(state, t);
+        expect(pose.corridor).toBeGreaterThanOrEqual(0);
+        expect(pose.corridor).toBeLessThanOrEqual(pose.beyond + 1e-12);
+      }
+    }
+  });
+});
+
 describe('what a pointer can hit', () => {
   it('lets rays reach the three roundels and the token, and nothing else', () => {
     const rig = buildDoorRig('mid');
@@ -343,23 +439,24 @@ describe('what a pointer can hit', () => {
 });
 
 // Round 26, lead decision: the sealed repeat carries one static porcelain pin through the meeting bars.
+const pinRig = (state: Parameters<typeof poseAt>[0], tMs: number): DoorRig => {
+  const rig = buildDoorRig('mid');
+  applyPose(rig, poseAt(state, tMs), mid);
+  return rig;
+};
+
 describe('the sealed pin', () => {
-  const shown = (state: Parameters<typeof poseAt>[0], tMs: number): DoorRig => {
-    const rig = buildDoorRig('mid');
-    applyPose(rig, poseAt(state, tMs), mid);
-    return rig;
-  };
   const sealed = dissolve(STOP, SEALED_STOP);
 
   it('stands on a sealed stop from the first frame of its dissolve to rest, and nowhere else', () => {
-    for (const t of [0, 25, 75, 150, 1200]) expect(shown(sealed, t).sealPin.visible).toBe(true);
-    for (const t of [0, 500, 1200]) expect(shown(travel(HELD, STOP), t).sealPin.visible).toBe(false);
-    expect(shown(setting(STANCES.rest), 0).sealPin.visible).toBe(false);
-    expect(shown(dissolve(PROCEED, settingOf(STANCES.proceed, { form: 'sealed' })), 1200).sealPin.visible).toBe(false);
+    for (const t of [0, 25, 75, 150, 1200]) expect(pinRig(sealed, t).sealPin.visible).toBe(true);
+    for (const t of [0, 500, 1200]) expect(pinRig(travel(HELD, STOP), t).sealPin.visible).toBe(false);
+    expect(pinRig(setting(STANCES.rest), 0).sealPin.visible).toBe(false);
+    expect(pinRig(dissolve(PROCEED, settingOf(STANCES.proceed, { form: 'sealed' })), 1200).sealPin.visible).toBe(false);
   });
 
   it('sits on the bars where they meet, never moves, and is porcelain with no hue', () => {
-    const rig = shown(sealed, 1200);
+    const rig = pinRig(sealed, 1200);
     expect(rig.sealPin.position.toArray()).toEqual([0, BOLT.hinge.y, FRAME_FRONT_Z + BOLT.depth]);
     expect(rig.sealPin.parent).toBe(rig.door);
     const material = rig.materials.pin;
@@ -368,12 +465,12 @@ describe('the sealed pin', () => {
     expect(material.material.color.g).toBeCloseTo(material.material.color.b, 6);
     // Its contact shade lies on the bars; a live stop's bars carry none.
     expect(rig.materials.bolts.uniforms.uTokenShade.value.x).toBeGreaterThan(0);
-    expect(shown(travel(HELD, STOP), 1200).materials.bolts.uniforms.uTokenShade.value.x).toBe(0);
+    expect(pinRig(travel(HELD, STOP), 1200).materials.bolts.uniforms.uTokenShade.value.x).toBe(0);
   });
 
   it('costs one draw call and no program of its own', () => {
-    const live = shown(travel(settingOf(STANCES.held), settingOf(STANCES.stop)), 1200);
-    const rig = shown(sealed, 1200);
+    const live = pinRig(travel(settingOf(STANCES.held), settingOf(STANCES.stop)), 1200);
+    const rig = pinRig(sealed, 1200);
     expect(visibleMeshes(rig).length).toBe(visibleMeshes(live).length + 1);
     expect(trianglesDrawn(rig)).toBeLessThanOrEqual(10_500 * 1.15);
     expect(rig.materials.pin.material.customProgramCacheKey()).toBe(rig.materials.bolts.material.customProgramCacheKey());

@@ -46,12 +46,13 @@ export function modelOf(state: AppState, ruleset: Ruleset): ScreenModel {
 
 const doorOf = (state: AppState, ruleset: Ruleset): DoorState => modelOf(state, ruleset).door;
 
-const settingOf = ({ stance, form, token, view, backing, steps, roundel, visible }: DoorSetting): DoorSetting => ({
+const settingOf = ({ stance, form, token, view, backing, corridor, steps, roundel, visible }: DoorSetting): DoorSetting => ({
   stance,
   form,
   token,
   view,
   backing,
+  corridor,
   steps,
   roundel,
   visible,

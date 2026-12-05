@@ -279,11 +279,16 @@ describe('door stances', () => {
     expect(MODELS.S01.door.arrival).toBe('travel');
   });
 
-  it('know what is behind them: the ground disc shows on the Ink stage and never over a camera image', () => {
+  it('know what is behind them: a camera image means a camera backing, and a door backed by the camera stands on the Ink stage exactly when it shows the corridor', () => {
     for (const id of SCREEN_IDS) {
       const { door, backdrop } = MODELS[id];
-      expect(door.backing === 'camera', id).toBe(backdrop.kind === 'camera');
+      if (backdrop.kind === 'camera') expect(door.backing, id).toBe('camera');
+      // Cook round 56: the corridor of a proceed over a scanned still, lit, on no floor (contract `DoorSetting.corridor`).
+      expect(door.backing === 'camera' && backdrop.kind === 'ink', id).toBe(door.corridor);
+      if (door.corridor) expect(door.stance, id).toMatchObject({ pose: 'proceed', light: true });
     }
+    // The rule is live: one sample shows the corridor.
+    expect(SCREEN_IDS.some((id) => MODELS[id].door.corridor)).toBe(true);
     // S11 is the one screen with no canvas at all.
     expect(SCREEN_IDS.filter((id) => !MODELS[id].door.visible)).toEqual(['S11']);
   });

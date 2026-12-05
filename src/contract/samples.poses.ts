@@ -26,6 +26,7 @@ const REST: DoorPose = {
   sealed: false,
   beyond: 0,
   spill: 0,
+  corridor: 0,
   env: 1,
   sun: 1.2,
   recoil: 0,

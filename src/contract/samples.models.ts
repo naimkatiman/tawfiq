@@ -21,6 +21,7 @@ const AT_REST: DoorSetting = {
   token: 'hollow',
   view: 'standard',
   backing: 'ink',
+  corridor: false,
   steps: null,
   roundel: null,
   visible: true,
@@ -128,9 +129,9 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     rest: 'The certifier vouches.',
     dock: { kind: 'reviewer', text: 'Reviewer preview. Not shown to users.' },
     chip: chip('Al-Kafi 2048'),
-    backdrop: still('proceed'),
-    // Unsigned inference: the pose without a ruling's color (L21), and no light over a camera still.
-    door: door({ pose: 'proceed', fired: false, light: false }, { backing: 'camera' }, HELD_ON_STILL),
+    // Unsigned inference: the pose without a ruling's color (L21). Cook round 56: the open doorway shows the lit corridor
+    // on the Ink stage, not the still; the door keeps its camera backing, so it stands on no floor.
+    door: door({ pose: 'proceed', fired: false, light: true }, { backing: 'camera', corridor: true }, HELD_ON_STILL),
   }),
   S05: verdict({
     screen: 'S05',

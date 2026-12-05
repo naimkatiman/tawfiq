@@ -15,6 +15,7 @@ export const AT_REST: DoorSetting = {
   token: 'hollow',
   view: 'standard',
   backing: 'ink',
+  corridor: false,
   steps: null,
   roundel: null,
   visible: true,
@@ -48,8 +49,6 @@ export function mayFire(entry: Entry): boolean {
 export interface StanceOptions {
   /** A still preview from the ruleset list shows the pose with no color at all. */
   readonly still: boolean;
-  /** The Beyond plane and the spill: only on the Ink stage. */
-  readonly onInk: boolean;
 }
 
 /**
@@ -57,7 +56,7 @@ export interface StanceOptions {
  * estimate: open and pale, with no fired form. The qibla ruling opens with no light through
  * the doorway, so an open door does not pass for a direction the app does not have.
  */
-export function stanceOf(entry: Entry, { still, onInk }: StanceOptions): DoorStance {
+export function stanceOf(entry: Entry, { still }: StanceOptions): DoorStance {
   const fired = !still && mayFire(entry);
   switch (entry.kind) {
     case 'stop':
@@ -68,7 +67,7 @@ export function stanceOf(entry: Entry, { still, onInk }: StanceOptions): DoorSta
     case 'proceed':
       // The estimate has no fired form to hold back, so a still preview shows it as it is.
       if (entry.basis === 'app') return { pose: 'estimate' };
-      return { pose: 'proceed', fired, light: !still && onInk && entry.check !== 'qibla' };
+      return { pose: 'proceed', fired, light: !still && entry.check !== 'qibla' };
     case 'redo':
       throw new TypeError(`${entry.id} is a redo entry, and no v1 screen can show one (L7)`);
     default:

@@ -95,11 +95,10 @@ describe('reach', () => {
 
 describe('scrimVars', () => {
   it('hands the stylesheet the Ink of section 4.3 for each state', () => {
-    expect(scrimVars('looking')).toEqual({ '--scrim-out': 0.45, '--scrim-in': 0, '--scrim-blur': '0px', '--scrim-edge': 1 });
-    expect(scrimVars('held')).toEqual({ '--scrim-out': 0.62, '--scrim-in': 0, '--scrim-blur': '0px', '--scrim-edge': 1 });
-    expect(scrimVars('proceed')).toEqual({ '--scrim-out': 0.5, '--scrim-in': 0, '--scrim-blur': '14px', '--scrim-edge': 1 });
-    expect(scrimVars('stop')).toEqual({ '--scrim-out': 0.8, '--scrim-in': 0.8, '--scrim-blur': '0px', '--scrim-edge': 0 });
-    expect(scrimVars('framing')).toEqual({ '--scrim-out': 0.6, '--scrim-in': 0.6, '--scrim-blur': '0px', '--scrim-edge': 0 });
+    expect(scrimVars('looking')).toEqual({ '--scrim-out': 0.45, '--scrim-in': 0, '--scrim-edge': 1 });
+    expect(scrimVars('held')).toEqual({ '--scrim-out': 0.62, '--scrim-in': 0, '--scrim-edge': 1 });
+    expect(scrimVars('stop')).toEqual({ '--scrim-out': 0.8, '--scrim-in': 0.8, '--scrim-edge': 0 });
+    expect(scrimVars('framing')).toEqual({ '--scrim-out': 0.6, '--scrim-in': 0.6, '--scrim-edge': 0 });
   });
 
   it('only adds Ink toward the edges, and leaves the even scrims of the front camera and of a stop alone', () => {
@@ -115,23 +114,28 @@ describe('scrimVars', () => {
 describe('liftOf (cook round 37)', () => {
   it('lifts every Ink stage alike, the flat stage of a stop among them', () => {
     for (const glow of ['falloff', 'proceed', 'flat'] as const) {
-      for (const layout of ['home', 'question', 'verdict', 'sealed', 'source', 'handover'] as const) expect(liftOf({ kind: 'ink', glow }, layout), `${glow} ${layout}`).toBe('stage');
+      for (const layout of ['home', 'question', 'verdict', 'sealed', 'source', 'handover'] as const) expect(liftOf({ kind: 'ink', glow }, layout, false), `${glow} ${layout}`).toBe('stage');
     }
   });
 
   it('lifts a question or a verdict over a scrimmed still with a shut doorway, outside the doorway only', () => {
     for (const scrim of ['held', 'stop'] as const) {
-      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'question'), scrim).toBe('still');
-      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'verdict'), scrim).toBe('still');
+      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'question', false), scrim).toBe('still');
+      expect(liftOf({ kind: 'camera', feed: 'still', scrim }, 'verdict', false), scrim).toBe('still');
     }
   });
 
-  it('leaves the camera screens as they are: a live feed, the proceed still through the doorway, the lookup, the dark of a filmed prayer', () => {
-    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'looking' }, 'sense')).toBeNull();
-    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'framing' }, 'sense')).toBeNull();
-    expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'proceed' }, 'verdict')).toBeNull();
-    expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'held' }, 'sense')).toBeNull();
-    expect(liftOf({ kind: 'black' }, 'watch')).toBeNull();
+  it('leaves the camera screens as they are: a live feed, the lookup, the dark of a filmed prayer', () => {
+    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'looking' }, 'sense', false)).toBeNull();
+    expect(liftOf({ kind: 'camera', feed: 'live', scrim: 'framing' }, 'sense', false)).toBeNull();
+    expect(liftOf({ kind: 'camera', feed: 'still', scrim: 'held' }, 'sense', false)).toBeNull();
+    expect(liftOf({ kind: 'black' }, 'watch', false)).toBeNull();
+  });
+
+  // Cook round 56: the lit corridor of a proceed over a scanned still opens on the plain Ink the still's scrim left.
+  it('leaves the room of a scanned proceed unlifted when its door shows the corridor, and no other Ink stage', () => {
+    expect(liftOf({ kind: 'ink', glow: 'falloff' }, 'verdict', true)).toBeNull();
+    expect(liftOf({ kind: 'ink', glow: 'falloff' }, 'verdict', false)).toBe('stage');
   });
 });
 
@@ -145,7 +149,7 @@ describe('the camera image behind the food door (cook round 15)', () => {
 
   it('keeps the front camera of S10 whole and every food scrim at the one scale, so nothing jumps between them', () => {
     expect(feedVars('framing')).toEqual({ '--feed-scale': 1 });
-    for (const name of ['looking', 'held', 'proceed', 'stop'] as const) expect(feedVars(name)).toEqual({ '--feed-scale': FEED.scale });
+    for (const name of ['looking', 'held', 'stop'] as const) expect(feedVars(name)).toEqual({ '--feed-scale': FEED.scale });
   });
 
   it('masks the image whole across the doorway: the opaque part of the ellipse, scaled, holds the doorway box', () => {

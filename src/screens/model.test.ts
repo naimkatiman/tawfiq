@@ -111,6 +111,32 @@ describe('frame V', () => {
     expect(model.door.stance).toEqual({ pose: 'ask', fired: true });
   });
 
+  // Cook round 56: the open doorway shows the lit corridor, where the still showed the scanned code again.
+  it('a proceed over a scanned still opens on the lit corridor on the Ink stage, its door still backed by the camera', () => {
+    const model = describeScreen(STATES.S04, 'en', RULESET);
+    expect(model.backdrop).toEqual({ kind: 'ink', glow: 'falloff' });
+    expect(model.door.stance).toEqual({ pose: 'proceed', fired: false, light: true });
+    expect([model.door.backing, model.door.corridor]).toEqual(['camera', true]);
+    expect([model.door.from?.backing, model.door.from?.corridor]).toEqual(['camera', false]);
+  });
+
+  it('a stop over a scanned still keeps the still behind it and no light through the doorway', () => {
+    const model = describeScreen(STATES.S05, 'en', RULESET);
+    expect(model.backdrop).toEqual({ kind: 'camera', feed: 'still', scrim: 'stop' });
+    expect([model.door.backing, model.door.corridor]).toEqual(['camera', false]);
+    expect(model.door.stance).toEqual({ pose: 'stop', fired: true });
+  });
+
+  // Cook round 56 lit the proceed of a ruling only: the estimate of an `app` entry over a scan stays as it was.
+  it('an estimate over a scanned still keeps the still behind it, held, and shows no corridor', () => {
+    const described = finished(withEntry(RULESET, 'food.logo-seen', (entry) => ({ ...entry, basis: 'app' })));
+    const scan = { ...FOOD_MARKED, via: 'scan' as const, answers: ['solid'] as const };
+    const model = describeScreen(at(verdict(scan, { type: 'verdict', entryId: 'food.logo-seen', preview: false })), 'en', described);
+    expect(model.door.stance).toEqual({ pose: 'estimate' });
+    expect(model.backdrop).toEqual({ kind: 'camera', feed: 'still', scrim: 'held' });
+    expect([model.door.backing, model.door.corridor]).toEqual(['camera', false]);
+  });
+
   it('a typed number leaves no still, so a stop stands on the flat Ink stage', () => {
     const typed = { ...STOP_DOUBT, via: 'typed' as const };
     const model = en(verdict(typed, STOP_VERDICT));
@@ -150,6 +176,9 @@ describe('frame V', () => {
   });
 });
 
+/** A marked food doubt answered solid, reached by scanning the pack or typing its number. */
+const markedVia = (via: 'scan' | 'typed') => ({ ...FOOD_MARKED, via, answers: ['solid'] as const });
+
 describe('color on a verdict (L21)', () => {
   it('an entry of basis app takes no ruling color, whatever its kind and whoever signed it', () => {
     // No shipped entry is an app entry of kind stop. The rule has to hold for one all the same.
@@ -158,12 +187,17 @@ describe('color on a verdict (L21)', () => {
     expect(model.door.stance).toEqual({ pose: 'stop', fired: false });
   });
 
-  it('a sealed repeat keeps the light the first answer had: none over a scan, light on the Ink stage', () => {
+  it('a sealed repeat keeps the light the first answer had, after a scan as after a typed number', () => {
     const signed = finished(RULESET);
-    const sealed = (via: 'scan' | 'typed'): ScreenModel =>
-      describeScreen(at({ at: 'sealed', doubt: { ...FOOD_MARKED, via, answers: ['solid'] }, decision: { type: 'verdict', entryId: 'food.logo-seen', preview: false }, time: { hour: 8, minute: 0 } }), 'en', signed);
-    expect(sealed('scan').door.stance).toEqual({ pose: 'proceed', fired: true, light: false });
-    expect(sealed('typed').door.stance).toEqual({ pose: 'proceed', fired: true, light: true });
+    const decision = { type: 'verdict', entryId: 'food.logo-seen', preview: false } as const;
+    const first = (via: 'scan' | 'typed'): ScreenModel => describeScreen(at(verdict(markedVia(via), decision)), 'en', signed);
+    const sealed = (via: 'scan' | 'typed'): ScreenModel => describeScreen(at({ at: 'sealed', doubt: markedVia(via), decision, time: { hour: 8, minute: 0 } }), 'en', signed);
+    for (const via of ['scan', 'typed'] as const) {
+      expect(sealed(via).door.stance, via).toEqual(first(via).door.stance);
+      expect(sealed(via).door.stance, via).toEqual({ pose: 'proceed', fired: true, light: true });
+      // The repeat dissolves in place (L13), on the Ink floor every repeat stands on, with no corridor.
+      expect([sealed(via).door.arrival, sealed(via).door.backing, sealed(via).door.corridor], via).toEqual(['dissolve', 'ink', false]);
+    }
   });
 });
 

@@ -118,6 +118,11 @@
   opacity: 1;
 }
 
+/* Cook round 56: the still behind a proceed's corridor goes in the frame the verdict comes (Backdrop `data-cut`). */
+.tq-feed[data-cut='true'] {
+  transition: none;
+}
+
 /*
  * The camera image behind the food door is drawn at `--feed-scale` about the doorway's centre
  * and masked to an ellipse that fades out before its edge (`FEED`), so the room outside the
@@ -174,8 +179,7 @@
 
 /*
  * Ink over the camera image (4.3). Outside the doorway and inside it are two layers, so the
- * window can open and close as one value changes. The Ink is in the background color and not
- * in `opacity`, which would also thin the blur of the proceed still.
+ * window can open and close as one value changes.
  */
 .tq-scrim-out,
 .tq-scrim-in {
@@ -185,8 +189,9 @@
 .tq-scrim-out {
   clip-path: var(--doorway-window);
   background-color: rgb(var(--ink-rgb) / var(--scrim-out, 0));
-  -webkit-backdrop-filter: blur(var(--scrim-blur, 0px));
-  backdrop-filter: blur(var(--scrim-blur, 0px));
+  /* Nothing blurs since cook round 56. The empty filter stays: it sets how the scrim composites over the still, and dropping it moved S03, S05 and S06 by 2 codes (r63 against r62). */
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
 }
 
 /*

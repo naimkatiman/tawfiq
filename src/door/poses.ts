@@ -161,6 +161,7 @@ export function poseOf(sim: Sim): DoorPose {
     sealed: still.sealed,
     beyond: tracks.beyond.x,
     spill: tracks.spill.x,
+    corridor: tracks.corridor.x,
     env: tracks.env.x,
     sun: tracks.sun.x,
     recoil: tracks.recoil.x,

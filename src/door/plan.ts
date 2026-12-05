@@ -97,6 +97,7 @@ export function settledPose(setting: DoorSetting): DoorPose {
     sealed,
     beyond: light,
     spill: light,
+    corridor: setting.corridor ? light : 0,
     env: sealed ? ENV_INTENSITY.sealed : envOf(stance),
     sun: sealed ? SUN.sealedIntensity : SUN.intensity,
     recoil: 0,
@@ -123,6 +124,7 @@ export function valuesOfPose(pose: DoorPose): Values {
     fire: pose.fire,
     beyond: pose.beyond,
     spill: pose.spill,
+    corridor: pose.corridor,
     env: pose.env,
     sun: pose.sun,
     recoil: pose.recoil,
@@ -282,6 +284,8 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
     fire: firePlan(before, after),
     beyond: moved(before.beyond, after.beyond, lightTo(after.beyond)),
     spill: moved(before.spill, after.spill, lightTo(after.spill)),
+    // Cook round 56: on the light's own run, so the corridor comes and goes with it and never switches in one frame.
+    corridor: moved(before.corridor, after.corridor, lightTo(after.corridor)),
     env: moved(before.env, after.env, rig(after.env)),
     sun: moved(before.sun, after.sun, rig(after.sun)),
     // The door dips under the weight of the bolts as they lock, and comes back up (round 23; until round 22 a knock back in z).

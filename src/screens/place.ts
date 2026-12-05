@@ -281,8 +281,8 @@ export function rootVars(): Style {
 /**
  * The Ink the scrim adds toward the frame's edges, outside the doorway (a departure from the
  * even scrim of 4.3, recorded in cook round 6): an ellipse on the stage centre, clear to
- * `from` of its radii and this much Ink at its rim. Over the 50% of a proceed still the sides
- * reach about 66% and the corners 72%; next to the door the row's own value holds.
+ * `from` of its radii and this much Ink at its rim. Over the 45% of the looking feed the sides
+ * reach about 63% and the corners 69%; next to the door the row's own value holds.
  */
 export const SCRIM_EDGE = { rx: 240, ry: 360, from: 0.3, ink: 0.45 } as const;
 
@@ -326,11 +326,13 @@ const LIFTED_LAYOUTS: readonly ScreenModel['layout'][] = ['question', 'verdict']
  * Departure (cook round 37, lead decision): every verdict and question shows the round 35 lift behind the arch, drawn
  * the same way and as strong, so the stage reads as one place across the flow. That includes section 3.3's flat Ink of
  * a stop, which the model still names, and a question or verdict over a scrimmed still, where the lift lies above the
- * scrim and outside the doorway, so it covers the dimmed room and never lightens the camera image. A live feed, the
- * proceed still seen through the doorway (S04) and the lookup over its still (S24) keep the camera as it was.
+ * scrim and outside the doorway, so it covers the dimmed room and never lightens the camera image. A live feed and the
+ * lookup over its still (S24) keep the camera as it was.
  */
-export function liftOf(backdrop: Backdrop, layout: ScreenModel['layout']): Lift {
-  if (backdrop.kind === 'ink') return 'stage';
+export function liftOf(backdrop: Backdrop, layout: ScreenModel['layout'], corridor: boolean): Lift {
+  // Cook round 56: the room of a proceed over a scanned still (S04, contract `DoorSetting.corridor`) stays the plain
+  // Ink the still's scrim left, so only the doorway changes.
+  if (backdrop.kind === 'ink') return corridor ? null : 'stage';
   if (backdrop.kind === 'black' || backdrop.feed === 'live') return null;
   return LIFTED_SCRIMS.includes(backdrop.scrim) && LIFTED_LAYOUTS.includes(layout) ? 'still' : null;
 }
@@ -338,5 +340,5 @@ export function liftOf(backdrop: Backdrop, layout: ScreenModel['layout']): Lift 
 /** The Ink over the camera image for one row of the scrim table (section 4.3). */
 export function scrimVars(name: ScrimName): Style {
   const row = SCRIM[name];
-  return { '--scrim-out': row.outside, '--scrim-in': row.inside, '--scrim-blur': `${row.blurPx}px`, '--scrim-edge': EVEN_SCRIMS.includes(name) ? 0 : 1 };
+  return { '--scrim-out': row.outside, '--scrim-in': row.inside, '--scrim-edge': EVEN_SCRIMS.includes(name) ? 0 : 1 };
 }

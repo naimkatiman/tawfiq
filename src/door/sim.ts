@@ -16,6 +16,8 @@ export const CHANNELS = [
   'fire',
   'beyond',
   'spill',
+  /** Cook round 56: the share of the light beyond that is a scanned proceed's corridor (contract `DoorPose.corridor`). */
+  'corridor',
   'env',
   'sun',
   'recoil',

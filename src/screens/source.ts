@@ -164,8 +164,8 @@ function stageOf(host: ScreenModel): Backdrop {
   return host.door.stance.pose === 'stop' ? { kind: 'ink', glow: 'flat' } : INK;
 }
 
-/** The host's door as the view shows it: seen from the source view, on the Ink stage. */
-const viewOf = (host: ScreenModel): DoorSetting => ({ ...settingOf(host), view: 'source', backing: 'ink' });
+/** The host's door as the view shows it: seen from the source view, on the Ink stage and its floor, with no corridor (cook round 56). */
+const viewOf = (host: ScreenModel): DoorSetting => ({ ...settingOf(host), view: 'source', backing: 'ink', corridor: false });
 
 function blank(frame: Frame, topic: Source['topic'], focus: Source['focus'], door: Source['door'], host: ScreenModel, scope: readonly Entry[]): Source {
   const { state, lang } = frame;
@@ -199,7 +199,7 @@ function entryView(phase: PhaseOf<'source'>, entry: Entry, focus: Source['focus'
   // Over its own verdict only the camera travels. From the ruleset list it is a still preview: the pose, no color.
   const door = own
     ? arrive({ ...before, token }, settingOf(host))
-    : arrive(setting(stanceOf(entry, { still: true, onInk: true }), token, { view: 'source' }), before, 'dissolve');
+    : arrive(setting(stanceOf(entry, { still: true }), token, { view: 'source' }), before, 'dissolve');
   const rows = evidenceRows(entry, lang);
   const governing = governingOf(entry, lang);
   const required: Source = {

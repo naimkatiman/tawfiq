@@ -14,17 +14,22 @@ interface BackdropProps {
   readonly layout: ScreenModel['layout'];
   /** The `<video>` or the still `<canvas>`, supplied by the app. It is shown only behind a camera backdrop. */
   readonly feed: ReactNode;
+  /** Cook round 56: the door shows a scanned proceed's corridor (contract `DoorSetting.corridor`): the still goes at once, the room keeps its plain Ink. */
+  readonly corridor: boolean;
 }
 
-export function Backdrop({ backdrop, layout, feed }: BackdropProps) {
+export function Backdrop({ backdrop, layout, feed, corridor }: BackdropProps) {
   const camera = backdrop.kind === 'camera';
-  const lift = liftOf(backdrop, layout);
+  const lift = liftOf(backdrop, layout, corridor);
   // The image keeps the size it was drawn at while it fades out, so it never jumps as it leaves.
   const scrim = useLast(camera ? backdrop.scrim : null);
   return (
     <div className="tq-back" aria-hidden="true">
       {/* The feed stays mounted across screens: remounting a video restarts it. */}
-      <div className="tq-feed" data-on={camera} data-whole={scrim === 'framing'} style={scrim === null ? undefined : feedVars(scrim)}>
+      {/* Cook round 56: a proceed over a scanned still lets the still go in the frame the verdict comes, so the corridor never */}
+      {/* opens over it (the reduced-motion dissolve showed the code through the corridor for 130 ms). Measured against live, */}
+      {/* the room outside the arch does not jump on that frame: round 54's larger door covers what the held scrim left of it. */}
+      <div className="tq-feed" data-on={camera} data-cut={corridor} data-whole={scrim === 'framing'} style={scrim === null ? undefined : feedVars(scrim)}>
         {feed}
       </div>
       <div className="tq-scrim" data-on={camera} style={camera ? scrimVars(backdrop.scrim) : undefined}>

@@ -38,6 +38,7 @@ const settingOf = (state: DoorSetting): DoorSetting => ({
   token: state.token,
   view: state.view,
   backing: state.backing,
+  corridor: state.corridor,
   steps: state.steps,
   roundel: state.roundel,
   visible: state.visible,
