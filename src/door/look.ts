@@ -436,7 +436,13 @@ export const PULSE = { lift: 0.25 } as const;
  * sticker over the geometry, with no shadow"). Black only: it takes albedo and room light away, and `direct` of the
  * key's direct light (fire.ts `uTokenDirect`), and adds none.
  */
-export const TOKEN_OFFERED_SHADE = { strength: 0.95, radius: 0.37, core: 0.58, drop: 0.075, aside: 0.06, direct: 0.85, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
+/*
+ * Cook round 57: on the 0.45 arm (dims `ARM_REACH`) the token hangs about 0.4 in front of the shut leaves, not on the
+ * frame, so its shade is the soft shadow the key on the upper left (`AREA_LIGHTS.key`) throws back onto them: `drop`
+ * 0.2 under and `aside` 0.2 right of the token, from 0.075 and 0.06, wider (`radius` 0.42, from 0.37) and soft from
+ * `core` 0.3 out, from 0.58, so it falls across the top stars, the meeting rails and the reveal on the right.
+ */
+export const TOKEN_OFFERED_SHADE = { strength: 0.95, radius: 0.42, core: 0.3, drop: 0.2, aside: 0.2, direct: 0.85, landing: 0.22, overshoot: { arm: 0.06, soften: 0.45 } } as const;
 
 /*
  * Cook round 53, variant A (from round 52): the offered token's fillets catch the soft key like every porcelain edge (fire.ts

@@ -158,7 +158,7 @@ export const SPRINGS = {
    * Round 14, lead decision: the arm carries the token down on a spring that runs past its stop and
    * comes back onto it, from a fall that struck the stop and rebounded (r13 strip food-ask: "slides
    * into place like a UI tween"). Past the stop the token rides on down its arm (assembly.ts
-   * `tokenRiseOf`), so the overshoot reads on the screen as a drop below its place and a settle up
+   * `tokenReachOf`), so the overshoot reads on the screen as a drop below its place and a settle up
    * into it. It never scales.
    */
   /* Round 15: damping 0.52, from 0.6, so the run past the stop and the settle back each hold a strip frame (r14 strip food-ask). */

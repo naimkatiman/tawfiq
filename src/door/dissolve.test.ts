@@ -7,8 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DoorPose } from '../contract';
 import { POSES } from '../contract/samples.poses';
-import { applyPose, buildDoorRig, shadowIntensityOf, tokenRiseOf, tokenTiltOf } from './assembly';
-import { ARM, ARM_SWING_DEG } from './dims';
+import { applyPose, buildDoorRig, shadowIntensityOf, tokenReachOf, tokenTiltOf } from './assembly';
+import { ARM, ARM_REACH, ARM_SWING_DEG, FRAME, FRAME_FRONT_Z, LEAF, TOKEN, archHeightAt } from './dims';
+import { worldVertices } from './layout';
 import { VIEWS } from './dims';
 import { dissolveFrame, doorDipAt, lightingOf, pulseAt } from './dissolve';
 import { LOOKING, PROCEED, SEALED_STOP, dissolve } from './fixture';
@@ -150,20 +151,21 @@ describe('the sealed pulse', () => {
   });
 });
 
-describe('the token rides up its arm as it lifts out of its seat (round 5)', () => {
-  it('is seated at rest and on its stop, and highest at the lift', () => {
-    expect(tokenRiseOf(0)).toBe(0);
-    expect(tokenRiseOf(MOVES.armLift)).toBe(1);
-    expect(tokenRiseOf(1)).toBe(0);
-    expect(tokenRiseOf(0.85)).toBe(0);
+describe('the token rides out its arm as it lifts out of its seat (round 5, cook round 57)', () => {
+  it('is seated at 0.27 as the spec has it and offered at the 0.45 reach, carried out over the lift', () => {
+    expect(ARM_REACH).toBe(0.45);
+    expect(tokenReachOf(0)).toBe(ARM.length);
+    expect(tokenReachOf(MOVES.armLift)).toBeCloseTo(ARM_REACH, 12);
+    expect(tokenReachOf(1)).toBeCloseTo(ARM_REACH, 12);
+    for (let arm = 0; arm < MOVES.armLift; arm += 0.01) expect(tokenReachOf(arm + 0.01)).toBeGreaterThanOrEqual(tokenReachOf(arm));
   });
 
   // Round 14: past its stop the arm hangs nearly straight down, so the token runs on down its arm.
   it('runs the token on down its arm past the stop, keeping the offered plane', () => {
-    expect(tokenRiseOf(1.06)).toBeCloseTo(0.06 * MOVES.armRunOn, 9);
     // Round 18: a little deeper than the round 16 and 17 drop below its place (0.096 at 1.06): 0.17 x 12 x 0.06,
     // so the quicker overshoot (motion.ts `SPRINGS.armDrop`, peak about 1.066) still drops it about as far.
-    expect(ARM.rise * tokenRiseOf(1.06)).toBeCloseTo(0.1224, 9);
+    expect(tokenReachOf(1.06) - ARM_REACH).toBeCloseTo(0.06 * MOVES.armRunOn * ARM.rise, 9);
+    expect(tokenReachOf(1.06) - ARM_REACH).toBeCloseTo(0.1224, 9);
     const roll = (arm: number): number => tokenTiltOf(arm) - arm * ARM_SWING_DEG;
     expect(roll(1.06)).toBeCloseTo(roll(1), 9);
   });
@@ -186,7 +188,54 @@ describe('the token rides up its arm as it lifts out of its seat (round 5)', () 
     expect(rig.tokens.hollow.scale.toArray()).toEqual([1, 1, 1]);
     const lifted = rig.tokens.hollow.position.y;
     applyPose(rig, POSES.ask, { tier: 'mid', cameraBehind: false, pressed: null });
-    expect(lifted).toBeGreaterThan(rig.tokens.hollow.position.y);
+    // Cook round 57: the token rides out to the arm's reach as it lifts and stays there.
+    expect(rig.tokens.hollow.position.y).toBeCloseTo(lifted, 9);
+  });
+});
+
+/** How far from its hinge the arm's bar reaches, read from its geometry. */
+const barReach = (rig: ReturnType<typeof buildDoorRig>): number => {
+  const position = rig.arm.geometry.getAttribute('position');
+  return Math.max(...Array.from({ length: position.count }, (_, i) => position.getY(i)));
+};
+const askAt = (arm: number): DoorPose => ({ ...POSES.ask, arm });
+
+describe('the arm grows to 0.45 (cook round 57)', () => {
+  it('keeps the seated arm as built and runs its bar into the rim of the token wherever it rides', () => {
+    const rig = buildDoorRig('mid');
+    const seated = barReach(rig);
+    applyPose(rig, POSES.rest, { tier: 'mid', cameraBehind: false, pressed: null });
+    expect(barReach(rig)).toBe(seated);
+    expect(seated).toBeCloseTo(ARM.length - TOKEN.radius + ARM.bar.embed, 6);
+    for (const arm of [0.05, MOVES.armLift, 0.3, 0.37, 0.45, 0.6, 0.8, 1, 1.06]) {
+      applyPose(rig, askAt(arm), { tier: 'mid', cameraBehind: false, pressed: null });
+      const token = rig.tokens.hollow.position.y;
+      // The bar's end stands inside the token, on the arm's side of the web in its bore, so it never shows through.
+      const roll = rig.tokens.hollow.rotation.x;
+      const short = token - barReach(rig);
+      expect(short).toBeGreaterThan(0);
+      expect(short * Math.abs(Math.sin(roll))).toBeLessThanOrEqual(TOKEN.thickness / 2 + 1e-6);
+      if (Math.abs(Math.sin(roll)) > 0.2) expect(short * Math.abs(Math.sin(roll))).toBeGreaterThan(TOKEN.web / 2);
+      expect(short * Math.abs(Math.cos(roll))).toBeLessThanOrEqual(TOKEN.radius + 1e-6);
+    }
+    applyPose(rig, POSES.rest, { tier: 'mid', cameraBehind: false, pressed: null });
+    expect(barReach(rig)).toBeCloseTo(seated, 12);
+    expect(rig.tokens.hollow.scale.toArray()).toEqual([1, 1, 1]);
+  });
+
+  it('never carries the token into the shut leaves or out past the frame through the landing overshoot', () => {
+    const rig = buildDoorRig('mid');
+    const leafFace = FRAME_FRONT_Z - LEAF.setBack + LEAF.border.proud;
+    for (let arm = 0.6; arm <= 1.08; arm += 0.01) {
+      applyPose(rig, askAt(arm), { tier: 'mid', cameraBehind: false, pressed: null });
+      const points = worldVertices(rig.tokens.hollow);
+      const base = rig.door.position.y;
+      expect(Math.min(...points.map((point) => point[2]))).toBeGreaterThan(leafFace + 0.1);
+      for (const [x, y] of points) {
+        expect(Math.abs(x)).toBeLessThan(FRAME.arch.halfWidth);
+        expect(y - base).toBeLessThan(archHeightAt(FRAME.arch, x));
+      }
+    }
   });
 });
 

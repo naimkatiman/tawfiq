@@ -108,6 +108,26 @@ describe('G16: the standard view', () => {
     expect(token.top).toBeGreaterThan(seat.bottom - 2 * TOLERANCE);
   });
 
+  // Cook round 57: on the 0.45 arm the offered token hangs wholly in front of the shut leaves, under the doorway's
+  // point, inside the doorway and the frame, and the arm shows between the hinge and the token.
+  it('hangs the offered token on its arm under the point of the doorway, in front of the shut leaves', () => {
+    const ask = posed(setting(STANCES.ask));
+    const token = boundsOf(ask.camera, [ask.rig.tokens.hollow]);
+    const doorway = toCanvas(DOOR.doorway);
+    const outline = toCanvas(DOOR.frame);
+    // Its top stands clear under the leaves' point, not over the inner order and the seam (round 56: 11 px over it).
+    expect(token.top).toBeGreaterThan(doorway.top + TOLERANCE);
+    expect(token.left).toBeGreaterThan(doorway.left);
+    expect(token.right).toBeLessThan(doorway.right);
+    expect(token.bottom).toBeLessThan(toCanvas(DOOR.boltsDown).top);
+    expect(token.left).toBeGreaterThan(outline.left);
+    expect(token.right).toBeLessThan(outline.right);
+    // The arm's bar runs at least 15 px from its knuckle to the token's rim.
+    const arm = boundsOf(ask.camera, [ask.rig.arm]);
+    expect(token.top - arm.top).toBeGreaterThan(15);
+    expect(arm.right - arm.left).toBeLessThan(token.right - token.left);
+  });
+
   it('lays the dropped bolts on their box, measured where they lie on the frame face', () => {
     const stop = posed(setting(STANCES.stop));
     const bolts = [meshOf(stop.rig.bolts.left), meshOf(stop.rig.bolts.right)];

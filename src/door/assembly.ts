@@ -6,7 +6,7 @@
  */
 import { type BufferGeometry, Color, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type View } from './dims';
+import { ARM, ARM_REACH, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -28,6 +28,7 @@ import {
   buildSteel,
   buildStars,
   buildSteps,
+  stretchArm,
   buildToken,
   mirrorLeaf,
 } from './geometry';
@@ -62,6 +63,8 @@ export interface DoorRig {
   readonly leaves: { readonly left: Group; readonly right: Group };
   readonly bolts: { readonly left: Group; readonly right: Group };
   readonly armPivot: Group;
+  /** Cook round 57: the steel arm itself, whose bar runs out with the token (dims `ARM_REACH`). */
+  readonly arm: Mesh;
   readonly tokens: { readonly hollow: Mesh; readonly solid: Mesh };
   /** Round 26: the porcelain pin through the meeting bars of a sealed stop (dims `SEAL_PIN`). */
   readonly sealPin: Mesh;
@@ -165,7 +168,8 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const solid = part(buildToken(false), materials.token.material, 'token-solid', { kind: 'token' });
   hollow.position.y = ARM.length;
   solid.position.y = ARM.length;
-  const armPivot = group('arm', 0, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud, part(buildArm(), materials.steel, 'arm-mesh'), hollow, solid);
+  const arm = part(buildArm(), materials.steel, 'arm-mesh');
+  const armPivot = group('arm', 0, ARM.hingeY, FRAME_FRONT_Z + TOKEN.proud, arm, hollow, solid);
 
   // Round 26: in door space, on the bars' front face where they meet; shown only on a sealed stop.
   const sealPin = part(buildSealPin(), materials.pin.material, 'seal-pin');
@@ -230,6 +234,7 @@ export function buildDoorRig(tier: Tier): DoorRig {
     leaves: { left, right },
     bolts: { left: boltLeft, right: boltRight },
     armPivot,
+    arm,
     tokens: { hollow, solid },
     sealPin,
     roundels,
@@ -295,19 +300,29 @@ const smooth = (t: number): number => {
   return x * x * (3 - 2 * x);
 };
 
-/** The token is back down its arm by this share of the swing. */
-const ARM_RISE_GONE = 0.45;
+/**
+ * Cook round 57: how far from the hinge the token's centre stands along its arm. Seated at `ARM.length`, it rides out
+ * to `ARM_REACH` over the lift, the bar growing under it, and stays there through the swing, so it lands clear of the
+ * arch's head in front of the shut leaves. Round 14: past its stop the arm hangs nearly straight down, so the token
+ * runs on down its arm (`MOVES.armRunOn` of `ARM.rise`) and comes back up it as the arm settles: the landing overshoot.
+ */
+export function tokenReachOf(arm: number): number {
+  const out = arm <= MOVES.armLift ? smooth(arm / MOVES.armLift) : 1;
+  const runOn = arm > 1 ? (arm - 1) * MOVES.armRunOn * ARM.rise : 0;
+  return ARM.length + (ARM_REACH - ARM.length) * out + runOn;
+}
 
 /**
- * How far up its arm the token rides, as a share of `ARM.rise`: up as it tips out of its
- * seat, back down as the arm swings it over, so it lands where the state table holds it.
- * Round 14: past its stop the arm hangs nearly straight down, so the token runs on down its arm
- * (`MOVES.armRunOn`) and comes back up it as the arm settles: the landing overshoot on the screen.
+ * Cook round 57: how far short of the token's centre the arm's bar ends, for a token rolled `rollRad` on
+ * its pin against the arm. Near face on to the viewer the bar meets the rim and runs `ARM.bar.embed` into it; rolled
+ * across the arm, it meets the token's back face and stops halfway to the web in its bore, so it never shows through.
  */
-export function tokenRiseOf(arm: number): number {
-  if (arm > 1) return (arm - 1) * MOVES.armRunOn;
-  if (arm <= MOVES.armLift) return smooth(arm / MOVES.armLift);
-  return 1 - smooth((arm - MOVES.armLift) / (ARM_RISE_GONE - MOVES.armLift));
+export function armEntryOf(rollRad: number): number {
+  const along = Math.abs(Math.cos(rollRad));
+  const across = Math.abs(Math.sin(rollRad));
+  const rim = along > 1e-6 ? TOKEN.radius / along : Number.POSITIVE_INFINITY;
+  const face = across > 1e-6 ? TOKEN.thickness / 2 / across : Number.POSITIVE_INFINITY;
+  return rim <= face ? rim - ARM.bar.embed : face - TOKEN.thickness / 4 / across;
 }
 
 /**
@@ -375,13 +390,15 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.bolts.left.rotation.z = -(options.trailBoltDeg ?? pose.boltDeg) * DEG_TO_RAD;
   rig.bolts.right.rotation.z = pose.boltDeg * DEG_TO_RAD;
   rig.armPivot.rotation.x = pose.arm * ARM_SWING_DEG * DEG_TO_RAD;
-  const tokenY = ARM.length + ARM.rise * tokenRiseOf(pose.arm);
+  const tokenY = tokenReachOf(pose.arm);
   rig.tokens.hollow.position.y = tokenY;
   rig.tokens.solid.position.y = tokenY;
   // Round 13: the token rolls on its own pin against the arm's swing, so it keeps facing the viewer.
   const tokenRoll = (tokenTiltOf(pose.arm) - pose.arm * ARM_SWING_DEG) * DEG_TO_RAD;
   rig.tokens.hollow.rotation.x = tokenRoll;
   rig.tokens.solid.rotation.x = tokenRoll;
+  // Cook round 57: the bar runs on into the rim of the token wherever it rides, rolled as it is.
+  stretchArm(rig.arm.geometry, tokenY - armEntryOf(tokenRoll));
   // Round 26, lead decision: on a question the token stands proud of its seat, out along the door's facing, and nothing else moves.
   const tokenProud = Math.min(1, Math.max(0, options.tokenProud ?? 0));
   rig.tokens.hollow.position.z = TOKEN_PROUD.forward * tokenProud;

@@ -7,7 +7,7 @@
  * group the part hangs from: door space for the frame and the steel, the hinge for a leaf, a
  * bolt and the arm.
  */
-import { BufferGeometry, Matrix4 } from 'three';
+import { BufferGeometry, type Float32BufferAttribute, Matrix4 } from 'three';
 import {
   ARM,
   BASE_BLOCK,
@@ -423,7 +423,7 @@ export function buildArm(): BufferGeometry {
     ),
     AXIS_TO_X,
   );
-  const reach = ARM.length - TOKEN.radius + ARM.bar.embed;
+  const reach = ARM_SEATED_REACH;
   const bar = extrude({
     outline: rectOutline(-ARM.bar.width / 2, 0, ARM.bar.width / 2, reach),
     back: -ARM.bar.thickness / 2,
@@ -432,7 +432,40 @@ export function buildArm(): BufferGeometry {
     backEdge: { bevel: ARM.bar.thickness / 4, segments: 1 },
     uvTile: GRAIN_TILE,
   });
-  return toGeometry(mergeMeshes([knuckle, bar]));
+  const geometry = toGeometry(mergeMeshes([knuckle, bar]));
+  // Cook round 57: the bar's far end, every vertex past the knuckle, so `stretchArm` can carry it out.
+  const position = geometry.getAttribute('position');
+  const end = Array.from({ length: position.count }, (_, i) => i).filter((i) => position.getY(i) > ARM_END_FROM);
+  geometry.userData.armEnd = { indices: end, y: end.map((i) => position.getY(i)), reach };
+  return geometry;
+}
+
+/** Where the bar runs into the seated token's rim, from the hinge: round 56's bar, and the stretched bar's seated length. */
+const ARM_SEATED_REACH = ARM.length - TOKEN.radius + ARM.bar.embed;
+/** Past the knuckle's top and short of the bar's end bevel: vertices above this belong to the bar's far end. */
+const ARM_END_FROM = (ARM.knuckle.radius + ARM_SEATED_REACH - ARM.bar.thickness / 4) / 2;
+
+interface ArmEnd {
+  readonly indices: readonly number[];
+  readonly y: readonly number[];
+  reach: number;
+}
+
+/**
+ * Cook round 57 (dims `ARM_REACH`): carries the far end of the arm's bar to `reach` from the hinge, never
+ * shorter than it is seated, so the bar runs from the knuckle into the rim of a token riding out along it. Only the end
+ * moves; the knuckle and the bar's section stay as built, so a seated token keeps every pixel.
+ */
+export function stretchArm(geometry: BufferGeometry, reach: number): void {
+  const end = geometry.userData.armEnd as ArmEnd;
+  const target = Math.max(ARM_SEATED_REACH, reach);
+  if (end.reach === target) return;
+  end.reach = target;
+  const position = geometry.getAttribute('position') as Float32BufferAttribute;
+  const by = target - ARM_SEATED_REACH;
+  end.indices.forEach((index, k) => position.setY(index, (end.y[k] ?? 0) + by));
+  position.needsUpdate = true;
+  geometry.computeBoundingSphere();
 }
 
 /** Everything of steel that does not move, in door space: four hinge pins, two bolt stops and the ears of the arm hinge. */

@@ -144,8 +144,11 @@ export const DOOR = {
    */
   proceedBlade: 31,
   tokenSeat: { x: CENTRE_X, y: down(241), diameter: 62 },
-  /** Held out on its arm. The spec gives this one as "about". */
-  tokenOffered: { x: CENTRE_X, y: down(311), diameter: 62 },
+  /**
+   * Held out on its arm. The spec gives this one as "about". Cook round 57: on the 0.45 arm (src/door/dims.ts
+   * `ARM_REACH`) it lands lower, measured from the projected token at page y 338.1, from down(311).
+   */
+  tokenOffered: { x: CENTRE_X, y: down(330), diameter: 62 },
   boltsDown: { left: 98, right: 292, top: down(441), bottom: down(464) },
   plinthTop: { top: down(580), bottom: down(598) },
   plinthFront: { left: 37, right: 353, top: down(598), bottom: down(662) },

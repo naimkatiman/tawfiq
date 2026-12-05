@@ -328,7 +328,7 @@ export const SEAL_PIN = {
 } as const;
 
 export const ARM = {
-  /** Hinge to token centre. If people cannot name the ask pose this grows to 0.45 before anything else changes (G19). */
+  /** Hinge to seated token centre. Offered, the token rides out to `ARM_REACH` (G19, cook round 57). */
   length: 0.27,
   hingeY: 2.61,
   /** Where the arm lands: this far proud of the leaves, measured from hanging straight down. */
@@ -347,6 +347,7 @@ export const ARM = {
    * lifted token's top ran into the draft line over the canvas (rendered), so the lift stops about 2 px
    * under it. The vacated seat, now a darker recess (`TOKEN_SEAT`), shows the gap the token leaves.
    */
+  /* Cook round 57: the token rides out to `ARM_REACH` and stays there, so `rise` now scales only the run-on past its stop. */
   rise: 0.17,
   bar: { width: 0.06, thickness: 0.022, embed: 0.03 },
   knuckle: { radius: 0.028, length: 0.11, segments: 12 },
@@ -355,10 +356,24 @@ export const ARM = {
 /** The swing from seated to landed on the stop. */
 export const ARM_SWING_DEG = 180 - ARM.offeredDeg;
 
+/*
+ * Cook round 57 (spec section 4.3, G19: "If ask fails, the arm grows to 0.45 before anything else changes"). Round 56
+ * critics on S06: the offered token "hangs half over the arch top and half over the doors, so it reads as a misplaced
+ * decal". At 0.27 the arm's bar sat wholly under the knuckle, so nothing carried the token on the screen, and its top
+ * landed 11 px over the doorway's point, across the inner order and the leaves' top seam. Since round 57 the token
+ * rides out along its arm from 0.27, where it sits in its seat, to `ARM_REACH` as it tips out, and the bar grows with
+ * it (geometry.ts `stretchArm`), so every seated pose keeps its pixels and the offered token hangs on visible steel,
+ * its top about 12 px under the doorway's point, wholly in front of the shut leaves and inside the frame. It throws a
+ * soft shadow down and right on the leaves (look.ts `TOKEN_OFFERED_SHADE`). The token never scales.
+ */
+
+/** How far out along its arm the offered token rides, hinge to centre (G19: "the arm grows to 0.45"). */
+export const ARM_REACH = 0.45;
+
 /** Where the offered token's centre lands, in door space: the arm hinge and its swing. */
 export const TOKEN_LANDED = {
   x: 0,
-  y: ARM.hingeY + ARM.length * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
+  y: ARM.hingeY + ARM_REACH * Math.cos((ARM_SWING_DEG * Math.PI) / 180),
 } as const;
 
 /* Round 19 to 20: `LANDING_SEAT`, a cradle on the shut leaves under the landed token. Round 20, lead decision: removed (r19 S01, S03, S05, S08, S09: "a crescent seam" on every shut door); the token's contact shade (look.ts `TOKEN_OFFERED_SHADE`) seats it. */
