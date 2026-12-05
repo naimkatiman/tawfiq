@@ -141,6 +141,12 @@ describe('the import boundaries', () => {
     expect(pathsOf(sensing.filter((source) => importsOf(source).some(under('ruleset'))))).toEqual([]);
   });
 
+  it('keeps the door away from the screens, its tests included: the door draws what its state says', () => {
+    const door = SOURCES.filter((source) => under('door')(source.path));
+    expect(door.length).toBeGreaterThan(20);
+    expect(door.flatMap((source) => importsOf(source).filter(under('screens')).map((path) => `${source.path} imports ${path}`))).toEqual([]);
+  });
+
   it('keeps test data, test support and the removed helper package out of what the app loads', () => {
     const TEST_ONLY = /\.test\.tsx?$|(^|\/)(testkit|support)\.ts$|\.testkit\.ts$|^contract\/samples|^guard\/fixtures\.ts$|^door\/fixture\.ts$/;
     // The pattern is live: the files it is meant to catch exist.
