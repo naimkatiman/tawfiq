@@ -458,7 +458,8 @@ export const STEPS = {
  * receding to a bright opening. From the 4.3 camera the doorway sees the floor from about 1.5
  * behind the door to the far light, and the far light up to about 1.95 local; the frame hides
  * everything wider than the doorway's own view, so neither surface shows past it. Cook round
- * 49: the fall of its light from the far opening, on the floor, the walls and the opening itself, is `CORRIDOR`.
+ * 49: the fall of its light from the far opening, on the floor, the walls and the opening itself, is `CORRIDOR`; cook
+ * round 58 lays it at the standard view as `CORRIDOR_FALL_LIGHT`.
  */
 export const BEYOND = {
   floor: {
@@ -477,8 +478,8 @@ export const BEYOND = {
     /* Round 17, lead decision: 0.5, from 0.75, with the far opening: the path and its walls draw in toward it, so the corridor reads deep. */
     farHalfWidth: 0.5,
     /*
-     * Cook round 49, lead decision: the path's light along its depth is `CORRIDOR.floor`, dark at the threshold and rising
-     * evenly up the screen to the far opening, from round 38's ramp (0.12 at the threshold, 0.26 at 0.45 of the depth,
+     * Cook round 49, lead decision: the path's light along its depth (cook round 58: `CORRIDOR_FALL_LIGHT.floor`), dark at the threshold and rising
+     * up the screen to the far opening (round 58: gathering steeply toward it), from round 38's ramp (0.12 at the threshold, 0.26 at 0.45 of the depth,
      * 0.68 at the opening's foot). It is laid with flagstones (textures.ts `FLAGS`), `stone` long across and deep.
      */
     /**
@@ -575,14 +576,16 @@ export const BEYOND = {
     /** Where its sides end and its pointed head begins, as a share of the height. */
     springShare: 0.55,
     arcSegments: 12,
-    /* Cook round 49, lead decision: its light, brightest at its foot, and its rim's are `CORRIDOR.far`, from round 38's 0.68, 0.5 and 0.92. */
+    /* Cook round 49, lead decision: its light, brightest at its foot, and its rim's are `CORRIDOR.far`, from round 38's 0.68, 0.5 and 0.92. Cook round 59: that holds at the dial view only; the standard view lays `CORRIDOR_FALL_LIGHT.far`. */
     /**
      * Round 18, lead decision: a crisp arch edge, a thin lit rim round its sides and head, value only
      * (r17 S13, S15: "a soft grey blob with no edges, it reads as fog"). The light rises from the
      * inside of the opening to its rim's (`CORRIDOR.far.rim`) over the last `width` of it, in world units.
+     * Cook round 59: at the standard view the band dims to `CORRIDOR_FALL_LIGHT.far.rimShare` at this ring and the lit
+     * reveal rises from it to the feather line (`CORRIDOR_FALL_LIGHT.far.revealEdge`).
      */
     rim: { width: 0.035 },
-    /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. Round 18: 0.012, from 0.1, a crisp edge. */
+    /** Round 17: the soft edge round its sides and head, in world units, falling from its own value to nothing. Round 18: 0.012, from 0.1, a crisp edge. Cook round 59: at the standard view its outer line is the reveal's hard lit edge. */
     feather: 0.012,
   },
   /**
@@ -598,7 +601,7 @@ export const BEYOND = {
    * the jambs (the doorway sees the floor from about 1.5 behind the door) and its light is under 0.02 there, so those
    * rows were never seen; their 24 triangles pay for the spill's runner (`SPILL.runner`).
    */
-  /* Cook round 49, lead decision: the light along each wall is `CORRIDOR.walls`, the floor's own fall a step under it. */
+  /* Cook round 49, lead decision: the light along each wall is the floor's own fall a step under it (cook round 58: `CORRIDOR_FALL_LIGHT.walls`). */
   walls: { height: 2.8, fromRow: 3, knee: 0.1, footShare: 0.1 },
 } as const;
 
@@ -607,11 +610,7 @@ export const BEYOND = {
  * opening and falling toward the viewer (r47 S13: "flat grey with a cut-out end arch; add a light source at the end and
  * falloff along the floor"; S14b: "fades to black with no end shape, unlike S15's lit arch"). Vertex values only, neutral
  * only. Judged alone against round 47 it won on S14b by 1.1 to 1.6 with all three critics, every other shot the same.
- * `floor`: the path's light from `alphaNear` where it comes out at the threshold to `alphaFar` at the opening's foot, laid
- * by the share `u` of the way up the screen from the threshold to the opening as the standard view sees it (the
- * reciprocal of the distance from its eye), as `u ** power`, so it brightens smoothly the whole way and never in a band;
- * the runner down its middle (`BEYOND.floor.runner`) takes the same fall, `runner` of its light. `walls`: each wall at
- * `share` of the floor's light at the same depth, a step under it, its foot and its top as `BEYOND.walls` lays them.
+ * The floor's and the walls' light is `CORRIDOR_FALL_LIGHT` since cook round 58.
  * `far`: the opening, `alphaBottom` at its foot to `alphaTop` at its head, its rim at `rim`, the brightest thing in the
  * corridor and well under the white frame (round 14). Seen from the dial view it keeps `dial` of that, a faint end shape,
  * drawn in to `dialScale` of its size about the middle of its foot (geometry.stage.ts `setBeyondRise`): at full size its
@@ -622,10 +621,38 @@ export const BEYOND = {
  * `BEYOND.floor.dial`.
  */
 export const CORRIDOR = {
-  floor: { alphaNear: 0.04, alphaFar: 0.64, power: 2.2, runner: 1 },
-  walls: { share: 0.62 },
   far: { alphaBottom: 0.8, alphaTop: 0.58, rim: 0.96, dial: 0.55, dialScale: 0.55 },
   dial: { alphaNear: 0.14, alphaFar: 0.4, power: 1.5, narrow: 0.6 },
+} as const;
+
+/**
+ * Cook round 58 (r66, r67 S04, S13, S15: "the corridor is lit evenly and ends in a flat white arch, so the depth reads
+ * painted rather than receding"). Round 49's floor rose as `u ** 2.2` in alpha, which the eye's cube root turns into an
+ * even climb up the screen, and its opening was a near flat 0.8 to 0.58 card inside a brighter 0.96 rim. Now the light
+ * gathers toward the opening: `floor` dark over the near half and rising steeply (`power`) to `alphaFar` at the
+ * opening's foot, its runner with it; `walls` the floor's own fall at `share`, so the walls nearest the opening catch
+ * its light; `far` the opening brightest at its foot (`alphaBottom`), dimming to `alphaTop` at its point, with a lit
+ * reveal round its edge (round 59, below), so it reads as light coming through an opening and not as a card. Value only, neutral only. From the dial view the
+ * opening goes back to round 49's (`CORRIDOR.far`) as the camera rises (geometry.stage.ts `setBeyondRise`), so S14b keeps
+ * its end shape. The floor's light is laid by `u` of the way up the screen as the standard view sees it (geometry.stage.ts
+ * `corridorScreenShare`), as `u ** power`, and the runner down its middle (`BEYOND.floor.runner`) takes the same fall,
+ * `runner` of its light; each wall is `share` of the floor's light at the same depth, its foot and top as `BEYOND.walls` lays them.
+ */
+/*
+ * Cook round 59 (r72 S04, S13, S15, all three critics: "the far arch's glow dissolves its top edge into the dark, so the
+ * pointed arch shape is lost"): the opening's whole outline, sides and point, is a lit reveal again, the doorway's lit
+ * edge and no glow: the band dims from the inside to `rimShare` of its light `BEYOND.far.rim.width` short of the edge
+ * (round 49's rim width), and from there the reveal rises to `revealEdge` at its outer edge, round 49's feather line,
+ * which is hard: nothing lies past it (geometry.stage.ts `buildBeyond`, the same triangles as round 58). `revealEdge` 0.975,
+ * over round 49's 0.96 rim, because with no feather outside it the edge pixels lose some of it to antialiasing (S04
+ * apex 88.8 L* at 0.96, 89.9 at 0.975; the sides 93.6 and 94.3, round 49's 90.9 and 92.0), and under 0.98 so the
+ * corridor's brightest light steps no more in a frame than round 49's (beyond.test.ts). `alphaBottom` 0.92, from 0.97,
+ * so the foot stays the brightest of the inside without clipping toward white (r72 S04 foot L* 93.2, now 89.2).
+ */
+export const CORRIDOR_FALL_LIGHT = {
+  floor: { alphaNear: 0.01, alphaFar: 0.8, power: 4, runner: 1 },
+  walls: { share: 0.74 },
+  far: { alphaBottom: 0.92, alphaTop: 0.36, rimShare: 0.62, rimWidth: 0.12, revealEdge: 0.975 },
 } as const;
 
 /**
