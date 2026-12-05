@@ -107,6 +107,7 @@
 
 .tq-feed,
 .tq-scrim,
+.tq-finder,
 .tq-black,
 .tq-panel,
 .tq-falloff {
@@ -114,8 +115,23 @@
   transition: opacity var(--stage-ms) linear;
 }
 
-:is(.tq-feed, .tq-scrim, .tq-black, .tq-panel, .tq-falloff)[data-on='true'] {
+:is(.tq-feed, .tq-scrim, .tq-finder, .tq-black, .tq-panel, .tq-falloff)[data-on='true'] {
   opacity: 1;
+}
+
+/*
+ * Cook round 62: the scan view's shade over the camera image (place.ts `FINDER`), drawn in frame px over the frame's
+ * own box, under the canvas, so the door stands in front of it. It fades with the camera image. Black, as the door's
+ * own shade over the image is: Ink's slight blue turned the dimmed image teal.
+ */
+.tq-back > .tq-finder {
+  inset: auto;
+  left: var(--ox);
+  top: var(--oy);
+  width: calc(var(--fw) * var(--u));
+  height: calc(var(--fh) * var(--u));
+  overflow: visible;
+  color: #000;
 }
 
 /* Cook round 56: the still behind a proceed's corridor goes in the frame the verdict comes (Backdrop `data-cut`). */

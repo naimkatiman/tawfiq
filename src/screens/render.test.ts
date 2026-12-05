@@ -13,7 +13,7 @@ import { SHOT_SLUGS, longestFoodFixture, stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
 import { DIGITS_INPUT_ID, Screen } from './Screen';
 import { Hyphened } from './parts/text';
-import { FOOT_OUT } from './targets';
+import { FOOT_OUT, SCAN } from './targets';
 import { BOTH, everyState, finished } from './support';
 
 const EM_DASH = String.fromCharCode(0x2014);
@@ -232,6 +232,28 @@ describe('the document', () => {
       const scan = /<svg class="tq-at tq-scan"[^>]*aria-hidden="true"[^>]*><path d="[^"]+"><\/path><\/svg>/;
       if (model.screen === 'S02') expect(markup, label).toMatch(scan);
       else expect(markup.includes('tq-scan'), label).toBe(false);
+    }
+  });
+
+  // Cook round 62: the corners carry weight, round ended, on the scan box.
+  it('draws the corners of S02 with their stroke and round ends, on the scan box', () => {
+    for (const { model, markup, label } of ALL) {
+      if (model.screen !== 'S02') continue;
+      const svg = /<svg class="tq-at tq-scan"[^>]*>/.exec(markup)?.[0] ?? '';
+      expect(svg, label).toContain(`stroke-width="${SCAN.stroke}"`);
+      expect(svg, label).toContain('stroke-linecap="round"');
+      expect(svg, label).toContain(`--w:${SCAN.box.right - SCAN.box.left}`);
+    }
+  });
+
+  // Cook round 62: the finder stays mounted on every screen, so it fades with the camera image, and is on behind S02 alone.
+  it('lays the scan view\'s shade over the camera image of S02 alone, with no words in it (cook round 62)', () => {
+    for (const { model, markup, label } of ALL) {
+      const finder = /<svg class="tq-finder" data-on="(true|false)"[^>]*aria-hidden="true"[^>]*>(.*?)<\/svg>/.exec(markup);
+      expect(finder, label).not.toBeNull();
+      expect(finder?.[1], label).toBe(String(model.screen === 'S02'));
+      expect(finder?.[2], label).not.toMatch(/<text|<foreignObject/);
+      expect([...(finder?.[2] ?? '').matchAll(/<path [^>]*fill-rule="evenodd"/g)], label).toHaveLength(2);
     }
   });
 

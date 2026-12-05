@@ -3,10 +3,31 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES } from '../contract/stage';
-import { FEED, SCRIM_EDGE, at, centredAt, doorwayPoints, doorwayWindow, feedVars, liftOf, reach, rootVars, scrimVars } from './place';
+import { CENTRE_X, DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES, type Box, type Point } from '../contract/stage';
+import {
+  FEED,
+  FINDER,
+  FINDER_WINDOW_RADIUS,
+  SCRIM_EDGE,
+  at,
+  centredAt,
+  doorwayPoints,
+  doorwayWindow,
+  feedVars,
+  finderApron,
+  finderLit,
+  finderOpening,
+  finderPaths,
+  finderWindow,
+  findsOver,
+  insetConvex,
+  liftOf,
+  reach,
+  rootVars,
+  scrimVars,
+} from './place';
 import { treads } from './parts/Plain';
-import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
+import { ANSWER_GLYPH, ANSWER_POSE, ANSWER_TILE, ASKED, BAR_DRAWN, BAR_LENS, CAPTION_STEP, DIAL_FOOT, DOCK, DOCK_GAP, DOCK_HALF, DOCK_ROW, DONE, DRAFT_ROW, DRAFT_STEP, EAR, FLOOR_SHADOW_FOOT, FOOT_CHIP, FOOT_CHIP_BARE, FOOT_CHIP_HIT, FOOT_OUT, FOOT_PAD, FOOT_STEP, HOME_LABEL, HOME_PILL, LENS, SCAN, SEALED_HEAD, SENSE, SOURCE_VIEW, START, TOP, TYPE_SET, VERDICT_AIR, VERDICT_DRAFT, VERDICT_HEAD, answerBox, dockLineBand } from './targets';
 
 describe('rootVars', () => {
   const vars = rootVars();
@@ -207,6 +228,141 @@ describe('the doorway window of the scrim', () => {
     expect(path.startsWith('polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ')).toBe(true);
     expect(path).toContain(`calc(var(--ox) + 116 * var(--u)) calc(var(--oy) + ${footY} * var(--u))`);
     expect(path).toContain(`calc(var(--ox) + 274 * var(--u)) calc(var(--oy) + ${footY} * var(--u))`);
+  });
+});
+
+/** Whether a point lies inside a convex polygon, clockwise on the screen, or on its edge. */
+const inside = (polygon: readonly Point[], point: Point): boolean =>
+  polygon.every((from, i) => {
+    const to = polygon[(i + 1) % polygon.length] ?? from;
+    return (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x) >= -1e-9;
+  });
+const corners = (box: Box): readonly Point[] => [
+  { x: box.left, y: box.top },
+  { x: box.right, y: box.top },
+  { x: box.right, y: box.bottom },
+  { x: box.left, y: box.bottom },
+];
+/** Where a polygon's edge crosses height y, on the left of the axis (-1) or on the right (1). */
+const crossingAt = (polygon: readonly Point[], y: number, side: 1 | -1): number => {
+  const crossings = polygon.flatMap((from, i) => {
+    const to = polygon[(i + 1) % polygon.length] ?? from;
+    if ((from.y - y) * (to.y - y) > 0 || from.y === to.y) return [];
+    return [from.x + ((to.x - from.x) * (y - from.y)) / (to.y - from.y)];
+  });
+  return side < 0 ? Math.min(...crossings) : Math.max(...crossings);
+};
+
+describe('the scan view as a viewfinder through the doorway (cook round 62)', () => {
+  const apron = finderApron();
+  const opening = finderOpening();
+  const lit = finderLit();
+
+  it('is drawn over the live camera of the looking scrim alone, which only S02 shows', () => {
+    expect(findsOver({ kind: 'camera', feed: 'live', scrim: 'looking' })).toBe(true);
+    for (const scrim of ['held', 'stop', 'framing'] as const) {
+      expect(findsOver({ kind: 'camera', feed: 'still', scrim }), scrim).toBe(false);
+      expect(findsOver({ kind: 'camera', feed: 'live', scrim }), scrim).toBe(false);
+    }
+    expect(findsOver({ kind: 'ink', glow: 'falloff' })).toBe(false);
+    expect(findsOver({ kind: 'black' })).toBe(false);
+  });
+
+  it('dims the opening round the window, a view kept and never blacked out, and leaves the window clear under the heavy corners', () => {
+    // On S02 0.42 puts the band round the window 58 percent under the window in L* (round 61: 23), where the lead asked for 35.
+    expect(FINDER.dim).toBeGreaterThanOrEqual(0.4);
+    expect(FINDER.dim).toBeLessThanOrEqual(0.6);
+    const window = finderWindow();
+    // The clear edge runs under the corners: inside the scan box, outside the corners' inner edge.
+    for (const side of ['left', 'top'] as const) {
+      expect(window[side] - SCAN.box[side]).toBeGreaterThan(0);
+      expect(window[side] - SCAN.box[side]).toBeLessThan(SCAN.stroke / 2);
+    }
+    for (const side of ['right', 'bottom'] as const) {
+      expect(SCAN.box[side] - window[side]).toBeGreaterThan(0);
+      expect(SCAN.box[side] - window[side]).toBeLessThan(SCAN.stroke / 2);
+    }
+    // Round about the corners' own centres, and soft over a few px, not a hard cut.
+    expect(FINDER_WINDOW_RADIUS + FINDER.window.inset).toBe(SCAN.radius + SCAN.stroke / 2);
+    expect(FINDER.window.soft).toBeGreaterThanOrEqual(1);
+    expect(FINDER.window.soft).toBeLessThanOrEqual(3);
+  });
+
+  it('rounds each corner wider than half its stroke, so its inner edge still turns a corner', () => {
+    expect(SCAN.radius).toBeGreaterThan(SCAN.stroke / 2);
+  });
+
+  it('draws the opening as the looking pose shows it: under the arch, between the open leaves, inside the doorway', () => {
+    const xs = opening.map((point) => point.x);
+    const ys = opening.map((point) => point.y);
+    // The apex is the doorway's own; the leaves' edges stand inside the contract's looking opening and close in lower down.
+    expect(Math.min(...ys)).toBeCloseTo(DOOR.doorway.top, 6);
+    expect(Math.min(...xs)).toBeGreaterThan(CENTRE_X - DOOR.lookingOpening / 2);
+    expect(Math.max(...xs)).toBeLessThan(CENTRE_X + DOOR.lookingOpening / 2);
+    expect(Math.max(...ys)).toBe(DOOR.doorway.bottom);
+    const footLeft = opening.filter((point) => point.y === DOOR.doorway.bottom).map((point) => point.x);
+    expect(Math.min(...footLeft)).toBeGreaterThan(Math.min(...xs));
+    for (const point of opening) expect(opening.some((other) => Math.abs(other.x - (390 - point.x)) < 1e-6 && Math.abs(other.y - point.y) < 1e-6), `${point.x} ${point.y}`).toBe(true);
+  });
+
+  it('nests: the opening inside the apron the door covers, the lit part inside the opening, the whole scan box inside the lit part', () => {
+    for (const point of opening) expect(inside(apron, point), `opening ${point.x} ${point.y}`).toBe(true);
+    for (const point of lit) expect(inside(opening, point), `lit ${point.x} ${point.y}`).toBe(true);
+    // The frame's shadow ends before the scan box, so the code is drawn as it was.
+    for (const point of corners(SCAN.box)) expect(inside(lit, point), `scan box ${point.x} ${point.y}`).toBe(true);
+    // The apron stays under the door: inside the frame's box, its foot under the plinth's top.
+    for (const point of apron) {
+      expect(point.x).toBeGreaterThan(DOOR.frame.left);
+      expect(point.x).toBeLessThan(DOOR.frame.right);
+      expect(point.y).toBeGreaterThan(DOOR.frame.top);
+      expect(point.y).toBeLessThan(DOOR.plinthTop.bottom);
+    }
+  });
+
+  it('casts the frame\'s shadow away from the key light: deepest under the head and down the left side, thin down the right', () => {
+    const middle = (SCAN.box.top + SCAN.box.bottom) / 2;
+    const left = crossingAt(lit, middle, -1) - crossingAt(opening, middle, -1);
+    const right = crossingAt(opening, middle, 1) - crossingAt(lit, middle, 1);
+    const head = Math.min(...lit.map((point) => point.y)) - Math.min(...opening.map((point) => point.y));
+    // The leaves' edges lean in a little lower down, so the gaps are the shade's own to a tenth of a px or so.
+    expect(left).toBeCloseTo(FINDER.shade.inset + FINDER.shade.key.x, 0);
+    expect(right).toBeCloseTo(FINDER.shade.inset - FINDER.shade.key.x, 0);
+    expect(right).toBeGreaterThan(0);
+    expect(left).toBeGreaterThan(2 * right);
+    expect(head).toBeGreaterThan(right);
+    // A few px wide, never a band across the opening.
+    for (const gap of [left, head]) expect(gap).toBeLessThanOrEqual(12);
+    expect(FINDER.shade.ink).toBeGreaterThan(0);
+    expect(FINDER.shade.ink).toBeLessThan(1);
+  });
+
+  it('writes both shapes as two closed rings of finite frame px, each filled even-odd', () => {
+    const { dim, shade } = finderPaths();
+    for (const path of [dim, shade]) {
+      expect(path.match(/M/g)).toHaveLength(2);
+      expect(path.match(/Z/g)).toHaveLength(2);
+      const numbers = [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
+      expect(numbers.every(Number.isFinite)).toBe(true);
+    }
+    // The window is cut out of the dim with four round corners.
+    expect(dim.match(/A/g)).toHaveLength(4);
+  });
+});
+
+describe('insetConvex', () => {
+  it('moves every edge of a convex polygon inward by the same distance', () => {
+    const square: readonly Point[] = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    expect(insetConvex(square, 2).map((point) => [point.x, point.y])).toEqual([
+      [2, 2],
+      [8, 2],
+      [8, 8],
+      [2, 8],
+    ]);
   });
 });
 

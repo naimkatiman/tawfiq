@@ -1,11 +1,13 @@
 /**
  * Everything behind the door, back to front (spec section 5): the camera image or the Ink
- * stage, the scrim with its window on the doorway, and the two panels that keep text off raw
- * camera. All of it is full bleed. The WebGL canvas sits above this, so the door is never dimmed.
+ * stage, the scrim with its window on the doorway, the finder's shade over S02's camera image,
+ * and the two panels that keep text off raw camera. All of it is full bleed but the finder,
+ * drawn on the frame's box. The WebGL canvas sits above this, so the door is never dimmed.
  */
 import type { ReactNode } from 'react';
 import type { Backdrop as BackdropModel, ScreenModel } from '../../contract';
-import { feedVars, liftOf, scrimVars } from '../place';
+import { FRAME } from '../../contract/stage';
+import { FINDER, feedVars, finderPaths, findsOver, liftOf, scrimVars } from '../place';
 import { useLast } from './hooks';
 
 interface BackdropProps {
@@ -16,6 +18,30 @@ interface BackdropProps {
   readonly feed: ReactNode;
   /** Cook round 56: the door shows a scanned proceed's corridor (contract `DoorSetting.corridor`): the still goes at once, the room keeps its plain Ink. */
   readonly corridor: boolean;
+}
+
+const FINDER_PATHS = finderPaths();
+
+/**
+ * Cook round 62: the scan view's shade over the camera image, in frame px (place.ts `FINDER`): the opening dimmed round
+ * the scan window and the frame's shadow under the head and down the sides. It stays mounted and fades with the
+ * camera image, so it never arrives or leaves in one frame.
+ */
+function Finder({ on }: { readonly on: boolean }) {
+  return (
+    <svg className="tq-finder" data-on={on} viewBox={`0 0 ${FRAME.width} ${FRAME.height}`} aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="tq-finder-dim">
+          <feGaussianBlur stdDeviation={FINDER.window.soft} />
+        </filter>
+        <filter id="tq-finder-shade">
+          <feGaussianBlur stdDeviation={FINDER.shade.soft} />
+        </filter>
+      </defs>
+      <path d={FINDER_PATHS.dim} fillRule="evenodd" fill="currentColor" fillOpacity={FINDER.dim} filter="url(#tq-finder-dim)" />
+      <path d={FINDER_PATHS.shade} fillRule="evenodd" fill="currentColor" fillOpacity={FINDER.shade.ink} filter="url(#tq-finder-shade)" />
+    </svg>
+  );
 }
 
 export function Backdrop({ backdrop, layout, feed, corridor }: BackdropProps) {
@@ -36,6 +62,7 @@ export function Backdrop({ backdrop, layout, feed, corridor }: BackdropProps) {
         <div className="tq-scrim-out" />
         <div className="tq-scrim-in" />
       </div>
+      <Finder on={findsOver(backdrop)} />
       <div className="tq-black" data-on={backdrop.kind === 'black'} />
       <div className="tq-panel tq-panel-top" data-on={backdrop.kind !== 'black'} />
       <div className="tq-panel tq-panel-dock" data-on={backdrop.kind !== 'black'} />

@@ -29,7 +29,7 @@ import {
   type Span,
 } from '../contract/stage';
 import { MOTION, springEasing } from './motion';
-import { DRAFT_ROW, FLOOR_SHADOW_FOOT, SOURCE_VIEW, START, TYPE_SET, answerBox } from './targets';
+import { DRAFT_ROW, FLOOR_SHADOW_FOOT, SCAN, SOURCE_VIEW, START, TYPE_SET, answerBox } from './targets';
 
 export type Style = CSSProperties & Readonly<Record<`--${string}`, string | number>>;
 
@@ -314,6 +314,130 @@ export const FEED = {
 export function feedVars(name: ScrimName): Style {
   return { '--feed-scale': name === 'framing' ? 1 : FEED.scale };
 }
+
+/**
+ * Cook round 62 (lead decision, won S02 3 to 0): S02 draws the camera image as a viewfinder seen through the doorway.
+ * Round 61's critics read S02's camera image as "a flat grey card pasted inside the arch" and its scan window as hard
+ * to find: the image in the open door was one evenly lit picture whose only shade was the door's wide soft falloff
+ * (src/door/dims.ts `FEED_SHADE`, about 0.6 under the leaves' edges to nothing 40 px in), so nothing in it read as lying
+ * behind the frame, and the band round the window was only a fifth darker than the window. Over the camera image of the
+ * looking scrim, under the door, two layers of black, as the door's own shade over the image is (Ink's slight blue
+ * turned the dimmed image teal):
+ *
+ * - `dim` over the whole opening outside the scan window, clear from `window.inset` inside `SCAN.box`, under the heavy
+ *   corners and rounded as they are, over a soft edge (`window.soft`, a Gaussian sigma in px). On the box's edge, the
+ *   corners' outer edge, the dim is 0.83 of its strength and a px further out 0.94; inside the box it falls from half
+ *   at the clear edge to under a tenth 4 px in, where the corners do not cover it. So the window is the one bright
+ *   target and, past its first few px, is drawn as it was;
+ * - the frame's own shadow on the image, `shade.ink` under the frame and clear `shade.inset` in from the opening's
+ *   edge, moved `shade.key` down and right, away from the key light on the upper left: deepest under the head and down
+ *   the left side, thin down the right, soft over `shade.soft`.
+ *
+ * Measured on S02 at 390 px: the band round the window at L* 21 against the window's 51 (round 61: 39), its first 5 px
+ * under the head at L* 2 to 4 (round 61: 16 to 25), the window and the code in it unchanged to the tenth of an L*.
+ *
+ * The opening is drawn as the camera shows it in the looking pose (`opening`): the leaf-plane doorway's arch, rising
+ * `archRise` of its rise as drawn, over the edges of the open leaves, `leaf.inset` inside the contract's looking
+ * opening at the spring line and closing in by `leaf.lean` a px further down. Measured on r79 S02 (left edge 124.8 at
+ * y 366 to 127.7 at y 556; arch within 0.8 px on the left haunch and 1 to 2 px above it on the right), then set 0.5 px
+ * outside what that render showed. The shade runs from the apron to the lit part, so no sliver is left unshaded either
+ * way; the margin puts the shade's edge 0.5 px under the leaves, which thins the band seen down the right from 1.5 px
+ * to about 1. Against the door itself, posed and projected (place.projection.test.ts), the leaves' edges stand 0.5 px
+ * inside the drawn ones from the arch down to their feet and the frame's arch up to 0.83 px inside the drawn one,
+ * across the edge; that test holds both to 1 px. Both layers end on `apron`, the doorway grown about its middle, which
+ * the frame and the plinth cover. Value only, no hue, no glow, nothing radial.
+ */
+export const FINDER = {
+  dim: 0.42,
+  window: { inset: 1.5, soft: 1.6 },
+  shade: { ink: 0.65, inset: 4, key: { x: 2.5, y: 4 }, soft: 1.5 },
+  opening: { leaf: { inset: 2, lean: 0.0153 }, archRise: 0.89 },
+  apron: 1.1,
+} as const;
+
+/** Where a point lands when the doorway is grown `by` about its middle. */
+const DOORWAY_MIDDLE: Point = { x: (DOOR.doorway.left + DOOR.doorway.right) / 2, y: (DOOR.doorway.top + DOOR.doorway.bottom) / 2 };
+const grownBy =
+  (by: number) =>
+  (point: Point): Point => ({ x: DOORWAY_MIDDLE.x + (point.x - DOORWAY_MIDDLE.x) * by, y: DOORWAY_MIDDLE.y + (point.y - DOORWAY_MIDDLE.y) * by });
+
+/** The doorway grown `FINDER.apron` about its middle: under the frame and the plinth all round, where the finder ends. */
+export function finderApron(): readonly Point[] {
+  return doorwayPoints().map(grownBy(FINDER.apron));
+}
+
+/** Keeps the part of a convex polygon where `side` is not negative; `side` is linear, so each crossing is found by interpolation. */
+function clipConvex(points: readonly Point[], side: (point: Point) => number): readonly Point[] {
+  return points.flatMap((point, i) => {
+    const next = points[(i + 1) % points.length] ?? point;
+    const [here, there] = [side(point), side(next)];
+    const kept = here >= 0 ? [point] : [];
+    if ((here >= 0) === (there >= 0)) return kept;
+    const t = here / (here - there);
+    return [...kept, { x: point.x + (next.x - point.x) * t, y: point.y + (next.y - point.y) * t }];
+  });
+}
+
+/** Half the clear width between the open leaves' edges at a height, as drawn in the looking pose (`FINDER.opening.leaf`). */
+const leafHalf = (y: number): number => DOOR.lookingOpening / 2 - FINDER.opening.leaf.inset - FINDER.opening.leaf.lean * (y - DOOR.doorwaySpring);
+
+/**
+ * The opening the camera image shows through in the looking pose, as drawn: the doorway's arch at `archRise` of its
+ * rise, cut at each side by an open leaf's edge, down to the doorway's foot under the plinth. Clockwise from the left foot.
+ */
+export function finderOpening(): readonly Point[] {
+  const { archRise } = FINDER.opening;
+  const raised = doorwayPoints().map((point): Point => (point.y <= DOOR.doorwaySpring ? { x: point.x, y: DOOR.doorway.top + (point.y - DOOR.doorway.top) * archRise } : point));
+  const left = clipConvex(raised, (point) => point.x - (CENTRE_X - leafHalf(point.y)));
+  return clipConvex(left, (point) => CENTRE_X + leafHalf(point.y) - point.x);
+}
+
+/** The unit normal of an edge that points inside a polygon running clockwise on a y-down screen, to the right of the edge. */
+function inwardOf(from: Point, to: Point): Point {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  return { x: -(to.y - from.y) / length, y: (to.x - from.x) / length };
+}
+
+/** A convex polygon moved `by` inward, each corner along its mitre, so every edge keeps its direction. Clockwise on the screen. */
+export function insetConvex(points: readonly Point[], by: number): readonly Point[] {
+  return points.map((point, i) => {
+    const before = inwardOf(points[(i + points.length - 1) % points.length] ?? point, point);
+    const after = inwardOf(point, points[(i + 1) % points.length] ?? point);
+    const mitre = by / (1 + before.x * after.x + before.y * after.y);
+    return { x: point.x + (before.x + after.x) * mitre, y: point.y + (before.y + after.y) * mitre };
+  });
+}
+
+/** The part of the opening the frame's shadow leaves lit: the opening `shade.inset` in all round, moved `shade.key` away from the key light. */
+export function finderLit(): readonly Point[] {
+  const { inset, key } = FINDER.shade;
+  return insetConvex(finderOpening(), inset).map((point) => ({ x: point.x + key.x, y: point.y + key.y }));
+}
+
+/** The clear scan window: `SCAN.box` brought in by `window.inset`, under the heavy corners. */
+export function finderWindow(): Box {
+  const { inset } = FINDER.window;
+  return { left: SCAN.box.left + inset, right: SCAN.box.right - inset, top: SCAN.box.top + inset, bottom: SCAN.box.bottom - inset };
+}
+
+/** The window's corner radius: round about the heavy corners' own centres, `window.inset` inside their outer edge. */
+export const FINDER_WINDOW_RADIUS = SCAN.radius + SCAN.stroke / 2 - FINDER.window.inset;
+
+const ring = (points: readonly Point[]): string => `M${points.map((point) => `${tidy(point.x)} ${tidy(point.y)}`).join('L')}Z`;
+
+function roundedBox(box: Box, radius: number): string {
+  const [l, r, t, b, k] = [box.left, box.right, box.top, box.bottom, radius].map(tidy) as [number, number, number, number, number];
+  return `M${l + k} ${t}H${r - k}A${k} ${k} 0 0 1 ${r} ${t + k}V${b - k}A${k} ${k} 0 0 1 ${r - k} ${b}H${l + k}A${k} ${k} 0 0 1 ${l} ${b - k}V${t + k}A${k} ${k} 0 0 1 ${l + k} ${t}Z`;
+}
+
+/** The two shapes of the finder in frame px, each filled even-odd: the dim with the window cut out, the shade with the lit part cut out. */
+export function finderPaths(): { readonly dim: string; readonly shade: string } {
+  const apron = ring(finderApron());
+  return { dim: `${apron}${roundedBox(finderWindow(), FINDER_WINDOW_RADIUS)}`, shade: `${apron}${ring(finderLit())}` };
+}
+
+/** Whether the finder is drawn over a backdrop: the live camera of the looking scrim, which only S02 shows. */
+export const findsOver = (backdrop: Backdrop): boolean => backdrop.kind === 'camera' && backdrop.scrim === 'looking';
 
 /** Which lift a screen shows behind the arch: the Ink stage's whole, the same outside a still's doorway, or none. */
 export type Lift = 'stage' | 'still' | null;

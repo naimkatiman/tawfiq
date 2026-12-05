@@ -345,11 +345,17 @@ export const SENSE = {
  * opening less `SCAN_INSET` a side, so the corners stand clear of the leaves at 88 degrees, and
  * from `SCAN_DROP` under the doorway's spring line down, 4 high for every 5 across, which holds
  * a code held up to the door (the stand-in's label lands at about x 142 to 248, y 412 to 496).
- * `arm` is each corner's reach along an edge and `radius` its round.
+ * `arm` is how far each corner's centre line runs along an edge from the centre line of the other,
+ * and `radius` the round of that line. The centre lines run half a stroke inside the box and the
+ * ends are round, so a corner reaches `arm` + `stroke` along an edge from the box's corner.
  * Departure (cook round 22, lead decision): the corners read as a scanner frame, not as thin
  * brackets: 22 px arms (round 19: 16), a 3.5 px stroke (2.5) with round ends, a 6 px round (5),
  * Porcelain at 85% (55%, `.tq-scan`). Both critics still found round 21's corners hard to see
  * over the camera image. The box is unchanged.
+ * Departure (cook round 62, lead decision, won S02 3 to 0): the corners carry weight. Round 61's critics read round 22's
+ * corners as "thin, flat white strokes against the 3D door" and "thin and small against a busy barcode". The same box
+ * and colour, each corner `stroke` 8 (round 22: 3.5, more than twice) with round ends, its arms 24 (22) and its round 7
+ * (6), so each reaches 32 px along an edge (25.5) and its outer edge still runs on the box.
  */
 const SCAN_INSET = 12;
 const SCAN_DROP = 4;
@@ -357,9 +363,9 @@ const SCAN_WIDTH = DOOR.lookingOpening - 2 * SCAN_INSET;
 const SCAN_TOP = DOOR.doorwaySpring + SCAN_DROP;
 export const SCAN = {
   box: { left: CENTRE_X - SCAN_WIDTH / 2, right: CENTRE_X + SCAN_WIDTH / 2, top: SCAN_TOP, bottom: SCAN_TOP + (SCAN_WIDTH * 4) / 5 },
-  arm: 22,
-  radius: 6,
-  stroke: 3.5,
+  arm: 24,
+  radius: 7,
+  stroke: 8,
 } as const;
 
 /** The two slots of a dock row that holds two pills and no chip (S02's gate, S17, S26): Back on the right half, the other way on from the left gutter. */
