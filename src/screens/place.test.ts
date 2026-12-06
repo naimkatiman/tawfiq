@@ -3,18 +3,22 @@
  * spec and checked against what `place.ts` hands the stylesheet.
  */
 import { describe, expect, it } from 'vitest';
-import { CENTRE_X, DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES, type Box, type Point } from '../contract/stage';
+import { CANVAS, CENTRE_X, DOOR, FRAME, HOME, LINE_WIDTH, QUESTION, SEALED, STANDARD_DROP, TOP_BAR, TYPE, VERDICT, ZONES, type Box, type Point } from '../contract/stage';
 import {
   FEED,
   FINDER,
   SCRIM_EDGE,
+  airMove,
+  airOf,
   at,
   centredAt,
+  clipConvex,
   doorwayPoints,
   doorwayWindow,
   feedVars,
   finderApron,
   finderLit,
+  finderMove,
   finderOpening,
   finderPaths,
   finderWindow,
@@ -276,6 +280,12 @@ describe('the scan view as a viewfinder through the doorway (cook round 62)', ()
     expect(findsOver({ kind: 'black' })).toBe(false);
   });
 
+  // Cook round 64 (round 62 review L2): the feed is read, so a still behind the looking scrim, which no screen shows
+  // today, is no viewfinder.
+  it('is not drawn over a still behind the looking scrim: it needs the live feed', () => {
+    expect(findsOver({ kind: 'camera', feed: 'still', scrim: 'looking' })).toBe(false);
+  });
+
   it('leaves the scan window clear under the heavy corners: inside the scan box, outside their inner edge', () => {
     const window = finderWindow();
     // The clear edge runs under the corners: inside the scan box, outside the corners' inner edge.
@@ -383,6 +393,83 @@ describe('insetConvex', () => {
       [5, 2.24],
       [8.38, 9],
     ]);
+  });
+});
+
+/** The line x + y = 10, through two corners of `square` below. */
+const diagonal = (point: Point): number => point.x + point.y - 10;
+
+describe('clipConvex (cook round 64, round 62 review L3)', () => {
+  // A corner lying on the clip line was kept and then met again as a crossing (at t 0 leaving it, at t 1 reaching it), so
+  // it came out twice, and the edge of no length between the copies had no normal: inset, the polygon's corners were NaN,
+  // and a path drawn from them is dropped by the browser whole.
+  const square: readonly Point[] = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+    { x: 0, y: 10 },
+  ];
+  it('keeps a corner that lies on the line once, leaving it or reaching it', () => {
+    expect(clipConvex(square, diagonal)).toEqual([
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ]);
+  });
+
+  it('leaves a polygon that insets to finite corners', () => {
+    const inset = insetConvex(clipConvex(square, diagonal), 1);
+    expect(inset).toHaveLength(3);
+    for (const point of inset) expect(Number.isFinite(point.x) && Number.isFinite(point.y), `${point.x} ${point.y}`).toBe(true);
+  });
+
+  it('still cuts an edge that crosses the line, and keeps a polygon wholly on its side', () => {
+    expect(clipConvex(square, (point) => point.x - 4)).toEqual([
+      { x: 4, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 4, y: 10 },
+    ]);
+    expect(clipConvex(square, (point) => point.x + 1)).toEqual(square);
+    expect(clipConvex(square, (point) => -point.x - 1)).toEqual([]);
+  });
+});
+
+/** A move `airMove` writes, read back: its translation in frame px and its scale. */
+const readMove = (transform: string | null): { readonly dx: number; readonly dy: number; readonly scale: number } => {
+  const found = /^translate\(calc\((-?[\d.]+) \* var\(--u\)\), calc\((-?[\d.]+) \* var\(--u\)\)\) scale\(([\d.]+)\)$/.exec(transform ?? '');
+  if (found === null) throw new Error(`not a move: ${transform}`);
+  const [, dx = '', dy = '', scale = ''] = found;
+  return { dx: Number(dx), dy: Number(dy), scale: Number(scale) };
+};
+
+describe("the stage's air move, for the finder and the corners (cook round 64, round 62 review L1)", () => {
+  it("is none where the door keeps the standard stage, S02's among them", () => {
+    for (const layout of ['sense', 'verdict', 'sealed', 'home', 'source', 'gate', 'type', 'watch', 'handover'] as const) expect(airMove(layout, 0, 0), layout).toBeNull();
+  });
+
+  it('carries every point of the finder and of the corners where the stage box carries the door', () => {
+    for (const layout of ['question', 'start'] as const) {
+      const air = airOf(layout);
+      if (air === null) throw new Error(`${layout} gives the door no air`);
+      const moved = (point: Point): Point => ({ x: CENTRE_X + (point.x - CENTRE_X) * air.scale, y: air.stage.top + (point.y - CANVAS.top) * air.scale });
+      for (const origin of [{ x: 0, y: 0 }, { x: SCAN.box.left, y: SCAN.box.top }]) {
+        const { dx, dy, scale } = readMove(airMove(layout, origin.x, origin.y));
+        expect(scale).toBe(air.scale);
+        for (const point of [...finderApron(), ...corners(SCAN.box), ...corners(finderWindow())]) {
+          const local = { x: point.x - origin.x, y: point.y - origin.y };
+          const drawn = { x: origin.x + dx + scale * local.x, y: origin.y + dy + scale * local.y };
+          // The move is written to hundredths of a px.
+          expect(Math.abs(drawn.x - moved(point).x), `${layout} ${point.x}`).toBeLessThan(0.01);
+          expect(Math.abs(drawn.y - moved(point).y), `${layout} ${point.y}`).toBeLessThan(0.01);
+        }
+      }
+    }
+  });
+
+  it('moves the finder only on a layout that gives the door air', () => {
+    expect(finderMove('sense')).toBeUndefined();
+    expect(finderMove('question')).toEqual({ transform: airMove('question', 0, 0), transformOrigin: '0 0' });
   });
 });
 

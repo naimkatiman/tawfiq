@@ -7,17 +7,19 @@
  * `STEP` px along the opening's edges the door's own edge is found on the line across the finder's. Both of the finder's
  * layers end on its apron (`finderApron`), which the frame and the plinth have to cover all round, its blur with it.
  */
-import type { Mesh } from 'three';
+import type { Mesh, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { DoorSetting, DoorStance, DoorState } from '../contract';
 import { CANVAS, CENTRE_X, DOOR, height, width, type Point } from '../contract/stage';
 import { applyPose, buildDoorRig, visibleMeshes } from '../door/assembly';
 import { makeCamera, projectBounds, projectPoint, worldVertices } from '../door/layout';
+import { LEAF_DEG, SPRINGS } from '../door/motion';
 import { poseAt } from '../door/poses';
 import { extentOf } from '../door/probe';
 import { RULESET } from '../ruleset/ruleset';
 import { stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
-import { FINDER, finderApron, finderOpening, findsOver } from './place';
+import { FINDER, SCAN_SHOW, finderApron, finderOpening, findsOver, leafEdgeAt } from './place';
 import { SCAN } from './targets';
 
 const VIEWPORT = { width: width(CANVAS), height: height(CANVAS) };
@@ -177,5 +179,122 @@ describe("the finder's opening against the door S02 draws (cook round 62, G16)",
       .map(({ at, part }) => `(${at.x.toFixed(1)}, ${at.y.toFixed(1)}): ${part ?? 'the camera image'}`);
     expect(misses).toEqual([]);
     expect(new Set(found.map(({ part }) => part))).toEqual(new Set(['frame', 'plinth']));
+  });
+});
+
+/*
+ * Cook round 64. The corners against the open door: the leaves' edges the corners' clip is timed by (place.ts
+ * `leafEdgeAt`), and the clip itself against the leaves as the door's own motion moves them (`poseAt`, the semi-implicit
+ * springs of src/door/motion.ts at 1/120 s steps).
+ */
+const under = (object: Object3D | null, root: Object3D): boolean => object !== null && (object === root || under(object.parent, root));
+
+/** The open leaves' triangles in frame px with the leaves at `deg`, the rest of S02's end pose kept. */
+function leavesAt(deg: number): readonly Triangle[] {
+  applyPose(rig, { ...pose, leafDeg: deg }, { tier: 'mid', cameraBehind: true, pressed: null });
+  const triangles = visibleMeshes(rig)
+    .filter((mesh) => under(mesh, rig.leaves.left) || under(mesh, rig.leaves.right))
+    .flatMap((mesh) => {
+      const points = worldVertices(mesh).map((point): Point => {
+        const onCanvas = projectPoint(camera, point, VIEWPORT);
+        return { x: onCanvas.x + CANVAS.left, y: onCanvas.y + CANVAS.top };
+      });
+      const index = mesh.geometry.getIndex();
+      const corner = (i: number): Point => points[index === null ? i : index.getX(i)] ?? { x: Number.NaN, y: Number.NaN };
+      const count = (index === null ? points.length : index.count) / 3;
+      return Array.from({ length: count }, (_, t): Triangle => [corner(3 * t), corner(3 * t + 1), corner(3 * t + 2)]);
+    });
+  applyPose(rig, pose, { tier: 'mid', cameraBehind: door.backing === 'camera', pressed: null });
+  return triangles;
+}
+
+/** From the axis out, how far the first leaf point stands at height `y` on one side, to a hundredth of a px; 0 where the leaves meet. */
+function leafGap(triangles: readonly Triangle[], y: number, side: -1 | 1): number {
+  const covered = (d: number): boolean => triangles.some((triangle) => inTriangle(triangle, { x: CENTRE_X + side * d, y }));
+  if (covered(0)) return 0;
+  let d = 0;
+  while (d < 90 && !covered(d + 0.5)) d += 0.5;
+  let [open, shut] = [d, d + 0.5];
+  while (shut - open > 0.01) {
+    const middle = (open + shut) / 2;
+    if (covered(middle)) shut = middle;
+    else open = middle;
+  }
+  return open;
+}
+
+/** The corners' ink from the axis out: their outer edge, and its run along each edge, their reach. */
+const CORNERS_OUT = CENTRE_X - SCAN.box.left;
+const CORNERS_REACH = SCAN.arm + SCAN.stroke;
+const FRAME_MS = 1000 / 60;
+
+describe('the scan corners behind the leaves (cook round 64, round 62 review M2)', () => {
+  // Every degree from where the leaves part to their stop: each projection of the leaves is a few tens of ms, so the
+  // run is given time for a full suite's load.
+  it('times its clip by where the leaves stand at each angle, to a tenth of a px, never outside them', () => {
+    const heights = [SCAN.box.top, (SCAN.box.top + SCAN.box.bottom) / 2, SCAN.box.bottom];
+    for (let deg = 36; deg <= 89.5; deg += deg < 89 ? 1 : 0.5) {
+      const triangles = leavesAt(deg);
+      const nearest = Math.min(...heights.flatMap((y) => [leafGap(triangles, y, -1), leafGap(triangles, y, 1)]));
+      expect(Math.abs(leafEdgeAt(deg) - nearest), `${deg} degrees`).toBeLessThanOrEqual(0.1);
+    }
+  }, 60_000);
+
+  // Each move that can show or hide the corners, as the door runs it from its settled origin, frame by frame. The door
+  // starts its move on the first frame it draws after the change and the corners' transition on the first style pass
+  // after it, which is that frame or, when the change lands after the canvas has drawn, the one before: so each move is
+  // also checked with the corners a frame further along than the door.
+  const S02_FIRST = describeScreen({ ...stateForSlug('food-look'), phase: { at: 'foodLook', read: 'first', fresh: true } }, 'en', RULESET).door;
+  const origin = (stance: DoorStance): DoorSetting => ({ ...S02.door, stance });
+  const leaving = (state: Parameters<typeof describeScreen>[0]): DoorState => ({ ...describeScreen(state, 'en', RULESET).door, from: S02.door });
+  const moves: readonly { readonly name: string; readonly door: DoorState; readonly clip: 'wipe' | 'reveal' }[] = [
+    { name: 'a first read, from the settled looking stance', door: { ...S02_FIRST, from: S02.door }, clip: 'wipe' },
+    // The screen leaving with its door on the way (styles/frame.css, `.is-leaving`): to the number (held), Home (rest) and,
+    // when the camera fails under the person, to the shut door of S17.
+    { name: 'the way to the number, the door to held', door: leaving({ ...stateForSlug('food-look'), phase: { at: 'foodType', invalid: false } }), clip: 'wipe' },
+    { name: 'the way Home, the door to rest', door: leaving(stateForSlug('home')), clip: 'wipe' },
+    { name: 'the camera failing, the door shut (S17)', door: leaving(stateForSlug('denied')), clip: 'wipe' },
+    { name: 'the arrival from rest (Home)', door: S02.door, clip: 'reveal' },
+    { name: 'the arrival from held (back from the number)', door: { ...S02.door, from: origin({ pose: 'held' }) }, clip: 'reveal' },
+    { name: 'the arrival from shut', door: { ...S02.door, from: origin({ pose: 'shut' }) }, clip: 'reveal' },
+    { name: 'a lost read, from 40 back to 88', door: { ...S02.door, from: S02_FIRST }, clip: 'reveal' },
+  ];
+  const BOX_WIDTH = SCAN.box.right - SCAN.box.left;
+  /** How far out of the axis the corners' ink still shows at a time into their run, or null when the clip has them all. */
+  const shown = (clip: 'wipe' | 'reveal', ms: number): number | null => {
+    const run = clip === 'wipe' ? SCAN_SHOW.wipe.at(ms) : 1 - SCAN_SHOW.reveal.at(ms);
+    const inset = SCAN_SHOW.closed * BOX_WIDTH * run;
+    return inset >= CORNERS_REACH - 1e-9 ? null : CORNERS_OUT - inset;
+  };
+
+  for (const move of moves) {
+    it(`never draws a corner over a leaf through ${move.name}`, () => {
+      expect(move.door.arrival).toBe('travel');
+      const misses: string[] = [];
+      for (let step = 0; step <= 72; step += 1) {
+        const ms = (step * 1000) / 120;
+        const ink = shown(move.clip, ms);
+        if (ink === null) continue;
+        for (const behind of [0, FRAME_MS]) {
+          const edge = leafEdgeAt(poseAt(move.door, Math.max(0, ms - behind)).leafDeg);
+          // The table stands within a tenth of a px of the posed leaves (the test above), so the ink keeps that much clear.
+          if (!(ink <= edge - 0.1)) misses.push(`${ms.toFixed(1)} ms (door ${behind === 0 ? 'in step' : 'a frame behind'}): ink to ${ink.toFixed(2)} px, leaf edge ${edge.toFixed(2)} px`);
+        }
+      }
+      expect(misses).toEqual([]);
+    });
+  }
+
+  it('hides the corners for good on a first read and shows them whole once the door looks again', () => {
+    const settled = 600;
+    expect(shown('wipe', settled)).toBeNull();
+    expect(shown('reveal', settled)).toBe(CORNERS_OUT);
+    expect(poseAt({ ...S02_FIRST, from: S02.door }, settled).leafDeg).toBeCloseTo(LEAF_DEG.firstRead, 1);
+    // The clip is timed on the door's own springs: the first read's seat and the looking stance's swing.
+    expect([SPRINGS.seat, SPRINGS.swing]).toEqual([
+      { response: 0.22, zeta: 1 },
+      { response: 0.38, zeta: 1 },
+    ]);
+    expect([LEAF_DEG.looking, LEAF_DEG.firstRead]).toEqual([88, 40]);
   });
 });

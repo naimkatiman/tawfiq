@@ -134,6 +134,98 @@
   color: #000;
 }
 
+/*
+ * Cook round 64 (place.ts `SCAN_SHOW`, round 62 review M2): S02's corners are drawn over the door's canvas, so they show
+ * only while the door looks with no read (`data-show`) and come and go behind the leaves: as the leaves close (a first
+ * read, or the screen leaving with the door on its way) a clip from each side runs a frame ahead of their edges, and as
+ * they open (the arrival, a lost read) two frames behind, from where the corners stood shut away. Their own opacity runs
+ * the stage's 240 ms both ways, but they sit in the words' layer: when the screen leaves, that layer fades over 80 ms and
+ * is removed at 80 ms (styles/motion.css `.is-leaving`), so they go with it. A screen that dissolves its door takes them
+ * before that door can stand over them (below).
+ */
+.tq-scan[data-show] {
+  clip-path: inset(0 0 0 0);
+  transition:
+    opacity var(--stage-ms) linear,
+    clip-path var(--scan-reveal-ms) var(--scan-reveal-ease);
+}
+
+@starting-style {
+  .tq-scan[data-show='true'] {
+    opacity: 0;
+    clip-path: inset(0 var(--scan-closed) 0 var(--scan-closed));
+  }
+}
+
+.tq-scan[data-show='false'],
+.tq-layer.is-leaving:not(.is-dissolve) .tq-scan[data-show] {
+  opacity: 0;
+  clip-path: inset(0 var(--scan-closed) 0 var(--scan-closed));
+  transition:
+    opacity var(--stage-ms) linear,
+    clip-path var(--scan-wipe-ms) var(--scan-wipe-ease);
+}
+
+/*
+ * A screen that dissolves its door takes the corners before that door can stand over them. A question met again on a
+ * rescan (S03) dims the looking door through the first half of the 150 ms and swaps the held door in at the half
+ * (src/door/motion.ts `DISSOLVE.swap`), so they go over that half less a frame (`--scan-frame-ms`), gone a frame before
+ * the door can swap; a sealed repeat (S07) stands its door from the first frame (src/door/dissolve.ts), so they are cut
+ * at once, with the switch to the sealed door. That door keeps the verdict's pose, open on a proceed (72 degrees), and its
+ * first frame can come a frame after the cut, since the door takes its new state in an effect after React commits.
+ */
+.tq-layer.is-dissolve.is-leaving .tq-scan[data-show] {
+  opacity: 0;
+  transition: opacity calc(var(--dissolve-ms) / 2 - var(--scan-frame-ms)) linear;
+}
+
+.tq-root[data-layout='sealed'] .tq-layer.is-dissolve.is-leaving .tq-scan[data-show] {
+  transition: none;
+}
+
+/* On a screen that gives the door air (S02 to S03 on a rescan), the leaving corners stand where the door now does, as the finder does. */
+.tq-root[data-layout='question'] .tq-scan[data-show] {
+  transform: var(--scan-air-question);
+  transform-origin: 0 0;
+}
+
+.tq-root[data-layout='start'] .tq-scan[data-show] {
+  transform: var(--scan-air-start);
+  transform-origin: 0 0;
+}
+
+/*
+ * Reduced motion: every door arrival is the dissolve, its old door dimmed through the first half and the new one swapped
+ * in at the half, so the corners, unclipped, go over the first half and come over the second, each a frame clear of the
+ * swap: the door swaps on the first frame at or past the half, and the corners' clock may run a frame ahead of it.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .tq-scan[data-show] {
+    clip-path: inset(0 0 0 0);
+    transition: opacity calc(var(--dissolve-ms) / 2 - var(--scan-frame-ms)) linear calc(var(--dissolve-ms) / 2 + var(--scan-frame-ms));
+  }
+
+  @starting-style {
+    .tq-scan[data-show='true'] {
+      opacity: 0;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  /* Each as specific as the rule it stands in for above. */
+  .tq-scan[data-show='false'],
+  .tq-layer.is-leaving:not(.is-dissolve) .tq-scan[data-show],
+  .tq-layer.is-dissolve.is-leaving .tq-scan[data-show] {
+    opacity: 0;
+    clip-path: inset(0 0 0 0);
+    transition: opacity calc(var(--dissolve-ms) / 2 - var(--scan-frame-ms)) linear;
+  }
+
+  .tq-root[data-layout='sealed'] .tq-layer.is-dissolve.is-leaving .tq-scan[data-show] {
+    transition: none;
+  }
+}
+
 /* Cook round 56: the still behind a proceed's corridor goes in the frame the verdict comes (Backdrop `data-cut`). */
 .tq-feed[data-cut='true'] {
   transition: none;

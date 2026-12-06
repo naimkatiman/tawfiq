@@ -5,7 +5,7 @@
  */
 import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
 import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, height, width } from '../../contract/stage';
-import { at, centredAt, reach, vars } from '../place';
+import { at, centredAt, reach, scanShowVars, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SCAN, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
 import { ChevronGlyph, LensGlyph } from './glyphs';
@@ -55,11 +55,28 @@ const SCAN_PATH = (() => {
     `M${l + arm} ${b}H${l + r}a${r} ${r} 0 0 1 ${-r} ${-r}V${b - arm}`,
   ].join('');
 })();
+/** Cook round 64: the corners' box, and their clip's runs and the stage's air moves (place.ts `scanShowVars`). */
+const SCAN_STYLE = { ...at(SCAN.box), ...scanShowVars() };
 
-/** Where the code goes, inside the door's opening (S02): four corners, value only, no words (cook round 19). */
-function ScanCorners() {
+/**
+ * Where the code goes, inside the door's opening (S02): four corners, value only, no words (cook round 19). Cook round
+ * 64: `show` while the door looks with no read, so they come and go behind the leaves (styles/frame.css).
+ */
+function ScanCorners({ show }: { readonly show: boolean }) {
   return (
-    <svg className="tq-at tq-scan" style={at(SCAN.box)} viewBox={`0 0 ${SCAN_W} ${SCAN_H}`} fill="none" stroke="currentColor" strokeWidth={SCAN.stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg
+      className="tq-at tq-scan"
+      data-show={show}
+      style={SCAN_STYLE}
+      viewBox={`0 0 ${SCAN_W} ${SCAN_H}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={SCAN.stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path d={SCAN_PATH} />
     </svg>
   );
@@ -71,7 +88,7 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   const dock = dial ? SENSE.dial : SENSE.flat;
   return (
     <>
-      {model.screen === 'S02' ? <ScanCorners /> : null}
+      {model.screen === 'S02' ? <ScanCorners show={model.door.stance.pose === 'looking' && model.door.stance.read === 'none'} /> : null}
       {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. */}
       <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />
       {/*

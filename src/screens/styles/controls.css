@@ -173,8 +173,9 @@
 
 /*
  * The corners of S02 where the code goes (cook rounds 19 and 22, lead decisions): value only,
- * drawn over the camera image inside the door's opening. No glow, no motion. Round 22 draws
- * them as a scanner frame: Porcelain at 85%, heavier arms with round ends (`SCAN`).
+ * drawn over the camera image inside the door's opening. No glow. Round 22 draws them as a
+ * scanner frame: Porcelain at 85%, heavier arms with round ends (`SCAN`). Since cook round 64
+ * they come and go behind the leaves (styles/frame.css, `.tq-scan[data-show]`).
  */
 .tq-scan {
   color: rgb(var(--porcelain-rgb) / 0.85);

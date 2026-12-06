@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import type { Backdrop as BackdropModel, ScreenModel } from '../../contract';
 import { FRAME } from '../../contract/stage';
-import { FINDER, feedVars, finderPaths, findsOver, liftOf, scrimVars } from '../place';
+import { FINDER, feedVars, finderMove, finderPaths, findsOver, liftOf, scrimVars, type Style } from '../place';
 import { useLast } from './hooks';
 
 interface BackdropProps {
@@ -26,10 +26,11 @@ const FINDER_PATHS = finderPaths();
  * Cook round 62: the scan view's shade over the camera image, in frame px (place.ts `FINDER`): the opening dimmed round
  * the scan window and the frame's shadow under the head and down the sides. It stays mounted and fades as the scrim
  * leaves looking (from S02 to S24 the still stays and the finder fades alone), so it never arrives or leaves in one frame.
+ * Cook round 64: on a layout that gives the door air it takes the stage's move (place.ts `finderMove`).
  */
-function Finder({ on }: { readonly on: boolean }) {
+function Finder({ on, move }: { readonly on: boolean; readonly move: Style | undefined }) {
   return (
-    <svg className="tq-finder" data-on={on} viewBox={`0 0 ${FRAME.width} ${FRAME.height}`} aria-hidden="true" focusable="false">
+    <svg className="tq-finder" data-on={on} viewBox={`0 0 ${FRAME.width} ${FRAME.height}`} style={move} aria-hidden="true" focusable="false">
       <defs>
         <filter id="tq-finder-dim">
           <feGaussianBlur stdDeviation={FINDER.window.soft} />
@@ -62,7 +63,7 @@ export function Backdrop({ backdrop, layout, feed, corridor }: BackdropProps) {
         <div className="tq-scrim-out" />
         <div className="tq-scrim-in" />
       </div>
-      <Finder on={findsOver(backdrop)} />
+      <Finder on={findsOver(backdrop)} move={finderMove(layout)} />
       <div className="tq-black" data-on={backdrop.kind === 'black'} />
       <div className="tq-panel tq-panel-top" data-on={backdrop.kind !== 'black'} />
       <div className="tq-panel tq-panel-dock" data-on={backdrop.kind !== 'black'} />

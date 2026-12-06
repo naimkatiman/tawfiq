@@ -366,13 +366,17 @@ export function finderApron(): readonly Point[] {
   return doorwayPoints().map(grownBy(FINDER.apron));
 }
 
-/** Keeps the part of a convex polygon where `side` is not negative; `side` is linear, so each crossing is found by interpolation. */
-function clipConvex(points: readonly Point[], side: (point: Point) => number): readonly Point[] {
+/**
+ * Keeps the part of a convex polygon where `side` is not negative; `side` is linear, so each crossing is found by
+ * interpolation. A corner lying on the line is kept once (round 62 review L3): an edge from or to it does not cross the
+ * line, so no copy of it leaves an edge of no length, which `insetConvex` would turn into corners of NaN.
+ */
+export function clipConvex(points: readonly Point[], side: (point: Point) => number): readonly Point[] {
   return points.flatMap((point, i) => {
     const next = points[(i + 1) % points.length] ?? point;
     const [here, there] = [side(point), side(next)];
     const kept = here >= 0 ? [point] : [];
-    if ((here >= 0) === (there >= 0)) return kept;
+    if (here * there >= 0) return kept;
     const t = here / (here - there);
     return [...kept, { x: point.x + (next.x - point.x) * t, y: point.y + (next.y - point.y) * t }];
   });
@@ -437,8 +441,167 @@ export function finderPaths(): { readonly dim: string; readonly shade: string } 
   return { dim: `${apron}${roundedBox(finderWindow(), FINDER_WINDOW_RADIUS)}`, shade: `${apron}${ring(finderLit())}` };
 }
 
-/** Whether the finder is drawn over a backdrop: the live camera of the looking scrim, which only S02 shows. */
-export const findsOver = (backdrop: Backdrop): boolean => backdrop.kind === 'camera' && backdrop.scrim === 'looking';
+/**
+ * Whether the finder is drawn over a backdrop: the live camera of the looking scrim, which only S02 shows. The feed is
+ * read as well as the scrim (round 62 review L2), so a still behind the looking scrim, which no screen shows, is no
+ * viewfinder.
+ */
+export const findsOver = (backdrop: Backdrop): boolean => backdrop.kind === 'camera' && backdrop.feed === 'live' && backdrop.scrim === 'looking';
+
+/**
+ * Round 62 review L1: where the stage's air move (`airOf`) carries an element whose top left stands at frame (`left`,
+ * `top`), as a CSS transform about that corner, or null on a layout that keeps the standard stage. A question met again
+ * on a rescan (S02 to S03, src/app/food.ts) draws the door `AIR_SCALE` of its size from the frame the screen changes
+ * in, so the finder and the corners, fading out over the door's dissolve, are drawn where it now stands.
+ */
+export function airMove(layout: ScreenModel['layout'], left: number, top: number): string | null {
+  const air = airOf(layout);
+  if (air === null) return null;
+  const { scale, stage } = air;
+  const dx = (1 - scale) * (CENTRE_X - left);
+  const dy = stage.top - CANVAS.top * scale - (1 - scale) * top;
+  return `translate(calc(${tidy(dx)} * var(--u)), calc(${tidy(dy)} * var(--u))) scale(${scale})`;
+}
+
+/** The finder's own move on a layout (`airMove` of the frame's corner); none on the standard stage. */
+export function finderMove(layout: ScreenModel['layout']): Style | undefined {
+  const move = airMove(layout, 0, 0);
+  return move === null ? undefined : { transform: move, transformOrigin: '0 0' };
+}
+
+/*
+ * Round 62 review M2. The corners are drawn over the door's canvas, so wherever a leaf swings across them they would be
+ * drawn on its face: on each new pack's first read (88 to 40 degrees, src/food/barcode.ts) and through the 30 to 88
+ * degree arrival from Home. Under the canvas, in the finder, the leaves would hide them as they hide the image, but the
+ * door lays its own shade over the opening's edges there (src/door/dims.ts `FEED_SHADE`, from 0.82 on the leaves'
+ * edges), which would dim the corners to about 0.7 of their value where they stand 4 to 8 px inside the leaves: the
+ * still would change. So they stay over the canvas, shown only while the door's stance is looking with no read, and come
+ * and go behind the leaves: a clip from each side follows the leaves' edges, a frame ahead of them as they close
+ * (`wipe`) and two behind as they open (`reveal`), while their opacity runs the stage's 240 ms (styles/frame.css).
+ *
+ * The leaves' angles are the door's own motion table (spec 3.4: the first read on the seat spring, every opening on the
+ * swing spring), stepped as the door steps them (`leafAt`), and their edges are as S02's camera shows them (`LEAF_EDGE`);
+ * place.projection.test.ts holds both to the posed door at every 1/120 s step. The door and the corners' transitions
+ * start on the first frame drawn after the change, the corners' never later than the door's, so the reveal trails by a
+ * frame more. It is timed from shut (0 degrees), the slowest a door comes to the looking stance from, so it trails any
+ * real arrival further (from rest at 30, held at 24, a lost read at 40).
+ */
+const LEAVES = { looking: 88, firstRead: 40, seat: { response: 0.22, zeta: 1 }, swing: { response: 0.38, zeta: 1 } } as const;
+
+/** The leaf angle `ms` into a move from `from` to `to` on `spring`, as src/door/spring.ts steps it: semi-implicit Euler at 1/120 s, whole steps. */
+function leafAt(from: number, to: number, spring: { readonly response: number; readonly zeta: number }, ms: number): number {
+  const omega = (2 * Math.PI) / spring.response;
+  const [k, c, dt] = [omega * omega, 2 * spring.zeta * omega, 1 / 120];
+  let [x, v] = [from, 0];
+  for (let step = Math.floor((Math.max(0, ms) * 120) / 1000 + 1e-9); step > 0; step -= 1) {
+    v += (-k * (x - to) - c * v) * dt;
+    x += v * dt;
+  }
+  return x;
+}
+
+/**
+ * The open leaves' edges, px from the axis, nearest it over the corners' height (at y 508.67, two thirds of a px under
+ * the scan box's foot: the leaves close in lower down), by leaf angle, measured on the posed door; under about 36
+ * degrees the leaves meet. Between rows the edge is read on the straight line, within a tenth of a px of the door's.
+ * place.projection.test.ts holds the table and those lines within a tenth of a px of the nearest leaf edge it finds at
+ * the scan box's top, middle and foot (y 412, 460 and 508), at each whole degree from 36 to 89 and at 89.5.
+ */
+const LEAF_EDGE: readonly (readonly [deg: number, px: number])[] = [
+  [36, 0.4],
+  [40, 5.04],
+  [45, 11.23],
+  [50, 17.8],
+  [55, 24.72],
+  [60, 31.95],
+  [65, 39.45],
+  [68, 44.07],
+  [69, 45.45],
+  [72, 48.87],
+  [76, 53.5],
+  [80, 58.24],
+  [84, 63.06],
+  [88, 67.95],
+  [89.5, 69.79],
+];
+
+/** How far from the axis the open leaves' nearer edge stands at a leaf angle, by `LEAF_EDGE` (0 where they meet). */
+export function leafEdgeAt(deg: number): number {
+  const first = LEAF_EDGE[0] ?? [0, 0];
+  const last = LEAF_EDGE[LEAF_EDGE.length - 1] ?? first;
+  if (deg < first[0]) return 0;
+  if (deg >= last[0]) return last[1];
+  const after = LEAF_EDGE.findIndex(([angle]) => angle > deg);
+  const [d1, e1] = LEAF_EDGE[after] ?? last;
+  const [d0, e0] = LEAF_EDGE[after - 1] ?? first;
+  return e0 + ((e1 - e0) * (deg - d0)) / (d1 - d0);
+}
+
+const FRAME_MS = 1000 / 60;
+const CLIP_STOPS = 24;
+
+/** A clip's run as a CSS transition: how long, and its `linear()` easing sampled `CLIP_STOPS` times over it. */
+export interface ClipRun {
+  readonly ms: number;
+  readonly easing: string;
+  /** The share of the run the clip has made at a time, 0 to 1, as the easing draws it. */
+  readonly at: (ms: number) => number;
+}
+
+/**
+ * The corners' clip from each side: how far it has run (0 open, 1 shut away) at a time, given where the leaves' edge
+ * stands then. The corners' ink runs from `CORNERS_OUT` px out of the axis to `CORNERS_OUT - CORNERS_REACH`, so the clip
+ * that keeps them inside the edge has run (outer - edge) / reach.
+ */
+const CORNERS_OUT = CENTRE_X - SCAN.box.left;
+const CORNERS_REACH = SCAN.arm + SCAN.stroke;
+const shut = (edge: number): number => Math.min(1, Math.max(0, (CORNERS_OUT - edge) / CORNERS_REACH));
+
+function clipRun(progress: (ms: number) => number): ClipRun {
+  const done = (ms: number): boolean => progress(ms) >= 1 - 1e-9;
+  let ms = 0;
+  while (!done(ms) && ms < 2000) ms += 1;
+  const stops = Array.from({ length: CLIP_STOPS + 1 }, (_, i) => Math.round(progress((ms * i) / CLIP_STOPS) * 10000) / 10000);
+  const share = (t: number): number => {
+    if (ms === 0) return stops[CLIP_STOPS] ?? 1;
+    const x = (Math.min(Math.max(t, 0), ms) / ms) * CLIP_STOPS;
+    const i = Math.min(CLIP_STOPS - 1, Math.floor(x));
+    const [a = 0, b = 1] = [stops[i], stops[i + 1]];
+    return a + (b - a) * (x - i);
+  };
+  return { ms, easing: `linear(${stops.join(', ')})`, at: share };
+}
+
+/** The corners' show: their clip's shut share of the box's width, its wipe as the leaves close and its reveal as they open. */
+export const SCAN_SHOW = {
+  /** A px and a half past the corners' reach, so their anti-aliased ends go too. */
+  closed: (CORNERS_REACH + 1.5) / (SCAN.box.right - SCAN.box.left),
+  /** Shut as far as the leaves will be a frame from now, as the first read swings them in: progress 1 is shut. */
+  wipe: clipRun((ms) => shut(leafEdgeAt(leafAt(LEAVES.looking, LEAVES.firstRead, LEAVES.seat, ms + FRAME_MS)))),
+  /** Open as far as the leaves were two frames ago, opening from shut: progress 1 is open. */
+  reveal: clipRun((ms) => 1 - shut(leafEdgeAt(leafAt(0, LEAVES.looking, LEAVES.swing, ms - 2 * FRAME_MS)))),
+} as const;
+
+/** The corners' own custom properties: their clip's runs and, for a layout with air, the stage's move from their corner. */
+export function scanShowVars(): Style {
+  const { box } = SCAN;
+  const moves = Object.fromEntries(
+    (Object.keys(AIR_BANDS) as ScreenModel['layout'][]).flatMap((layout) => {
+      const move = airMove(layout, box.left, box.top);
+      return move === null ? [] : [[`--scan-air-${layout}`, move]];
+    }),
+  );
+  return vars({
+    '--scan-closed': `${tidy(SCAN_SHOW.closed * 100)}%`,
+    // A frame at 60 Hz, which keeps a dissolve's fades of the corners clear of the frame its door swaps in.
+    '--scan-frame-ms': `${Math.ceil(FRAME_MS)}ms`,
+    '--scan-wipe-ms': `${SCAN_SHOW.wipe.ms}ms`,
+    '--scan-wipe-ease': SCAN_SHOW.wipe.easing,
+    '--scan-reveal-ms': `${SCAN_SHOW.reveal.ms}ms`,
+    '--scan-reveal-ease': SCAN_SHOW.reveal.easing,
+    ...moves,
+  });
+}
 
 /** Which lift a screen shows behind the arch: the Ink stage's whole, the same outside a still's doorway, or none. */
 export type Lift = 'stage' | 'still' | null;

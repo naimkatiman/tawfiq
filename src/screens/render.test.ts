@@ -381,6 +381,35 @@ describe('the document', () => {
     }
   });
 
+  // Cook round 64 (round 62 review M2): S02's corners show only while the door looks with no read, so they leave behind
+  // the leaves on a first read (styles/frame.css).
+  it("shows S02's corners while the door looks with no read, and not on a first read", () => {
+    const seen = new Set<string>();
+    const firstRead = describeScreen({ ...stateForSlug('food-look'), phase: { at: 'foodLook', read: 'first', fresh: true } }, 'en', RULESET);
+    for (const { model, markup, label } of [...ALL, { model: firstRead, markup: draw(firstRead), label: 'S02 on a first read' }]) {
+      if (model.screen !== 'S02') continue;
+      const show = /<svg class="tq-at tq-scan" data-show="(true|false)"/.exec(markup);
+      expect(show, label).not.toBeNull();
+      const { stance } = model.door;
+      const looking = stance.pose === 'looking' && stance.read === 'none';
+      expect(show?.[1], label).toBe(String(looking));
+      seen.add(stance.pose === 'looking' ? stance.read : stance.pose);
+    }
+    expect(seen).toEqual(new Set(['none', 'first']));
+  });
+
+  // Cook round 64 (round 62 review L1): on a layout that gives the door air the finder takes the stage's move, written
+  // on it, so it fades where the door now stands; on every other layout it stands as drawn.
+  it('moves the finder with the stage on a question, and nowhere else', () => {
+    for (const { model, markup, label } of ALL) {
+      const style = /<svg class="tq-finder" data-on="(?:true|false)" viewBox="[^"]*"( style="([^"]*)")?/.exec(markup);
+      expect(style, label).not.toBeNull();
+      const moved = style?.[2] ?? null;
+      if (model.layout === 'question' || model.layout === 'start') expect(moved, label).toMatch(/^transform:translate\(calc\(-?[\d.]+ \* var\(--u\)\), calc\(-?[\d.]+ \* var\(--u\)\)\) scale\(0\.92\);transform-origin:0 0$/);
+      else expect(moved, label).toBeNull();
+    }
+  });
+
   it('sets quoted Arabic right to left in its own face, and nothing else', () => {
     for (const { model, markup, label } of ALL) {
       const arabic = model.layout === 'source' && model.governing?.script === 'ar';
