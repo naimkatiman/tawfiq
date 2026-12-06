@@ -11,6 +11,7 @@
  */
 import { Color, Vector2, Vector3, Vector4 } from 'three';
 import { BOLT } from './dims';
+import { BAR_CAST_BAND } from './look';
 import { FIRE_ATTRIBUTE } from './mesh';
 
 export interface FireUniforms {
@@ -154,6 +155,12 @@ export interface FireUniforms {
    * y, how much the one turned down loses; z, w: the view slope over which each comes in. (0, 0, 1, 1) leaves a part as it is.
    */
   readonly uBoltForm: { value: Vector4 };
+  /**
+   * Cook round 64 (look.ts `BAR_CAST_BAND`): x, the half height of each bar's band on the leaves; y, the share of it a
+   * light inlay takes; z, w: the strongest albedo channel over which a part becomes a light inlay. The same on every
+   * fired part.
+   */
+  readonly uBoltLeafBand: { value: Vector4 };
 }
 
 export function createFireUniforms(): FireUniforms {
@@ -194,6 +201,7 @@ export function createFireUniforms(): FireUniforms {
     uBoltCastSoft: { value: new Vector4(0.01, 0.01, 0, 0) },
     uBoltBar: { value: new Vector4(1, 1, 1, 0.1) },
     uBoltForm: { value: new Vector4(0, 0, 1, 1) },
+    uBoltLeafBand: { value: new Vector4(BAR_CAST_BAND.half, BAR_CAST_BAND.inlay, BAR_CAST_BAND.light.from, BAR_CAST_BAND.light.to) },
   };
 }
 
@@ -266,10 +274,27 @@ float boltFrameCastGrownOf( vec2 p, float side, float angle, vec2 shift, float s
 }`;
 
 /*
+ * Cook round 64 (stop): one bar's cast on the leaves as a band `bandHalf` either side of its moved middle line (look.ts
+ * `BAR_CAST_BAND.half`), where round 60's `boltCastOf` took the bar's own half width, so seated it covers the whole
+ * first row of stars under the bars and ends in the gap below it. It turns with its bar and grows out from under it as
+ * `boltCastGrownOf` did, and never lies where the settled band does not.
+ */
+const BAND_PARS = /* glsl */ `
+uniform vec4 uBoltLeafBand;
+float boltBandOf( vec2 p, float side, float angle, vec2 shift, float soft, float bandHalf ) {
+	vec2 bar = boltCastAt( p, side, angle, shift );
+	return smoothstep( -soft, soft, bar.x ) * ( 1.0 - smoothstep( uBoltBar.z - soft, uBoltBar.z + soft, bar.x ) ) * ( 1.0 - smoothstep( bandHalf - soft, bandHalf + soft, bar.y ) );
+}
+float boltBandGrownOf( vec2 p, float side, float angle, vec2 shift, float soft, float bandHalf, float grow ) {
+	return min( boltBandOf( p, side, angle, shift, soft, bandHalf ), boltBandOf( p, side, angle, shift * grow, soft, bandHalf ) );
+}`;
+
+/*
  * Cook round 58 (stop): the cast of one bar, `side` -1 the left and 1 the right, dropped `angle` from
  * upright about its hinge: its outline moved right and down by `shift` and softened by `soft` either side of its edge.
  * Seated, the far ends of the two casts meet `shift.x` right of the centre line, the leaf casts at x = 0.18 (look.ts
  * `STOP_CAST_SHADE.leaf.aside`), and sum to whole there, so the joint leaves no light seam.
+ * Cook round 64: the leaves take each bar's band (`boltBandOf`) in its place, and nothing calls it or `boltCastGrownOf`.
  */
 const CAST_PARS = /* glsl */ `
 uniform vec4 uBoltCast;
@@ -284,7 +309,21 @@ float boltCastOf( vec2 p, float side, float angle, vec2 shift, float soft ) {
 	float across = bar.y;
 	return smoothstep( -soft, soft, run ) * ( 1.0 - smoothstep( uBoltBar.z - soft, uBoltBar.z + soft, run ) ) * ( 1.0 - smoothstep( uBoltBar.w - soft, uBoltBar.w + soft, across ) );
 }
-${FRAME_CAST_PARS}${GROWN_CAST_PARS}`;
+${FRAME_CAST_PARS}${GROWN_CAST_PARS}${BAND_PARS}`;
+
+/*
+ * Cook round 64 (stop): each bar's leaf cast as its band (`boltBandOf`), how far the bands cover this
+ * point (`boltCover`, with their growth). A light inlay, told by its albedo (the stars: the slate never is one), takes
+ * `uBoltLeafBand.y` of the cast and the slate takes it whole. Under the band a leaf or a star loses the direct light
+ * (`boltDirect`, with the offered token's `tokenDirect`) and reads its lower lift no higher than the band's lower edge,
+ * seated (`boltLiftY`), so the Sun's own shadow of the bars and the lift's ramp draw no edge across the row of stars
+ * there, and no point takes less lift than its own.
+ */
+const LEAF_CAST_BAND = /* glsl */ `float boltCover = min( 1.0, boltBandGrownOf( vFirePos.xy, -1.0, uBoltCast.x, castShift, castSoft, uBoltLeafBand.x, uBoltCast.z ) * uBoltCast.z + boltBandGrownOf( vFirePos.xy, 1.0, uBoltCast.y, castShift, castSoft, uBoltLeafBand.x, uBoltCast.w ) * uBoltCast.w );
+float boltInlay = smoothstep( uBoltLeafBand.z, uBoltLeafBand.w, max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) );
+float boltCast = boltCover * mix( uBoltCastSoft.z, uBoltCastSoft.w, leafMark ) * mix( 1.0, uBoltLeafBand.y, boltInlay );
+float boltDirect = 1.0 - leafMark * boltCover;
+float boltLiftY = mix( vFirePos.y, min( vFirePos.y, uBoltBar.y - uBoltCastShift.w - uBoltLeafBand.x ), leafMark * boltCover );`;
 
 /*
  * Cook round 58 (stop): each bar's cast, on the leaves through `boltLeafCast` (albedo, room light, the key's catch)
@@ -295,8 +334,7 @@ ${FRAME_CAST_PARS}${GROWN_CAST_PARS}`;
 const CAST_COLOR = /* glsl */ `
 vec2 castShift = mix( uBoltCastShift.xy, uBoltCastShift.zw, leafMark );
 float castSoft = mix( uBoltCastSoft.x, uBoltCastSoft.y, leafMark );
-float boltCast = min( 1.0, boltCastGrownOf( vFirePos.xy, -1.0, uBoltCast.x, castShift, castSoft, uBoltCast.z ) * uBoltCast.z + boltCastGrownOf( vFirePos.xy, 1.0, uBoltCast.y, castShift, castSoft, uBoltCast.w ) * uBoltCast.w );
-boltCast *= mix( uBoltCastSoft.z, uBoltCastSoft.w, leafMark );
+${LEAF_CAST_BAND}
 float boltLeafCast = max( 0.0, leafMark * boltCast );
 float boltFrameCast = ( 1.0 - leafMark ) * uBoltCastSoft.z * min( 1.0, boltFrameCastGrownOf( vFirePos.xy, -1.0, uBoltCast.x, uBoltCastShift.xy, uBoltCastSoft.x, uBoltCast.z ) * uBoltCast.z + boltFrameCastGrownOf( vFirePos.xy, 1.0, uBoltCast.y, uBoltCastShift.xy, uBoltCastSoft.x, uBoltCast.w ) * uBoltCast.w );
 float boltUp = normalize( vKeyFacing ).y;
@@ -493,8 +531,10 @@ const FRAGMENT_CLEARCOAT = /* glsl */ `
  * so their share of the environment, diffuse and reflected, is cut. Under the dropped bolts the leaf sees less again: on a glossy slate leaf most of the
  * value is what it mirrors, so a shade on the albedo alone left the band under the bolts as
  * bright as the leaf above it (G18). Cook round 58: the frame under a bar's cast loses the same share of the room
- * (`1 - boltFrameCast`) as of its albedo. The Sun is not touched: its occlusion is the shadow map
- * or the baked shade.
+ * (`1 - boltFrameCast`) as of its albedo. Outside the offered token's shade (`uTokenDirect`, cook round 53) and the
+ * bars' band (below) the Sun is not touched: its occlusion is the shadow map or the baked shade.
+ * Cook round 64 (stop): under the bars' band a leaf also loses the direct light (`boltDirect`, taken with the offered
+ * token's in `tokenDirect`) and reads its lower lift at `boltLiftY` (`LEAF_CAST_BAND`).
  */
 const FRAGMENT_OCCLUSION = /* glsl */ `
 float leafOcclusion = mix( 1.0, uLeafOcclusion, leafMark ) * ( 1.0 - uCut.z * cutMatte ) * ( 1.0 - leafMark * boltLeafCast ) * ( 1.0 - modelShade ) * ( 1.0 - tokenShade ) * ( 1.0 - boltFrameCast );
@@ -512,7 +552,7 @@ float rollSlope = sqrt( length( leafRoll.xy ) / max( uEdgeKey.z, 0.0001 ) );
 float rollToKey = dot( leafRoll.xy / max( length( leafRoll.xy ), 0.0001 ), vec2( -0.57, 0.82 ) );
 float edgeAway = max( edgeBevel * smoothstep( 0.1, 0.8, -edgeToKey ), rollSlope * smoothstep( 0.1, 0.8, -rollToKey ) );
 float edgeCatch = ( uEdgeKey.x * edgeBevel * smoothstep( 0.0, 0.75, edgeToKey ) + uEdgeKey.w * rollSlope * smoothstep( 0.0, 0.75, rollToKey ) ) * ( 1.0 - leafMark * boltLeafCast ) * ( 1.0 - tokenShade );
-float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, vFirePos.y ) ) );
+float edgeLight = ( 1.0 - uEdgeKey.y * edgeAway ) * ( 1.0 + uLowerLift.x * ( 1.0 - smoothstep( uLowerLift.y, uLowerLift.z, boltLiftY ) ) );
 rimLight *= edgeLight;
 reflectedLight.indirectDiffuse *= leafOcclusion * uDoorLight.x * rimLight;
 // Round 22: a fired return mirrors less of the room as well, so it reads a step under the lit front.
@@ -520,7 +560,7 @@ float returnSheen = 1.0 - uReturnSheen * fireMix * firedReturn;
 reflectedLight.indirectSpecular *= leafOcclusion * uDoorLight.x * rimLight * returnSheen;
 reflectedLight.indirectSpecular += vec3( edgeCatch ) * uDoorLight.x;
 // Cook round 53 (from round 52): under the offered token the key's direct light goes too, by uTokenDirect of the shade.
-float tokenDirect = 1.0 - uTokenDirect * tokenShade;
+float tokenDirect = ( 1.0 - uTokenDirect * tokenShade ) * boltDirect;
 reflectedLight.directDiffuse *= uDoorLight.y * rimLight * tokenDirect;
 reflectedLight.directSpecular *= uDoorLight.y * rimLight * returnSheen * tokenDirect;
 #ifdef USE_CLEARCOAT

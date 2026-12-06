@@ -492,8 +492,8 @@ export const SHADE = {
  * each soft over `soft` either side of its edge and taking `strength` of the albedo and the room light (fire.ts
  * `boltCastOf`). It grows from nothing as a bar leaves its jamb (`ramp`, degrees of drop) and goes as it lifts, so it
  * never appears in one frame. The casts replace the round 20 level band under the bars, which floated above the bars
- * where they dip past level. The row of stars under the cast keeps its light below the cast's
- * edge, so the edge reads as a shadow, not a gradient.
+ * where they dip past level. The row of stars under the cast kept its light below the cast's
+ * edge, so the edge read as a shadow, not a gradient, until cook round 64 (below) laid that whole row in the cast.
  * `form`: a dropped bar's own relief in value only, read off its view normal: the bevel that turns up toward the key
  * takes `lift` more of its fired glaze (each channel held at 1), the one that turns down loses `under`, between view
  * slopes `from` and `to`. No light, program, draw or triangle is added.
@@ -505,13 +505,33 @@ export const SHADE = {
  * level at 90 degrees, along the bar and across it, and turn with the bar as it swings (fire.ts `boltCastAt`), so
  * mid-swing each cast keeps the place under its bar it has once settled and grows out from under it with the drop
  * (fire.ts `boltCastGrownOf`). Seated, it is the round 59 picture.
+ * Cook round 64 (stop): round 60's leaf cast ended soft (0.045 either side) at door height 0.77,
+ * across the first row of stars under the bars (0.71 to 0.93): each star there was near black at its top and centre and
+ * lit at its lower tips, "half-faded duplicates" and "dark smudges" (r100 S05, S07, S08). The row's top tips stand only
+ * 4 to 7 CSS px under the bars (S05, S07, S08), too little for a cast to end above them, so the leaf cast now carries
+ * evenly over the whole row: with `leaf.drop` 0.32 and the band's half height (`BAR_CAST_BAND.half`) its top edge stays
+ * where round 60's was, 0.155 under the bar's middle, and its lower edge falls at 0.67, in the gap between the row's
+ * lower tips (0.71) and the next row's top tips (0.63), crisp over `leaf.soft` 0.015. The frame cast is as judged.
  */
 export const STOP_CAST_SHADE = {
   frame: { aside: 0, drop: 0.13, soft: 0.045, strength: 0.85 },
-  leaf: { aside: 0.18, drop: 0.27, soft: 0.045, strength: 0.92 },
+  leaf: { aside: 0.18, drop: 0.32, soft: 0.015, strength: 0.92 },
   ramp: { fromDeg: 3, toDeg: 75 },
   form: { lift: 0.6, under: 0.75, from: 0.2, to: 0.7 },
 } as const;
+
+/**
+ * Cook round 64 (stop): the band each bar's cast lays on the leaves (fire.ts `boltBandOf`). `half`: half its
+ * height across the bar, where round 60's cast took the bar's own (dims `BOLT.width / 2`, 0.115). `inlay`: the share of
+ * the cast a light inlay takes, so the stars of the row keep about half their L* under it (S05 17.5, the next row 33)
+ * while the slate round them stays black. A part counts as a light inlay as the strongest channel of its albedo (linear)
+ * rises from `light.from` to `light.to`: the slate is at most 0.05 there, a fired star at least 0.22. Under the band
+ * the leaves and stars also lose the direct light, and read the lower lift (`LEAF_RELIEF.lower`) no higher than the
+ * band's lower edge, so the Sun's own shadow of the bars and the lift's ramp draw no edge across a star of the first
+ * row. No light,
+ * program, draw or triangle is added; the hue is untouched.
+ */
+export const BAR_CAST_BAND = { half: 0.165, inlay: 0.45, light: { from: 0.08, to: 0.16 } } as const;
 
 /**
  * One color as a vertex tint on a surface of another: the linear ratio of the two, so the
@@ -553,7 +573,9 @@ export const OCCLUSION = {
  * `star` more, and `firedStar` more once fired. The fired shares come in with the glaze change, so an orange or
  * green inlay keeps its step off a lighter slate; an unfired porcelain star already stands at about 5:1 on the shut
  * slate and takes a little, as much as keeps that step, so the held doorway (G17) moves little. A sealed door takes
- * `sealed` of each.
+ * `sealed` of each. Cook round 64: under the bars' band on a stop a leaf or a star no longer keeps the bolt shade this
+ * way. It reads the lift at the band's lower edge, 0.67 (fire.ts `boltLiftY`), about 0.9 of the full lift, and the
+ * band's own cast and the direct light it takes hold the G18 band.
  */
 export const LEAF_RELIEF = {
   leaf: { catch: 0.12, away: 0.35, roll: 0.6, rollCatch: 0.16 },

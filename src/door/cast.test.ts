@@ -1,15 +1,18 @@
 /**
  * Cook round 58 (stop): each bar's own cast on the frame and the leaves, and the dropped bars' relief.
  * The shader math is ported here line for line (fire.ts `boltCastOf`) so the shape is checked without a GPU.
+ * Cook round 64: the leaf cast is each bar's band (fire.ts `boltBandOf`), and the port is the band's. Round 60's leaf
+ * cast (`ROUND_60`) stays only as the control the round 64 checks are held against.
  */
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Object3D, ShaderLib, Vector3 } from 'three';
 import { POSES } from '../contract/samples.poses';
-import { BOLT } from './dims';
+import { BOLT, LEAF } from './dims';
 import { patchFragment } from './fire';
 import { HELD, REST, STOP, traceFrames, travel } from './fixture';
-import { STOP_CAST_SHADE } from './look';
+import { BAR_CAST_BAND, GLAZE, STOP_CAST_SHADE } from './look';
 import { applyBoltCast, applyFinish, boltCastOf, createMaterials } from './materials';
+import { starOutline } from './shapes';
 
 const mid = { tier: 'mid', pressed: null } as const;
 const DEG = Math.PI / 180;
@@ -26,9 +29,11 @@ function castAt(p: readonly [number, number], side: -1 | 1, angle: number, shift
   return [q[0] * along[0] + q[1] * along[1] + side * shift[0], Math.abs(q[0] * along[1] - q[1] * along[0] + side * shift[1])];
 }
 
-/** The outline of fire.ts `boltCastOf` at (run along the bar from its hinge, distance across its middle line). */
-function leafBox(run: number, across: number, soft: number): number {
-  const half = BOLT.width / 2;
+/**
+ * The outline of fire.ts `boltBandOf` at (run along the bar from its hinge, distance across its middle line), `half`
+ * either side of that line: the band's, or for round 60's leaf cast (`ROUND_60`) the bar's own.
+ */
+function leafBox(run: number, across: number, soft: number, half: number = BAR_CAST_BAND.half): number {
   return smoothstep(-soft, soft, run) * (1 - smoothstep(BOLT.length - soft, BOLT.length + soft, run)) * (1 - smoothstep(half - soft, half + soft, across));
 }
 
@@ -42,10 +47,10 @@ function frameBox(run: number, across: number): number {
   return smoothstep(end, end + 2 * soft, run) * (1 - smoothstep(BOLT.length - soft, BOLT.length + soft, run)) * (1 - smoothstep(half - soft, half + soft, across));
 }
 
-/** fire.ts `boltCastOf`, in door space: side -1 the left bar, 1 the right. */
-function castOf(p: readonly [number, number], side: -1 | 1, angle: number, shift: readonly [number, number], soft: number): number {
+/** fire.ts `boltBandOf`, in door space: side -1 the left bar, 1 the right. */
+function castOf(p: readonly [number, number], side: -1 | 1, angle: number, shift: readonly [number, number], soft: number, half: number = BAR_CAST_BAND.half): number {
   const [run, across] = castAt(p, side, angle, shift);
-  return leafBox(run, across, soft);
+  return leafBox(run, across, soft, half);
 }
 
 /** fire.ts `boltFrameCastOf` (cook round 59): straight down, ending inside the bar's own rounded outer end. */
@@ -55,7 +60,7 @@ function frameCastOf(p: readonly [number, number], side: -1 | 1, angle: number, 
   return frameBox(run, across);
 }
 
-/** fire.ts `boltCastGrownOf` (cook round 60): the part of the settled cast the outline moved `grow` of its shift also covers. */
+/** fire.ts `boltBandGrownOf` (grown as cook round 60's cast): the part of the settled cast the outline moved `grow` of its shift also covers. */
 const grownCastOf = (p: readonly [number, number], side: -1 | 1, angle: number, grow: number): number => {
   const { aside, drop, soft } = STOP_CAST_SHADE.leaf;
   return Math.min(castOf(p, side, angle, [aside, drop], soft), castOf(p, side, angle, [aside * grow, drop * grow], soft));
@@ -144,13 +149,15 @@ const barsOf = (from: typeof HELD, to: typeof HELD): (readonly (readonly [-1 | 1
 describe('the bars cast (cook round 58)', () => {
   it('patches the cast into the shared fire program', () => {
     const fragment = patchFragment(ShaderLib.physical.fragmentShader);
-    expect(fragment).toContain('float boltCastOf(');
     expect(fragment).toContain('float boltFrameCastOf(');
     expect(fragment).toContain('diffuseColor.rgb *= 1.0 - max( 0.0, boltFrameCast );');
     expect(fragment).toContain('( 1.0 - boltFrameCast )');
     // Cook round 60: the casts turn with their bars and grow out from under them.
     expect(fragment).toContain('vec2 boltCastAt(');
-    expect(fragment).toContain('boltCastGrownOf( vFirePos.xy, -1.0, uBoltCast.x, castShift, castSoft, uBoltCast.z ) * uBoltCast.z');
+    // Cook round 64: the leaf cast is each bar's band, the left bar's and the right's, each by its own angle and growth.
+    expect(fragment).toContain('boltBandGrownOf( vFirePos.xy, -1.0, uBoltCast.x, castShift, castSoft, uBoltLeafBand.x, uBoltCast.z ) * uBoltCast.z');
+    expect(fragment).toContain('boltBandGrownOf( vFirePos.xy, 1.0, uBoltCast.y, castShift, castSoft, uBoltLeafBand.x, uBoltCast.w ) * uBoltCast.w');
+    expect(fragment).toContain('float boltBandOf(');
     expect(fragment).toContain('boltFrameCastGrownOf( vFirePos.xy, 1.0, uBoltCast.y, uBoltCastShift.xy, uBoltCastSoft.x, uBoltCast.w ) * uBoltCast.w');
   });
 
@@ -226,12 +233,12 @@ describe('the bars cast (cook round 58)', () => {
     expect(leaf.aside / leaf.drop).toBeGreaterThan(0.5);
     expect(leaf.aside / leaf.drop).toBeLessThan(0.8);
     const under = BOLT.hinge.y - BOLT.width / 2;
-    // Whole across the leaves just under the bar, and gone past the drop and its soft edge.
+    // Whole across the leaves just under the bar, and gone past its lower edge and the soft edge round it.
     expect(leafCast([-0.3, under - 0.1])).toBeCloseTo(1, 6);
     expect(leafCast([0.4, under - 0.1])).toBeCloseTo(1, 6);
-    expect(leafCast([-0.3, under - leaf.drop - leaf.soft - 0.001])).toBe(0);
-    // Above the cast's top edge (the bar's top moved down) there is none.
-    expect(leafCast([-0.3, BOLT.hinge.y + BOLT.width / 2 - leaf.drop + leaf.soft + 0.001])).toBe(0);
+    expect(leafCast([-0.3, BOLT.hinge.y - leaf.drop - BAR_CAST_BAND.half - leaf.soft - 0.001])).toBe(0);
+    // Above the cast's top edge (the band's, moved down with the bar's middle line) there is none.
+    expect(leafCast([-0.3, BOLT.hinge.y - leaf.drop + BAR_CAST_BAND.half + leaf.soft + 0.001])).toBe(0);
   });
 
   it('falls straight down on the frame and ends where each bar ends, the same at the left and the right end (cook round 59)', () => {
@@ -368,7 +375,151 @@ describe('the bars cast (cook round 58)', () => {
     const fragment = patchFragment(ShaderLib.physical.fragmentShader);
     expect(fragment).toContain('vec2 along = vec2( -side * sin( angle ), cos( angle ) );');
     expect(fragment).toContain('return vec2( dot( q, along ) + side * shift.x, abs( dot( q, vec2( along.y, -along.x ) ) + side * shift.y ) );');
-    expect(fragment).toContain('return min( boltCastOf( p, side, angle, shift, soft ), boltCastOf( p, side, angle, shift * grow, soft ) );');
     expect(fragment).toContain('return min( boltFrameCastOf( p, side, angle, shift, soft ), boltFrameCastOf( p, side, angle, shift * grow, soft ) );');
+    // Cook round 64: the band grows the same way.
+    expect(fragment).toContain('return min( boltBandOf( p, side, angle, shift, soft, bandHalf ), boltBandOf( p, side, angle, shift * grow, soft, bandHalf ) );');
+  });
+});
+
+/** The control: round 60's leaf cast, live before round 64, the bar's own outline moved 0.18 right and 0.27 down, soft over 0.045. */
+const ROUND_60 = { aside: 0.18, drop: 0.27, soft: 0.045, half: BOLT.width / 2, strength: 0.92 } as const;
+
+interface LeafCast {
+  readonly aside: number;
+  readonly drop: number;
+  readonly soft: number;
+  readonly half: number;
+}
+
+/** Both bars' seated leaf cast of a shape, in door space. */
+const seatedOf =
+  (cast: LeafCast) =>
+  (p: readonly [number, number]): number =>
+    Math.min(1, castOf(p, -1, 90 * DEG, [cast.aside, cast.drop], cast.soft, cast.half) + castOf(p, 1, 90 * DEG, [cast.aside, cast.drop], cast.soft, cast.half));
+
+/** A star inlay in door space (fire coordinates; the right leaf's are the left's mirrored): its centre, outline and the outline halved. */
+const starPoints = (x: number, y: number): (readonly [number, number])[] => {
+  const { outer, inner, points } = LEAF.star;
+  return [[x, y], ...starOutline(x, y, outer, inner, points), ...starOutline(x, y, outer / 2, inner / 2, points)];
+};
+
+/** Every star of a row, both leaves. */
+const rowOf = (y: number): (readonly [number, number])[][] => LEAF.star.columns.flatMap((column) => [starPoints(-column, y), starPoints(column, y)]);
+
+/** The stars a cast lays an edge across: part of the star lies in it and part does not. */
+const starsCut = (cast: (p: readonly [number, number]) => number, row: number): number =>
+  rowOf(row).filter((star) => {
+    const values = star.map((p) => cast(p));
+    return Math.max(...values) - Math.min(...values) > 0.02;
+  }).length;
+
+/** fire.ts `boltInlay`: how far a part with this strongest albedo channel counts as a light inlay. */
+const inlayOf = (channel: number): number => smoothstep(BAR_CAST_BAND.light.from, BAR_CAST_BAND.light.to, channel);
+
+const strongest = (color: { readonly r: number; readonly g: number; readonly b: number }): number => Math.max(color.r, color.g, color.b);
+
+/** Scanning down at `x` from `from` to `to`: where the cast first falls under 0.9 and under 0.1. */
+function edgeDown(cast: (p: readonly [number, number]) => number, x: number, from: number, to: number): { readonly high: number; readonly low: number } {
+  let high = Number.NaN;
+  let low = Number.NaN;
+  for (let y = from; y >= to; y -= 0.0005) {
+    const value = cast([x, y]);
+    if (Number.isNaN(high) && value < 0.9) high = y;
+    if (Number.isNaN(low) && value < 0.1) low = y;
+  }
+  return { high, low };
+}
+
+/*
+ * Cook round 64 (stop): round 60's leaf cast ended soft across the first row of stars under the
+ * bars, so each was near black at its top and lit at its lower tips (r100 S05, S07, S08: "half-faded duplicates", "dark
+ * smudges"). The checks on the row, the edge and the lift fail with round 60's shape (`ROUND_60`) and pass on the band;
+ * the others hold that the band keeps round 60's place and darkness under the bar, and that a star keeps light in it
+ * where the slate does not.
+ */
+describe('the bars cast carried evenly over the first row of stars under them (cook round 64)', () => {
+  const band = seatedOf({ ...STOP_CAST_SHADE.leaf, half: BAR_CAST_BAND.half });
+  const round60 = seatedOf(ROUND_60);
+  // The first row of stars under the bars and the row under it.
+  const first = Math.max(...LEAF.star.rows.filter((row) => row + LEAF.star.outer < BOLT.hinge.y - BOLT.width / 2));
+  const second = Math.max(...LEAF.star.rows.filter((row) => row < first));
+
+  it('lays every star of the first row whole in the cast, seated, and leaves the row below clear: no edge across a star', () => {
+    for (const star of rowOf(first)) for (const p of star) expect(band(p), `(${p.join(', ')})`).toBeGreaterThanOrEqual(1 - 1e-9);
+    for (const star of rowOf(second)) for (const p of star) expect(band(p), `(${p.join(', ')})`).toBeLessThanOrEqual(1e-9);
+    expect(starsCut(band, first) + starsCut(band, second)).toBe(0);
+    // Control: round 60's soft edge crossed every star of the first row, so the check above can fail.
+    expect(starsCut(round60, first)).toBe(2 * LEAF.star.columns.length);
+  });
+
+  it('keeps its place under the bar: its top edge where round 60 had it, and right under the bar at least as dark', () => {
+    const { aside, drop, strength } = STOP_CAST_SHADE.leaf;
+    expect(drop - BAR_CAST_BAND.half).toBeCloseTo(ROUND_60.drop - ROUND_60.half, 12);
+    expect(aside).toBe(ROUND_60.aside);
+    expect(strength).toBe(ROUND_60.strength);
+    // From the shared top edge (round 60's cast half there) down to the first row's top tips, along the bars wherever
+    // round 60's cast was whole along them: from its left end, a soft width in (x -0.595), to the right leaf's edge. Its
+    // softer left end reached further than the crisper band does: at x -0.68, -0.66 and -0.65 round 60's cast was 0.009,
+    // 0.19 and 0.34 of its whole where the band is 0, 0 and 0.07, so on the strip x -0.685 to -0.64, under the left bar's
+    // hinge end, the band is lighter, by up to 0.28 of the cast (at x -0.65), and this scan skips that strip. Above the
+    // top edge the leaf lies behind the bar in the standard view (the bar's lower edge projects to about 0.97).
+    let reached = 0;
+    for (let x = -BOLT.hinge.x + ROUND_60.aside + ROUND_60.soft; x <= 0.78; x += 0.01) {
+      for (let y = BOLT.hinge.y - ROUND_60.drop + ROUND_60.half; y >= first + LEAF.star.outer; y -= 0.002) {
+        expect(strength * band([x, y]), `(${x.toFixed(2)}, ${y.toFixed(3)})`).toBeGreaterThanOrEqual(ROUND_60.strength * round60([x, y]) - 1e-9);
+        if (round60([x, y]) > 0.5) reached += 1;
+      }
+    }
+    expect(reached).toBeGreaterThan(100);
+  });
+
+  it('ends crisp in the gap between the first row and the next, its fall from 0.9 to 0.1 a third of round 60\'s', () => {
+    // Down a column of slate between the stars of each leaf, every 0.0005.
+    for (const x of [-0.35, 0.35]) {
+      const edge = edgeDown(band, x, first + LEAF.star.outer, second);
+      const old = edgeDown(round60, x, first + LEAF.star.outer, second);
+      expect(edge.high - edge.low).toBeLessThanOrEqual((old.high - old.low) / 3 + 0.001);
+      expect(edge.high).toBeLessThan(first - LEAF.star.outer);
+      expect(edge.low).toBeGreaterThan(second + LEAF.star.outer);
+      // Control: round 60's fell inside the first row, so the checks above can fail.
+      expect(old.high).toBeGreaterThan(first - LEAF.star.outer);
+    }
+  });
+
+  it('takes a light inlay by its albedo, a star at rest, firing, fired or sealed, and lays the cast whole on the slate', () => {
+    // Over the most and least the glaze ramp, its lean and the mottle make of an albedo.
+    const darkest = GLAZE.ramp.foot * (1 - GLAZE.ramp.across) * (1 - GLAZE.mottle);
+    const lightest = GLAZE.ramp.crown * (1 + GLAZE.ramp.across) * (1 + GLAZE.mottle);
+    const materials = createMaterials();
+    expect(inlayOf(strongest(materials.leaves.material.color) * lightest)).toBe(0);
+    expect(inlayOf(strongest(materials.stars.material.color) * darkest)).toBe(1);
+    for (const fire of [0.25, 0.5, 0.75, 1]) {
+      applyFinish(materials, { ...POSES.stop, fire }, mid);
+      expect(inlayOf(strongest(materials.stars.uniforms.uFireColor.value) * darkest), `stop, fire ${fire}`).toBe(1);
+    }
+    applyFinish(materials, POSES.sealed, mid);
+    expect(inlayOf(strongest(materials.stars.uniforms.uFireColor.value) * darkest), 'sealed').toBe(1);
+    // An inlay keeps part of its light under the cast; the uniform carries the band to every fired part.
+    expect(BAR_CAST_BAND.inlay).toBeGreaterThan(0);
+    expect(BAR_CAST_BAND.inlay).toBeLessThan(1);
+    for (const part of [materials.door, materials.leaves, materials.stars]) {
+      expect(part.uniforms.uBoltLeafBand.value.toArray()).toEqual([BAR_CAST_BAND.half, BAR_CAST_BAND.inlay, BAR_CAST_BAND.light.from, BAR_CAST_BAND.light.to]);
+    }
+    // The shader takes the inlay as `inlayOf` does, from `light.from` to `light.to` (z, w), and a light inlay keeps
+    // `inlay` (y) of the cast the slate takes whole.
+    const fragment = patchFragment(ShaderLib.physical.fragmentShader);
+    expect(fragment).toContain('float boltInlay = smoothstep( uBoltLeafBand.z, uBoltLeafBand.w, max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) );');
+    expect(fragment).toContain('float boltCast = boltCover * mix( uBoltCastSoft.z, uBoltCastSoft.w, leafMark ) * mix( 1.0, uBoltLeafBand.y, boltInlay );');
+  });
+
+  it('shades the band evenly: a leaf under it loses the direct light and reads its lower lift no higher than the band\'s lower edge, in the gap', () => {
+    const fragment = patchFragment(ShaderLib.physical.fragmentShader);
+    expect(fragment).toContain('float boltDirect = 1.0 - leafMark * boltCover;');
+    expect(fragment).toContain('float tokenDirect = ( 1.0 - uTokenDirect * tokenShade ) * boltDirect;');
+    expect(fragment).toContain('float boltLiftY = mix( vFirePos.y, min( vFirePos.y, uBoltBar.y - uBoltCastShift.w - uBoltLeafBand.x ), leafMark * boltCover );');
+    expect(fragment).toContain('smoothstep( uLowerLift.y, uLowerLift.z, boltLiftY )');
+    const liftAt = BOLT.hinge.y - STOP_CAST_SHADE.leaf.drop - BAR_CAST_BAND.half;
+    expect(liftAt).toBeLessThan(first - LEAF.star.outer);
+    expect(liftAt).toBeGreaterThan(second + LEAF.star.outer);
   });
 });
