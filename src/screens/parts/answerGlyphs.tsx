@@ -15,7 +15,12 @@
  * Cook round 20 (lead decision): the two poses of S12 are round 18's figures again (round 19's
  * redraw lost: its pointed nose read as a beak and the prostrate head as a ball apart from the
  * body), at round 18's `POSE` weight, drawn about 15% over round 18's size (`ANSWER_POSE`), and
- * each centred optically in its tile (`Drawn`'s `shift`).
+ * each centred optically in its tile (`Drawn`'s `shift`). Cook round 63 redrew the Still praying
+ * pose as a person in sujud in the seated figure's system (`Sujud`); After salam keeps round 18's.
+ * `Sujud` keeps its head apart from the body on purpose, round 19's loss notwithstanding: all three
+ * round 62 critics read round 18's fused head as a ramp, a tent or an A, and `Sujud` won S12 2 to 1
+ * blind as drawn, though both critics who chose it asked for the head tucked against the arm
+ * (cook/defects-r100.md S12).
  */
 import type { ReactElement, ReactNode } from 'react';
 import type { Answer, QuestionId } from '../../contract';
@@ -23,7 +28,7 @@ import type { Answer, QuestionId } from '../../contract';
 const STROKE = 2.75;
 const POSE = 3.25;
 
-/** The weight a picture is drawn at, and whether it is one of the two poses. */
+/** The weight a picture is drawn at. */
 interface Drawing {
   readonly weight: number;
 }
@@ -104,17 +109,27 @@ function Reason({ weight }: Drawing) {
 }
 
 /**
- * Still praying: a figure in prostration, low and long, its forehead, hands and shins on the
- * ground line. Round 18's drawing (cook round 20, lead decision). Its ink runs x 0.4 to 23.6
- * and y 5.9 to 21.6, so it moves 1.5 up: the middle of its ink a quarter px under the grid's.
+ * Still praying, cook round 63: a person in sujud drawn as `Salam` is drawn, with its head and
+ * nose, its line, its fill and its ground line. The knees and shins lie on the ground line, the
+ * hips are the highest point, and the back slopes from them down to the shoulders, aimed at the
+ * head, which rests on the floor ahead of the knees. The nose is `Salam`'s mirrored: the face
+ * turned the way the body faces, down at the floor. The arm comes straight down from the shoulder
+ * to the hand on the floor beside the head, the palm down and the elbow raised as the sunnah has
+ * it (Sahih Muslim 494, https://sunnah.com/muslim:494), the forearm never laid along the floor
+ * (Sahih al-Bukhari 822, https://sunnah.com/bukhari:822). The head stands 0.54 clear of the neck
+ * and 0.55 of the arm, about 1.8 px at `ANSWER_POSE`, so it stays its own shape at review size
+ * (`Salam`'s 0.13 closes there): all three round 62 critics read round 18's figure, its head
+ * fused into the back and the floor line, as a ramp, a tent or an A (r80 S12). Its ink runs x 0.4
+ * to 23.6 and y 5.9 to 21.6, round 18's box, so it stands where that figure stood: it moves 1.5
+ * up, the middle of its ink a quarter px under the grid's.
  */
-function Prostrating({ weight }: Drawing) {
+function Sujud({ weight }: Drawing) {
   return (
     <Drawn weight={weight} pose shift={[0, -1.5]}>
-      <circle {...SOLID} cx="4.75" cy="17.5" r="2.75" />
-      <path d="M7.75 15.75L14.75 7.5l2.5 12.5h4.75" />
-      <path d="M10 13l-.75 7" />
-      <path d="M2 20h7.25" />
+      <circle {...SOLID} cx="3.875" cy="18.875" r="2.75" />
+      <circle {...SOLID} cx="1.325" cy="19.875" r="0.95" />
+      <path d="M7.5 15.55L16.25 7.5l1.25.75L16.25 20H22" />
+      <path d="M8.8 14.35V20" />
     </Drawn>
   );
 }
@@ -192,7 +207,7 @@ const GLYPHS: { readonly [Id in QuestionId]: { readonly [A in Answer]: (drawing:
   'food.q.listed': { hollow: NothingInView, solid: SeenInView },
   'food.q.logo': { hollow: NothingInView, solid: SeenInView },
   'food.q.doubt': { hollow: Thought, solid: Reason },
-  'prayer.q.finished': { hollow: Prostrating, solid: Salam },
+  'prayer.q.finished': { hollow: Sujud, solid: Salam },
   'prayer.q.sure': { hollow: Level, solid: Tipped },
   'qibla.q.tried': { hollow: EmptyDial, solid: SetDial },
 };
