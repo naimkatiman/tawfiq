@@ -7,7 +7,7 @@
  * group the part hangs from: door space for the frame and the steel, the hinge for a leaf, a
  * bolt and the arm.
  */
-import { BufferGeometry, type Float32BufferAttribute, Matrix4 } from 'three';
+import { BufferGeometry, type Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
 import {
   ARM,
   BASE_BLOCK,
@@ -33,8 +33,8 @@ import {
 } from './dims';
 import { extrude } from './extrude';
 import { INLAY_TINT, OCCLUSION } from './look';
-import { collectMesh, FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshData, type Rgb, type Vec2 } from './mesh';
-import { discProfile, pinProfile, revolve } from './revolve';
+import { collectMesh, FIRE_ATTRIBUTE, mergeMeshes, toGeometry, transformMesh, translateMesh, type MeshCollector, type MeshData, type Rgb, type Vec2 } from './mesh';
+import { discProfile, pinProfile, revolve, type ProfilePoint } from './revolve';
 import { archBand, circleOutline, halfArch, rectOutline, roundedRect, starOutline, tabbedRect } from './shapes';
 
 export { buildGrain, buildBlob, type Grain } from './textures';
@@ -346,28 +346,85 @@ const SEAL_PIN_KEY = [-0.57, 0.82] as const;
 
 /**
  * Round 26: the porcelain pin of a sealed stop (dims `SEAL_PIN`), about the point where the two bars meet, its face
- * toward the viewer: a low domed head, a rounded edge that takes the key, and a short wall whose root falls into
- * shade where it enters the bars. The fire coordinate is door space.
+ * toward the viewer. The fire coordinate is door space. Cook round 66: a boss. A rim revolved as a bead, lit where it
+ * turns to the key on the upper left and a step deeper where it turns away, as round 32's edge was, its wall shading
+ * into its root all round, though the boss overhangs both long edges of the bars and its root enters them only at the
+ * sides (dims `SEAL_PIN`); inside it a flat field a step lower, sharing the rim's inner foot vertex for vertex, and a
+ * keyhole cut into the field, its walls falling into shade with depth onto a dark floor.
  */
 export function buildSealPin(): BufferGeometry {
-  const { radius, proud, edge, edgeSegments, dome, root, rootTint, segments, keyLift, keyShade } = SEAL_PIN;
-  const flat = radius - edge;
-  const rounding = Array.from({ length: edgeSegments + 1 }, (_, i) => {
-    const angle = (Math.PI / 2) * (i / edgeSegments);
-    return { r: flat + edge * Math.sin(angle), z: proud - edge + edge * Math.cos(angle), nr: Math.sin(angle), nz: Math.cos(angle) };
-  });
-  const head = revolve(
-    [{ r: 0, z: proud + dome, nr: 0, nz: 1 }, ...rounding, { r: radius, z: -root, nr: 1, nz: 0 }],
+  const { radius, inner, proud, outerEdge, edgeSegments, field, keyhole, root, rootTint, segments, keyLift, innerLift, keyShade } = SEAL_PIN;
+  const floor = field - keyhole.depth;
+  // The rim runs up from the field in one band to the top of its outer edge, which rounds over to the wall.
+  const rim = revolve(
+    [{ r: inner, z: field, nr: -1, nz: 0 }, ...roundOver(radius - outerEdge, proud - outerEdge, outerEdge, edgeSegments), { r: radius, z: -root, nr: 1, nz: 0 }],
     { segments, uvTile: GRAIN_TILE },
   );
-  // Its root falls into shade where it meets the bars. Round 32: the edge is lit toward the key and shaded away from it.
-  const colors = head.colors.map((value, i) => {
+  const rimColors = rim.colors.map((value, i) => {
     const v = i - (i % 3);
-    if ((head.positions[v + 2] ?? 0) < proud - edge - 1e-6) return value * rootTint;
-    const facing = (head.normals[v] ?? 0) * SEAL_PIN_KEY[0] + (head.normals[v + 1] ?? 0) * SEAL_PIN_KEY[1];
-    return value * (1 + keyLift * Math.max(0, facing) - keyShade * Math.max(0, -facing));
+    const x = rim.positions[v] ?? 0;
+    const y = rim.positions[v + 1] ?? 0;
+    if (Math.hypot(x, y) > radius - 1e-6 && (rim.positions[v + 2] ?? 0) < proud - outerEdge - 1e-6) return value * rootTint;
+    const nx = rim.normals[v] ?? 0;
+    const ny = rim.normals[v + 1] ?? 0;
+    const facing = nx * SEAL_PIN_KEY[0] + ny * SEAL_PIN_KEY[1];
+    // The side that turns in to the field takes a softer lift than the outer edge.
+    const lift = nx * x + ny * y < 0 ? innerLift : keyLift;
+    return value * (1 + lift * Math.max(0, facing) - keyShade * Math.max(0, -facing));
   });
-  return toGeometry({ ...head, colors }, (x, y) => [x, y + BOLT.hinge.y, 0]);
+  const hole = keyholeOutline();
+  const face = collectMesh();
+  // The field's outline is the rim's inner foot, at the angles `revolve` puts it.
+  const foot = Array.from({ length: segments }, (_, i): Vec2 => [inner * Math.cos((Math.PI * 2 * i) / segments), inner * Math.sin((Math.PI * 2 * i) / segments)]);
+  flatFace(face, foot, [hole.toReversed()], field, grey(1));
+  // The keyhole's walls face into it, at `wall` of the albedo at the field and `deep` at the floor.
+  let along = 0;
+  hole.forEach(([x0, y0], i) => {
+    const [x1, y1] = hole[(i + 1) % hole.length] ?? [x0, y0];
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    const normal = [-(y1 - y0) / length, (x1 - x0) / length, 0] as const;
+    const corner = (x: number, y: number, z: number, run: number, tint: number): number =>
+      face.add({ position: [x, y, z], normal, uv: [run / GRAIN_TILE, z / GRAIN_TILE], color: grey(tint) });
+    face.quad(corner(x0, y0, field, along, keyhole.wall), corner(x1, y1, field, along + length, keyhole.wall), corner(x1, y1, floor, along + length, keyhole.deep), corner(x0, y0, floor, along, keyhole.deep));
+    along += length;
+  });
+  flatFace(face, hole, [], floor, grey(keyhole.floor));
+  return toGeometry(mergeMeshes([{ ...rim, colors: rimColors }, face.finish()]), (x, y) => [x, y + BOLT.hinge.y, 0]);
+}
+
+/** Cook round 66: a quarter round about (`cr`, `cz`) from its top over to its outer side, each point with its own normal. */
+function roundOver(cr: number, cz: number, radius: number, segments: number): readonly ProfilePoint[] {
+  return Array.from({ length: segments + 1 }, (_, k) => {
+    const angle = (Math.PI / 2) * (1 - k / segments);
+    return { r: cr + radius * Math.cos(angle), z: cz + radius * Math.sin(angle), nr: Math.cos(angle), nz: Math.sin(angle) };
+  });
+}
+
+/** Cook round 66: the pin's keyhole (dims `SEAL_PIN.keyhole`), counter-clockwise: a round head over a slot widening to its foot. */
+function keyholeOutline(): readonly Vec2[] {
+  const { head, headY, slotTop, slotFoot, footY, headSegments } = SEAL_PIN.keyhole;
+  // The head runs from where the slot's right side meets it, over the top, to where its left side does.
+  const join = Math.asin(slotTop / head);
+  const from = -Math.PI / 2 + join;
+  const to = (3 * Math.PI) / 2 - join;
+  const arc = Array.from({ length: headSegments + 1 }, (_, k): Vec2 => {
+    const angle = from + ((to - from) * k) / headSegments;
+    return [head * Math.cos(angle), headY + head * Math.sin(angle)];
+  });
+  return [[slotFoot, footY], ...arc, [-slotFoot, footY]];
+}
+
+/** Cook round 66: a flat face at `z` toward the viewer, the outline less its holes, every vertex tinted `tint`. */
+function flatFace(mesh: MeshCollector, outline: readonly Vec2[], holes: readonly (readonly Vec2[])[], z: number, tint: Rgb): void {
+  const indices = [outline, ...holes].flat().map(([x, y]) => mesh.add({ position: [x, y, z], normal: [0, 0, 1], uv: [x / GRAIN_TILE, y / GRAIN_TILE], color: tint }));
+  const faces = ShapeUtils.triangulateShape(
+    outline.map(([x, y]) => new Vector2(x, y)),
+    holes.map((hole) => hole.map(([x, y]) => new Vector2(x, y))),
+  );
+  for (const [a, b, c] of faces) {
+    const [i, j, k] = [indices[a ?? -1], indices[b ?? -1], indices[c ?? -1]];
+    if (i !== undefined && j !== undefined && k !== undefined) mesh.triangle(i, j, k);
+  }
 }
 
 /**

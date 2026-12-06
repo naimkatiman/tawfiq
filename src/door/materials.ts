@@ -38,7 +38,7 @@ import {
   STEEL_FINISH,
   SUN,
   TIERS,
-  SEAL_PIN_SHADE,
+  SEAL_PIN_LOOK,
   STOP_CAST_SHADE,
   TOKEN_BEVEL,
   TOKEN_OFFERED_SHADE,
@@ -436,11 +436,15 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   materials.stars.uniforms.uLowerLift.value.set((lower.star + lower.firedStar * starFired) * relief, lower.full, lower.none);
   // Round 26, lead decision: the sealed pin's contact shade on the bars round it, by the same ring. Both bars carry the
   // left bar's coordinates turned about the centre line, so the ring falls alike on each and leaves their hue alone.
-  materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? SEAL_PIN_SHADE.strength : 0, 0, BOLT.hinge.y - SEAL_PIN_SHADE.drop, SEAL_PIN_SHADE.radius);
-  materials.bolts.uniforms.uTokenCore.value = SEAL_PIN_SHADE.core;
+  // Cook round 66: the ring round the boss's rim (look.ts `SEAL_PIN_LOOK.shade`).
+  const pinShade = SEAL_PIN_LOOK.shade;
+  materials.bolts.uniforms.uTokenShade.value.set(options.sealPin === true ? pinShade.strength : 0, 0, BOLT.hinge.y - pinShade.drop, pinShade.radius);
+  materials.bolts.uniforms.uTokenCore.value = pinShade.core;
   // The pin stands in the door and takes the door's light, so on the dimmed sealed rig it is lit porcelain, not a lamp.
   setBase(materials.pin, FINISH.rest);
   materials.pin.uniforms.uDoorLight.value.set(doorLight.env, doorLight.sun);
+  // Cook round 66: the boss's rim catches the key in light, and more of it on the bars' pulse, on the pulse's own curve.
+  materials.pin.uniforms.uEdgeKey.value.set(SEAL_PIN_LOOK.catch * (1 + SEAL_PIN_LOOK.pulse * pulse), SEAL_PIN_LOOK.away, 0, 0);
 
   for (const check of CHECKS) {
     const roundel = materials.roundels[check];

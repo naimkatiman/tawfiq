@@ -35,7 +35,7 @@ export const PALETTE = {
   /** Round 3: under the larger key the spec's #C9CED3 hinge barrels read as white bars; a darker steel stays hardware. */
   steel: 0x8f989e,
   pressed: 0xeef1f1,
-  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all. Round 32: 0x7a7a7a, from 0xa8a8a8, so the 1.5 times head and its lit edge read by relief and keep G18. Round 33: 0x6a6a6a, so G18 holds with the tighter `SEAL_PIN_SHADE`. */
+  /** Round 26: the sealed pin (dims `SEAL_PIN`), porcelain with no hue at all. Round 32: 0x7a7a7a, from 0xa8a8a8, so the 1.5 times head and its lit edge read by relief and keep G18. Round 33: 0x6a6a6a, so G18 holds with a tighter contact collar. Cook round 66: the boss's field is this albedo. */
   pin: 0x6a6a6a,
 } as const;
 
@@ -460,15 +460,21 @@ export const TOKEN_BEVEL = { catch: 0.1, away: 0.3, lift: 0.13 } as const;
 export const TOKEN_PROUD_SHADE = { strength: 0.68, radius: 0.31, core: 0.8, drop: 0.035, aside: 0.03 } as const;
 
 /**
- * Round 26, lead decision: the contact shade of the sealed pin (dims `SEAL_PIN`) on the two bars round it, the same
- * ring on the bars' glaze (fire.ts `uTokenShade`), a little under the pin. The bars' hue is untouched elsewhere.
- * Round 32: wider with the 1.5 times pin (radius 0.16, from 0.1; strength 0.9, from 0.8; core 0.55, from 0.6; drop
- * 0.016, from 0.012), so the bars read as shaded round a peg that stands off them.
- * Round 33, lead decision: a narrow dark collar under the head, not a smudge across the bar gap and faces (radius 0.09,
- * from 0.16: the head's 0.081 plus a tenth; core 0.9, from 0.55, so it is full right to the head's rim; strength 0.95,
- * from 0.9). The pin is a step darker to keep G18 (`PALETTE.pin`).
+ * How the sealed pin (dims `SEAL_PIN`) is lit. Round 26, lead decision: its contact shade on the two bars round it, the
+ * same ring on the bars' glaze (fire.ts `uTokenShade`), a little under the pin; the bars' hue is untouched elsewhere.
+ * Round 33, lead decision: a narrow dark collar under the head, not a smudge across the bar gap and faces, full right
+ * to the head's rim and gone a tenth past it; the pin is a step darker to keep G18 (`PALETTE.pin`).
+ * Cook round 66: the pin is a boss. `shade`: its collar on the bars, the same shade round the larger rim. Centred `drop`
+ * under the pin and squashed 1.15 in y (fire.ts `tokenShade`), it shows past the rim as a crescent and not a ring: at
+ * the rim's edge it is full below level, 0.92 level with the centre and gone from about 28 degrees up, and level with
+ * the centre it is gone a tenth past the rim. `catch` and `away`: the rim catches the key where it turns to it and
+ * falls a step where it turns away (fire.ts `uEdgeKey`, as the leaves' bevels do since round 37), in light and not in
+ * value, so it reads as lit metal. `pulse`: at the peak of the bars' pulse the rim catches `1 + pulse` times its own
+ * catch, rising and falling on the pulse's own curve (dissolve.ts `pulseAt`), so the seal catches the glint with the
+ * bars (r104 strip-sealed: "the knob takes no part in the pulse"); nothing moves, and the first and last frames are
+ * the settled still.
  */
-export const SEAL_PIN_SHADE = { strength: 0.95, radius: 0.09, core: 0.9, drop: 0.016 } as const;
+export const SEAL_PIN_LOOK = { shade: { strength: 0.95, radius: 0.155, core: 0.9, drop: 0.016 }, catch: 0.3, away: 0.3, pulse: 3 } as const;
 
 /**
  * Shade painted into the door shader. On Mid and Low it stands in for the shadow map: the

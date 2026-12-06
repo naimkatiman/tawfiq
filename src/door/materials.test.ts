@@ -9,7 +9,7 @@ import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { FRAGMENT_ANCHORS, VERTEX_ANCHORS, patchFragment, patchVertex } from './fire';
 import { BLOB, LEAF, PLINTH, ROUNDEL } from './dims';
 import { chromaOf, finishAt, withChroma } from './glaze';
-import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_OFFERED_SHADE, TOKEN_PROUD_SHADE, environmentOf } from './look';
+import { ENV_INTENSITY, FIRE_TONE, FLOOR_TONE, GLAZE, LEAF_RELIEF, PULSE, ROUNDEL_LIGHT, ROUNDEL_RIM, SEAL_PIN_LOOK, SEALED_GLAZE, TOKEN_BEVEL, TOKEN_OFFERED_SHADE, TOKEN_PROUD_SHADE, environmentOf } from './look';
 import { applyFinish, createMaterials, firedColorOf, leafOcclusionOf, tokenLandedOf, type DoorMaterials, type FiredMaterial } from './materials';
 
 /** Oklab lightness of a linear colour (round 7, the sealed tint). */
@@ -563,6 +563,8 @@ describe('the relief of the leaves and their stars (round 37)', () => {
         const [, , roll, rollCatch] = part.uniforms.uEdgeKey.value.toArray();
         // Round 53: the token's fillets catch the key once it has left its seat (look.ts TOKEN_BEVEL, tested below); it never rolls.
         if (part === materials.token && pose.arm > 0) expect([roll, rollCatch]).toEqual([0, 0]);
+        // Cook round 66: the sealed pin's rim catches the key (look.ts `SEAL_PIN_LOOK`, seal.test.ts); it never rolls.
+        else if (part === materials.pin) expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([SEAL_PIN_LOOK.catch, SEAL_PIN_LOOK.away, 0, 0]);
         else expect(part.uniforms.uEdgeKey.value.toArray()).toEqual([0, 0, 0, 0]);
         expect(part.uniforms.uLowerLift.value.x).toBe(0);
       }

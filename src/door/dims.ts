@@ -304,26 +304,43 @@ export const TOKEN_PROUD = { forward: 0.09 } as const;
 
 /**
  * Round 26, lead decision: the sealed repeat (S07 and every sealed stop) carries one static porcelain pin through the
- * meeting point of the two bars, so a repeat reads as already locked at a glance. A short peg head `radius` across,
- * standing `proud` of the bars' front face with a rounded edge `edge` deep (the lit edge) and a low dome, its root sunk
- * `root` into the bars and shaded to `rootTint`. Porcelain with no hue; the bars keep the exact stop colour.
+ * meeting point of the two bars, so a repeat reads as already locked at a glance. Porcelain with no hue; the bars keep
+ * the exact stop colour.
  *
- * Round 32, lead decision (r30 S07: "the silver bolt on the bar is tiny and low-contrast, so sealed is not
- * distinguishable from S05 at a glance"): the head 1.5 times across (radius 0.081, from 0.054), standing prouder
- * (0.058, from 0.042) on a rounder edge (0.03, from 0.018; dome 0.012, from 0.008), still no more segments. Its rounded edge is lit where it turns to the key on the
- * upper left, by `keyLift` on the albedo (the same direction as the frame's bevel lift, fire.ts `firedToKey`), and
- * falls `keyShade` deeper where it turns away, so it reads by relief and not by a lighter value (G18).
+ * Cook round 66 (S07 and strip-sealed, seven critic notes over rounds 63 to 65: "a small grey sphere", "a larger metal
+ * boss with a keyhole or rivet ring and a sharp specular", "enlarge the bolt and give it a lit metal rim"): the pin is a
+ * boss across the bars' meeting point, `radius` across (1.73 times round 33's head; its ink box measured 34 x 34 CSS px
+ * on S07, from 20 x 20.3). A rim, a bead from `inner` out to `radius`, its top `proud` of the bars: it runs up from the
+ * field in one band to the top of its outer edge, rounded over `outerEdge` toward its wall in `edgeSegments`; inside it
+ * a flat field `field` proud of the bars, a step under the rim all round, at the pin's full albedo (round 33's face). A
+ * keyhole cut `keyhole.depth` into the field: a round `head` centred `headY` over the centre, over a slot whose half
+ * width grows from `slotTop` to `slotFoot` down to `footY`, its walls falling from `wall` to `deep` of the albedo with
+ * depth onto a floor at `floor`, a recess in shade. The rim is lit where it turns to the key on the upper left (the
+ * direction of the frame's bevel lift, fire.ts `firedToKey`), by `keyLift` on the albedo and `innerLift` on the side
+ * that turns in to the field, and falls `keyShade` deeper where it turns away, as round 32's edge was, so it reads by
+ * relief, and its lit side by a lighter value as well (up to about 4 times the albedo); the field keeps round 33's
+ * albedo. Its root is sunk `root` into the bars and shaded to `rootTint`. At 0.28 across the boss is wider than the
+ * bars (`BOLT.width` 0.23) and overhangs both of their long edges by 0.025 (about 3 CSS px on S07), so its root is in
+ * them only at the sides, to about 44 degrees either side of level, and stands open over their bevel and past their
+ * edges above and below; every root vertex is shaded all the same. `segments` 30 keeps it at 320 triangles, under the
+ * dial ring's 329, so the frame budget (geometry.test.ts) is unchanged. G18's sealed ratio is 0.5422 against its 0.55
+ * limit with this boss (r105-cvd; 0.5163 without it), so a change to these numbers, to `PALETTE.pin` or to look.ts
+ * `SEAL_PIN_LOOK` needs the achromatopsia stills rendered and G18 measured again (scripts/value-check.mjs --cvd):
+ * `pnpm test` does not run it.
  */
 export const SEAL_PIN = {
-  radius: 0.081,
-  proud: 0.058,
-  edge: 0.03,
+  radius: 0.14,
+  inner: 0.1,
+  proud: 0.075,
+  outerEdge: 0.03,
   edgeSegments: 2,
-  dome: 0.012,
+  field: 0.062,
+  keyhole: { head: 0.036, headY: 0.02, slotTop: 0.017, slotFoot: 0.028, footY: -0.07, depth: 0.025, headSegments: 10, wall: 1, deep: 0.1, floor: 0.08 },
   root: 0.006,
   rootTint: 0.35,
-  segments: 16,
+  segments: 30,
   keyLift: 3,
+  innerLift: 1,
   keyShade: 0.5,
 } as const;
 

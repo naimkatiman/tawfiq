@@ -271,6 +271,9 @@ export function setTier(rig: DoorRig, tier: Tier): void {
     mesh.castShadow = mapped && solid;
     mesh.receiveShadow = mapped && (solid || mesh === rig.ground || mesh === rig.dialRing);
   }
+  // Cook round 66: the sealed pin, a boss, throws no mapped shadow, as on Mid and Low, so the map lays no speckle on its
+  // rim and no leaf under it is darker than round 33's pin left it; its collar on the bars is its contact.
+  rig.sealPin.castShadow = false;
 }
 
 export interface PoseOptions {
