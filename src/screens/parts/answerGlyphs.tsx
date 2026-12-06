@@ -20,7 +20,9 @@
  * `Sujud` keeps its head apart from the body on purpose, round 19's loss notwithstanding: all three
  * round 62 critics read round 18's fused head as a ramp, a tent or an A, and `Sujud` won S12 2 to 1
  * blind as drawn, though both critics who chose it asked for the head tucked against the arm
- * (cook/defects-r100.md S12).
+ * (cook/defects-r100.md S12). Cook round 64 drew that tuck (the head joined to the arm, the nose
+ * dropped) and it lost S12 0 to 3 blind: "Y's nosed, separate head already reads better"
+ * (cook/defects-r102.md S12), so the head stays apart and the nose stays.
  */
 import type { ReactElement, ReactNode } from 'react';
 import type { Answer, QuestionId } from '../../contract';
