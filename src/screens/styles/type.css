@@ -196,6 +196,24 @@
   transform: scaleX(0.62);
 }
 
+/*
+ * A heading's full stop set as close as its word's letters (see `Stopped`, cook round 66): the
+ * face draws the stop's ink 0.129 em into its box at 800 and 0.123 em at 700, and kerns it
+ * after no letter here, since the margin breaks its shaping (among lower-case letters the face
+ * kerned it only after f, r, v, w and y, or an accented y). Its box gives back 0.098 em at 800
+ * (Key, Sealed) and 0.075 em at 700 (Question), which puts its ink within a pixel at 390 px of
+ * the median gap between the letters of its word, for every `FitHeading` stop in both languages.
+ * One value cannot serve both weights: "yet." at 800 needs 0.092 em or more, "back." at 700
+ * takes 0.084 em at most.
+ */
+.tq-stop {
+  margin-inline-start: -0.098em;
+}
+
+.tq-question > .tq-stop {
+  margin-inline-start: -0.075em;
+}
+
 .tq-wordmark {
   display: flex;
   align-items: center;

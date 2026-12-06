@@ -24,13 +24,51 @@ export function FitLine({ text, className, style }: LineProps) {
   );
 }
 
-/** The one heading of a screen, kept on one line the same way. `id` lets a control take it as its name (S09). */
+/**
+ * The one heading of a screen, kept on one line the same way. Each full stop after a letter in it is
+ * drawn closer to that letter (`Stopped`, cook round 66). `id` lets a control take it as its name (S09).
+ */
 export function FitHeading({ text, className, style, id }: LineProps & { readonly id?: string }) {
   const ref = useFit<HTMLHeadingElement>(text);
   return (
     <h1 ref={ref} id={id} className={cx('tq-at tq-fit', className)} style={style}>
-      {text}
+      <Stopped text={text} />
     </h1>
+  );
+}
+
+/**
+ * A full stop after a letter, and not the first of an ellipsis: a sentence's end, also inside a
+ * heading of two. The pattern cannot tell that from a dot in an abbreviation or between letters
+ * ("e.g.", "x.y") and takes the first dot of a spaced ellipsis ("Wait. . ."). Any script's letter
+ * counts, though the margins were measured on Latin, and a stop after a combining mark gets no
+ * span ("e" with U+0301), where a precomposed letter gets one.
+ */
+const SENTENCE_STOP = /(?<=\p{L})(\.)(?!\.)/u;
+
+/**
+ * A heading whose full stops sit as close as its letters. The face draws its stop's ink 0.129 em
+ * into its box at 800 and, among lower-case letters, kerns it only after f, r, v, w and y (or an
+ * accented y), so a heavy heading's stop stood about two letter gaps off its word (cook round 66).
+ * Each one is drawn closer, as `Hyphened` draws the hyphen narrower. The characters are unchanged:
+ * a screen reader and a copy read the same stop.
+ */
+export function Stopped({ text }: { readonly text: string }) {
+  const parts = text.split(SENTENCE_STOP);
+  if (parts.length === 1) return <>{text}</>;
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 0 ? (
+          part
+        ) : (
+          // The parts alternate: text, then a stop. Index keys are stable for one string.
+          <span key={i} className="tq-stop">
+            {part}
+          </span>
+        ),
+      )}
+    </>
   );
 }
 

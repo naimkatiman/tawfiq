@@ -25,11 +25,14 @@ const draw = (model: ScreenModel): string => renderToStaticMarkup(createElement(
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" };
 const decode = (html: string): string => html.replace(/&(?:amp|lt|gt|quot|#x27|#39);/g, (entity) => ENTITIES[entity] ?? entity);
 
+/** A hyphen drawn narrower (`Hyphened`) is still its word's hyphen: its two spans are not word breaks. A heading's full stop drawn closer (`Stopped`) is not a word break either. */
+const joinDrawn = (markup: string): string =>
+  markup
+    .replace(/<span class="tq-hyphen">-<\/span>/g, '-')
+    .replace(/<span class="tq-word">([^<]*)<\/span>/g, '$1')
+    .replace(/<span class="tq-stop">\.<\/span>/g, '.');
 /** The text a person can read: the markup without its tags. */
-/** A hyphen drawn narrower (`Hyphened`) is still its word's hyphen: its two spans are not word breaks. */
-const joinHyphens = (markup: string): string =>
-  markup.replace(/<span class="tq-hyphen">-<\/span>/g, '-').replace(/<span class="tq-word">([^<]*)<\/span>/g, '$1');
-const readable = (markup: string): string => decode(joinHyphens(markup).replace(/<[^>]*>/g, '\uE000'));
+const readable = (markup: string): string => decode(joinDrawn(markup).replace(/<[^>]*>/g, '\uE000'));
 /** Every `aria-label` and `placeholder`: what is said or shown without being a text node. */
 const named = (markup: string): readonly string[] => [...markup.matchAll(/(?:aria-label|placeholder)="([^"]*)"/g)].map((match) => decode(match[1] ?? ''));
 
