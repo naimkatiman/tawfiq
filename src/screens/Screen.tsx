@@ -92,14 +92,14 @@ interface LayerProps {
 
 function Layer({ model, send, leaving = false, dissolve, after, ahead = false }: LayerProps) {
   // How a layer arrives is settled when it mounts. A later change would restart its animation.
-  const [arrival] = useState({ dissolve, after });
+  const [arrival] = useState({ dissolve, after, out: ahead });
   // Words that are out when their screen leaves stay out: they have left once, and do not come back to leave again.
   const [out, setOut] = useState(ahead);
   if (!leaving && out !== ahead) setOut(ahead);
   const gone = leaving || out;
   return (
     <div
-      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', out && 'is-out')}
+      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', out && 'is-out', out && arrival.out && 'is-unseen')}
       data-layout={model.layout}
       aria-hidden={gone || undefined}
       inert={gone}

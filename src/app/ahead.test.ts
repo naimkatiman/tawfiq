@@ -63,17 +63,26 @@ describe('the words the door went ahead of', () => {
   const home = describeScreen(STATES.S01, 'en', RULESET);
   const draw = (ahead: boolean): string => renderToStaticMarkup(createElement(Screen, { model: home, dispatch: () => undefined, ahead }));
 
-  it('are out and take no press while the door is ahead, and are as they were when it is not', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../screens/styles/motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector = '', block = '']) => [selector.trim().replace(/\s+/g, ' '), block.trim().replace(/\s+/g, ' ')] as const);
+
+  it('take no press while the door is ahead, and are as they were when it is not', () => {
     expect(draw(false)).toMatch(/<div class="tq-layer" data-layout="home">/);
-    expect(draw(true)).toMatch(/<div class="tq-layer is-out" data-layout="home" aria-hidden="true" inert="">/);
+    expect(draw(true)).toMatch(/<div class="tq-layer is-out[^"]*" data-layout="home" aria-hidden="true" inert="">/);
   });
 
   it('leave by the one fade a leaving layer has, so a layer that was out does not come back to leave again', () => {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../screens/styles/motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector = '', block = '']) => [selector.trim().replace(/\s+/g, ' '), block.trim().replace(/\s+/g, ' ')] as const);
     const leaving = rules.find(([selector]) => selector === '.tq-layer.is-leaving')?.[1];
-    // The last rule of the sheet, so no arrival and no leaving above it can restart the fade.
-    expect(rules.at(-1)).toEqual(['.tq-layer.is-out, .tq-layer.is-out.is-leaving', leaving]);
+    // After every arrival and every leaving of the sheet, so none of them can restart the fade.
+    expect(rules.at(-2)).toEqual(['.tq-layer.is-out, .tq-layer.is-out.is-leaving', leaving]);
     expect(leaving).toBe('animation: tq-fade-out var(--out-ms) linear both;');
+  });
+
+  it('are out from their first frame, with no fade, when they are first drawn while the door is ahead', () => {
+    // The language changed during the wait: these words were never on show, and a fade would show them.
+    expect(draw(true)).toMatch(/<div class="tq-layer is-out is-unseen" data-layout="home"/);
+    expect(draw(false)).not.toMatch(/is-unseen/);
+    // The last rule of the sheet: it holds over the fade above, for a layer that is leaving as well.
+    expect(rules.at(-1)).toEqual(['.tq-layer.is-out.is-unseen', 'animation: none; opacity: 0;']);
   });
 });
