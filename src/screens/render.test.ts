@@ -35,6 +35,11 @@ const joinDrawn = (markup: string): string =>
 const readable = (markup: string): string => decode(joinDrawn(markup).replace(/<[^>]*>/g, '\uE000'));
 /** Every `aria-label` and `placeholder`: what is said or shown without being a text node. */
 const named = (markup: string): readonly string[] => [...markup.matchAll(/(?:aria-label|placeholder)="([^"]*)"/g)].map((match) => decode(match[1] ?? ''));
+/** A heading or a line a screen reader meets in its place and nobody sees: the live line has a role and is not one of them. */
+const UNSEEN = /<(h1|p) class="tq-hidden">([^<]*)<\/\1>/g;
+const unseen = (markup: string): readonly string[] => [...markup.matchAll(UNSEEN)].map((match) => decode(match[2] ?? ''));
+/** The words a person can see: the readable text with every hidden element taken out first. */
+const visible = (markup: string): string => readable(markup.replace(/<(\w+) class="tq-hidden"[^>]*>[^<]*<\/\1>/g, '')).replace(/\uE000/g, ' ').replace(/\s+/g, ' ');
 
 interface Drawn {
   readonly model: ScreenModel;
@@ -159,9 +164,33 @@ describe('every string of the model is on the screen', () => {
       const names = named(markup);
       for (const entry of textsOf(model).filter((candidate) => candidate.role === 'aria')) {
         if (entry.slot === 'announce') expect(readable(markup), label).toContain(entry.text);
+        // A line the door acts out is no control's name: it stays where it stood in the document, unseen.
+        else if (model.layout === 'sense' && (entry.slot === 'instruction' || entry.slot === 'hint')) expect(unseen(markup), `${label}: ${entry.slot}`).toContain(entry.text);
         else expect(names, `${label}: ${entry.slot}`).toContain(entry.text);
       }
     }
+  });
+
+  it('draws no word of a line the door acts out, and keeps it as the heading or the line a screen reader meets', () => {
+    const base = describeScreen(stateForSlug('qibla-find'), 'en', RULESET);
+    if (base.layout !== 'sense' || base.hint === null) throw new Error('the qibla dial shot shows an instruction and a hint');
+    const { instruction, hint } = base;
+    const drawnAs = (acted: typeof base.acted): string => draw({ ...base, acted });
+    const inWords = drawnAs({ instruction: false, hint: false });
+    expect(visible(inWords)).toContain(instruction);
+    expect(visible(inWords)).toContain(hint);
+    expect(unseen(inWords)).toEqual([]);
+    const headingActed = drawnAs({ instruction: true, hint: false });
+    expect(headingActed).toContain(`<h1 class="tq-hidden">${instruction}</h1>`);
+    expect(visible(headingActed)).not.toContain(instruction);
+    expect(visible(headingActed)).toContain(hint);
+    const hintActed = drawnAs({ instruction: false, hint: true });
+    expect(hintActed).toContain(`<p class="tq-hidden">${hint}</p>`);
+    expect(visible(hintActed)).not.toContain(hint);
+    expect(visible(hintActed)).toContain(instruction);
+    // Nothing else on the screen moves or changes for it: the two documents differ by that one element.
+    expect(hintActed.replace(`<p class="tq-hidden">${hint}</p>`, '')).toBe(inWords.replace(new RegExp(`<p class="tq-at tq-passing[^>]*>${hint}</p>`), ''));
+    expect(draw({ ...base, hint: null, acted: { instruction: false, hint: true } })).not.toContain('<p class="tq-hidden">');
   });
 
   it('draws no word that is not in the model', () => {

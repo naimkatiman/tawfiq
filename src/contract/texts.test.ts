@@ -133,6 +133,17 @@ describe('textsOf', () => {
     expect([roleOf(handover, 'top.close'), roleOf(handover, 'close')]).toEqual(['aria', 'app']);
   });
 
+  it('files a line the door acts out as read aloud, not drawn, so it leaves the count and stays in the model', () => {
+    const dial = MODELS.S14;
+    if (dial.layout !== 'sense' || dial.hint === null) throw new Error('S14 is an instrument screen with a hint');
+    expect([roleOf(textsOf(dial), 'instruction'), roleOf(textsOf(dial), 'hint')]).toEqual(['app', 'app']);
+    const acted: ScreenModel = { ...dial, acted: { instruction: true, hint: true } };
+    expect([roleOf(textsOf(acted), 'instruction'), roleOf(textsOf(acted), 'hint')]).toEqual(['aria', 'aria']);
+    expect(textsOf(acted).map((t) => t.text)).toEqual(textsOf(dial).map((t) => t.text));
+    const spoken = (dial.instruction + ' ' + dial.hint).split(' ').length;
+    expect(words(dial) - words(acted)).toBe(spoken);
+  });
+
   it('fills the time slot of the sealed line and leaves no slot marker on screen', () => {
     const time = textsOf(MODELS.S07).find((t) => t.slot === 'time');
     expect(time?.text).toMatch(/d/);

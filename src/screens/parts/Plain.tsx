@@ -89,13 +89,15 @@ export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; reado
   return (
     <>
       {model.screen === 'S02' ? <ScanCorners show={model.door.stance.pose === 'looking' && model.door.stance.read === 'none'} /> : null}
-      {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. */}
-      <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />
+      {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. Where the door says it with its body, it stays the screen's heading for a screen reader and is not drawn. */}
+      {model.acted.instruction ? <h1 className="tq-hidden">{model.instruction}</h1> : <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />}
       {/*
        * The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline).
        * On the dial (S14, S14b) it is a step clearer, Porcelain at 90%, and the privacy words under the dial Porcelain at the Small size (cook round 19, lead decision): both read as small grey over the dial's floor. Size and weight keep them under the headline.
        */}
-      <Passing text={model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(SENSE.hint)} />
+      <Passing text={model.acted.hint ? null : model.hint} className={dial ? 'tq-lead is-clear tq-centre tq-one' : 'tq-lead is-mist tq-centre tq-one'} style={at(SENSE.hint)} />
+      {/* A hint the door acts out is not drawn: its words are for a screen reader alone. */}
+      {model.acted.hint && model.hint !== null ? <p className="tq-hidden">{model.hint}</p> : null}
       {/* Centred on the axis of the instruction and the pill, not on the gutter, so the bottom of the screen has one axis. Under the flat door the privacy words are the quiet line (`--hush`), a step under the pill's Porcelain word (cook round 19, lead decision; round 20's Mist lost to it side by side, cook round 21). */}
       <Passing text={model.note} className={dial ? 'tq-small tq-centre tq-one' : 'tq-small is-hush tq-centre tq-one'} style={at(dock.note)} />
       {model.link === null ? null : (
