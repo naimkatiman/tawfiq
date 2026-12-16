@@ -5,10 +5,13 @@
  * of them in the window the faces turned to the viewer mirror. Baking the environment needs a
  * GPU and is checked in the stills, not here.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type WebGLRenderer } from 'three';
 import { TIER_RULES } from './look';
-import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr, timeWarmFrame } from './rig';
+import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr, timeStartFrames, timeWarmFrame } from './rig';
 
 const WARM = [1, 0.965, 0.92] as const;
 const COOL = [0.9, 0.95, 1] as const;
@@ -164,6 +167,45 @@ describe('the frame the tier is read from', () => {
     expect(frames.drawn()).toBe(TIER_RULES.warmFrames);
     expect(fastest).toBe(Math.min(...[28, 24, 26, 25, 27].slice(0, TIER_RULES.warmFrames)));
     expect(chooseTier(fastest)).toBe('mid');
+  });
+});
+
+describe('the hidden frames of startup', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A first frame as long as linking the programs makes it, far over the High limit on any device. */
+  const LINKING_MS = 400;
+
+  it('keeps the first frame for the report and reads the tier off the frame after it', () => {
+    const frames = timedFrames([LINKING_MS, 3, 3]);
+    expect(LINKING_MS).toBeGreaterThan(TIER_RULES.highFrameMs);
+    expect(timeStartFrames(frames.renderer, frames.render, true)).toEqual({ firstFrameMs: LINKING_MS, tier: 'high' });
+    expect(frames.drawn()).toBe(2);
+  });
+
+  it('leaves a device whose warm frames are slow on Mid, however long its first frame took', () => {
+    for (const firstMs of [LINKING_MS, 2]) {
+      const frames = timedFrames([firstMs, 28, 24, 26]);
+      expect(timeStartFrames(frames.renderer, frames.render, true)).toEqual({ firstFrameMs: firstMs, tier: 'mid' });
+      expect(frames.drawn()).toBe(1 + TIER_RULES.warmFrames);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('draws the first frame alone and names no tier where none is to be probed', () => {
+    const frames = timedFrames([LINKING_MS, 3]);
+    expect(timeStartFrames(frames.renderer, frames.render, false)).toEqual({ firstFrameMs: LINKING_MS, tier: null });
+    expect(frames.drawn()).toBe(1);
+  });
+
+  it('is how the scene starts: it times its frames here and chooses no tier itself', () => {
+    // The scene cannot be drawn without a GPU, so it is held to the rule by what it is written to do.
+    const scene = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Scene.tsx'), 'utf8');
+    expect(scene).toMatch(/const \{ firstFrameMs, tier: probed \} = timeStartFrames\(gl, draw, latest\.current\.probeTier\);/);
+    expect(scene).toMatch(/const chosen = probed \?\? tier\.current;/);
+    expect(scene).not.toContain('chooseTier');
   });
 });
 

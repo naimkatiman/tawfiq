@@ -164,8 +164,8 @@ export function timeHiddenFrame(renderer: WebGLRenderer, render: () => void): nu
 
 /**
  * Time for one frame as a resolve will draw it: after the first hidden frame, which links every program and uploads
- * every texture and so times the start and not the device (it took a third of a second on a laptop that draws a
- * frame in two milliseconds). The fastest of `TIER_RULES.warmFrames`, and no more are drawn once one is fast enough for High.
+ * every texture and so times the start and not the device. The fastest of `TIER_RULES.warmFrames`, and no more are
+ * drawn once one is fast enough for High.
  */
 export function timeWarmFrame(renderer: WebGLRenderer, render: () => void): number {
   let fastest = Number.POSITIVE_INFINITY;
@@ -173,4 +173,20 @@ export function timeWarmFrame(renderer: WebGLRenderer, render: () => void): numb
     fastest = Math.min(fastest, timeHiddenFrame(renderer, render));
   }
   return fastest;
+}
+
+export interface StartFrames {
+  /** The first hidden frame: what the start cost, for the startup report. */
+  readonly firstFrameMs: number;
+  /** The tier the frames after it earn, or null where no tier was to be probed. */
+  readonly tier: Tier | null;
+}
+
+/**
+ * The hidden frames of startup, in their order. The first is drawn and timed whatever the stage was asked for. Its
+ * time is kept for the report and never reaches the tier rule: a tier is probed from the warm frames drawn after it.
+ */
+export function timeStartFrames(renderer: WebGLRenderer, render: () => void, probeTier: boolean): StartFrames {
+  const firstFrameMs = timeHiddenFrame(renderer, render);
+  return { firstFrameMs, tier: probeTier ? chooseTier(timeWarmFrame(renderer, render)) : null };
 }

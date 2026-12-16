@@ -20,7 +20,7 @@ import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
-import { bakeEnvironment, chooseTier, timeHiddenFrame, timeWarmFrame, type BakedEnvironment } from './rig';
+import { bakeEnvironment, timeHiddenFrame, timeStartFrames, type BakedEnvironment } from './rig';
 import { takeSteps } from './spring';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
@@ -135,9 +135,9 @@ export function Scene(props: SceneProps) {
     const compileMs = performance.now() - compiling;
     const draw = (): void => gl.render(scene, camera);
     // The first frame links the programs and uploads the textures. It times the start; the tier is read off the frames after it.
-    const firstFrameMs = timeHiddenFrame(gl, draw);
+    const { firstFrameMs, tier: probed } = timeStartFrames(gl, draw, latest.current.probeTier);
 
-    const chosen = latest.current.probeTier ? chooseTier(timeWarmFrame(gl, draw)) : tier.current;
+    const chosen = probed ?? tier.current;
     if (chosen !== tier.current) {
       tier.current = chosen;
       setTier(rig, chosen);
