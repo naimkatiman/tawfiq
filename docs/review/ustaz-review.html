@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tawfiq — Priority 1 Prayer Review Card (Ustaz Sign-Off)</title>
+  <style>
+    :root {
+      --ink: #0b0f12;
+      --slate: #151c22;
+      --line: #27333d;
+      --porcelain: #f4f1ea;
+      --mist: #a6b1ba;
+      --gold: #d7b46a;
+      --ok: #5bb98c;
+      --warn: #e0a958;
+      --stop: #d96b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--porcelain);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto 48px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.3rem; margin: 0; letter-spacing: -0.01em; }
+    .sub { color: var(--mist); font-size: 0.9rem; margin: 4px 0 0; }
+    .lang-btn {
+      background: var(--slate);
+      color: var(--porcelain);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .banner {
+      background: #1d1912;
+      border: 1px solid #594624;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+      color: #f0dfb7;
+    }
+    .card {
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--gold); }
+    .card h3 { font-size: 0.95rem; margin: 14px 0 6px; }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 8px 0;
+    }
+    @media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
+    .box {
+      background: #0f151a;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--mist);
+      margin-bottom: 4px;
+    }
+    .quote-ar {
+      direction: rtl;
+      text-align: right;
+      font-size: 1.25rem;
+      line-height: 1.9;
+      font-family: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
+      background: #0f151a;
+      border-right: 3px solid var(--gold);
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin: 8px 0;
+    }
+    a { color: var(--gold); }
+    ul.limits { margin: 6px 0 0 18px; padding: 0; color: var(--mist); font-size: 0.9rem; }
+    .q-item {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .q-item:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+    .q-code { font-weight: 700; color: var(--gold); margin-right: 6px; }
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .choices label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f151a;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .choices input:checked + span { color: var(--gold); font-weight: 600; }
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%;
+      background: #0f151a;
+      color: var(--porcelain);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font: inherit;
+      font-size: 0.92rem;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .grid-form { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: 0.82rem; color: var(--mist); margin-bottom: 4px; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn-primary { background: var(--gold); color: #111; }
+    .btn-secondary { background: #22303c; color: var(--porcelain); border: 1px solid var(--line); }
+    .status { font-size: 0.88rem; color: var(--ok); margin-top: 10px; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 data-ms="Tawfiq: Kad Semakan Ustaz (Keutamaan 1 — Solat)" data-en="Tawfiq: Ustaz Review Card (Priority 1 — Prayer Hero)"></h1>
+        <p class="sub" data-ms="Versi set rujukan 2026.11.30-draft2 • Anggaran masa: 5 minit" data-en="Ruleset 2026.11.30-draft2 • Estimated time: 5 minutes"></p>
+      </div>
+      <button type="button" class="lang-btn" id="langToggle">Switch to English</button>
+    </header>
+
+    <div class="banner" data-ms="STATUS: DRAF AI BELUM DISEMAK. Tawfiq tidak menjana fatwa melalui AI. Setiap ayat ialah teks tetap bertulis yang memerlukan kelulusan ulama bertauliah sebelum dibina untuk kegunaan awam (Gate G21)." data-en="STATUS: UNREVIEWED AI DRAFT. Tawfiq never uses AI to generate fatwas at runtime. Every line is fixed cited text awaiting named scholarly sign-off before any public build can compile (Gate G21)."></div>
+
+    <section class="card">
+      <h2 data-ms="1. Dua Soalan Saringan Solat (S12 & S12b)" data-en="1. Two Prayer Screening Questions (S12 & S12b)"></h2>
+      <div class="pair">
+        <div class="box">
+          <div class="tag">prayer.q.finished (S12)</div>
+          <div><strong>BM:</strong> Sudah salam, kemudian datang syak?</div>
+          <div><strong>EN:</strong> Salam said, then the doubt came?</div>
+          <div class="sub">Hollow -> Ask in person: <em>Masih solat</em> / <em>Still praying</em><br>Solid -> Next question: <em>Selepas salam</em> / <em>After salam</em></div>
+        </div>
+        <div class="box">
+          <div class="tag">prayer.q.sure (S12b)</div>
+          <div><strong>BM:</strong> Yakin ada yang tertinggal?</div>
+          <div><strong>EN:</strong> Sure you missed something?</div>
+          <div class="sub">Hollow -> E6: <em>Tidak pasti</em> / <em>Not sure</em><br>Solid -> Ask in person: <em>Yakin, atau hal lain</em> / <em>Sure, or other</em></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-ms="2. Jawapan Utama E6 (Mazhab Syafi'i) & Rujukan E7" data-en="2. Core Verdict E6 (Shafi'i School) & Referral E7"></h2>
+      <div class="pair">
+        <div class="box">
+          <div class="tag">E6: prayer.doubt-after-salam (proceed)</div>
+          <div><strong>BM:</strong> Solat sudah selesai. Jangan ulang.</div>
+          <div><strong>EN:</strong> Prayer is done. Do not repeat.</div>
+        </div>
+        <div class="box">
+          <div class="tag">E7: prayer.cannot (ask / referral)</div>
+          <div><strong>BM:</strong> Tanya secara bersemuka. Imam atau ustaz setempat. Aplikasi ini tidak menjawab hal ini.</div>
+          <div><strong>EN:</strong> Ask in person. Your local imam or ustaz. The app does not answer this.</div>
+        </div>
+      </div>
+
+      <h3>Minhaj al-Talibin &amp; Mukhtasar Tuhfat al-Muhtaj 1/235 (<a href="https://shamela.ws/book/20/222" target="_blank" rel="noopener noreferrer">shamela.ws/book/20/222</a>)</h3>
+      <div class="quote-ar" lang="ar">ولو شك بعد السلام في ترك فرض لم يؤثر على المشهور</div>
+      <div class="quote-ar" lang="ar">غير النية وتكبيرة الإحرام فيؤثر شكه فيهما</div>
+
+      <h3 data-ms="Had pemakaian (doNotAnswerWhen dalam paparan sumber):" data-en="Limits shown in Source View (doNotAnswerWhen):"></h3>
+      <ul class="limits">
+        <li>The person is certain, not doubtful, that something was missed.</li>
+        <li>The doubt is about the intention or the opening takbir, including whether the intention was fard or nafl.</li>
+        <li>The doubt is about the salam itself.</li>
+        <li>The person returned to the prayer after the salam.</li>
+        <li>A second person says the prayer was short.</li>
+        <li>The doubt comes in every prayer.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 data-ms="3. Ketukan Kedua (N1) & Notis Serahan (N2)" data-en="3. Second Tap Sealed Screen (N1) & Handover Notice (N2)"></h2>
+      <div class="pair">
+        <div class="box">
+          <div class="tag">N1: notice.sealed (within 10 min)</div>
+          <div><strong>BM:</strong> Sudah dijawab. Dijawab pada {masa}.</div>
+          <div><strong>EN:</strong> Already answered. Answered at {time}.</div>
+        </div>
+        <div class="box">
+          <div class="tag">N2: notice.handover (3+ repeats/day)</div>
+          <div><strong>BM:</strong> Aplikasi sudah menjawab hal ini beberapa kali hari ini. Ulama menasihatkan supaya lintasan itu diabaikan. Jika was-was mengambil lebih sejam sehari, pakar klinikal yang merawat OCD boleh membantu.</div>
+          <div><strong>EN:</strong> The app has answered this several times today. Scholars advise ignoring such thoughts. If doubts take over an hour a day, a clinician who treats OCD can help.</div>
+        </div>
+      </div>
+      <h3>Mufti WP Irsyad Hukum 158 (<a href="https://www.muftiwp.gov.my/ms/artikel/irsyad-hukum/umum/1038-irsyad-al-fatwa-ke-158-cara-mengubati-penyakit-was-was" target="_blank" rel="noopener noreferrer">muftiwp.gov.my</a>)</h3>
+      <div class="quote-ar" lang="ar">له دواء نافع وهو الإعراض عنها جملة كافية</div>
+    </section>
+
+    <section class="card" id="questionsCard">
+      <h2 data-ms="4. Soalan Semakan Keutamaan 1 (SQ7, SQ13, SQ14, SQ10, SQ11, SQ12, SQ1)" data-en="4. Priority 1 Scholar Questions (SQ7, SQ13, SQ14, SQ10, SQ11, SQ12, SQ1)"></h2>
+      <div id="questionList"></div>
+    </section>
+
+    <section class="card">
+      <h2 data-ms="5. Rekod Pengesahan Penyemak" data-en="5. Reviewer Sign-Off Record"></h2>
+      <div class="grid-form">
+        <div class="field">
+          <label for="revName" data-ms="Nama Penuh Ustaz / Penyemak" data-en="Reviewer Full Name"></label>
+          <input id="revName" type="text" placeholder="Ustaz ...">
+        </div>
+        <div class="field">
+          <label for="revCred" data-ms="Kelayakan / Tauliah / Institusi" data-en="Credentials / Tauliah / Institution"></label>
+          <input id="revCred" type="text" placeholder="Tauliah / Masjid / Universiti">
+        </div>
+        <div class="field">
+          <label for="revDate" data-ms="Tarikh Semakan" data-en="Review Date"></label>
+          <input id="revDate" type="date">
+        </div>
+        <div class="field">
+          <label for="revScope" data-ms="Skop Disemak" data-en="Scope Reviewed"></label>
+          <select id="revScope">
+            <option value="Priority 1: Prayer Hero (E6, E7, N1, N2, prayer.q.finished, prayer.q.sure)">Priority 1: Prayer Hero only</option>
+            <option value="Full Ruleset (Part 1 Prayer + Part 2 Food & Qibla)">Full Ruleset (Prayer + Food + Qibla)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-top: 10px;">
+        <label for="revVerdict" data-ms="Keputusan Keseluruhan" data-en="Overall Verdict"></label>
+        <select id="revVerdict">
+          <option value="pending">Pending / Belum dipilih</option>
+          <option value="approved">Approved as written / Diluluskan seperti tertulis</option>
+          <option value="approved_with_edits">Approved subject to edits / Diluluskan dengan pindaan</option>
+          <option value="hold">Not approved / Tangguh</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top: 10px;">
+        <label for="revNotes" data-ms="Catatan atau pindaan teks yang diminta" data-en="Required wording edits or guidance"></label>
+        <textarea id="revNotes" placeholder="..."></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="copyMd">Copy Signed Record (Markdown)</button>
+        <button type="button" class="btn btn-secondary" id="downloadJson">Download JSON</button>
+        <button type="button" class="btn btn-secondary" id="clearAll">Reset</button>
+      </div>
+      <div class="status" id="statusMsg"></div>
+    </section>
+  </div>
+
+  <script>
+    const QUESTIONS = [
+      {
+        code: 'SQ7',
+        ms: 'Adakah dua soalan saringan ini mencukupi untuk mengecualikan yakin tertinggal rukun, syak ketika solat, niat, takbiratul ihram, dan salam daripada E6?',
+        en: 'Do the two screening questions keep certainty of a miss, in-prayer doubt, intention, opening takbir, and salam out of E6, or is a third question needed?',
+      },
+      {
+        code: 'SQ13',
+        ms: 'Bagi orang yang yakin tertinggal rukun sejurus selepas salam (syarat qabla tul al-fasl), adakah arahan "Tanya secara bersemuka." sesuai?',
+        en: 'For someone certain of a miss right after salam (time-sensitive gap), is "Ask in person." acceptable, or should a specific sourced line appear?',
+      },
+      {
+        code: 'SQ14',
+        ms: 'Adakah "Ulama menasihatkan supaya lintasan itu diabaikan." tepat mewakili nukilan Ibn Hajar al-Haytami dalam Irsyad Hukum 158?',
+        en: 'Is "Scholars advise ignoring such thoughts." a fair summary of Ibn Hajar al-Haytami as quoted in Irsyad Hukum 158?',
+      },
+      {
+        code: 'SQ10',
+        ms: 'Adakah jawapan ringkas ("Solat sudah selesai. Jangan ulang.") beserta rujukan sumber dibenarkan menurut Tinta Mufti 64/2026?',
+        en: 'Is a short imperative with visible citation chip and source view acceptable under Mufti WP Tinta Mufti 64/2026?',
+      },
+      {
+        code: 'SQ11',
+        ms: 'Pengawal mengira semakan solat kedua pada hari sama sebagai ulangan. Adakah ini bermasalah untuk jamak, sunat lalu fardu, atau perkongsian telefon?',
+        en: 'Counting a second prayer check on the same day as a repeat: is that inappropriate for combined prayers, sunnah then fard, or shared phones?',
+      },
+      {
+        code: 'SQ12',
+        ms: 'Adakah simbol pintu seramik 3D (tiada figura/kaligrafi) sesuai dari sudut adab Islam dan teks Bahasa Melayu solat tepat?',
+        en: 'Is the 3D ceramic door (no figures, animals, Kaaba, mushaf, or calligraphy) culturally appropriate and is the Malay prayer wording accurate?',
+      },
+      {
+        code: 'SQ1',
+        ms: 'Mod rakam solat kini DIMATIKAN secara lalai. Patutkah ia kekal dimatikan kerana kiraan peranti tidak menggantikan keyakinan sendiri?',
+        en: 'Filmed prayer is currently OFF by default. Should it remain disabled since a device count cannot replace personal certainty?',
+      },
+    ];
+
+    const STORE_KEY = 'tawfiq.ustaz-review.v1';
+    let lang = 'ms';
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); }
+      catch { return {}; }
+    }
+    function saveState(state) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    const state = loadState();
+    state.answers = state.answers || {};
+
+    function renderQuestions() {
+      const container = document.getElementById('questionList');
+      container.innerHTML = '';
+      for (const q of QUESTIONS) {
+        const saved = state.answers[q.code] || { decision: '', note: '' };
+        const div = document.createElement('div');
+        div.className = 'q-item';
+        div.innerHTML = `
+          <div><span class="q-code">${q.code}</span><span>${lang === 'ms' ? q.ms : q.en}</span></div>
+          <div class="choices">
+            ${['approve', 'edit', 'hold'].map((val) => {
+              const labels = {
+                approve: lang === 'ms' ? 'Diluluskan' : 'Approve',
+                edit: lang === 'ms' ? 'Lulus dengan pindaan' : 'Approve with edits',
+                hold: lang === 'ms' ? 'Tangguh' : 'Hold',
+              };
+              const checked = saved.decision === val ? 'checked' : '';
+              return `<label><input type="radio" name="q_${q.code}" value="${val}" ${checked}><span>${labels[val]}</span></label>`;
+            }).join('')}
+          </div>
+          <input type="text" data-note="${q.code}" placeholder="${lang === 'ms' ? 'Catatan ringkas (pilihan)' : 'Short note or edit (optional)'}" value="${(saved.note || '').replace(/"/g, '&quot;')}">
+        `;
+        div.querySelectorAll('input[type="radio"]').forEach((el) => {
+          el.addEventListener('change', () => {
+            state.answers[q.code] = { ...(state.answers[q.code] || {}), decision: el.value };
+            saveState(state);
+          });
+        });
+        const noteEl = div.querySelector('input[type="text"]');
+        noteEl.addEventListener('input', () => {
+          state.answers[q.code] = { ...(state.answers[q.code] || {}), note: noteEl.value };
+          saveState(state);
+        });
+        container.appendChild(div);
+      }
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-ms]').forEach((el) => {
+        el.textContent = lang === 'ms' ? el.dataset.ms : el.dataset.en;
+      });
+      document.getElementById('langToggle').textContent = lang === 'ms' ? 'Switch to English' : 'Tukar ke Bahasa Melayu';
+      renderQuestions();
+    }
+
+    const fields = ['revName', 'revCred', 'revDate', 'revScope', 'revVerdict', 'revNotes'];
+    const today = new Date().toISOString().slice(0, 10);
+    for (const id of fields) {
+      const el = document.getElementById(id);
+      if (state[id]) el.value = state[id];
+      else if (id === 'revDate') el.value = today;
+      el.addEventListener('input', () => { state[id] = el.value; saveState(state); });
+      el.addEventListener('change', () => { state[id] = el.value; saveState(state); });
+    }
+
+    function buildRecord() {
+      return {
+        rulesetVersion: '2026.11.30-draft2',
+        reviewerName: document.getElementById('revName').value.trim(),
+        credentials: document.getElementById('revCred').value.trim(),
+        reviewDate: document.getElementById('revDate').value,
+        scope: document.getElementById('revScope').value,
+        verdict: document.getElementById('revVerdict').value,
+        notes: document.getElementById('revNotes').value.trim(),
+        questions: QUESTIONS.map((q) => ({
+          code: q.code,
+          decision: state.answers[q.code]?.decision || 'unanswered',
+          note: (state.answers[q.code]?.note || '').trim(),
+        })),
+      };
+    }
+
+    function formatMarkdown(rec) {
+      const rows = rec.questions.map((q) => `| ${q.code} | ${q.decision} | ${q.note || '-'} |`).join('\n');
+      return [
+        '## Tawfiq Scholar Review Sign-Off',
+        '',
+        `- Ruleset version: \`${rec.rulesetVersion}\``,
+        `- Reviewer: ${rec.reviewerName || '(pending)'}`,
+        `- Credentials: ${rec.credentials || '(pending)'}`,
+        `- Date: ${rec.reviewDate || '(pending)'}`,
+        `- Scope: ${rec.scope}`,
+        `- Overall verdict: **${rec.verdict}**`,
+        `- Notes: ${rec.notes || 'none'}`,
+        '',
+        '| Code | Decision | Note |',
+        '|---|---|---|',
+        rows,
+      ].join('\n');
+    }
+
+    const status = (msg) => { document.getElementById('statusMsg').textContent = msg; };
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      lang = lang === 'ms' ? 'en' : 'ms';
+      applyLang();
+    });
+
+    document.getElementById('copyMd').addEventListener('click', async () => {
+      const md = formatMarkdown(buildRecord());
+      try {
+        await navigator.clipboard.writeText(md);
+        status('Copied signed Markdown record to clipboard.');
+      } catch {
+        status('Clipboard blocked; use Download JSON instead.');
+      }
+    });
+
+    document.getElementById('downloadJson').addEventListener('click', () => {
+      const rec = buildRecord();
+      const blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tawfiq-ustaz-review-${rec.reviewDate || 'draft'}.json`;
+      a.click();
+      status('Downloaded signed review JSON.');
+    });
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      if (!confirm('Reset all form entries?')) return;
+      localStorage.removeItem(STORE_KEY);
+      location.reload();
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>

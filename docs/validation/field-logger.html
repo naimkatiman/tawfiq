@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tawfiq — Muslim User Field Study Logger (20–30 Sessions)</title>
+  <style>
+    :root {
+      --ink: #0b0f12;
+      --slate: #151c22;
+      --line: #27333d;
+      --porcelain: #f4f1ea;
+      --mist: #a6b1ba;
+      --gold: #d7b46a;
+      --ok: #5bb98c;
+      --stop: #d96b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--porcelain);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 16px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto 48px; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .sub { color: var(--mist); font-size: 0.88rem; margin: 4px 0 14px; }
+    .meter {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat .k { font-size: 0.72rem; text-transform: uppercase; color: var(--mist); }
+    .stat .v { font-size: 1.15rem; font-weight: 700; color: var(--gold); margin-top: 2px; }
+    .card {
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 0.98rem; color: var(--gold); margin: 0 0 10px; }
+    .row { margin-bottom: 12px; }
+    .row label { display: block; font-size: 0.83rem; color: var(--mist); margin-bottom: 5px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      background: #0f151a;
+      color: var(--porcelain);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .pill.active { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+    input[type="text"], input[type="date"] {
+      width: 100%;
+      background: #0f151a;
+      color: var(--porcelain);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font: inherit;
+      font-size: 0.9rem;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--gold); color: #111; }
+    .btn-ok { background: var(--ok); color: #0c1711; }
+    .btn-sec { background: #22303c; color: var(--porcelain); border: 1px solid var(--line); }
+    .msg { font-size: 0.86rem; margin-top: 8px; min-height: 1.2em; color: var(--ok); }
+    .msg.err { color: var(--stop); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); }
+    th { color: var(--mist); }
+    .del { background: transparent; color: var(--stop); border: 1px solid var(--stop); border-radius: 6px; padding: 2px 7px; cursor: pointer; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Tawfiq Field Study Logger</h1>
+    <p class="sub">Offline 3-minute session logger. Exports exact <code>docs/validation/sessions.csv</code> format for <code>node scripts/validation-report.mjs</code>. Never enter fabricated rows.</p>
+
+    <div class="meter">
+      <div class="stat"><div class="k">Participants</div><div class="v" id="mCount">0 / 20</div></div>
+      <div class="stat"><div class="k">Gate G19 (first 5)</div><div class="v" id="mG19">0 / 5</div></div>
+      <div class="stat"><div class="k">Second-tap helped</div><div class="v" id="mWalk">0%</div></div>
+    </div>
+
+    <div class="card">
+      <h2>New Real Participant Session</h2>
+      <div class="grid2">
+        <div class="row">
+          <label for="participant_id">Anonymous ID</label>
+          <input id="participant_id" type="text">
+        </div>
+        <div class="row">
+          <label for="date">Date</label>
+          <input id="date" type="date">
+        </div>
+      </div>
+
+      <div class="row"><label>Language tested</label><div class="pills" data-field="lang" data-options="en,ms"></div></div>
+      <div class="row"><label>Device OS</label><div class="pills" data-field="device_os" data-options="ios,android,desktop"></div></div>
+      <div class="row"><label>Waswas / post-prayer doubt experience</label><div class="pills" data-field="waswas_experience" data-options="often,sometimes,rarely"></div></div>
+
+      <div class="row"><label>Gate G19 silent clip: Proceed (prayer-result, optional)</label><div class="pills" data-field="g19_proceed_ok" data-options="yes,no," data-labels="Yes,No,Skipped"></div></div>
+      <div class="row"><label>Gate G19 silent clip: Stop (food-stop, optional)</label><div class="pills" data-field="g19_stop_ok" data-options="yes,no," data-labels="Yes,No,Skipped"></div></div>
+      <div class="row"><label>Gate G19 silent clip: Ask (food-ask, optional)</label><div class="pills" data-field="g19_ask_ok" data-options="yes,no," data-labels="Yes,No,Skipped"></div></div>
+
+      <div class="row"><label>Completed Prayer flow unassisted (After salam -> Not sure)?</label><div class="pills" data-field="prayer_flow_ok" data-options="yes,no"></div></div>
+      <div class="row"><label>Tapped citation chip to open Source View?</label><div class="pills" data-field="source_opened" data-options="yes,no"></div></div>
+      <div class="row"><label>Reaction to Second Tap ("Already answered.")</label><div class="pills" data-field="second_tap_reaction" data-options="helped_walk_away,neutral,frustrating,confused"></div></div>
+      <div class="row"><label>Understood referral ("Sure, or other" -> "Ask in person.")?</label><div class="pills" data-field="referral_understood" data-options="yes,no"></div></div>
+      <div class="row"><label>Understood draft disclaimer (not an approved fatwa)?</label><div class="pills" data-field="draft_notice_understood" data-options="yes,no"></div></div>
+      <div class="row"><label>If scholar-reviewed, would second tap help walk away?</label><div class="pills" data-field="would_help_walk_away" data-options="yes,maybe,no"></div></div>
+      <div class="row"><label>Calmness / clarity score (1-5)</label><div class="pills" data-field="calm_score_1_5" data-options="1,2,3,4,5"></div></div>
+      <div class="row"><label>Bahasa Melayu naturalness (1-5, leave blank if EN only)</label><div class="pills" data-field="bm_natural_1_5" data-options="1,2,3,4,5," data-labels="1,2,3,4,5,N/A"></div></div>
+
+      <div class="row">
+        <label for="friction_note">Concrete friction observed (or "none")</label>
+        <input id="friction_note" type="text" placeholder="none">
+      </div>
+      <div class="row">
+        <label for="quote">Verbatim participant quote (EN or BM)</label>
+        <input id="quote" type="text" placeholder="Exact sentence from participant">
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="saveSession">Save Session</button>
+        <button type="button" class="btn btn-ok" id="downloadCsv">Download sessions.csv</button>
+        <button type="button" class="btn btn-sec" id="copyCsv">Copy CSV</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Recorded Sessions</h2>
+      <div id="tableWrap" class="sub">No sessions recorded yet.</div>
+    </div>
+  </div>
+
+  <script>
+    const COLS = [
+      'participant_id','date','lang','device_os','waswas_experience',
+      'g19_proceed_ok','g19_stop_ok','g19_ask_ok',
+      'prayer_flow_ok','source_opened','second_tap_reaction',
+      'referral_understood','draft_notice_understood','would_help_walk_away',
+      'calm_score_1_5','bm_natural_1_5','friction_note','quote',
+    ];
+    const REQUIRED = [
+      'participant_id','date','lang','device_os','waswas_experience',
+      'prayer_flow_ok','source_opened','second_tap_reaction',
+      'referral_understood','draft_notice_understood','would_help_walk_away','calm_score_1_5',
+    ];
+    const KEY = 'tawfiq.field-sessions.v1';
+
+    let sessions = [];
+    try { sessions = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { sessions = []; }
+    const draft = {};
+
+    function persist() {
+      try { localStorage.setItem(KEY, JSON.stringify(sessions)); } catch {}
+    }
+
+    function nextId() {
+      let n = sessions.length + 1;
+      const used = new Set(sessions.map((s) => s.participant_id));
+      while (used.has(`P${String(n).padStart(2, '0')}`)) n += 1;
+      return `P${String(n).padStart(2, '0')}`;
+    }
+
+    function setMsg(text, err = false) {
+      const el = document.getElementById('msg');
+      el.textContent = text;
+      el.className = err ? 'msg err' : 'msg';
+    }
+
+    function initPills() {
+      document.querySelectorAll('.pills').forEach((group) => {
+        const field = group.dataset.field;
+        const opts = group.dataset.options.split(',');
+        const labels = group.dataset.labels ? group.dataset.labels.split(',') : opts;
+        group.innerHTML = '';
+        opts.forEach((val, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pill';
+          btn.textContent = labels[idx] || val;
+          btn.addEventListener('click', () => {
+            draft[field] = val;
+            group.querySelectorAll('.pill').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+          group.appendChild(btn);
+        });
+      });
+    }
+
+    function resetForm() {
+      for (const k of Object.keys(draft)) delete draft[k];
+      document.getElementById('participant_id').value = nextId();
+      document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('friction_note').value = 'none';
+      document.getElementById('quote').value = '';
+      document.querySelectorAll('.pill').forEach((b) => b.classList.remove('active'));
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function toCsv() {
+      return [
+        COLS.join(','),
+        ...sessions.map((row) => COLS.map((col) => csvEscape(row[col])).join(',')),
+      ].join('\n') + '\n';
+    }
+
+    function renderSummary() {
+      document.getElementById('mCount').textContent = `${sessions.length} / 20`;
+      const g19 = sessions.filter((s) => s.g19_proceed_ok && s.g19_stop_ok && s.g19_ask_ok).slice(0, 5);
+      const g19Pass = g19.length === 5
+        && g19.filter((s) => s.g19_proceed_ok === 'yes').length === 5
+        && g19.filter((s) => s.g19_stop_ok === 'yes').length === 5
+        && g19.filter((s) => s.g19_ask_ok === 'yes').length >= 4;
+      document.getElementById('mG19').textContent = g19.length < 5 ? `${g19.length} / 5` : (g19Pass ? 'PASS 5/5' : 'CHECK');
+      const helped = sessions.filter((s) => s.second_tap_reaction === 'helped_walk_away').length;
+      document.getElementById('mWalk').textContent = sessions.length === 0 ? '0%' : `${Math.round((helped / sessions.length) * 100)}%`;
+
+      const wrap = document.getElementById('tableWrap');
+      if (sessions.length === 0) {
+        wrap.innerHTML = '<div class="sub">No sessions recorded yet.</div>';
+        return;
+      }
+      const rows = sessions.map((s, idx) => `
+        <tr>
+          <td>${s.participant_id}</td>
+          <td>${s.lang} / ${s.device_os}</td>
+          <td>${s.second_tap_reaction}</td>
+          <td>${s.calm_score_1_5}/5</td>
+          <td><button type="button" class="del" data-idx="${idx}">Delete</button></td>
+        </tr>
+      `).join('');
+      wrap.innerHTML = `<table><thead><tr><th>ID</th><th>Env</th><th>2nd Tap</th><th>Calm</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+      wrap.querySelectorAll('.del').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sessions.splice(Number(btn.dataset.idx), 1);
+          persist();
+          renderSummary();
+          document.getElementById('participant_id').value = nextId();
+        });
+      });
+    }
+
+    document.getElementById('saveSession').addEventListener('click', () => {
+      const row = {
+        ...draft,
+        participant_id: document.getElementById('participant_id').value.trim(),
+        date: document.getElementById('date').value.trim(),
+        friction_note: document.getElementById('friction_note').value.trim() || 'none',
+        quote: document.getElementById('quote').value.trim(),
+      };
+      for (const col of COLS) if (row[col] === undefined) row[col] = '';
+      const missing = REQUIRED.filter((col) => !row[col]);
+      if (missing.length > 0) {
+        setMsg(`Missing required fields: ${missing.join(', ')}`, true);
+        return;
+      }
+      if (sessions.some((s) => s.participant_id === row.participant_id)) {
+        setMsg(`Duplicate ID ${row.participant_id}`, true);
+        return;
+      }
+      sessions.push(row);
+      persist();
+      renderSummary();
+      resetForm();
+      setMsg(`Saved ${row.participant_id}. Total: ${sessions.length} sessions.`);
+    });
+
+    document.getElementById('downloadCsv').addEventListener('click', () => {
+      const blob = new Blob([toCsv()], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sessions.csv';
+      a.click();
+      setMsg('Downloaded sessions.csv. Copy it to docs/validation/sessions.csv and run node scripts/validation-report.mjs.');
+    });
+
+    document.getElementById('copyCsv').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(toCsv());
+        setMsg('Copied CSV to clipboard.');
+      } catch {
+        setMsg('Clipboard blocked; use Download sessions.csv.', true);
+      }
+    });
+
+    initPills();
+    resetForm();
+    renderSummary();
+  </script>
+</body>
+</html>

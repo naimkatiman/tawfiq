@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": null,
+  "note": "Honest physical-device verification ledger for Gate G14 and Spec section 12.4. Keep null/pending until measured on real hardware.",
+  "devices": {
+    "iphone": {
+      "label": "iPhone Safari",
+      "status": "pending",
+      "measuredAt": null,
+      "deviceModel": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "routeUsed": null,
+      "g14": {
+        "foodProceedFirstRun": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "foodProceedWarmRuns": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "foodLook5s": { "status": "pending", "p95Ms": null, "decodeP95Ms": null, "detector": null },
+        "qiblaFind5s": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "startup": { "status": "pending", "geometryMs": null, "envMs": null, "compileMs": null, "firstFrameMs": null, "openToQuestionMs": null },
+        "lowPowerMode30fps": { "status": "pending", "notes": null }
+      },
+      "checks": {
+        "pitchPrayerFirstTap": { "status": "pending", "notes": null },
+        "pitchSecondTapSealed": { "status": "pending", "notes": null },
+        "pitchSourceViewArabic": { "status": "pending", "notes": null },
+        "pitchReferralFlow": { "status": "pending", "notes": null },
+        "pitchMalayToggle": { "status": "pending", "notes": null },
+        "U3_ponyfillEan8": { "status": "pending", "notes": null },
+        "U7_localMalayVoice": { "status": "pending", "notes": null },
+        "U9_cameraPermissionReload": { "status": "pending", "notes": null },
+        "U12_qiblaTwoPrompts": { "status": "pending", "notes": null },
+        "U14_arabicDiacriticsAndFigures": { "status": "pending", "notes": null },
+        "U16_wiredVideoOut": { "status": "pending", "notes": null },
+        "U19_compassAccuracyIndoors": { "status": "pending", "notes": null },
+        "U22_selfSignedHttpsCameraAndSw": { "status": "pending", "notes": null }
+      }
+    },
+    "android": {
+      "label": "Android Chrome",
+      "status": "pending",
+      "measuredAt": null,
+      "deviceModel": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "routeUsed": null,
+      "g14": {
+        "foodProceedFirstRun": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "foodProceedWarmRuns": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "foodLook5s": { "status": "pending", "p95Ms": null, "decodeP95Ms": null, "detector": null },
+        "qiblaFind5s": { "status": "pending", "p95Ms": null, "maxMs": null, "frames": null },
+        "startup": { "status": "pending", "geometryMs": null, "envMs": null, "compileMs": null, "firstFrameMs": null, "openToQuestionMs": null }
+      },
+      "checks": {
+        "pitchPrayerFirstTap": { "status": "pending", "notes": null },
+        "pitchSecondTapSealed": { "status": "pending", "notes": null },
+        "pitchSourceViewArabic": { "status": "pending", "notes": null },
+        "pitchReferralFlow": { "status": "pending", "notes": null },
+        "pitchMalayToggle": { "status": "pending", "notes": null },
+        "U2_offlineNativeBarcodeDetector": { "status": "pending", "notes": null },
+        "U7_localMalayVoice": { "status": "pending", "notes": null },
+        "U9_cameraPermissionReload": { "status": "pending", "notes": null },
+        "U10_magneticDeclination": { "status": "pending", "notes": null },
+        "U12_stickyHaptics": { "status": "pending", "notes": null },
+        "U14_arabicDiacriticsAndFigures": { "status": "pending", "notes": null },
+        "U16_wiredVideoOut": { "status": "pending", "notes": null }
+      }
+    }
+  }
+}
