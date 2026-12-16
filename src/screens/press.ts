@@ -18,6 +18,8 @@
 export interface PressPorts<T> {
   /** Puts the pressed look on a control or takes it off. */
   readonly mark: (target: T, pressed: boolean) => void;
+  /** Whether the control's screen is on its way out. Its look then stays on: the control that sent its screen away does not come back up while it fades. */
+  readonly leaving: (target: T) => boolean;
   /** Runs `run` after `ms`. The function it returns calls that off. */
   readonly later: (run: () => void, ms: number) => () => void;
 }
@@ -56,14 +58,17 @@ export function createPresser<T>(ports: PressPorts<T>, holdMs: number): Presser<
     ports.mark(target, true);
   };
 
-  /** Takes the look off, unless another finger still holds the same control down. */
+  /** Takes the look off, unless another finger still holds the same control down or the control is leaving with its screen. */
   const drop = (target: T): void => {
-    if (!stillPressed(target)) ports.mark(target, false);
+    if (!stillPressed(target) && !ports.leaving(target)) ports.mark(target, false);
   };
 
   return {
     down(pointer, target, rearms) {
+      const before = held.get(pointer);
       held.set(pointer, { target, rearms, on: true });
+      // A pointer that goes down again without having lifted (a second key, a lift the page never heard of) has let go of what it held.
+      if (before !== undefined && before.on && before.target !== target) drop(before.target);
       show(target);
     },
     move(pointer, within) {
@@ -129,3 +134,89 @@ export function reachOf(box: Reach, x: number, y: number): Reach {
 }
 
 export const withinReach = (reach: Reach, x: number, y: number): boolean => x >= reach.left && x <= reach.right && y >= reach.top && y <= reach.bottom;
+
+/** What the listeners read of a pointer event. A `PointerEvent` is one. */
+export interface PointerLike {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
+  readonly button: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly target: unknown;
+}
+
+/** What the listeners read of a key event. A `KeyboardEvent` is one. */
+export interface KeyLike {
+  readonly key: string;
+  readonly repeat: boolean;
+  readonly target: unknown;
+}
+
+/** What the listeners need of the page. */
+export interface PressPage<T> {
+  /** The control an event landed on, or null where there is none or it takes no press. */
+  readonly controlAt: (target: unknown) => T | null;
+  /** The control's drawn box, in client pixels. */
+  readonly boxOf: (control: T) => Reach;
+}
+
+/** The listeners of a screen, by the event each is bound to on its root (`usePress`, parts/usePress.ts). */
+export interface PressListeners {
+  readonly pointerdown: (event: PointerLike) => void;
+  readonly pointermove: (event: PointerLike) => void;
+  readonly pointerup: (event: PointerLike) => void;
+  readonly pointercancel: (event: PointerLike) => void;
+  readonly pointerleave: (event: PointerLike) => void;
+  readonly keydown: (event: KeyLike) => void;
+  readonly keyup: (event: KeyLike) => void;
+  readonly focusout: () => void;
+}
+
+/** The keys that press a focused button. */
+const PRESS_KEYS: readonly string[] = ['Enter', ' '];
+/** The keyboard stands in the rule as one more pointer, under an id no real pointer has. */
+const KEYBOARD = -1;
+const MAIN_BUTTON = 0;
+
+/** Turns the events of a screen into the calls of the rule. */
+export function pressListeners<T>(presser: Presser<T>, page: PressPage<T>): PressListeners {
+  const reaches = new Map<number, Reach>();
+  const cancel = (event: PointerLike): void => {
+    reaches.delete(event.pointerId);
+    presser.cancel(event.pointerId);
+  };
+  return {
+    pointerdown(event) {
+      if (!event.isPrimary || event.button !== MAIN_BUTTON) return;
+      const control = page.controlAt(event.target);
+      if (control === null) return;
+      // Measured before the look is drawn, so the reach is the control at rest and not at its pressed scale.
+      reaches.set(event.pointerId, reachOf(page.boxOf(control), event.clientX, event.clientY));
+      presser.down(event.pointerId, control, event.pointerType === 'mouse');
+    },
+    pointermove(event) {
+      const reach = reaches.get(event.pointerId);
+      if (reach !== undefined) presser.move(event.pointerId, withinReach(reach, event.clientX, event.clientY));
+    },
+    pointerup(event) {
+      reaches.delete(event.pointerId);
+      presser.up(event.pointerId);
+    },
+    pointercancel: cancel,
+    // A mouse that leaves the page with its button down sends no lift.
+    pointerleave: cancel,
+    keydown(event) {
+      if (event.repeat || !PRESS_KEYS.includes(event.key)) return;
+      const control = page.controlAt(event.target);
+      if (control !== null) presser.down(KEYBOARD, control, false);
+    },
+    keyup(event) {
+      if (PRESS_KEYS.includes(event.key)) presser.up(KEYBOARD);
+    },
+    // The key's release is heard only while its control has the focus. When the focus goes (another window, the Tab key) the press is over.
+    focusout() {
+      presser.cancel(KEYBOARD);
+    },
+  };
+}

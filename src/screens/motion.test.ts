@@ -92,7 +92,7 @@ describe('MOTION', () => {
 });
 
 describe('the press hold', () => {
-  it('shows a tap for at least five frames at 60 Hz, and lasts no longer than the words take to leave', () => {
+  it('outlasts a lift by at least four frames at 60 Hz, and lasts no longer than the words take to leave', () => {
     expect(MOTION.pressHoldMs).toBeGreaterThanOrEqual((4 * 1000) / 60);
     // The pressed control leaves after the rest of its screen: a longer hold would keep the next screen waiting on it.
     expect(MOTION.pressHoldMs).toBeLessThanOrEqual(MOTION.textOutMs);
