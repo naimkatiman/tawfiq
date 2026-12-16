@@ -4,7 +4,7 @@
  * beat that drifted off the door's event would put the answer in words before the door had given it.
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, BEAT_GRACE_MS, beatDeadlineMs, beatOf, createBeatFeed, dueBeat } from './beat';
+import { BEATS, BEAT_GRACE_MS, beatDeadlineMs, beatOf, createBeatFeed, dueBeat, strikes } from './beat';
 import { ASK, DIAL, ESTIMATE, HELD, HELD_ON_INK, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
 import { stepsOfMs } from './spring';
 
@@ -47,11 +47,21 @@ describe('BEATS: the answer of each verdict falls on the event of the door itsel
     expect(stepOf(BEATS.proceed.settle)).toBe(back);
   });
 
-  it('estimate: the step the light through the doorway is whole, and nothing rebounds after it', () => {
+  it('estimate: the step the light starts up through the doorway, with the door most of the way round and open, and nothing rebounds after it', () => {
     const poses = trace(travel(DIAL, ESTIMATE));
-    expect(stepOf(BEATS.estimate.answer)).toBe(poses.findIndex((pose) => pose.beyond >= 1));
+    const answer = stepOf(BEATS.estimate.answer);
+    // The last step before the light moves: the eye has the turn and the opening to watch until here, and the light after.
+    expect(answer).toBe(poses.findIndex((pose) => pose.beyond > (poses[0]?.beyond ?? 0)) - 1);
+    const turned = (step: number): number => 1 - Math.abs(poses[step]?.yawRad ?? 0) / Math.abs(poses[0]?.yawRad ?? 1);
+    const opened = (step: number): number => (poses[step]?.leafDeg ?? 0) / (poses.at(-1)?.leafDeg ?? 1);
+    expect(turned(answer)).toBeGreaterThan(0.75);
+    expect(opened(answer)).toBeGreaterThan(0.75);
     expect(BEATS.estimate.settle).toBe(BEATS.estimate.answer);
     expect(poses.some((pose) => pose.fire > 0)).toBe(false);
+  });
+
+  it('strikes on a stop, an ask and a proceed, where a rebound follows the answer, and not on the estimate', () => {
+    expect([strikes('stop'), strikes('ask'), strikes('proceed'), strikes('estimate')]).toEqual([true, true, true, false]);
   });
 
   it('puts every settle at or after its answer and before the door is at rest', () => {

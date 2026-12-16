@@ -32,9 +32,18 @@ export const BEATS = {
   stop: { answer: PHASES.stop.recoil, settle: PHASES.stop.bounce },
   /** The token on its stop, blue. It runs on past the stop to the far point of its arm's swing and comes back onto it. */
   ask: { answer: PHASES.ask.land, settle: PHASES.ask.arm + halfSwingMs(SPRINGS.armDrop) },
-  /** The estimate has no impact: it has answered when the light through the open doorway is whole, and nothing rebounds after. */
-  estimate: { answer: PHASES.estimate.light + RUNS.light, settle: PHASES.estimate.light + RUNS.light },
+  /**
+   * The estimate strikes nothing: it answers as the light starts up through the doorway, with the dial gone, the door
+   * turned to face and the camera most of the way down. Nothing rebounds after, so it settles from that same step.
+   */
+  estimate: { answer: PHASES.estimate.light, settle: PHASES.estimate.light },
 } as const satisfies Readonly<Record<DoorBeat, { readonly answer: number; readonly settle: number }>>;
+
+/**
+ * Whether the door strikes something on this beat: the bars their pins, the token its stop, the leaves the top of
+ * their swing. A strike is followed by a rebound, and words may land whole under it. With no strike they ease in.
+ */
+export const strikes = (beat: DoorBeat): boolean => BEATS[beat].settle > BEATS[beat].answer;
 
 /**
  * How long after a beat was due the door is given up on. The door counts its own clock, which a frame longer than
