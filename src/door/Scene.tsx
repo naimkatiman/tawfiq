@@ -20,7 +20,7 @@ import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
-import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
+import { advancePress, pressDown, pressUp, pressedNow, roundelsLive, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
 import { runClock, startClock, stepShare, type StepClock } from './spring';
 import { useHand } from './useHand';
@@ -283,6 +283,7 @@ export function Scene(props: SceneProps) {
   });
 
   const handlePressStart = (check: Check): void => {
+    if (!roundelsLive(latest.current.mode)) return;
     const before = press.current;
     const moving = before !== null && !before.press.settled;
     press.current = { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : startClock(performance.now()) };

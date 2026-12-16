@@ -4,7 +4,8 @@
  * response of the 3D control, before the app state has changed.
  */
 import { describe, expect, it } from 'vitest';
-import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
+import { CHECKS } from '../contract';
+import { advancePress, pressDown, pressUp, pressedNow, roundelsLive, type Press } from './press';
 
 const run = (press: Press, steps: number): Press => {
   let current = press;
@@ -86,5 +87,12 @@ describe('press', () => {
     const down = Object.freeze(pressDown(null, 'food'));
     advancePress(down, 3);
     expect(pressedNow(down)).toEqual({ check: 'food', travel: 0 });
+  });
+});
+
+describe('the roundels as buttons', () => {
+  it('are buttons on a door that belongs to no check, and its marks on a door that does', () => {
+    expect(roundelsLive(null)).toBe(true);
+    for (const check of CHECKS) expect(roundelsLive(check), check).toBe(false);
   });
 });

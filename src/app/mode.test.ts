@@ -1,5 +1,6 @@
 /** Round 16: the screen tells the door which check it belongs to (Stage `mode`). */
 import { describe, expect, it } from 'vitest';
+import { roundelsLive } from '../door/press';
 import { SHOT_SLUGS, stateForSlug } from '../shot/fixtures';
 import { modeOfPhase } from './mode';
 
@@ -12,6 +13,12 @@ describe('the mode of a screen', () => {
     for (const slug of ['food-look', 'food-question', 'food-proceed', 'food-stop', 'food-ask', 'food-type', 'food-lookup', 'sealed']) expect(modeOf(slug)).toBe('food');
     for (const slug of ['prayer-start', 'prayer-framing', 'prayer-watch', 'prayer-doubt', 'prayer-result', 'prayer-loading']) expect(modeOf(slug)).toBe('prayer');
     for (const slug of ['qibla-find', 'qibla-estimate', 'qibla-aligned']) expect(modeOf(slug)).toBe('qibla');
+  });
+
+  // A roundel opens a check from Home and from nowhere else (machine.ts `atHome`), so only there does one move under a thumb.
+  it('leaves the roundels buttons at home and on no other screen', () => {
+    for (const slug of SHOT_SLUGS) expect(roundelsLive(modeOfPhase(stateForSlug(slug).phase).check), slug).toBe(stateForSlug(slug).phase.at === 'home');
+    expect(SHOT_SLUGS.filter((slug) => roundelsLive(modeOfPhase(stateForSlug(slug).phase).check))).toEqual(['home']);
   });
 
   it('gives a source view the mode of the screen it was opened over', () => {

@@ -22,6 +22,13 @@ export interface Press {
 }
 
 /**
+ * Whether the roundels are buttons on the door a screen shows. A roundel opens a check from Home and from nowhere
+ * else. Once the door belongs to a check (Scene `mode`), the three stand as the plinth's marks of which check that
+ * is, and a mark that sank under a thumb and sprang back would promise an answer it does not give.
+ */
+export const roundelsLive = (mode: Check | null): boolean => mode === null;
+
+/**
  * A pointer went down on a roundel. One that is still on its way back up from the press before is caught where it
  * is and travels down from there; any other roundel starts from its rest.
  */
