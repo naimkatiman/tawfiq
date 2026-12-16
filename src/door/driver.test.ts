@@ -178,6 +178,19 @@ describe('driver: the beat of a verdict', () => {
     expect(heard[0]?.pose.boltDeg).toBeGreaterThanOrEqual(90);
   });
 
+  it('owes the beat from its first frame when it starts on a door already sent to a verdict', () => {
+    const heard = beatsOf(startDriver(live(travel(HELD, STOP)), options));
+    expect(heard.map(({ frame, beat }) => [frame, beat])).toEqual([[33, 'stop']]);
+  });
+
+  it('reports a beat still owed in the frame the door comes to rest, so nothing that waits is left waiting', () => {
+    // No move of the table rests before its beat today. A table retimed so that one does must not strand the words.
+    const moving = drive(idle(), live(travel(HELD, STOP)), options);
+    const late: Driver = { ...moving, due: { beat: 'stop', step: Number.MAX_SAFE_INTEGER } };
+    const rest = drain(moving).frames - 1;
+    expect(beatsOf(late).map(({ frame, beat }) => [frame, beat])).toEqual([[rest, 'stop']]);
+  });
+
   it('owes no beat once the door is sent elsewhere before it', () => {
     let moving = drive(idle(), live(travel(HELD, STOP)), options);
     for (let frame = 0; frame < 10; frame += 1) moving = tick(moving, (frame * 1000) / 60).driver;
