@@ -25,7 +25,6 @@ const DOOR_CEILING: Readonly<Partial<Record<ScreenId, number>>> = {
   S24: 0,
 };
 const DOOR_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
-  S10: 9,
   S23: 0,
   S24: 0,
 };

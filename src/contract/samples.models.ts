@@ -213,7 +213,7 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     door: door(STANCES.closing, { backing: 'camera', steps: { count: 4, hollow: true } }, AT_REST),
     instruction: 'Stand side-on. Step back.',
     hint: 'Turn sideways',
-    acted: { instruction: false, hint: true },
+    acted: { instruction: false, hint: false },
     note: 'Camera stays on this phone',
     link: null,
   },

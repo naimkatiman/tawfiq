@@ -9,7 +9,7 @@ import { FOOD_FAILED, FOOD_LISTED, FOOD_MARKED, PHASES, PRAYER_DOUBT, QIBLA_UNSE
 import { MODELS } from '../contract/samples.models';
 import { RULESET, RULESET_FOR_USERS } from '../ruleset/ruleset';
 import { describeScreen } from './model';
-import { BOTH, everyState, finished, signAll, withEntry } from './support';
+import { finished, signAll, withEntry } from './support';
 
 const at = (phase: Phase, patch: Partial<AppState> = {}): AppState => ({ ...initialState('en'), ...patch, phase });
 const en = (phase: Phase, patch: Partial<AppState> = {}): ScreenModel => describeScreen(at(phase, patch), 'en', RULESET);
@@ -306,30 +306,6 @@ describe('instrument screens', () => {
     expect(light.door.stance).toEqual({ pose: 'closing', progress: 0.75, hint: false });
     expect(light.door.steps).toEqual({ count: 3, hollow: true });
     expect(as(en({ at: 'prayerFraming', intended: 3, met: 4, hint: null, fresh: false }), 'sense').hint).toBeNull();
-  });
-
-  it('S10 leaves "Turn sideways" to the door that acts it, and keeps "More light" in words', () => {
-    const sideways = as(en({ at: 'prayerFraming', intended: 3, met: 1, hint: 'sideways', fresh: false }), 'sense');
-    expect(sideways.hint).toBe('Turn sideways');
-    expect(sideways.door.stance).toEqual({ pose: 'closing', progress: 0.25, hint: true });
-    expect(sideways.acted).toEqual({ instruction: false, hint: true });
-    expect(as(ms({ at: 'prayerFraming', intended: 3, met: 1, hint: 'sideways', fresh: false }), 'sense').acted.hint).toBe(true);
-    const light = as(en({ at: 'prayerFraming', intended: 3, met: 3, hint: 'light', fresh: false }), 'sense');
-    expect(light.acted).toEqual({ instruction: false, hint: false });
-  });
-
-  it('never leaves a hint to a door that is not acting it out', () => {
-    let acting = 0;
-    for (const state of everyState(RULESET)) {
-      for (const lang of BOTH) {
-        const model = describeScreen(state, lang, RULESET);
-        if (model.layout !== 'sense' || !model.acted.hint) continue;
-        const { stance } = model.door;
-        expect('hint' in stance && stance.hint, `${model.screen} ${lang} ${JSON.stringify(state.phase)}`).toBe(true);
-        acting += 1;
-      }
-    }
-    expect(acting).toBeGreaterThan(0);
   });
 
   it('S24 after a typed number has no still behind it', () => {

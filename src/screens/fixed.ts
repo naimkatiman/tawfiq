@@ -100,7 +100,7 @@ const FRAMING_HINT: Readonly<Record<NonNullable<PhaseOf<'prayerFraming'>['hint']
 export function prayerFramingModel(phase: PhaseOf<'prayerFraming'>, frame: Frame): ModelOf<'sense'> {
   const { lang } = frame;
   const token = tokenFor(frame);
-  // "Turn sideways" is acted by the door, and said in words to a screen reader only.
+  // "Turn sideways" is acted by the door as well as said.
   const stance = { pose: 'closing', progress: phase.met / FRAMING_CONDITIONS, hint: phase.hint === 'sideways' } as const;
   return {
     ...shared(lang, arrive(setting(stance, token, { backing: 'camera', steps: steps(phase.intended) }), rest(token)), {
@@ -111,8 +111,7 @@ export function prayerFramingModel(phase: PhaseOf<'prayerFraming'>, frame: Frame
     screen: 'S10',
     instruction: appText('prayer.frame.instruction', lang),
     hint: phase.hint === null ? null : appText(FRAMING_HINT[phase.hint], lang),
-    // The door turns side-on and back for "Turn sideways", so those words are a screen reader's alone. No door can act "More light".
-    acted: { instruction: false, hint: stance.hint },
+    acted: IN_WORDS,
     // Section 5 gives S10 the privacy words of S02, five and four words.
     note: phase.fresh ? appText('food.look.note', lang) : null,
     link: null,
