@@ -595,12 +595,19 @@ export const HINTS = {
  * labels, so the door may turn only as far as its foot stays on the plinth top.
  */
 export const HAND = {
-  /** The turn a finger carried one stage width sideways asks for near square, in radians: the pitch exhibit's turntable. */
-  gainRad: 2.6,
-  /** The furthest a finger can hold the door turned, about 17 degrees. It is approached, never reached (hand.ts `resist`). */
+  /**
+   * The turn a finger carried one stage width sideways asks for near square, in radians. With the soft end below, a
+   * thumb carried a quarter of the stage's width brings the door to its limit: far enough that most of a short swipe
+   * is answered, near enough that a small move of the thumb is seen.
+   */
+  gainRad: 1.8,
+  /** The furthest a finger can hold the door turned, about 17 degrees (hand.ts `resist`). */
   turnRad: 0.3,
-  /** A door caught on its way back counts as held at most this share of `turnRad`, where `resist` can still be undone. */
-  caughtShare: 0.98,
+  /**
+   * The share of the finger's travel the door still answers as it reaches that limit. Not nothing, or the first of a
+   * finger's way back would go unanswered; well short of all of it, or the limit would be a wall.
+   */
+  endShare: 0.4,
   /** The stop a thrown door comes up against, about 19 degrees: its base blocks still stand on the plinth top, inside its bevel. */
   stopRad: 0.34,
   /** The share of its speed the door keeps off that stop. */

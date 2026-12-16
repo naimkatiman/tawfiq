@@ -13,6 +13,8 @@ import { SPRING_STEP_S } from './spring';
 const WIDTH_PX = 390;
 /** Two seconds of steps: longer than any move of the hand's takes to come to rest. */
 const LONG = 240;
+/** The finger's travel past the slop, in CSS px, that brings the door from square to its limit. */
+const REACH_PX = ((2 * HAND.turnRad) / (1 + HAND.endShare) / HAND.gainRad) * WIDTH_PX;
 
 const onFrame = (x: number, pointerId = 1): Touch => ({ pointerId, x, widthPx: WIDTH_PX, leaf: null });
 const onLeaf = (x: number, side: 'left' | 'right', lever: number): Touch => ({ pointerId: 1, x, widthPx: WIDTH_PX, leaf: { side, lever } });
@@ -84,14 +86,63 @@ describe('a finger carried sideways', () => {
     expect(yawOf(after(dragged, 12))).toBeGreaterThan(settledAt * 0.7);
   });
 
-  it('gives less the further round it is, and never passes its limit however far the finger goes', () => {
-    const near = yawOf(turned(40)) / 40;
-    const far = (yawOf(turned(140)) - yawOf(turned(100))) / 40;
-    expect(far).toBeLessThan(near * 0.5);
+  it('gives less the further round it is, down to a stated share of the finger at its limit, and never passes it', () => {
+    const perPx = (fromPx: number, toPx: number): number => (yawOf(turned(HAND.slopPx + toPx)) - yawOf(turned(HAND.slopPx + fromPx))) / (toPx - fromPx);
+    const near = perPx(0, 8);
+    const far = perPx(REACH_PX - 8, REACH_PX);
+    expect(near).toBeGreaterThan((HAND.gainRad / WIDTH_PX) * 0.9);
+    expect(far / near).toBeGreaterThan(HAND.endShare);
+    expect(far / near).toBeLessThan(HAND.endShare + 0.15);
+    expect(yawOf(turned(HAND.slopPx + REACH_PX))).toBeCloseTo(HAND.turnRad, 9);
     for (const px of [400, 4000, 400_000]) {
       expect(yawOf(turned(px))).toBeLessThanOrEqual(HAND.turnRad);
       expect(yawOf(turned(-px))).toBeGreaterThanOrEqual(-HAND.turnRad);
     }
+  });
+
+  it('is brought to its limit by a thumb carried about a quarter of the stage, not sooner and not much later', () => {
+    expect(REACH_PX / WIDTH_PX).toBeGreaterThan(0.2);
+    expect(REACH_PX / WIDTH_PX).toBeLessThan(0.3);
+  });
+
+  it('answers a finger that turns back from the first pixels, however far past the limit it went', () => {
+    for (const direction of [1, -1]) {
+      const far = after(drag(grab(HAND_AT_REST, onFrame(200)), 1, 200 + direction * 300), LONG);
+      expect(direction * yawOf(far)).toBeCloseTo(HAND.turnRad, 9);
+      // 20 px back, of 300 out: more than a tenth of the turn is given back.
+      const back = after(drag(far, 1, 200 + direction * 280), LONG);
+      expect(direction * yawOf(back)).toBeLessThan(HAND.turnRad * 0.9);
+      // The way back from the limit to square is as long as the way out was, and no longer.
+      const square = after(drag(far, 1, 200 + direction * (300 - REACH_PX)), LONG);
+      expect(Math.abs(yawOf(square))).toBeLessThan(REST.rad.x);
+      // Carried on past where it began, it turns the other way.
+      const beyond = after(drag(far, 1, 200), LONG);
+      expect(direction * yawOf(beyond)).toBeLessThan(-HAND.turnRad * 0.9);
+    }
+  });
+
+  it('answers every part of a slow sweep out and back: no stretch of the way back leaves the door where it was', () => {
+    // 180 px out and 180 px back at 3 px a frame, two steps to a frame.
+    let hand = grab(HAND_AT_REST, onFrame(120));
+    const yaws: number[] = [];
+    for (let frame = 1; frame <= 120; frame += 1) {
+      const x = frame <= 60 ? 120 + frame * 3 : 300 - (frame - 60) * 3;
+      hand = after(drag(hand, 1, x), 2);
+      yaws.push(yawOf(hand));
+    }
+    const turnAt = 59;
+    expect(yaws[turnAt]).toBeCloseTo(HAND.turnRad, 2);
+    // A sixth of a second after the finger turned, 30 px into its way back, the door has given back a sixth of its turn.
+    expect(yaws[turnAt + 10]).toBeLessThan(HAND.turnRad * (5 / 6));
+    // From then on it is never still for six frames together until it stands at the other limit.
+    for (let frame = turnAt + 10; frame + 6 < yaws.length; frame += 1) {
+      const moved = (yaws[frame] ?? 0) - (yaws[frame + 6] ?? 0);
+      if ((yaws[frame + 6] ?? 0) > -HAND.turnRad * 0.97) expect(moved, `frame ${frame}`).toBeGreaterThan(0.01);
+    }
+  });
+
+  it('is not carried across a stage with no width', () => {
+    expect(grab(HAND_AT_REST, { pointerId: 1, x: 100, widthPx: 0, leaf: null })).toBe(HAND_AT_REST);
   });
 
   it('draws nothing while it is held still (G13)', () => {
@@ -157,7 +208,7 @@ describe('a door let go', () => {
     // Carried on, it turns from where it was caught and not from square.
     const onward = after(drag(caught, 7, 250 + HAND.slopPx + 10), LONG);
     expect(yawOf(onward)).toBeGreaterThan(at);
-    expect(yawOf(onward)).toBeLessThan(HAND.turnRad);
+    expect(yawOf(onward)).toBeLessThanOrEqual(HAND.turnRad);
   });
 });
 

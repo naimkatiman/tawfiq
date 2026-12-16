@@ -32,7 +32,10 @@ interface Part {
 /** The finger that holds the door. Only one does at a time. */
 interface Grip {
   readonly pointerId: number;
-  /** Where the finger's sideways travel is measured from, in CSS px: where it went down, then where it first passed the slop. */
+  /**
+   * Where the finger's sideways travel is measured from, in CSS px: where it went down, then where it passed the slop,
+   * then wherever a finger past the door's reach has carried it (`drag`).
+   */
   readonly anchorX: number;
   /** True once the finger has travelled past the slop: from then on it turns the door. */
   readonly turning: boolean;
@@ -79,16 +82,26 @@ function sent(part: Part, step: number, target: number, spring: Spring, rest: Re
 const untouched = (hand: Hand): boolean => hand.grip === null && hand.yaw.plan.length === 0 && SIDES.every((side) => hand.leaves[side].plan.length === 0);
 
 /**
- * The door's resistance to being turned. Near square it follows the finger's travel one for one. The further round,
- * the less it gives, and it never passes `HAND.turnRad` however far the finger goes: a soft end, with no dead stop
- * under the finger.
+ * The finger's travel, as the turn it asks for, at which the door stands at `HAND.turnRad`. No more travel than this
+ * is kept (`drag`).
  */
-const resist = (travelRad: number): number => HAND.turnRad * Math.tanh(travelRad / HAND.turnRad);
+const REACH_RAD = (2 * HAND.turnRad) / (1 + HAND.endShare);
+
+/**
+ * The door's resistance to being turned. Near square it follows the finger's travel one for one. The further round,
+ * the less it gives, evenly, down to `HAND.endShare` of the travel at `REACH_RAD`, where it stands at `HAND.turnRad`
+ * and turns no further: a soft end that still answers a finger coming back.
+ */
+function resist(travelRad: number): number {
+  const reach = Math.min(REACH_RAD, Math.abs(travelRad));
+  return Math.sign(travelRad) * Math.min(HAND.turnRad, reach - ((1 - HAND.endShare) * reach * reach) / (2 * REACH_RAD));
+}
 
 /** The travel that asks for a turn: `resist` undone, for a door caught while it is still on its way back. */
 function unresisted(yawRad: number): number {
-  const share = Math.min(HAND.caughtShare, Math.max(-HAND.caughtShare, yawRad / HAND.turnRad));
-  return HAND.turnRad * Math.atanh(share);
+  const turn = Math.min(HAND.turnRad, Math.abs(yawRad));
+  const slack = 1 - HAND.endShare;
+  return (Math.sign(yawRad) * REACH_RAD * (1 - Math.sqrt(1 - (2 * slack * turn) / REACH_RAD))) / slack;
 }
 
 /** How far a leaf gives to a thumb at `lever` along it: most at its meeting edge, least beside its hinge. */
@@ -96,10 +109,10 @@ const giveOf = (lever: number): number => HAND.pushDeg * (HAND.pushAtHinge + (1 
 
 /**
  * A finger went down on the door. It catches the door where it is, in mid-swing too, and a leaf under it starts to
- * give. A second finger while one holds the door changes nothing.
+ * give. A second finger while one holds the door changes nothing, and a stage with no width cannot be carried across.
  */
 export function grab(hand: Hand, touch: Touch): Hand {
-  if (hand.grip !== null) return hand;
+  if (hand.grip !== null || !(touch.widthPx > 0)) return hand;
   const caught = hand.yaw.track.x;
   const grip: Grip = { pointerId: touch.pointerId, anchorX: touch.x, turning: false, caughtRad: unresisted(caught), widthPx: touch.widthPx, leaf: touch.leaf?.side ?? null };
   const yaw = hand.yaw.plan.length === 0 ? hand.yaw : sent(hand.yaw, hand.step, caught, SPRINGS.handFollow, REST.rad);
@@ -109,7 +122,9 @@ export function grab(hand: Hand, touch: Touch): Hand {
 
 /**
  * The finger that holds the door moved to `x`. Within the slop of where it went down nothing turns, so a tap stays
- * a tap; past it the door follows the finger's sideways travel on a stiff spring, which is its weight.
+ * a tap; past it the door follows the finger's sideways travel on a stiff spring, which is its weight. Travel past
+ * the door's reach is not kept: the finger carries the point its travel is measured from along with it, so the door
+ * answers a change of direction from the first pixel back, however far past the limit the finger went.
  */
 export function drag(hand: Hand, pointerId: number, x: number): Hand {
   const { grip } = hand;
@@ -117,18 +132,21 @@ export function drag(hand: Hand, pointerId: number, x: number): Hand {
   const moved = x - grip.anchorX;
   if (!grip.turning && Math.abs(moved) < HAND.slopPx) return hand;
   // The slop is not turned through in one frame when it is passed: the travel is counted from where it was passed.
-  const held: Grip = grip.turning ? grip : { ...grip, turning: true, anchorX: grip.anchorX + Math.sign(moved) * HAND.slopPx };
-  const travelRad = grip.widthPx > 0 ? ((x - held.anchorX) / grip.widthPx) * HAND.gainRad : 0;
-  return { ...hand, grip: held, yaw: sent(hand.yaw, hand.step, resist(held.caughtRad + travelRad), SPRINGS.handFollow, REST.rad) };
+  const from = grip.turning ? grip.anchorX : grip.anchorX + Math.sign(moved) * HAND.slopPx;
+  const pxPerRad = grip.widthPx / HAND.gainRad;
+  const askedRad = grip.caughtRad + (x - from) / pxPerRad;
+  const travelRad = Math.min(REACH_RAD, Math.max(-REACH_RAD, askedRad));
+  const held: Grip = { ...grip, turning: true, anchorX: from + (askedRad - travelRad) * pxPerRad };
+  return { ...hand, grip: held, yaw: sent(hand.yaw, hand.step, resist(travelRad), SPRINGS.handFollow, REST.rad) };
 }
 
 /**
- * The finger was lifted, or the door may no longer be held (`pointerId` null). The door keeps the speed it has and
- * comes back square on a spring that runs past once; a pushed leaf drops back onto its stay.
+ * The finger that holds the door was lifted. The door keeps the speed it has and comes back square on a spring that
+ * runs past once; a pushed leaf drops back onto its stay.
  */
-export function letGo(hand: Hand, pointerId: number | null): Hand {
+export function letGo(hand: Hand, pointerId: number): Hand {
   const { grip } = hand;
-  if (grip === null || (pointerId !== null && grip.pointerId !== pointerId)) return hand;
+  if (grip === null || grip.pointerId !== pointerId) return hand;
   const yaw = hand.yaw.plan.length === 0 ? hand.yaw : sent(hand.yaw, hand.step, 0, SPRINGS.handReturn, REST.rad, TURN_STOPS);
   const leaves = grip.leaf === null ? hand.leaves : { ...hand.leaves, [grip.leaf]: sent(hand.leaves[grip.leaf], hand.step, 0, SPRINGS.leafBack, REST.deg, LEAF_STAY) };
   return { ...hand, grip: null, yaw, leaves };
