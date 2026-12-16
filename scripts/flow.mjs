@@ -54,6 +54,8 @@ const IDLE_FRAMES = 180;
 const DRAIN_TIMEOUT_MS = 20_000;
 const DRAIN_POLL_MS = 5;
 const LOAD_TIMEOUT_MS = 30_000;
+/** Real time one film may take, several times the longest on a loaded machine. A browser whose GPU stalls stops answering without failing. */
+const FILM_TIMEOUT_MS = 300_000;
 /** A control the scenario names is on the page already or the scenario is wrong: no long wait for it. */
 const FIND_TIMEOUT_MS = 2000;
 /** The clock is paused this far after the instant it is installed at: a pause may not reach back in time. */
@@ -1250,6 +1252,21 @@ export function headline(report) {
 
 const launch = () => chromium.launch({ channel: 'chrome', headless: true, args: CHROME_ARGS });
 
+/** Films one scenario with a limit on real time: past it the browser is closed, which fails whatever the film was waiting on. */
+async function filmInTime(browser, config, args, one, outRoot) {
+  let stalled = false;
+  const watchdog = setTimeout(() => {
+    stalled = true;
+    browser.close().catch(() => undefined);
+  }, FILM_TIMEOUT_MS);
+  try {
+    const result = await film(browser, config, args, one, outRoot);
+    return stalled ? { ...result, ok: false, errors: [`the browser stopped answering: no end after ${FILM_TIMEOUT_MS} ms of real time`, ...result.errors] } : result;
+  } finally {
+    clearTimeout(watchdog);
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const config = JSON.parse(await readFile(CONFIG_FILE, 'utf8'));
@@ -1269,12 +1286,12 @@ async function main() {
   try {
     for (const one of films) {
       const started = Date.now();
-      let result = await film(browser, config, args, one, outRoot);
-      // A browser that died or lost its GPU does not get it back: it is started again and the film is tried once more.
+      let result = await filmInTime(browser, config, args, one, outRoot);
+      // A browser that died, stalled or lost its GPU does not get it back: it is started again and the film is tried once more.
       if (result.report === undefined) {
         await browser.close().catch(() => undefined);
         browser = await launch();
-        result = await film(browser, config, args, one, outRoot);
+        result = await filmInTime(browser, config, args, one, outRoot);
       }
       if (!result.ok) failures.push(`${one.name}: ${result.errors.join(' | ')}`);
       if (result.report === undefined) {
