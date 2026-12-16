@@ -6,10 +6,11 @@
  * state is drawn. What this component adds is the page itself: the video and its still, the
  * idle timer, the tab going out of sight, and the list of voices arriving late.
  */
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
+import { shutBefore } from '../screens/doors';
 import { MOTION } from '../screens/motion';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
@@ -149,7 +150,18 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: probe?.ready });
+  // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its stand-in stood (index.html).
+  const [arrived, setArrived] = useState(false);
+  const door = useMemo(() => (arrived ? model.door : shutBefore(model.door)), [arrived, model.door]);
+  const ready = useCallback(
+    (report: StageReport): void => {
+      setArrived(true);
+      probe?.ready?.(report);
+    },
+    [probe],
+  );
+
+  const stage = renderStage({ state: door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />

@@ -38,6 +38,19 @@ export function arrive(to: DoorSetting, from: DoorSetting | null, arrival: DoorA
 }
 
 /**
+ * The door before the app's first frame: the door it is about to show, standing shut, as its outline stood on the
+ * page (index.html). The live stage opens it from here, so the first thing the door is seen to do is arrive on its
+ * hinges (`LiveApp`). Only a door that names no origin gets one: a door that is already on its way from another
+ * keeps it. A shot keeps the origin its screen names, and under reduced motion the stage turns this arrival into the
+ * cross-dissolve as it does any other.
+ */
+export function shutBefore(door: DoorState): DoorState {
+  if (door.from !== null) return door;
+  const { from: _from, arrival: _arrival, ...standing } = door;
+  return { ...door, from: { ...standing, stance: { pose: 'shut' } } };
+}
+
+/**
  * L21: green and vermilion mean a ruling was applied. An entry carries one when it is a
  * published ruling that rests on nothing of the project's own, or once a reviewer has signed
  * it. An `app` entry is the app describing its instrument and never fires.
