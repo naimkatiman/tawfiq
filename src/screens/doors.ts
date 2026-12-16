@@ -38,16 +38,12 @@ export function arrive(to: DoorSetting, from: DoorSetting | null, arrival: DoorA
 }
 
 /**
- * The door before the app's first frame: the door it is about to show, standing shut, as its outline stood on the
- * page (index.html). The live stage opens it from here, so the first thing the door is seen to do is arrive on its
- * hinges (`LiveApp`). Only a door that names no origin gets one: a door that is already on its way from another
- * keeps it. A shot keeps the origin its screen names, and under reduced motion the stage turns this arrival into the
- * cross-dissolve as it does any other.
+ * The door before it has arrived: the door a screen is about to show, standing shut with nothing before it, as its
+ * outline stood on the page (index.html). The live stage draws this one while the outline lifts off it and then asks
+ * for the screen's own, so the first thing the door is seen to do is open on its hinges (`stageDoor`).
  */
-export function shutBefore(door: DoorState): DoorState {
-  if (door.from !== null) return door;
-  const { from: _from, arrival: _arrival, ...standing } = door;
-  return { ...door, from: { ...standing, stance: { pose: 'shut' } } };
+export function standingShut(door: DoorState): DoorState {
+  return { ...door, stance: { pose: 'shut' }, from: null };
 }
 
 /**

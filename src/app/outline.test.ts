@@ -17,7 +17,7 @@ import { applyPose, buildDoorRig, visibleMeshes } from '../door/assembly';
 import { makeCamera } from '../door/layout';
 import { poseAt } from '../door/poses';
 import { RULESET } from '../ruleset/ruleset';
-import { AT_REST, arrive, shutBefore } from '../screens/doors';
+import { AT_REST, arrive, standingShut } from '../screens/doors';
 import { describeScreen } from '../screens/model';
 import { MOTION } from '../screens/motion';
 import { Screen } from '../screens/Screen';
@@ -128,7 +128,7 @@ const HOME = arrive(AT_REST, null);
 
 describe('the outline of index.html', () => {
   it.each([
-    ['standing shut, as it is first drawn', arrive(shutBefore(HOME).from ?? AT_REST, null)],
+    ['standing shut, as it is first drawn', standingShut(HOME)],
     ['at rest, as S01 leaves it', HOME],
   ])('is the edge of the home door %s, to under a pixel', (_name, door) => {
     const edge = edgeOf(door);

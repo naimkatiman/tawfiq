@@ -26,8 +26,8 @@ export const TICK_MS = 500;
 export const PROMPT_GRACE_MS = 700;
 
 /**
- * How long after the door has arrived on Home the barcode reader is made ready (`warmUp`): past the door's own
- * arrival and the words', so compiling it takes no frame from either. PROPOSAL.
+ * How long after the outline has lifted off the door the barcode reader is made ready (`warmUp`): past the door's
+ * own opening and the arrival of the words, so compiling it takes no frame from either. PROPOSAL.
  */
 export const WARM_AFTER_MS = 1_200;
 

@@ -287,7 +287,7 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         return devices.setSoundEnabled(effect.on);
       case 'animate':
       case 'fire':
-        // The canvas draws from the screen model's door, which says the same thing.
+        // The canvas draws from the screen model's door, which says the same thing (`stageDoor` names where the live stage adds to it).
         return undefined;
       case 'seal':
       case 'recordRepeat':

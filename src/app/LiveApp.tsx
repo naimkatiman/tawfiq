@@ -2,25 +2,24 @@
  * The app as a person uses it: the screen of `src/screens` over the door of `src/door`, drawn
  * from one state and fed by one store (spec 9.3).
  *
- * Nothing is decided here. A press sends an event, `step` answers, and the model of the new
+ * No answer is decided here. A press sends an event, `step` answers, and the model of the new
  * state is drawn. What this component adds is the page itself: the video and its still, the
- * idle timer, the tab going out of sight, and the list of voices arriving late.
+ * idle timer, the tab going out of sight, the list of voices arriving late, and the clocks of
+ * the three moments the door moves with no new screen to move to (`stageDoor`).
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
-import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
+import { Stage, useReducedMotion, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { LOOKUP_TIMEOUT_MS } from '../food/lookup';
 import { Screen } from '../screens/Screen';
-import { shutBefore } from '../screens/doors';
 import { MOTION } from '../screens/motion';
-import { doorAhead } from './ahead';
-import { warmUp } from './devices';
+import { knownToStart, readStandings, warmUp } from './devices';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
-import { doorOfLookup } from './lookupWait';
 import { hasDeadline } from './machine';
 import { modeOfPhase } from './mode';
 import { createSession, localVoices } from './session';
+import { stageDoor } from './stageDoor';
 import { dropStill } from './still';
 import { DIAL_UPDATES_PER_SECOND, PROMPT_GRACE_MS, TICK_MS, WARM_AFTER_MS } from './timing';
 
@@ -71,17 +70,16 @@ function useShown(state: AppState): AppState {
   return held.before.lang === state.lang ? held.before : { ...held.before, lang: state.lang };
 }
 
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-
 /**
- * How long the lookup of S24 has been running, in ms, told as often as the dial is. It counts once, up to the
- * lookup's own budget, and then its timer is gone: a page at rest runs nothing. Under reduced motion it stays at
- * zero, so the door of S24 stands as its screen asks (`doorOfLookup`).
+ * How long the lookup of S24 has been running, in ms, told as often as the dial is, and zero when none is. It counts
+ * once, up to the lookup's own budget, and then its timer is gone: a page at rest runs nothing. Under reduced motion
+ * it stays at zero: every change of the door is then a cross-dissolve, and a door that changed thirty times a second
+ * would flicker.
  */
-function useLookupMs(running: boolean): number {
+function useLookupMs(running: boolean, reducedMotion: boolean): number {
   const [sinceMs, setSinceMs] = useState(0);
   useEffect(() => {
-    if (!running || window.matchMedia(REDUCED_MOTION).matches) return undefined;
+    if (!running || reducedMotion) return undefined;
     const started = performance.now();
     const timer = setInterval(() => {
       const elapsed = Math.min(performance.now() - started, LOOKUP_TIMEOUT_MS);
@@ -92,8 +90,9 @@ function useLookupMs(running: boolean): number {
       clearInterval(timer);
       setSinceMs(0);
     };
-  }, [running]);
-  return sinceMs;
+  }, [running, reducedMotion]);
+  // The time of a lookup that is over is no time: the count is put back after the screen that follows has been drawn once.
+  return running ? sinceMs : 0;
 }
 
 export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage }: LiveAppProps) {
@@ -179,34 +178,43 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  // While the browser is asked, the door is already on its way to the screen the tap opens onto, under the words that wait (`doorAhead`).
-  const ahead = useMemo(() => doorAhead(state, ruleset), [state, ruleset]);
-  // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its outline stood (index.html).
+  const reducedMotion = useReducedMotion(undefined);
+  // The stage has drawn the door, standing shut under its outline (index.html). Once the outline has lifted, the door opens.
+  const [drawn, setDrawn] = useState(false);
   const [arrived, setArrived] = useState(false);
-  // Once the door stands on Home and before anything is asked of the person, the reader the food check needs is made ready.
+  useEffect(() => {
+    if (!drawn) return undefined;
+    const timer = setTimeout(() => setArrived(true), MOTION.dissolveMs);
+    return () => clearTimeout(timer);
+  }, [drawn]);
+  // A moment after the door is in place the reader the food check needs is made ready, whatever screen is then on
+  // show: the reader is loaded once, so a check that has already begun shares the load.
   useEffect(() => {
     if (!arrived) return undefined;
     const timer = setTimeout(warmUp, WARM_AFTER_MS);
     return () => clearTimeout(timer);
   }, [arrived]);
+  useEffect(readStandings, []);
 
-  // While a lookup runs, the leaves close with the share of its budget that is spent (`doorOfLookup`).
-  const lookupMs = useLookupMs(state.phase.at === 'foodLookup');
-  const door = useMemo(() => ahead ?? doorOfLookup(arrived ? model.door : shutBefore(model.door), lookupMs), [ahead, arrived, model.door, lookupMs]);
+  const { phase } = state;
+  // Read each time a wait is drawn, not kept: the browser's word changes when a prompt is answered.
+  const sure = phase.at === 'waiting' && knownToStart(phase.opening.check);
+  const lookupMs = useLookupMs(phase.at === 'foodLookup', reducedMotion);
+  const staged = useMemo(() => stageDoor({ state, shown, ruleset, arrived, sure, lookupMs, reducedMotion }), [state, shown, ruleset, arrived, sure, lookupMs, reducedMotion]);
   const ready = useCallback(
     (report: StageReport): void => {
-      setArrived(true);
+      setDrawn(true);
       probe?.ready?.(report);
     },
     [probe],
   );
 
-  const stage = renderStage({ state: door, mode: modeOfPhase(ahead === null ? shown.phase : state.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: ready });
+  const stage = renderStage({ state: staged.door, mode: modeOfPhase(staged.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />
       <canvas ref={setStill} hidden aria-hidden="true" />
     </>
   );
-  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} ahead={shown !== state} />;
+  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} ahead={staged.ahead} />;
 }
