@@ -178,6 +178,22 @@ export const SPRINGS = {
    * when the question closes, in about 200 ms with no overshoot (dims `TOKEN_PROUD`).
    */
   proud: { response: 0.24, zeta: 1 },
+  /**
+   * The door turning under a finger (hand.ts). Stiff, so it stays under the finger, and critically damped, so it never
+   * runs ahead of it: the little it trails by is the door's weight, and the speed it has when the finger lifts is its own.
+   */
+  handFollow: { response: 0.1, zeta: 1 },
+  /** The door let go: back square, past it once by about a sixth of where it was let go, and seated. */
+  handReturn: { response: 0.5, zeta: 0.5 },
+  /**
+   * The door giving the hand up because it has somewhere to go (hand.ts `giveUp`): square in under a fifth of a second
+   * with no run past, so no turn of the hand's is left on a door that is opening on a camera image or closing on an answer.
+   */
+  handYield: { response: 0.16, zeta: 1 },
+  /** A leaf giving under a thumb: quick, with a slight run past the push it settles back from. */
+  leafGive: { response: 0.16, zeta: 0.7 },
+  /** A leaf let go: it swings back onto its stay fast enough to strike it and ring off it (hand.ts `LEAF_STAY`). */
+  leafBack: { response: 0.34, zeta: 0.25 },
 } as const satisfies Readonly<Record<string, Spring>>;
 
 /**
@@ -571,6 +587,32 @@ export const HINTS = {
   /** One figure of eight. */
   tipPeriodMs: 1600,
   tipRad: 0.07,
+} as const;
+
+/**
+ * The door under a hand (hand.ts): how a finger's travel becomes a turn, and how far the door and its leaves give.
+ * The turn is small on purpose. The door stands on its plinth and the plinth stays, with its roundels under their
+ * labels, so the door may turn only as far as its foot stays on the plinth top.
+ */
+export const HAND = {
+  /** The turn a finger carried one stage width sideways asks for near square, in radians: the pitch exhibit's turntable. */
+  gainRad: 2.6,
+  /** The furthest a finger can hold the door turned, about 17 degrees. It is approached, never reached (hand.ts `resist`). */
+  turnRad: 0.3,
+  /** A door caught on its way back counts as held at most this share of `turnRad`, where `resist` can still be undone. */
+  caughtShare: 0.98,
+  /** The stop a thrown door comes up against, about 19 degrees: its base blocks still stand on the plinth top, inside its bevel. */
+  stopRad: 0.34,
+  /** The share of its speed the door keeps off that stop. */
+  stopBounce: 0.3,
+  /** A finger that has travelled less than this sideways, in CSS px, turns nothing: a tap stays a tap. */
+  slopPx: 6,
+  /** How far a leaf gives to a thumb at its meeting edge, in degrees: enough to see, never enough to pass for opening. */
+  pushDeg: 9,
+  /** The share of `pushDeg` it gives beside its hinge, where the same thumb has the least purchase. */
+  pushAtHinge: 0.35,
+  /** The share of its speed a leaf keeps off its stay: one ring that can be seen and a second that cannot. */
+  stayBounce: 0.45,
 } as const;
 
 /**

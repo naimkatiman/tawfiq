@@ -3,19 +3,21 @@
  * which meshes show, and that a pose only ever moves and toggles what was mounted at the start.
  */
 import { describe, expect, it } from 'vitest';
-import { Color, type Mesh } from 'three';
+import { Color, type Mesh, type PerspectiveCamera, Vector3 } from 'three';
 import type { DoorSetting, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { MODELS } from '../contract/samples.models';
 import { HELD, LOOKING, PROCEED, SEALED_STOP, STOP, dissolve, travel } from './fixture';
-import { applyPose, buildDoorRig, hitPartOf, trianglesDrawn, visibleMeshes, type DoorRig } from './assembly';
+import { applyPose, buildDoorRig, hitPartOf, touchedAt, trianglesDrawn, visibleMeshes, type DoorRig, type Touched } from './assembly';
 import { setting as settingOf, standing } from './fixture';
 import { dissolveFrame } from './dissolve';
 import { settledPose } from './plan';
 import { poseAt } from './poses';
-import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, TOKEN_PROUD } from './dims';
+import { BOLT, DOORWAY, FEED_SHADE, FRAME_FRONT_Z, GROUND, LEAF_PIVOT, TOKEN_PROUD, VIEWS } from './dims';
 import { feedShadeOutlines, floorCastAt, groundAlphaAt } from './geometry.stage';
+import { makeCamera } from './layout';
 import { DIAL_GROUND, ESTIMATE_BEYOND, FLOOR_CAST, FLOOR_KEY, FLOOR_NEAR, FLOOR_TONE, PALETTE } from './look';
+import { HAND, LEAF_MAX_DEG } from './motion';
 
 const setting = (...args: Parameters<typeof settingOf>) => standing(settingOf(...args));
 const mid = { tier: 'mid', cameraBehind: false, pressed: null } as const;
@@ -513,5 +515,89 @@ describe('the proud token', () => {
     expect(crown).toBe(0);
     expect(rig.materials.door.uniforms.uTokenShade.value.x).toBeGreaterThan(0);
     expect(rig.materials.token.uniforms.uFire.value).toBe(0);
+  });
+});
+
+// The door under a hand (hand.ts): what a finger is on, and what the hand's turn and push do to the graph.
+describe('the door under a hand', () => {
+  const DEG = Math.PI / 180;
+  const atRest = poseAt(setting(STANCES.rest), 0);
+  const stand = (hand: Parameters<typeof applyPose>[2]['hand'] = null): { readonly rig: DoorRig; readonly camera: PerspectiveCamera } => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, atRest, { ...mid, hand });
+    rig.root.updateMatrixWorld(true);
+    const camera = makeCamera(VIEWS.standard);
+    camera.updateMatrixWorld(true);
+    return { rig, camera };
+  };
+  /** What a finger finds at a world point, seen from the standard view. */
+  const touchedOn = (rig: DoorRig, camera: PerspectiveCamera, world: Vector3): Touched => {
+    const seen = world.clone().project(camera);
+    return touchedAt(rig, camera, seen.x, seen.y);
+  };
+  /** A point of the plane the leaves hinge in, given in the door's own space. */
+  const onDoor = (rig: DoorRig, x: number, y: number): Vector3 => rig.door.localToWorld(new Vector3(x, y, LEAF_PIVOT.z));
+
+  it('finds a roundel and the token as the controls they are, and never as a hold on the door', () => {
+    const { rig, camera } = stand();
+    for (const roundel of Object.values(rig.roundels)) expect(touchedOn(rig, camera, roundel.getWorldPosition(new Vector3()))).toEqual({ kind: 'control' });
+    expect(rig.tokens.hollow.visible).toBe(true);
+    expect(touchedOn(rig, camera, rig.tokens.hollow.getWorldPosition(new Vector3()))).toEqual({ kind: 'control' });
+  });
+
+  it('finds the leaf under a finger, and how far along it from the hinge', () => {
+    const { rig, camera } = stand();
+    for (const side of ['left', 'right'] as const) {
+      const sign = side === 'left' ? -1 : 1;
+      const middle = touchedOn(rig, camera, onDoor(rig, sign * DOORWAY.halfWidth * 0.5, 1));
+      expect(middle.kind === 'leaf' && middle.side).toBe(side);
+      expect(middle.kind === 'leaf' ? middle.lever : Number.NaN).toBeCloseTo(0.5, 6);
+      const byHinge = touchedOn(rig, camera, onDoor(rig, sign * DOORWAY.halfWidth * 0.95, 0.4));
+      expect(byHinge.kind === 'leaf' ? byHinge.lever : Number.NaN).toBeCloseTo(0.05, 6);
+    }
+  });
+
+  it('finds the same leaf at the same place when the door has been turned', () => {
+    const { rig, camera } = stand({ yawRad: -HAND.turnRad, leafDeg: { left: 0, right: 0 } });
+    const found = touchedOn(rig, camera, onDoor(rig, DOORWAY.halfWidth * 0.25, 1.2));
+    expect(found.kind === 'leaf' && found.side).toBe('right');
+    expect(found.kind === 'leaf' ? found.lever : Number.NaN).toBeCloseTo(0.75, 6);
+  });
+
+  it('takes the frame, the spandrels above the arch and the empty stage for the door itself', () => {
+    const { rig, camera } = stand();
+    expect(touchedOn(rig, camera, onDoor(rig, DOORWAY.halfWidth + 0.2, 1))).toEqual({ kind: 'door' });
+    expect(touchedOn(rig, camera, onDoor(rig, DOORWAY.halfWidth * 0.98, DOORWAY.spring + DOORWAY.radius * 0.7))).toEqual({ kind: 'door' });
+    expect(touchedOn(rig, camera, onDoor(rig, 0, -0.2))).toEqual({ kind: 'door' });
+    expect(touchedAt(rig, camera, -0.97, 0.97)).toEqual({ kind: 'door' });
+  });
+
+  it('turns the door on its plinth and moves nothing that stands under it', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, atRest, mid);
+    const under = (): string => JSON.stringify([rig.turn.rotation.toArray(), rig.root.rotation.toArray(), ...Object.values(rig.roundels).map((roundel) => [roundel.position.toArray(), roundel.rotation.toArray()])]);
+    const before = under();
+    applyPose(rig, atRest, { ...mid, hand: { yawRad: 0.25, leafDeg: { left: 0, right: 0 } } });
+    expect(rig.door.rotation.y).toBe(0.25);
+    expect(under()).toBe(before);
+    expect(rig.leaves.left.rotation.y).toBe(atRest.leafDeg * DEG);
+  });
+
+  it('stands exactly as its pose says once the hand is gone', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, atRest, mid);
+    const square = JSON.stringify([rig.door.rotation.toArray(), rig.leaves.left.rotation.toArray(), rig.leaves.right.rotation.toArray()]);
+    applyPose(rig, atRest, { ...mid, hand: { yawRad: -0.2, leafDeg: { left: 4, right: 7 } } });
+    applyPose(rig, atRest, { ...mid, hand: null });
+    expect(JSON.stringify([rig.door.rotation.toArray(), rig.leaves.left.rotation.toArray(), rig.leaves.right.rotation.toArray()])).toBe(square);
+  });
+
+  it('pushes one leaf further open on its hinge, and never past its stop behind the jamb', () => {
+    const rig = buildDoorRig('mid');
+    applyPose(rig, atRest, { ...mid, hand: { yawRad: 0, leafDeg: { left: 0, right: HAND.pushDeg } } });
+    expect(rig.leaves.right.rotation.y).toBeCloseTo(-(atRest.leafDeg + HAND.pushDeg) * DEG, 12);
+    expect(rig.leaves.left.rotation.y).toBe(atRest.leafDeg * DEG);
+    applyPose(rig, { ...atRest, leafDeg: LEAF_MAX_DEG - 1 }, { ...mid, hand: { yawRad: 0, leafDeg: { left: HAND.pushDeg, right: 0 } } });
+    expect(rig.leaves.left.rotation.y).toBe(LEAF_MAX_DEG * DEG);
   });
 });

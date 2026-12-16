@@ -15,6 +15,7 @@ import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from 
 import { Door } from './Door';
 import { dissolveFrame } from './dissolve';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
+import { handFree, handLeave, type HandOffsets } from './hand';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
@@ -22,6 +23,7 @@ import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
 import { runClock, startClock, stepShare, type StepClock } from './spring';
+import { useHand } from './useHand';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
 export interface StageReport {
@@ -103,7 +105,7 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number, hand: HandOffsets | null = null): void => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
@@ -115,7 +117,7 @@ export function Scene(props: SceneProps) {
     // Round 26: the token's stand belongs to the door the sim is moving, never to an outgoing one (dissolve.ts `dissolveFrame`).
     const outgoing = pose.dissolve < DISSOLVE.swap && dissolvingFrom.current !== null && !pose.sealed;
     const tokenProud = outgoing ? 0 : proud;
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud });
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud, hand });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
@@ -229,6 +231,11 @@ export function Scene(props: SceneProps) {
     [],
   );
 
+  // The door answers a hand only while it is live and has no answer on it (hand.ts).
+  const handOptions = { reducedMotion: props.reducedMotion, cameraBehind: props.cameraBehind };
+  const free = props.source.kind === 'live' && handFree(props.source.state, handOptions);
+  const hand = useHand(rig, free, props.source.kind === 'live' ? handLeave(props.source.state, handOptions) : 'drop');
+
   useFrame(() => {
     const now = performance.now();
     // A frame drawn with no time handed out for it is stepped on the page's clock, as every frame was before.
@@ -247,8 +254,9 @@ export function Scene(props: SceneProps) {
     }
     const pressing = press.current !== null && !press.current.press.settled;
     const pressed = press.current === null ? null : pressedNow(press.current.press, stepShare(press.current.clock.remainderS));
+    const handed = hand.frame(drawnAt);
 
-    show(pose, pressed, ticked.trailDeg, ticked.proud);
+    show(pose, pressed, ticked.trailDeg, ticked.proud, handed.offsets);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;
@@ -256,7 +264,7 @@ export function Scene(props: SceneProps) {
     }
 
     const frameMs = lastFrameMs.current === null ? null : now - lastFrameMs.current;
-    const again = ticked.again || pressing;
+    const again = ticked.again || pressing || handed.again;
     lastFrameMs.current = again ? now : null;
     current.onFrame?.({ frameMs, programs: gl.info.programs?.length ?? 0, settled: !again });
 
