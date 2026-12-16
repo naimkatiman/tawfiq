@@ -42,6 +42,7 @@ import {
   startupOf,
   validateConfig,
   walk,
+  watchOver,
 } from '../../scripts/flow.mjs';
 import { CANVAS, DOOR } from '../contract/stage';
 
@@ -300,6 +301,23 @@ describe('the watch after a film', () => {
     expect(idleOf(quiet.map((_, i) => i % 2 === 0), 90, 0, 0).atRest).toBe(false);
     expect(idleOf(quiet.map((_, i) => i === 150), 1, 0, 0).atRest).toBe(false);
   });
+
+  it('lasts 3 s, and goes on past a late change until a second has passed still', () => {
+    expect(watchOver(quiet.slice(0, 179))).toBe(false);
+    expect(watchOver(quiet)).toBe(true);
+    const late = (frames: number) => Array.from({ length: frames }, (_, i) => i === 149);
+    expect(watchOver(late(180))).toBe(false);
+    expect(watchOver(late(209))).toBe(false);
+    expect(watchOver(late(210))).toBe(true);
+    expect(idleOf(late(210), 1, 0, 0)).toMatchObject({ frames: 210, lastChangeFrame: 149, atRest: true });
+  });
+
+  it('gives up on a page that never stops after 10 s, and calls it not at rest', () => {
+    const looping = (frames: number) => Array.from({ length: frames }, () => true);
+    expect(watchOver(looping(599))).toBe(false);
+    expect(watchOver(looping(600))).toBe(true);
+    expect(idleOf(looping(600), 600, 0, 0).atRest).toBe(false);
+  });
 });
 
 describe('what the real clock gives a capture', () => {
@@ -388,7 +406,6 @@ describe('the pixels of a film', () => {
     expect(pixels.drawn).toEqual([0, 0.25, 0.3125]);
     expect(pixels.doorDrawn).toEqual([0, 1, 1]);
     expect(pixels.doorWidth).toEqual([null, 2, 2]);
-    expect(pixels.edge).toEqual([false, false, false]);
   });
 
   it('keeps the outline of a door dimmed whole, and reads no door in a stage gone dark', () => {
@@ -403,27 +420,42 @@ describe('the pixels of a film', () => {
     expect(pixels.doorDrawn).toEqual([0.25, 0.25, 0]);
   });
 
-  it('sees the door meet each edge of the screen, and a door clear of them all', () => {
-    const edgeOf = (lit: [number, number][], box: number[]) => measurePixels(filmOf([lit]), [4, 4], [fact(box)], [0, 0, 0]).edge;
-    expect(edgeOf([[0, 1], [1, 1], [0, 2], [1, 2]], [-1, 1, 3, 2])).toEqual([true]);
-    expect(edgeOf([[3, 1], [2, 1], [3, 2], [2, 2]], [2, 1, 3, 2])).toEqual([true]);
-    expect(edgeOf([[1, 0], [2, 0], [1, 1], [2, 1]], [1, -1, 2, 3])).toEqual([true]);
-    expect(edgeOf([[1, 3], [2, 3], [1, 2], [2, 2]], [1, 2, 2, 3])).toEqual([true]);
-    expect(edgeOf([[1, 1], [2, 1], [1, 2], [2, 2]], [0, 0, 4, 4])).toEqual([false]);
-  });
-
-  it('calls a door cut through its dark doorway cut: the arch alone crosses the edge', () => {
-    /** A 100 x 100 film, the stage all of it: one band of ceramic `tall` px high that runs into the right edge. */
-    const band = (tall: number): Buffer => {
+  describe('the door at an edge', () => {
+    /** A 100 x 100 film on black Ink, the stage the box given: every px of `lit` rectangles [x0, y0, x1, y1) is ceramic. */
+    const edgeOf = (lit: number[][], box = [0, 0, 100, 100]) => {
       const raw = Buffer.alloc(100 * 100 * 3);
-      for (let y = 20; y < 20 + tall; y += 1) for (let x = 60; x < 100; x += 1) raw.fill(255, (y * 100 + x) * 3, (y * 100 + x) * 3 + 3);
-      return raw;
+      for (const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] of lit) for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) raw.fill(255, (y * 100 + x) * 3, (y * 100 + x) * 3 + 3);
+      return measurePixels(raw, [100, 100], [{ viewportWidth: 100, feed: false, stage: { box, shown: true } }], [0, 0, 0]).edge[0];
     };
-    const wide = { viewportWidth: 100, feed: false, stage: { box: [0, 0, 100, 100], shown: true } };
-    // Four px of arch on the last column is under an eighth of it, and is the door at the edge all the same.
-    expect(measurePixels(band(4), [100, 100], [wide], [0, 0, 0]).edge).toEqual([true]);
-    // Two px there is a line of text or a glint, not a door.
-    expect(measurePixels(band(2), [100, 100], [wide], [0, 0, 0]).edge).toEqual([false]);
+
+    it('is a door cut by any edge of the screen', () => {
+      expect(edgeOf([[0, 40, 30, 60]])).toBe(true);
+      expect(edgeOf([[70, 40, 100, 60]])).toBe(true);
+      expect(edgeOf([[40, 0, 60, 30]])).toBe(true);
+      expect(edgeOf([[40, 70, 60, 100]])).toBe(true);
+    });
+
+    it('is not a door that is whole, however near the edge', () => {
+      expect(edgeOf([[30, 20, 70, 90]])).toBe(false);
+      expect(edgeOf([[2, 2, 98, 98]])).toBe(false);
+    });
+
+    it('is a door cut through its dark doorway: the arch alone crosses the edge', () => {
+      // Four px of arch on the last column is under an eighth of it, and is the door cut all the same.
+      expect(edgeOf([[60, 20, 100, 24]])).toBe(true);
+      // Two px there is a line of text or a glint, not a door.
+      expect(edgeOf([[60, 20, 100, 22]])).toBe(false);
+    });
+
+    it('is a door cut by its own canvas inside the screen', () => {
+      // The stage ends at x 80 and the door is drawn up to there: a hard line down the door, 20 px from the screen edge.
+      expect(edgeOf([[50, 30, 80, 70]], [0, 0, 80, 100])).toBe(true);
+      expect(edgeOf([[50, 30, 70, 70]], [0, 0, 80, 100])).toBe(false);
+    });
+
+    it('still reads the edge when the outermost line is half background', () => {
+      expect(edgeOf([[70, 40, 99, 60]])).toBe(true);
+    });
   });
 });
 

@@ -69,9 +69,11 @@ const SETTLE_AHEAD_MS = 1000;
 const IDLE_FRAMES = 180;
 /**
  * At rest means the last second of that watch saw nothing draw, animate or move a word. A change the app
- * makes once by its own clock (a note that leaves, a verdict that dims) is counted and is not a loop.
+ * makes once by its own clock (a note that leaves, a verdict that dims) is counted and is not a loop: when
+ * one falls in that last second the watch goes on until a second has passed still, 10 s at the most.
  */
 const IDLE_TAIL_FRAMES = 60;
+const IDLE_LIMIT_FRAMES = 600;
 /** A real-time wait that never ends is a broken page, not a slow one. */
 const DRAIN_TIMEOUT_MS = 20_000;
 const DRAIN_POLL_MS = 5;
@@ -148,11 +150,15 @@ const POP_DOOR_SHARE = 0.6;
  */
 const OUTLINE_SHARE = 0.12;
 /**
- * The door meets an edge of the screen when a run of its ceramic this long, as a share of the screen's
- * width, lies on the first or last column or row (12 of 390 px: the arch is wider wherever a line cuts
- * it). A door that is whole keeps clear of every edge; a line of a sheet's text is a few px at most.
+ * The door is cut by an edge when a run of its ceramic this long, as a share of the screen's width, lies
+ * on a border line of the stage as far as the screen shows it (12 of 390 px: the arch is wider wherever a
+ * line cuts it). That border is the screen's edge where the stage runs past it and the canvas's own edge
+ * where it does not: a door sliced by its canvas a few px inside the screen is cut all the same. A door
+ * that is whole keeps clear of every border; a line of a sheet's text is a few px at most.
  */
 const EDGE_RUN_SHARE = 0.03;
+/** The border is read on this many lines from each edge: the outermost can be half background once a frame is scaled down. */
+const EDGE_LINES = 2;
 /** The door changes size in one frame when its width moves this much while both neighbours move a quarter of it or less. */
 const JUMP_SHARE = 0.03;
 /**
@@ -1138,13 +1144,7 @@ export function measurePixels(raw, size, facts, ink) {
     const level = peak < CERAMIC_PEAK ? Infinity : peak * CERAMIC_SHARE;
     let [changed, changedDoor, drawn, drawnDoor, chroma] = [0, 0, 0, 0, 0];
     const columns = new Uint32Array(w);
-    // The longest run of ceramic on each border line of the screen, and the run now being read on each.
-    const border = { left: 0, right: 0, top: 0, bottom: 0 };
-    const run = { left: 0, right: 0, top: 0, bottom: 0 };
-    const along = (line, lit) => {
-      run[line] = lit ? run[line] + 1 : 0;
-      border[line] = Math.max(border[line], run[line]);
-    };
+    const ceramicAt = (x, y) => Math.max(raw[at + (y * w + x) * 3], raw[at + (y * w + x) * 3 + 1], raw[at + (y * w + x) * 3 + 2]) >= level;
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         const p = at + (y * w + x) * 3;
@@ -1152,16 +1152,11 @@ export function measurePixels(raw, size, facts, ink) {
         const isDrawn = Math.max(Math.abs(r - ink[0]), Math.abs(g - ink[1]), Math.abs(b - ink[2])) > OBJECT_THRESHOLD;
         if (isDrawn) drawn += 1;
         const onStage = inside(rect, x, y);
-        const ceramic = onStage && Math.max(r, g, b) >= level;
-        if (ceramic) {
+        if (onStage && Math.max(r, g, b) >= level) {
           drawnDoor += 1;
           columns[x] += 1;
           chroma += Math.max(r, g, b) - Math.min(r, g, b);
         }
-        if (x === 0) along('left', ceramic);
-        if (x === w - 1) along('right', ceramic);
-        if (y === 0) along('top', ceramic);
-        if (y === h - 1) along('bottom', ceramic);
         if (i > 0) {
           const q = p - bytes;
           if (Math.max(Math.abs(r - raw[q]), Math.abs(g - raw[q + 1]), Math.abs(b - raw[q + 2])) > CHANGE_THRESHOLD) {
@@ -1194,8 +1189,20 @@ export function measurePixels(raw, size, facts, ink) {
     }
     out.doorWidth.push(left < 0 ? null : (right - left + 1) / scale);
     out.chroma.push(chroma / drawnDoor);
-    // The door meets an edge when a run of its ceramic lies on a border line of the screen: the edge cuts through it there.
-    out.edge.push(Math.max(border.left, border.right, border.top, border.bottom) >= edgeRun);
+    // The longest run of ceramic along one line of the stage, a column or a row of it.
+    const runAlong = (length, lit) => {
+      let [longest, run] = [0, 0];
+      for (let i = 0; i < length; i += 1) {
+        run = lit(i) ? run + 1 : 0;
+        longest = Math.max(longest, run);
+      }
+      return longest;
+    };
+    const column = (x) => runAlong(rect.y1 - rect.y0, (i) => ceramicAt(x, rect.y0 + i));
+    const row = (y) => runAlong(rect.x1 - rect.x0, (i) => ceramicAt(rect.x0 + i, y));
+    const lines = Array.from({ length: EDGE_LINES }, (_, inset) => [column(rect.x0 + inset), column(rect.x1 - 1 - inset), row(rect.y0 + inset), row(rect.y1 - 1 - inset)]).flat();
+    // The door is cut where a run of its ceramic lies on a border line of the stage: the edge goes through it there.
+    out.edge.push(Math.max(...lines) >= edgeRun);
   }
   return out;
 }
@@ -1421,10 +1428,16 @@ async function writeSheets(browser, folder, outDir, one, measures, config) {
   return pages.length;
 }
 
-/** What the watch after a film saw: `changed` is one flag a frame, set when the canvas drew, a word moved or an animation ran. */
+/** Whether the last second of a watch was still. `changed` is one flag a frame, set when the canvas drew, a word moved or an animation ran. */
+const stillAtEnd = (changed) => changed.lastIndexOf(true) < changed.length - IDLE_TAIL_FRAMES;
+
+/** Whether the watch after a film has seen enough: its 3 s, and then a still last second or the limit. */
+export const watchOver = (changed) => changed.length >= IDLE_FRAMES && (stillAtEnd(changed) || changed.length >= IDLE_LIMIT_FRAMES);
+
+/** What the watch after a film saw. */
 export function idleOf(changed, draws, wordChanges, animations) {
   const last = changed.lastIndexOf(true);
-  return { frames: changed.length, draws, wordChanges, animations, lastChangeFrame: last < 0 ? null : last, atRest: last < changed.length - IDLE_TAIL_FRAMES };
+  return { frames: changed.length, draws, wordChanges, animations, lastChangeFrame: last < 0 ? null : last, atRest: stillAtEnd(changed) };
 }
 
 /** Films one scenario under one motion setting and writes its folder. `real` is what the real clock gave this capture. */
@@ -1459,14 +1472,15 @@ async function film(browser, config, args, one, outRoot, real) {
       // After the film: does anything still draw, animate or move a word with no touch.
       const rest = { changed: [], draws: 0, wordChanges: 0, animations: 0 };
       let last = facts.at(-1);
-      await walk(stage, [{ run: IDLE_FRAMES }], (fact) => {
+      const watch = (fact) => {
         const [drew, worded] = [fact.draws > last.draws, JSON.stringify(fact.words) !== JSON.stringify(last.words)];
         if (drew) rest.draws += 1;
         if (worded) rest.wordChanges += 1;
         rest.animations = Math.max(rest.animations, fact.animations);
         rest.changed.push(drew || worded || fact.animations > 0);
         last = fact;
-      });
+      };
+      while (!watchOver(rest.changed)) await walk(stage, [{ run: 1 }], watch);
       idle = idleOf(rest.changed, rest.draws, rest.wordChanges, rest.animations);
       // A cue of the walk to the start is not the film's: only cues from the first filmed frame on are kept.
       const inFilm = (list) => list.map((cue) => ({ ...cue, frame: cue.frame - filmedFrom })).filter((cue) => cue.frame >= 0 && cue.frame < facts.length);
