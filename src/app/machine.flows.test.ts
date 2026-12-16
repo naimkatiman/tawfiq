@@ -100,6 +100,16 @@ describe('food', () => {
     expect(ofType(answered, 'sound')).toEqual([]);
   });
 
+  it('names the beat of the door on the sound of a first verdict as on its vibration, so neither is given before the door answers', () => {
+    const r = rig({ sound: true });
+    look(r);
+    r.send({ type: 'barcodeRead', gtin14: GTIN }, { type: 'barcodeLocked', gtin14: GTIN }, { type: 'lookupDone', gtin14: GTIN, observation: LISTED, name: 'Kaya spread' });
+    const answered = r.send({ type: 'answer', questionId: 'food.q.listed', answer: 'solid' });
+    expect(ofType(answered, 'sound')).toEqual([{ type: 'sound', cue: 'stop', beat: 'stop' }]);
+    expect(ofType(answered, 'vibrate')).toEqual([{ type: 'vibrate', cue: 'stop', beat: 'stop' }]);
+    expect(typesOf(answered).indexOf('animate')).toBeLessThan(typesOf(answered).indexOf('sound'));
+  });
+
   it('takes a typed number: a failed check digit keeps the field, a valid one is looked up in its one form', () => {
     const r = rig();
     look(r);
