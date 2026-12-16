@@ -3,7 +3,8 @@
  * three: the canvas component calls `drive` when its props change and `tick` on every frame
  * it draws, and stops asking for frames when `tick` says the door is at rest.
  */
-import { assertNever, type DoorPose, type DoorSetting, type DoorState } from '../contract';
+import { assertNever, type DoorBeat, type DoorPose, type DoorSetting, type DoorState } from '../contract';
+import { dueBeat, type DueBeat } from './beat';
 import { advanceLive, frameAt, frameOf, poseOf, retarget, startLive, type Live } from './poses';
 
 /**
@@ -30,6 +31,8 @@ export interface Driver {
   readonly live: Live | null;
   /** When the last frame of a running motion was drawn. Null while the door is at rest. */
   readonly lastMs: number | null;
+  /** The beat the running move has yet to reach (beat.ts). Null when the move has none, or has reached it. */
+  readonly due: DueBeat | null;
 }
 
 const settingOf = (state: DoorSetting): DoorSetting => ({
@@ -64,7 +67,8 @@ const arriving = (state: DoorState, options: DriverOptions): DoorState =>
 
 export function startDriver(source: StageSource, options: DriverOptions): Driver {
   const live = source.kind === 'live' ? startLive(arriving(source.state, options), askingOf(source)) : null;
-  return { source, key: keyOf(source), live, lastMs: null };
+  const due = source.kind === 'live' ? dueBeat(source.state.from, source.state, options.reducedMotion, 0) : null;
+  return { source, key: keyOf(source), live, lastMs: null, due };
 }
 
 /** Takes a new request. The driver it returns is the one it was given when nothing changed. */
@@ -74,7 +78,10 @@ export function drive(driver: Driver, source: StageSource, options: DriverOption
   if (source.kind !== 'live' || driver.live === null) return startDriver(source, options);
   const moving = !poseOf(driver.live.sim).settled;
   // A door in motion carries on from where it is, on the same clock. A door at rest starts its move at time zero.
-  return { source, key, live: retarget(driver.live, arriving(source.state, options), askingOf(source)), lastMs: moving ? driver.lastMs : null };
+  // A change that leaves the door in the stance it is travelling to (its token, its backing) still owes that move's beat.
+  const owed = driver.due?.beat === source.state.stance.pose ? driver.due : null;
+  const due = dueBeat(driver.live.target, source.state, options.reducedMotion, driver.live.sim.step) ?? owed;
+  return { source, key, live: retarget(driver.live, arriving(source.state, options), askingOf(source)), lastMs: moving ? driver.lastMs : null, due };
 }
 
 export interface Ticked {
@@ -86,17 +93,21 @@ export interface Ticked {
   readonly proud: number;
   /** True when the door is still moving and another frame must be drawn. */
   readonly again: boolean;
+  /** The beat this frame reached, once per move: the door has delivered its answer (beat.ts). Null on every other frame. */
+  readonly beat: DoorBeat | null;
 }
 
 /** The pose to draw now. `nowMs` is any clock that counts milliseconds. */
 export function tick(driver: Driver, nowMs: number): Ticked {
   const { source } = driver;
-  if (source.kind === 'pose') return { driver, pose: source.pose, trailDeg: source.pose.boltDeg, proud: 0, again: false };
-  if (source.kind === 'frozen') return { driver, ...frameAt(source.state, source.timeMs, askingOf(source)), again: false };
+  if (source.kind === 'pose') return { driver, pose: source.pose, trailDeg: source.pose.boltDeg, proud: 0, again: false, beat: null };
+  if (source.kind === 'frozen') return { driver, ...frameAt(source.state, source.timeMs, askingOf(source)), again: false, beat: null };
   const before = driver.live ?? startLive(source.state, askingOf(source));
   const elapsedS = driver.lastMs === null ? 0 : (nowMs - driver.lastMs) / 1000;
   const live = advanceLive(before, elapsedS);
   const { pose, trailDeg, proud } = frameOf(live.sim);
   const again = !pose.settled;
-  return { driver: { ...driver, live, lastMs: again ? nowMs : null }, pose, trailDeg, proud, again };
+  // A door that came to rest with its beat still owed has delivered it all the same: nothing that waits is left waiting.
+  const reached = driver.due !== null && (live.sim.step >= driver.due.step || !again);
+  return { driver: { ...driver, live, lastMs: again ? nowMs : null, due: reached ? null : driver.due }, pose, trailDeg, proud, again, beat: reached ? (driver.due?.beat ?? null) : null };
 }

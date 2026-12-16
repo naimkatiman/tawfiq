@@ -12,7 +12,7 @@
 import { Canvas } from '@react-three/fiber';
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
-import type { Check, DoorPose, DoorState } from '../contract';
+import type { Check, DoorBeat, DoorPose, DoorState } from '../contract';
 import type { Box } from '../contract/stage';
 import { CAMERA, VIEWS } from './dims';
 import type { StageSource } from './driver';
@@ -59,6 +59,8 @@ export type StageProps = StageWhat & {
   readonly onReady?: ((report: StageReport) => void) | undefined;
   readonly onFrame?: ((sample: FrameSample) => void) | undefined;
   readonly onSettled?: ((pose: DoorPose) => void) | undefined;
+  /** The door has delivered its answer (beat.ts). The words and the cues of a verdict wait for this. */
+  readonly onBeat?: ((beat: DoorBeat) => void) | undefined;
 };
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -87,7 +89,7 @@ const GL_OPTIONS = { alpha: true, antialias: true, powerPreference: 'high-perfor
 const CAMERA_OPTIONS = { manual: true, fov: CAMERA.fovDeg, near: CAMERA.near, far: CAMERA.far, position: [...VIEWS.standard.position] as [number, number, number] };
 
 export function Stage(props: StageProps) {
-  const { tier: askedTier, cameraBehind, shot = false, stageBox = null, onReady, onFrame, onSettled, onPress, onToken } = props;
+  const { tier: askedTier, cameraBehind, shot = false, stageBox = null, onReady, onFrame, onSettled, onBeat, onPress, onToken } = props;
   const reducedMotion = useReducedMotion(props.reducedMotion);
 
   // `auto` starts as High with the canvas hidden: the first frame is timed with the shadow map on.
@@ -162,6 +164,7 @@ export function Stage(props: StageProps) {
           onResolved={handleResolved}
           onFrame={onFrame}
           onSettled={onSettled}
+          onBeat={onBeat}
           onPress={onPress}
           onToken={onToken}
         />
