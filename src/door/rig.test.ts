@@ -5,9 +5,10 @@
  * of them in the window the faces turned to the viewer mirror. Baking the environment needs a
  * GPU and is checked in the stills, not here.
  */
-import { describe, expect, it } from 'vitest';
-import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
-import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr } from './rig';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type WebGLRenderer } from 'three';
+import { TIER_RULES } from './look';
+import { buildEnvScene, buildSun, chooseTier, shotDpr, startDpr, steppedDpr, timeWarmFrame } from './rig';
 
 const WARM = [1, 0.965, 0.92] as const;
 const COOL = [0.9, 0.95, 1] as const;
@@ -123,8 +124,51 @@ describe('Sun', () => {
   });
 });
 
+/** A renderer that draws nothing, on a clock that gives each frame the time it is told to take. */
+function timedFrames(framesMs: readonly number[]): { readonly renderer: WebGLRenderer; readonly render: () => void; readonly drawn: () => number } {
+  let now = 0;
+  let drawn = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const context = { RGBA: 0, UNSIGNED_BYTE: 0, readPixels: () => undefined };
+  return {
+    renderer: { getContext: () => context } as unknown as WebGLRenderer,
+    render: () => {
+      now += framesMs[drawn] ?? Number.NaN;
+      drawn += 1;
+    },
+    drawn: () => drawn,
+  };
+}
+
+describe('the frame the tier is read from', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('draws one frame when that frame is fast enough for High', () => {
+    const frames = timedFrames([2, 2, 2]);
+    expect(timeWarmFrame(frames.renderer, frames.render)).toBe(2);
+    expect(frames.drawn()).toBe(1);
+  });
+
+  it('draws again when a frame was held up, and takes the fastest', () => {
+    const frames = timedFrames([40, 3, 3]);
+    expect(timeWarmFrame(frames.renderer, frames.render)).toBe(3);
+    expect(frames.drawn()).toBe(2);
+    expect(chooseTier(3)).toBe('high');
+  });
+
+  it('stops at its limit on a device that is slow every time, with a time that gets Mid', () => {
+    const frames = timedFrames([28, 24, 26, 25, 27]);
+    const fastest = timeWarmFrame(frames.renderer, frames.render);
+    expect(frames.drawn()).toBe(TIER_RULES.warmFrames);
+    expect(fastest).toBe(Math.min(...[28, 24, 26, 25, 27].slice(0, TIER_RULES.warmFrames)));
+    expect(chooseTier(fastest)).toBe('mid');
+  });
+});
+
 describe('tiers (section 4.3)', () => {
-  it('chooses High when the hidden first frame took under 10 ms, otherwise Mid', () => {
+  it('chooses High when a hidden frame took under 10 ms, otherwise Mid', () => {
     expect(chooseTier(4)).toBe('high');
     expect(chooseTier(9.99)).toBe('high');
     expect(chooseTier(10)).toBe('mid');

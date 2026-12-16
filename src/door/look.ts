@@ -922,8 +922,10 @@ export const TIERS = {
 export type Tier = keyof typeof TIERS;
 
 export const TIER_RULES = {
-  /** High when the hidden first frame with the shadow map on takes less than this. */
-  highFirstFrameMs: 10,
+  /** High when a hidden frame with the shadow map on takes less than this, once the first one has linked the programs. */
+  highFrameMs: 10,
+  /** That frame is the faster of up to this many: one alone may be held up by anything else the phone is doing. */
+  warmFrames: 2,
   /** The DPR steps down once if the first resolve averages more than this per frame. */
   slowFrameMs: 20,
   dprSteps: [2, 1.5, 1],
