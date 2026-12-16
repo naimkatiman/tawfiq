@@ -40,7 +40,7 @@ import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTI
 
 const FLOOR_COLOR = new Color(FLOOR_TONE.color);
 const DIAL_FLOOR_COLOR = new Color(PALETTE.ground).multiplyScalar(DIAL_GROUND.ground);
-import type { HandOffsets, LeafSide } from './hand';
+import type { HandOffsets, LeafSide, Touched } from './hand';
 import { BOLT_DOWN_DEG, LEAF_MAX_DEG, MOVES } from './motion';
 
 /** Round 26: the sealed pin stands only through bars that are down on their pins, to within this. */
@@ -106,14 +106,6 @@ function isHitPart(value: unknown): value is HitPart {
 
 const ignoreRays = (): void => undefined;
 
-/** What of the door a finger is on, for the hand (hand.ts): a control of its own, a leaf and how far along it, or anything else. */
-export type Touched =
-  /** A roundel or the token: the parts a pointer can hit (`HitPart`). */
-  | { readonly kind: 'control' }
-  /** `lever` runs from 0 at the leaf's hinge to 1 at its meeting edge. */
-  | { readonly kind: 'leaf'; readonly side: LeafSide; readonly lever: number }
-  | { readonly kind: 'door' };
-
 /** Whether a point of the door plane, in door space, lies in the opening of an arch that stands on the plinth top. */
 function insideArch(arch: Arch, x: number, y: number): boolean {
   if (y < 0 || Math.abs(x) > arch.halfWidth) return false;
@@ -122,8 +114,9 @@ function insideArch(arch: Arch, x: number, y: number): boolean {
 
 /**
  * What stands under a point of the canvas, given in the camera's own -1 to 1 square. A roundel or a token that is
- * shown is found by its mesh, as a press finds it: no other mesh takes a ray (`part`). A leaf is found on the plane the leaves hinge in, inside the doorway, wherever the door has
- * been turned to: no ray is cast at the leaves' own triangles.
+ * shown is found by its mesh, as a press finds it: no other mesh takes a ray (`part`). A leaf is found on the plane
+ * the leaves hinge in, inside the doorway, wherever the door has been turned to: no ray is cast at the leaves' own
+ * triangles.
  */
 export function touchedAt(rig: DoorRig, camera: Camera, x: number, y: number): Touched {
   const caster = new Raycaster();

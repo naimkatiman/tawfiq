@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../contract/samples.models';
-import { HAND_AT_REST, advanceHand, drag, giveUp, grab, handFree, handLeave, handNow, handSettled, letGo, type Hand, type Touch } from './hand';
+import { HAND_AT_REST, advanceHand, drag, giveUp, grab, handDown, handFree, handGone, handLeave, handNow, handSettled, letGo, type Hand, type Pointer, type Touch, type Touched } from './hand';
 import { HAND, REST } from './motion';
 import { SPRING_STEP_S } from './spring';
 
@@ -348,5 +348,54 @@ describe('where a hand may move the door', () => {
   it('gives the hand up at once, with nothing travelling, on a sealed repeat, on the handover and under reduced motion (L13)', () => {
     expect(ids.filter((id) => handLeave(MODELS[id].door, { reducedMotion: false }) === 'drop')).toEqual(['S07', 'S16', 'S21']);
     expect(ids.filter((id) => handLeave(MODELS[id].door, { reducedMotion: true }) !== 'drop')).toEqual([]);
+  });
+});
+
+describe('a pointer that goes down on the canvas', () => {
+  const finger: Pointer = { pointerId: 1, primary: true, button: 0, x: 200, widthPx: WIDTH_PX };
+  const onTheDoor = (): Touched => ({ kind: 'door' });
+  const never = (): Touched => {
+    throw new Error('Nothing is looked for under a pointer that may not take the door');
+  };
+
+  it('takes hold of the door, and of the leaf under it', () => {
+    const held = handDown(HAND_AT_REST, true, finger, onTheDoor);
+    expect(held.grip).not.toBeNull();
+    expect(yawOf(after(drag(held, 1, 260), LONG))).toBeGreaterThan(0.1);
+    const pushed = after(handDown(HAND_AT_REST, true, finger, () => ({ kind: 'leaf', side: 'left', lever: 1 })), LONG);
+    expect(leafOf(pushed, 'left')).toBeCloseTo(HAND.pushDeg, 1);
+    expect(leafOf(pushed, 'right')).toBe(0);
+  });
+
+  it('takes nothing where a hand may not move the door, and looks for nothing under it (L13, L14)', () => {
+    expect(handDown(HAND_AT_REST, false, finger, never)).toBe(HAND_AT_REST);
+    const swinging = after(letGo(turned(120), 1), 10);
+    expect(handDown(swinging, false, finger, never)).toBe(swinging);
+  });
+
+  it('takes nothing as a second finger, nor by any button of a mouse but its main one', () => {
+    expect(handDown(HAND_AT_REST, true, { ...finger, primary: false }, never)).toBe(HAND_AT_REST);
+    for (const button of [1, 2, 3]) expect(handDown(HAND_AT_REST, true, { ...finger, button }, never)).toBe(HAND_AT_REST);
+  });
+
+  it('is never a hold on the door when it goes down on a roundel or the token (L16)', () => {
+    const onControl = (): Touched => ({ kind: 'control' });
+    expect(handDown(HAND_AT_REST, true, finger, onControl)).toBe(HAND_AT_REST);
+    // Nor does it catch a door still swinging: the tap that follows a throw is the control's alone.
+    const swinging = after(letGo(turned(120), 1), 10);
+    expect(handDown(swinging, true, finger, onControl)).toBe(swinging);
+    expect(drag(handDown(swinging, true, finger, onControl), 1, 20)).toBe(swinging);
+  });
+});
+
+describe('a door that may no longer be moved by a hand', () => {
+  it('squares up beside its own travel, or stands square at once where nothing may travel (L13)', () => {
+    const held = turned(120);
+    expect(handGone(held, 'drop')).toBe(HAND_AT_REST);
+    const settling = handGone(held, 'settle');
+    expect(settling.grip).toBeNull();
+    expect(yawOf(settling)).toBe(yawOf(held));
+    expect(after(settling, LONG)).toBe(HAND_AT_REST);
+    expect(handGone(HAND_AT_REST, 'settle')).toBe(HAND_AT_REST);
   });
 });

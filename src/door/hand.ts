@@ -62,6 +62,28 @@ export interface Touch {
   readonly leaf: { readonly side: LeafSide; readonly lever: number } | null;
 }
 
+/** What of the door stands under a pointer: a control of its own, a leaf and how far along it, or anything else (assembly.ts `touchedAt`). */
+export type Touched =
+  /** A roundel or the token: the parts a pointer can press. */
+  | { readonly kind: 'control' }
+  /** `lever` runs from 0 at the leaf's hinge to 1 at its meeting edge. */
+  | { readonly kind: 'leaf'; readonly side: LeafSide; readonly lever: number }
+  | { readonly kind: 'door' };
+
+/** A pointer that went down on the canvas, as much of it as the hand needs. */
+export interface Pointer {
+  readonly pointerId: number;
+  /** The first finger down, or the mouse: the only pointer a browser turns into a click. */
+  readonly primary: boolean;
+  /** The button that went down: `MAIN_BUTTON` for a finger and for the main button of a mouse. */
+  readonly button: number;
+  readonly x: number;
+  readonly widthPx: number;
+}
+
+/** `PointerEvent.button` of a finger, a pen tip and the main mouse button. */
+const MAIN_BUTTON = 0;
+
 const STILL: Part = { track: trackAt(0), plan: [] };
 const SIDES: readonly LeafSide[] = ['left', 'right'];
 
@@ -138,6 +160,21 @@ export function drag(hand: Hand, pointerId: number, x: number): Hand {
   const travelRad = Math.min(REACH_RAD, Math.max(-REACH_RAD, askedRad));
   const held: Grip = { ...grip, turning: true, anchorX: from + (askedRad - travelRad) * pxPerRad };
   return { ...hand, grip: held, yaw: sent(hand.yaw, hand.step, resist(travelRad), SPRINGS.handFollow, REST.rad) };
+}
+
+/**
+ * A pointer went down on the canvas. It takes hold of the door only where a hand may (`free`), only as the first
+ * finger or the main button of a mouse, and never on a roundel or the token: a pointer that goes down on a control
+ * belongs to that control for its whole life, so a tap on one commits on release inside it and nowhere else (L16).
+ * `under` is asked only of a pointer that may take the door. The hand it returns is the one it was given when the
+ * pointer takes nothing.
+ */
+export function handDown(hand: Hand, free: boolean, pointer: Pointer, under: () => Touched): Hand {
+  if (!free || !pointer.primary || pointer.button !== MAIN_BUTTON) return hand;
+  const touched = under();
+  if (touched.kind === 'control') return hand;
+  const leaf = touched.kind === 'leaf' ? { side: touched.side, lever: touched.lever } : null;
+  return grab(hand, { pointerId: pointer.pointerId, x: pointer.x, widthPx: pointer.widthPx, leaf });
 }
 
 /**
@@ -219,3 +256,6 @@ export type HandLeave = 'settle' | 'drop';
 export function handLeave(state: DoorState, options: { readonly reducedMotion: boolean }): HandLeave {
   return options.reducedMotion || state.arrival === 'dissolve' || state.form === 'sealed' ? 'drop' : 'settle';
 }
+
+/** The hand of a door that may no longer be moved by one, given up the way `leave` says. */
+export const handGone = (hand: Hand, leave: HandLeave): Hand => (leave === 'drop' ? HAND_AT_REST : giveUp(hand));
