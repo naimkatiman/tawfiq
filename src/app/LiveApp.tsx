@@ -12,6 +12,7 @@ import { Stage, type FrameSample, type StageProps, type StageReport } from '../d
 import { Screen } from '../screens/Screen';
 import { shutBefore } from '../screens/doors';
 import { MOTION } from '../screens/motion';
+import { doorAhead } from './ahead';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { hasDeadline } from './machine';
@@ -150,9 +151,11 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its stand-in stood (index.html).
+  // While the browser is asked, the door is already on its way to the screen the tap opens onto, under the words that wait (`doorAhead`).
+  const ahead = useMemo(() => doorAhead(state, ruleset), [state, ruleset]);
+  // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its outline stood (index.html).
   const [arrived, setArrived] = useState(false);
-  const door = useMemo(() => (arrived ? model.door : shutBefore(model.door)), [arrived, model.door]);
+  const door = useMemo(() => ahead ?? (arrived ? model.door : shutBefore(model.door)), [ahead, arrived, model.door]);
   const ready = useCallback(
     (report: StageReport): void => {
       setArrived(true);
@@ -161,12 +164,12 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [probe],
   );
 
-  const stage = renderStage({ state: door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: ready });
+  const stage = renderStage({ state: door, mode: modeOfPhase(ahead === null ? shown.phase : state.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />
       <canvas ref={setStill} hidden aria-hidden="true" />
     </>
   );
-  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} />;
+  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} ahead={shown !== state} />;
 }

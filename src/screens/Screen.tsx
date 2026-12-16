@@ -40,6 +40,8 @@ export interface ScreenProps {
   readonly still?: boolean;
   /** The witness latch as it stands, read when a touch ends a filmed prayer (S11). */
   readonly readWitness?: () => Witness;
+  /** The door has gone ahead of this screen's words while the browser is asked (`LiveApp`): they leave, and take no press. */
+  readonly ahead?: boolean;
 }
 
 const LEAVE: AppEvent = { type: 'leave' };
@@ -84,24 +86,30 @@ interface LayerProps {
   readonly dissolve: boolean;
   /** Whether other words are leaving as these arrive, which is when the arrival waits for them. */
   readonly after: boolean;
+  /** The door has gone ahead of these words (`ScreenProps.ahead`). */
+  readonly ahead?: boolean;
 }
 
-function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
+function Layer({ model, send, leaving = false, dissolve, after, ahead = false }: LayerProps) {
   // How a layer arrives is settled when it mounts. A later change would restart its animation.
   const [arrival] = useState({ dissolve, after });
+  // Words that are out when their screen leaves stay out: they have left once, and do not come back to leave again.
+  const [out, setOut] = useState(ahead);
+  if (!leaving && out !== ahead) setOut(ahead);
+  const gone = leaving || out;
   return (
     <div
-      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after')}
+      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', out && 'is-out')}
       data-layout={model.layout}
-      aria-hidden={leaving || undefined}
-      inert={leaving}
+      aria-hidden={gone || undefined}
+      inert={gone}
     >
-      <Body model={model} send={leaving ? IDLE : send} />
+      <Body model={model} send={gone ? IDLE : send} />
     </div>
   );
 }
 
-export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness }: ScreenProps) {
+export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness, ahead = false }: ScreenProps) {
   const vars = useMemo(rootVars, []);
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame (`reframes`).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
@@ -132,7 +140,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
         {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
         {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} />}
-        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} />
+        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} ahead={ahead} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">

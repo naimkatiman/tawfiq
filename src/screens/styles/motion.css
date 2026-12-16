@@ -117,3 +117,14 @@
     transform: none;
   }
 }
+
+/*
+ * A wait for the browser: the door has gone ahead to the screen the tap opens onto (LiveApp, `doorAhead`), so the words
+ * it left go as words go, and stay out. A layer that leaves while it is out keeps this same fade, which is over, and
+ * so cannot come back to leave again. Under reduced motion it is the same short fade. Last in the file: it holds over
+ * every arrival and every leaving above.
+ */
+.tq-layer.is-out,
+.tq-layer.is-out.is-leaving {
+  animation: tq-fade-out var(--out-ms) linear both;
+}
