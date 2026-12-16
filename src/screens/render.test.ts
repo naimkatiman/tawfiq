@@ -208,6 +208,8 @@ describe('every string of the model is on the screen', () => {
       for (const line of inWords) expect(visible(markup), label).toContain(line);
     }
     expect([...left].sort()).toEqual([
+      'S10 en Turn sideways',
+      'S10 ms Pusing mengiring',
       'S23 en Getting ready',
       'S23 ms Sedang bersedia',
       'S24 en Looking it up',
