@@ -6,14 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  FIRST_FRAME_MAX_S,
+  CLOCK_AT_START,
+  FIRST_FRAME_S,
   MAX_FRAME_S,
   SPRING_STEP_S,
   STEPS_PER_SECOND,
-  firstFrameS,
   runClock,
   springConstants,
-  startClock,
   stepShare,
   stepSpring,
   stepsAt,
@@ -187,21 +186,9 @@ describe('takeSteps', () => {
 });
 
 describe('the first frame after rest', () => {
-  it('draws the time since the move was asked for', () => {
-    expect(firstFrameS(1000, 1012)).toBeCloseTo(0.012, 12);
-  });
-
-  it('draws at least one step, so it is never the unmoved pose', () => {
-    expect(firstFrameS(1000, 1000)).toBe(SPRING_STEP_S);
-    expect(firstFrameS(1000, 1003)).toBe(SPRING_STEP_S);
-    // A frame the display dates before the request, as it may one drawn in the same turn of the page.
-    expect(firstFrameS(1000, 990)).toBe(SPRING_STEP_S);
-  });
-
-  it('draws at most one frame of a 60 Hz display, so a page that hung before it flings nothing', () => {
-    expect(firstFrameS(1000, 1040)).toBe(FIRST_FRAME_MAX_S);
-    expect(firstFrameS(1000, 61_000)).toBe(FIRST_FRAME_MAX_S);
-    expect(takeSteps(0, FIRST_FRAME_MAX_S).steps).toBe(2);
+  it('draws one step of the move: never the unmoved pose, and never a jump', () => {
+    expect(FIRST_FRAME_S).toBe(SPRING_STEP_S);
+    expect(takeSteps(0, FIRST_FRAME_S)).toEqual({ steps: 1, remainderS: 0 });
   });
 });
 
@@ -220,24 +207,25 @@ describe('stepShare', () => {
 });
 
 describe('a step clock', () => {
-  it('pays the first frame for the time since it was started, and each frame after for the time since the last', () => {
-    const first = runClock(startClock(500), 510);
+  it('pays the first frame for one step, and each frame after for the time since the last', () => {
+    const first = runClock(CLOCK_AT_START, 510);
     expect(first.steps).toBe(1);
-    expect(first.clock.remainderS).toBeCloseTo(0.01 - SPRING_STEP_S, 9);
+    expect(first.clock.remainderS).toBe(0);
+    // 90 Hz: a frame is a step and a third, so every third frame pays for two.
     const second = runClock(first.clock, 510 + 1000 / 90);
     expect(second.steps).toBe(1);
-    expect(stepShare(second.clock.remainderS)).toBeCloseTo(0.2 + 1 / 3, 6);
-    // 90 Hz: a frame is a step and a third, so after two more thirds a frame pays for two.
+    expect(stepShare(second.clock.remainderS)).toBeCloseTo(1 / 3, 6);
     const third = runClock(second.clock, 510 + 2000 / 90);
     expect(third.steps).toBe(1);
+    expect(stepShare(third.clock.remainderS)).toBeCloseTo(2 / 3, 6);
     expect(runClock(third.clock, 510 + 3000 / 90).steps).toBe(2);
   });
 
-  it('starts within the bounds of the first frame however stale its start is', () => {
-    expect(runClock(startClock(0), 0).steps).toBe(1);
-    expect(runClock(startClock(0), 5000).steps).toBe(2);
-    // Only the first frame is bounded that way: a later long frame is clamped as any frame is.
-    expect(runClock(runClock(startClock(0), 0).clock, 5000).steps).toBe(4);
+  it('starts with one step however late its first frame comes', () => {
+    expect(runClock(CLOCK_AT_START, 0).steps).toBe(1);
+    expect(runClock(CLOCK_AT_START, 5000).steps).toBe(1);
+    // Only the first frame is paid that way: a later long frame is clamped as any frame is.
+    expect(runClock(runClock(CLOCK_AT_START, 0).clock, 5000).steps).toBe(4);
   });
 });
 

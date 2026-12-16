@@ -16,7 +16,7 @@ import { drive, startDriver, tick } from './driver';
 import { HELD_ON_INK, LOOKING, PROCEED, REST, standing, travel } from './fixture';
 import { makeCamera, projectPoint } from './layout';
 import { poseAt } from './poses';
-import { firstFrameS } from './spring';
+import { FIRST_FRAME_S } from './spring';
 
 const STEP_MS = 1000 / 120;
 const DEG_TO_RAD = Math.PI / 180;
@@ -46,14 +46,14 @@ interface Drawn {
 
 /**
  * The edge on every frame of a move asked for at time zero and drawn at the times of `clock`, which begins after zero.
- * The first frame draws the time since the request, within the bounds of `firstFrameS`, and the move runs on from there.
+ * The first frame draws `FIRST_FRAME_S` of the move, and the move runs on from there on the display's time.
  */
 function drawn(state: DoorState, clock: readonly number[]): readonly Drawn[] {
   const options = { reducedMotion: false };
   const idle = tick(startDriver({ kind: 'live', state: standing(state.from ?? state) }, options), 0).driver;
-  let driver = drive(idle, { kind: 'live', state }, options, 0);
+  let driver = drive(idle, { kind: 'live', state }, options);
   const first = clock[0] ?? 0;
-  const lead = firstFrameS(0, first) * 1000 - first;
+  const lead = FIRST_FRAME_S * 1000 - first;
   return clock.map((at) => {
     const ticked = tick(driver, at);
     driver = ticked.driver;
@@ -64,14 +64,14 @@ function drawn(state: DoorState, clock: readonly number[]): readonly Drawn[] {
 /** A display at a steady rate. Its first frame comes one frame after the request. */
 const steady = (hz: number, frames: number): readonly number[] => Array.from({ length: frames }, (_, i) => ((i + 1) * 1000) / hz);
 
-/** A 60 Hz display whose frames come up to `jitterMs` early or late, by a fixed sequence so the test is the same every run. */
+/** A 60 Hz display whose frames after the first come up to `jitterMs` early or late, by a fixed sequence so the test is the same every run. */
 function jittered(frames: number, jitterMs: number): readonly number[] {
   let seed = 7;
   const next = (): number => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  return Array.from({ length: frames }, (_, i) => ((i + 1) * 1000) / 60 + (next() * 2 - 1) * jitterMs);
+  return Array.from({ length: frames }, (_, i) => ((i + 1) * 1000) / 60 + (i === 0 ? 0 : (next() * 2 - 1) * jitterMs));
 }
 
 /**

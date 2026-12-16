@@ -16,10 +16,13 @@ export const SPRING_STEP_S = 1 / STEPS_PER_SECOND;
 /** A frame longer than this is treated as this long: a stalled tab must not fling a hinge. */
 export const MAX_FRAME_S = 1 / 30;
 /**
- * The first frame after rest draws at most this much of a move, one frame of a 60 Hz display: whatever held the page
- * up between the request and that frame, the move must not start with a jump.
+ * The first frame after rest draws this much of a move: one step. A first frame with no time behind it would draw the
+ * pose the door already stands in, a dead frame between a thumb and the first movement. The true time since the move
+ * was asked for is not what is drawn: the styles know nothing of it, their transitions begin at nothing on this same
+ * frame, and one step is as far as the door may lead them before a scan corner shows over a closing leaf (screens
+ * place.projection.test.ts). However long the page hung before this frame, the move starts without a jump.
  */
-export const FIRST_FRAME_MAX_S = 1 / 60;
+export const FIRST_FRAME_S = SPRING_STEP_S;
 
 const MS_PER_SECOND = 1000;
 /** Keeps a time that is a whole number of steps from landing one step short in floating point. */
@@ -76,15 +79,6 @@ export function takeSteps(remainderS: number, frameS: number): StepsTaken {
 }
 
 /**
- * How much of a move the first frame after rest draws: the time since the move was asked for, so a thumb is answered
- * in the frame that follows it and not one later. It is never less than one step, so that frame is never the unmoved
- * pose, and never more than `FIRST_FRAME_MAX_S`. Both times are on one clock, in milliseconds.
- */
-export function firstFrameS(askedMs: number, nowMs: number): number {
-  return Math.min(FIRST_FRAME_MAX_S, Math.max(SPRING_STEP_S, (nowMs - askedMs) / MS_PER_SECOND));
-}
-
-/**
  * How far a frame stands past the last whole step it paid for, as a share of one step, 0 to 1. The simulation only
  * ever takes whole steps; what is drawn is blended by this share toward the step after, so a display that is not a
  * whole number of steps to a frame (90 Hz, or 60 Hz arriving a little late) still shows even motion.
@@ -99,20 +93,19 @@ export function stepShare(remainderS: number): number {
  * door under a hand. It is started when the thing is set going and run once for every frame drawn until it rests.
  */
 export interface StepClock {
-  /** When the last frame was drawn, or when the thing was set going if none has been drawn since. */
-  readonly sinceMs: number;
-  /** True until the first frame after it was set going has been drawn. */
-  readonly fresh: boolean;
+  /** When the last frame was drawn, or null when none has been since the thing was set going. */
+  readonly lastMs: number | null;
   readonly remainderS: number;
 }
 
-export const startClock = (askedMs: number): StepClock => ({ sinceMs: askedMs, fresh: true, remainderS: 0 });
+/** The clock of a thing just set going: its first frame draws `FIRST_FRAME_S` of it. */
+export const CLOCK_AT_START: StepClock = { lastMs: null, remainderS: 0 };
 
 /** The whole steps a frame at `nowMs` pays for, and the clock for the frame after it. */
 export function runClock(clock: StepClock, nowMs: number): { readonly steps: number; readonly clock: StepClock } {
-  const frameS = clock.fresh ? firstFrameS(clock.sinceMs, nowMs) : (nowMs - clock.sinceMs) / MS_PER_SECOND;
+  const frameS = clock.lastMs === null ? FIRST_FRAME_S : (nowMs - clock.lastMs) / MS_PER_SECOND;
   const taken = takeSteps(clock.remainderS, frameS);
-  return { steps: taken.steps, clock: { sinceMs: nowMs, fresh: false, remainderS: taken.remainderS } };
+  return { steps: taken.steps, clock: { lastMs: nowMs, remainderS: taken.remainderS } };
 }
 
 /** Whole steps simulated by `tMs` milliseconds. A time that is negative or not a number counts as zero. */

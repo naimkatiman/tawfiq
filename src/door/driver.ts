@@ -4,8 +4,8 @@
  * it draws, and stops asking for frames when `tick` says the door is at rest.
  */
 import { assertNever, type DoorPose, type DoorSetting, type DoorState } from '../contract';
-import { advanceLive, frameAt, liveFrame, poseOf, retarget, startLive, type Live } from './poses';
-import { firstFrameS } from './spring';
+import { advanceLive, frameAt, isSettled, liveFrame, poseOf, retarget, startLive, type Live } from './poses';
+import { FIRST_FRAME_S } from './spring';
 
 /**
  * `pose`: one finished pose, drawn as it is. `frozen`: a state at a fixed time, which is
@@ -31,8 +31,6 @@ export interface Driver {
   readonly live: Live | null;
   /** When the last frame of a running motion was drawn. Null while the door is at rest. */
   readonly lastMs: number | null;
-  /** When a door at rest was asked to move: its first frame draws the time since then. Null once that frame is drawn. */
-  readonly askedMs: number | null;
 }
 
 const settingOf = (state: DoorSetting): DoorSetting => ({
@@ -67,21 +65,18 @@ const arriving = (state: DoorState, options: DriverOptions): DoorState =>
 
 export function startDriver(source: StageSource, options: DriverOptions): Driver {
   const live = source.kind === 'live' ? startLive(arriving(source.state, options), askingOf(source)) : null;
-  return { source, key: keyOf(source), live, lastMs: null, askedMs: null };
+  return { source, key: keyOf(source), live, lastMs: null };
 }
 
-/**
- * Takes a new request, made at `nowMs` on the clock `tick` is given. The driver it returns is the one it was given
- * when nothing changed.
- */
-export function drive(driver: Driver, source: StageSource, options: DriverOptions, nowMs: number): Driver {
+/** Takes a new request. The driver it returns is the one it was given when nothing changed. */
+export function drive(driver: Driver, source: StageSource, options: DriverOptions): Driver {
   const key = keyOf(source);
   if (key === driver.key) return driver;
   if (source.kind !== 'live' || driver.live === null) return startDriver(source, options);
   const moving = !poseOf(driver.live.sim).settled;
   const live = retarget(driver.live, arriving(source.state, options), askingOf(source));
-  // A door in motion carries on from where it is, on the same clock. A door at rest starts its move from this request.
-  return moving ? { ...driver, source, key, live } : { source, key, live, lastMs: null, askedMs: nowMs };
+  // A door in motion carries on from where it is, on the same clock. A door at rest starts its move on its next frame.
+  return moving ? { ...driver, source, key, live } : { source, key, live, lastMs: null };
 }
 
 export interface Ticked {
@@ -97,12 +92,12 @@ export interface Ticked {
 
 /**
  * The time a frame at `nowMs` pays for. A frame of a running motion pays for the time since the frame before it. The
- * first frame after rest pays for the time since the move was asked for, within the bounds of `firstFrameS`: however
- * long the canvas stood idle before the request, none of that time is in it. A door nobody asked to move pays nothing.
+ * first frame of a move pays for `FIRST_FRAME_S`: however long the canvas stood idle before it, none of that time is
+ * in it, and it is never the pose the door already stood in. A door with nowhere to go pays nothing.
  */
-function elapsedS(driver: Driver, nowMs: number): number {
+function elapsedS(driver: Driver, live: Live, nowMs: number): number {
   if (driver.lastMs !== null) return (nowMs - driver.lastMs) / 1000;
-  return driver.askedMs === null ? 0 : firstFrameS(driver.askedMs, nowMs);
+  return isSettled(live.sim) ? 0 : FIRST_FRAME_S;
 }
 
 /** The pose to draw now. `nowMs` is any clock that counts milliseconds: the canvas hands it the display's frame time. */
@@ -111,8 +106,8 @@ export function tick(driver: Driver, nowMs: number): Ticked {
   if (source.kind === 'pose') return { driver, pose: source.pose, trailDeg: source.pose.boltDeg, proud: 0, again: false };
   if (source.kind === 'frozen') return { driver, ...frameAt(source.state, source.timeMs, askingOf(source)), again: false };
   const before = driver.live ?? startLive(source.state, askingOf(source));
-  const live = advanceLive(before, elapsedS(driver, nowMs));
+  const live = advanceLive(before, elapsedS(driver, before, nowMs));
   const { pose, trailDeg, proud } = liveFrame(live);
   const again = !pose.settled;
-  return { driver: { ...driver, live, lastMs: again ? nowMs : null, askedMs: null }, pose, trailDeg, proud, again };
+  return { driver: { ...driver, live, lastMs: again ? nowMs : null }, pose, trailDeg, proud, again };
 }

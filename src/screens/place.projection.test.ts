@@ -243,7 +243,8 @@ describe('the scan corners behind the leaves (cook round 64, round 62 review M2)
   // Each move that can show or hide the corners, as the door runs it from its settled origin, frame by frame. The door
   // starts its move on the first frame it draws after the change and the corners' transition on the first style pass
   // after it, which is that frame or, when the change lands after the canvas has drawn, the one before: so each move is
-  // also checked with the corners a frame further along than the door.
+  // also checked with the corners a frame further along than the door. The door's first frame draws one step of its
+  // move (door spring.ts `FIRST_FRAME_S`), so each is checked with the door a step further along than the corners too.
   const S02_FIRST = describeScreen({ ...stateForSlug('food-look'), phase: { at: 'foodLook', read: 'first', fresh: true } }, 'en', RULESET).door;
   const origin = (stance: DoorStance): DoorSetting => ({ ...S02.door, stance });
   const leaving = (state: Parameters<typeof describeScreen>[0]): DoorState => ({ ...describeScreen(state, 'en', RULESET).door, from: S02.door });
@@ -275,10 +276,10 @@ describe('the scan corners behind the leaves (cook round 64, round 62 review M2)
         const ms = (step * 1000) / 120;
         const ink = shown(move.clip, ms);
         if (ink === null) continue;
-        for (const behind of [0, FRAME_MS]) {
+        for (const behind of [0, FRAME_MS, -FRAME_MS / 2]) {
           const edge = leafEdgeAt(poseAt(move.door, Math.max(0, ms - behind)).leafDeg);
           // The table stands within a tenth of a px of the posed leaves (the test above), so the ink keeps that much clear.
-          if (!(ink <= edge - 0.1)) misses.push(`${ms.toFixed(1)} ms (door ${behind === 0 ? 'in step' : 'a frame behind'}): ink to ${ink.toFixed(2)} px, leaf edge ${edge.toFixed(2)} px`);
+          if (!(ink <= edge - 0.1)) misses.push(`${ms.toFixed(1)} ms (door ${behind === 0 ? 'in step' : behind > 0 ? 'a frame behind' : 'a step ahead'}): ink to ${ink.toFixed(2)} px, leaf edge ${edge.toFixed(2)} px`);
         }
       }
       expect(misses).toEqual([]);

@@ -22,7 +22,7 @@ import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, roundelsLive, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
-import { runClock, startClock, stepShare, type StepClock } from './spring';
+import { CLOCK_AT_START, runClock, stepShare, type StepClock } from './spring';
 import { useHand } from './useHand';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
@@ -191,7 +191,7 @@ export function Scene(props: SceneProps) {
 
   useEffect(() => {
     const options = { reducedMotion: props.reducedMotion };
-    driver.current = driver.current === null ? startDriver(props.source, options) : drive(driver.current, props.source, options, performance.now());
+    driver.current = driver.current === null ? startDriver(props.source, options) : drive(driver.current, props.source, options);
     invalidate();
   }, [props.source, props.reducedMotion, invalidate]);
 
@@ -210,7 +210,7 @@ export function Scene(props: SceneProps) {
     const release = (): void => {
       const held = press.current;
       if (held === null) return;
-      press.current = { press: pressUp(held.press), clock: held.press.settled ? startClock(performance.now()) : held.clock };
+      press.current = { press: pressUp(held.press), clock: held.press.settled ? CLOCK_AT_START : held.clock };
       invalidate();
     };
     window.addEventListener('pointerup', release);
@@ -286,7 +286,7 @@ export function Scene(props: SceneProps) {
     if (!roundelsLive(latest.current.mode)) return;
     const before = press.current;
     const moving = before !== null && !before.press.settled;
-    press.current = { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : startClock(performance.now()) };
+    press.current = { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : CLOCK_AT_START };
     invalidate();
   };
 

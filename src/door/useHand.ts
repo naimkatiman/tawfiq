@@ -10,7 +10,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { touchedAt, type DoorRig } from './assembly';
 import { HAND_AT_REST, advanceHand, drag, giveUp, grab, handNow, handSettled, letGo, type Hand, type HandLeave, type HandOffsets } from './hand';
-import { runClock, startClock, stepShare, type StepClock } from './spring';
+import { CLOCK_AT_START, runClock, stepShare, type StepClock } from './spring';
 
 export interface HandFrame {
   /** What the hand adds to the pose of this frame, or null when no hand is on the door. */
@@ -32,7 +32,7 @@ export function useHand(rig: DoorRig, free: boolean, leave: HandLeave): HandLoop
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
-  const held = useRef<{ hand: Hand; clock: StepClock }>({ hand: HAND_AT_REST, clock: startClock(0) });
+  const held = useRef<{ hand: Hand; clock: StepClock }>({ hand: HAND_AT_REST, clock: CLOCK_AT_START });
   const allowed = useRef({ free, leave });
 
   useLayoutEffect(() => {
@@ -44,7 +44,7 @@ export function useHand(rig: DoorRig, free: boolean, leave: HandLeave): HandLoop
     const take = (next: Hand): void => {
       const { hand, clock } = held.current;
       if (next === hand) return;
-      held.current = { hand: next, clock: handSettled(hand) ? startClock(performance.now()) : clock };
+      held.current = { hand: next, clock: handSettled(hand) ? CLOCK_AT_START : clock };
       invalidate();
     };
     const frame = (nowMs: number): HandFrame => {
