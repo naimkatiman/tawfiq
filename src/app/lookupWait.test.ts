@@ -1,7 +1,8 @@
 /**
  * The door of S24 follows the lookup's budget (`doorOfLookup`). Held here: the lock's seat is left as it is, the
- * leaves then close by the share of the budget that is spent and by nothing else, they are shut when the budget is
- * gone and stay there, and no other part of the door is touched.
+ * leaves then close by the share of the budget that is spent and by nothing else, a budget wholly spent has closed
+ * a third of the held angle and no more, so that the answer has leaves left to shut, and no other part of the door
+ * is touched.
  */
 import { describe, expect, it } from 'vitest';
 import type { DoorPose, DoorState } from '../contract';
@@ -12,7 +13,7 @@ import { LOOKUP_TIMEOUT_MS } from '../food/lookup';
 import { RULESET } from '../ruleset/ruleset';
 import { describeScreen } from '../screens/model';
 import { stateForSlug } from '../shot/fixtures';
-import { doorOfLookup } from './lookupWait';
+import { doorOfLookup, WAIT_CLOSES } from './lookupWait';
 
 const lookup = (via: 'scan' | 'typed'): DoorState => {
   const state = stateForSlug('food-lookup');
@@ -37,13 +38,22 @@ describe('the door while a lookup runs', () => {
   it.each([
     ['a scan', SCANNED],
     ['a typed number', TYPED],
-  ])('closes the leaves of %s by the share of the budget that is spent, from held to shut', (_name, door) => {
+  ])('closes the leaves of %s by the share of the budget that is spent, through a third of the held angle', (_name, door) => {
     const seatMs = settleMsOf(door);
     const budget = LOOKUP_TIMEOUT_MS - seatMs;
+    /** The held angle is 24 degrees: the whole budget closes 8 of them and leaves 16. */
+    const closes = LEAF_DEG.held / 3;
+    expect(LEAF_DEG.held * WAIT_CLOSES).toBeCloseTo(closes, 9);
     // It leaves from where the lock held the leaves, with no step.
     expect(leafAt(door, seatMs + 1)).toBeCloseTo(LEAF_DEG.held, 1);
-    for (const share of [0.25, 0.5, 0.75]) expect(leafAt(door, seatMs + share * budget)).toBeCloseTo(LEAF_DEG.held * (1 - share), 9);
-    expect(leafAt(door, LOOKUP_TIMEOUT_MS)).toBeCloseTo(LEAF_DEG.shut, 9);
+    for (const share of [0.25, 0.5, 0.75]) expect(leafAt(door, seatMs + share * budget)).toBeCloseTo(LEAF_DEG.held - share * closes, 9);
+    expect(leafAt(door, LOOKUP_TIMEOUT_MS)).toBeCloseTo(LEAF_DEG.held - closes, 9);
+  });
+
+  it('never closes the leaves an answer needs: more than half the held angle is left, far short of shut', () => {
+    for (const door of [SCANNED, TYPED]) {
+      for (const sinceMs of [LOOKUP_TIMEOUT_MS, 2 * LOOKUP_TIMEOUT_MS, Number.POSITIVE_INFINITY]) expect(leafAt(door, sinceMs)).toBeGreaterThan(LEAF_DEG.held / 2);
+    }
   });
 
   it('moves one way and stands still once the budget is gone', () => {
