@@ -532,6 +532,13 @@ describe('the measures of a film', () => {
     expect(held.touch.firstChangeAfterDown?.ms).toBe(33);
   });
 
+  it('counts the dip of a small control as an answer, and the rounding of one edge as none', () => {
+    const withShare = (share: number) => measureFilm({ facts, touches, pixels: { ...pixels, change: change.map((still, i) => (i === 3 ? share : still)) }, idle }).touch.presses[0];
+    // The close control is 36 px across: its dip changes 0.0009 of the screen, under what counts as motion of the door.
+    expect(withShare(0.0009)?.changeWhileHeld).toEqual({ frame: 3, frames: 1, ms: 33 });
+    expect(withShare(0.0001)?.changeWhileHeld).toBeNull();
+  });
+
   it('puts the order of words and door into numbers, counted from the release', () => {
     expect(measures.order).toEqual({
       countedFrom: 5,

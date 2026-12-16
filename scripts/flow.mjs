@@ -125,8 +125,14 @@ const CERAMIC_PEAK = 96;
 /** Two lines of words lie over each other when their boxes share this much of the smaller one and each is this visible. */
 const OVERLAP_SHARE = 0.3;
 const OVERLAP_OPACITY = 0.2;
-/** Under this share of changed pixels a frame counts as still (a caret, a dithered edge). */
+/** Under this share of changed pixels a frame counts as still (a dithered edge, the last creep of a glide). */
 const STILL_SHARE = 0.001;
+/**
+ * A touch is answered by a smaller change than that: the close control is 36 px across, and its dip
+ * changes 0.0009 of the screen. A frame with no answer in it is the frame before it to the bit, so this
+ * floor (an 8 px square of a 390 x 844 screen) keeps nothing out but the rounding of one edge.
+ */
+const ANSWER_SHARE = 0.0002;
 /**
  * A pop: one frame that changes at least this share of the screen and at least POP_RATIO times each neighbour.
  * The last frames of a slide, where a sheet creeps under a pixel a frame and its text snaps to the next one,
@@ -1256,9 +1262,10 @@ export function measureFilm({ facts, touches, pixels, idle }) {
   const [firstDown, lastUp] = [downs[0] ?? null, ups.at(-1) ?? null];
   const origin = lastUp ?? firstDown ?? 0;
   const firstChange = firstActive(changed, 1);
+  const answered = pixels.change.map((share) => share > ANSWER_SHARE);
   // A touch is sent at the start of its frame and the picture is taken at its end: a change 0 frames later is one seen within 1/60 s.
   const answer = (from, until) => {
-    const at = firstActive(changed, from);
+    const at = firstActive(answered, from);
     return at === null || at >= until ? null : { frame: at, frames: at - from, ms: ms(at - from + 1) };
   };
   const presses = downs.map((down, i) => {
