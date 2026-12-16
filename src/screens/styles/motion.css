@@ -50,6 +50,21 @@
   }
 }
 
+/* The words of a surface that holds bare text and no element: its text colour comes in, its fill stands. */
+@keyframes tq-ink-in {
+  from {
+    color: transparent;
+  }
+}
+
+/* While it runs, the piece takes no press. */
+@keyframes tq-shut {
+  from,
+  to {
+    pointer-events: none;
+  }
+}
+
 .tq-layer {
   animation: tq-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) both;
 }
@@ -87,6 +102,96 @@
 }
 
 /*
+ * A swap that `useSeats` has seated (src/screens/swap.ts): the two layers stand still and each
+ * placed piece plays its own part, written on it as `data-swap`, after its own `--wait`. Where a
+ * surface holds (`data-over`), the leaving layer is drawn over the arriving one, so that surface
+ * is uncovered by the old one dissolving off it and its fill never dips. Otherwise the arriving
+ * layer is on top, as it always was, and a rising slab covers the words it passes.
+ */
+.tq-frame > .tq-layer[data-seated] {
+  animation: none;
+}
+
+.tq-frame > .tq-layer.is-leaving[data-over] {
+  z-index: 1;
+}
+
+/* `off` is `out` off a surface the new screen holds under it. */
+.tq-layer[data-seated='plain'] :is([data-swap='out'], [data-swap='off']) {
+  animation: tq-fade-out var(--out-ms) linear var(--wait, 0ms) both;
+}
+
+/* The same piece stands on the new screen already. */
+.tq-layer[data-seated] [data-swap='gone'] {
+  visibility: hidden;
+  animation: none;
+}
+
+.tq-layer[data-seated] [data-swap='stay'] {
+  animation: none;
+}
+
+/* A new piece: in as words arrive, once its place is free. It takes a press when it is whole, not before it can be read. */
+.tq-layer[data-seated='plain'] [data-swap='in']:not(.tq-slab) {
+  animation:
+    tq-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) var(--wait, 0ms) backwards,
+    tq-shut calc(var(--wait, 0ms) + var(--in-ms)) linear;
+}
+
+/*
+ * A surface that holds: it stands under the old one, which dissolves off it, and the slab does not rise again. What it
+ * holds comes onto it once the old is off, in place, with no rise: its children as `words`, and where it holds bare text
+ * (`data-ink`) the colour of that text.
+ */
+.tq-layer[data-seated='plain'] [data-swap='stand'] {
+  animation: tq-shut calc(var(--wait, 0ms) + var(--in-ms)) linear;
+}
+
+.tq-layer[data-seated='plain'] [data-swap='words'] {
+  animation: tq-fade-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) var(--wait, 0ms) backwards;
+}
+
+.tq-layer[data-seated='plain'] [data-ink] {
+  animation: tq-ink-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) var(--wait, 0ms) backwards;
+}
+
+.tq-layer[data-seated='plain'] [data-swap='stand'][data-ink] {
+  animation:
+    tq-ink-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) var(--wait, 0ms) backwards,
+    tq-shut calc(var(--wait, 0ms) + var(--in-ms)) linear;
+}
+
+/*
+ * A quiet swap (a sealed repeat, the handover notice, reduced motion): the one 150 ms dissolve of
+ * L13, piece by piece. Nothing rises, the slab included, and the pieces both screens share stand.
+ * A surface that holds gives its old words the first half of the 150 ms to dissolve off it and
+ * its new words the second half (`--wait`) to come on, so it never carries two texts at once.
+ */
+.tq-layer[data-seated='quiet'] [data-swap='out'] {
+  animation: tq-fade-out var(--dissolve-ms) linear both;
+}
+
+.tq-layer[data-seated='quiet'] [data-swap='off'] {
+  animation: tq-fade-out calc(var(--dissolve-ms) / 2) linear both;
+}
+
+.tq-layer[data-seated='quiet'] [data-swap='in'] {
+  animation: tq-fade-in var(--dissolve-ms) linear backwards;
+}
+
+.tq-layer[data-seated='quiet'] [data-swap='stand'] {
+  animation: none;
+}
+
+.tq-layer[data-seated='quiet'] [data-swap='words'] {
+  animation: tq-fade-in calc(var(--dissolve-ms) / 2) linear var(--wait, 0ms) backwards;
+}
+
+.tq-layer[data-seated='quiet'] [data-ink] {
+  animation: tq-ink-in calc(var(--dissolve-ms) / 2) linear var(--wait, 0ms) backwards;
+}
+
+/*
  * A press: there in one frame, back on the spring. The look is `data-pressed`, set from the
  * pointer going down (src/screens/press.ts) and not `:active`, which a finger sets late or not at
  * all. Every control takes it whole: a pill, a chip, an icon, a row of the sheet, a label of
@@ -108,6 +213,19 @@
   color: var(--mist);
 }
 
+/*
+ * The top bar stands through every swap. Only its lead changes, the wordmark for the close control and back
+ * (parts/TopBar.tsx): the one leaves over the 80 ms and the other comes in its place, as words do.
+ */
+.tq-top > .is-going {
+  opacity: 0;
+  transition: opacity var(--out-ms) linear;
+}
+
+.tq-top > .is-next {
+  animation: tq-fade-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
 /* A shot is a still: the frame must be the same however long the page has been open. */
 .is-still *,
 .is-still *::before,
@@ -121,7 +239,8 @@
   .tq-layer,
   .tq-layer.is-after,
   .tq-passing,
-  .tq-slab {
+  .tq-slab,
+  .tq-top > .is-next {
     animation: tq-fade-in var(--dissolve-ms) linear both;
   }
 

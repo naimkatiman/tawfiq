@@ -129,3 +129,46 @@ describe('what these sheets animate', () => {
     expect(CODE).not.toMatch(/infinite/);
   });
 });
+
+describe('the top bar', () => {
+  it('changes its lead as words change: the old one out over the 80 ms, the new one in', () => {
+    expect(withoutComments(motion)).toMatch(/\.tq-top > \.is-going\s*\{\s*opacity:\s*0;\s*transition:\s*opacity var\(--out-ms\) linear;/);
+    expect(withoutComments(motion)).toMatch(/\.tq-top > \.is-next\s*\{\s*animation:\s*tq-fade-in var\(--in-ms\)/);
+  });
+});
+
+describe('a seated swap', () => {
+  it('stills the two layers and moves the pieces instead', () => {
+    expect(withoutComments(motion)).toMatch(/\.tq-frame > \.tq-layer\[data-seated\]\s*\{\s*animation:\s*none;/);
+  });
+
+  it('draws the leaving layer on top only while a surface holds under it', () => {
+    expect(withoutComments(motion)).toMatch(/\.tq-frame > \.tq-layer\.is-leaving\[data-over\]\s*\{\s*z-index:\s*1;/);
+    expect(withoutComments(motion)).not.toMatch(/\.is-leaving\[data-seated\]\s*\{\s*z-index/);
+  });
+
+  it('hides the old twin of a piece that stays, so the piece is drawn once and does not blink', () => {
+    expect(withoutComments(motion)).toMatch(/\[data-swap='gone'\]\s*\{\s*visibility:\s*hidden;/);
+    expect(withoutComments(motion)).toMatch(/\[data-swap='stay'\]\s*\{\s*animation:\s*none;/);
+  });
+
+  it('does not raise the slab again when it holds', () => {
+    const stand = rules(motion).filter((rule) => rule.selector.includes("[data-swap='stand']"));
+    expect(stand.length).toBeGreaterThan(0);
+    for (const rule of stand) expect(rule.body, rule.selector).not.toMatch(/tq-rise/);
+  });
+
+  it('keeps a quiet swap to the 150 ms and to opacity alone (L13)', () => {
+    const quiet = rules(motion).filter((rule) => rule.selector.includes("[data-seated='quiet']"));
+    expect(quiet.length).toBeGreaterThan(2);
+    for (const rule of quiet) {
+      expect(rule.body, rule.selector).not.toMatch(/tq-in\b|tq-rise|--in-ms|--out-ms|--source-ms|--press-ms/);
+      const timed = /animation:\s*(?!none|\s)/.test(rule.body);
+      // Each piece has the whole dissolve, or half of it where a held surface turns its words.
+      if (timed) expect(rule.body, rule.selector).toMatch(/tq-(fade-in|fade-out|ink-in) (var\(--dissolve-ms\)|calc\(var\(--dissolve-ms\) \/ 2\)) linear/);
+      // Only what comes onto a held surface waits, and the rule gives it the first half to wait (src/screens/swap.test.ts).
+      if (rule.body.includes('--wait')) expect(rule.selector).toMatch(/\[data-swap='words'\]|\[data-ink\]/);
+    }
+    expect(MOTION.dissolveMs).toBe(150);
+  });
+});

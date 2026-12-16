@@ -238,7 +238,8 @@ export function useSwap(model: ScreenModel, still: boolean): Swap {
   const waiting = held.previous !== null;
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), dissolve ? MOTION.dissolveMs : MOTION.textOutMs);
+    // The pressed control stands `pressHoldMs` before it leaves over the 80 ms (src/screens/swap.ts), so the leaving words are kept that long.
+    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), dissolve ? MOTION.dissolveMs : MOTION.pressHoldMs + MOTION.textOutMs);
     return () => clearTimeout(timer);
   }, [waiting, dissolve, key]);
   return { previous: held.key === key ? held.previous : null, dissolve };
