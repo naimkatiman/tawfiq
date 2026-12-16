@@ -9,17 +9,19 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
+import { LOOKUP_TIMEOUT_MS } from '../food/lookup';
 import { Screen } from '../screens/Screen';
 import { shutBefore } from '../screens/doors';
 import { MOTION } from '../screens/motion';
 import { doorAhead } from './ahead';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
+import { doorOfLookup } from './lookupWait';
 import { hasDeadline } from './machine';
 import { modeOfPhase } from './mode';
 import { createSession, localVoices } from './session';
 import { dropStill } from './still';
-import { PROMPT_GRACE_MS, TICK_MS } from './timing';
+import { DIAL_UPDATES_PER_SECOND, PROMPT_GRACE_MS, TICK_MS } from './timing';
 
 /** What a review build may watch of a running app: perf mode and the live network check. */
 export interface LiveProbe extends Probe {
@@ -66,6 +68,31 @@ function useShown(state: AppState): AppState {
   }, [waiting, phase]);
   if (!waiting || held.graceOver === phase) return state;
   return held.before.lang === state.lang ? held.before : { ...held.before, lang: state.lang };
+}
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/**
+ * How long the lookup of S24 has been running, in ms, told as often as the dial is. It counts once, up to the
+ * lookup's own budget, and then its timer is gone: a page at rest runs nothing. Under reduced motion it stays at
+ * zero, so the door of S24 stands as its screen asks (`doorOfLookup`).
+ */
+function useLookupMs(running: boolean): number {
+  const [sinceMs, setSinceMs] = useState(0);
+  useEffect(() => {
+    if (!running || window.matchMedia(REDUCED_MOTION).matches) return undefined;
+    const started = performance.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.min(performance.now() - started, LOOKUP_TIMEOUT_MS);
+      setSinceMs(elapsed);
+      if (elapsed >= LOOKUP_TIMEOUT_MS) clearInterval(timer);
+    }, 1000 / DIAL_UPDATES_PER_SECOND);
+    return () => {
+      clearInterval(timer);
+      setSinceMs(0);
+    };
+  }, [running]);
+  return sinceMs;
 }
 
 export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage }: LiveAppProps) {
@@ -155,7 +182,9 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
   const ahead = useMemo(() => doorAhead(state, ruleset), [state, ruleset]);
   // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its outline stood (index.html).
   const [arrived, setArrived] = useState(false);
-  const door = useMemo(() => ahead ?? (arrived ? model.door : shutBefore(model.door)), [ahead, arrived, model.door]);
+  // While a lookup runs, the leaves close with the share of its budget that is spent (`doorOfLookup`).
+  const lookupMs = useLookupMs(state.phase.at === 'foodLookup');
+  const door = useMemo(() => ahead ?? doorOfLookup(arrived ? model.door : shutBefore(model.door), lookupMs), [ahead, arrived, model.door, lookupMs]);
   const ready = useCallback(
     (report: StageReport): void => {
       setArrived(true);
