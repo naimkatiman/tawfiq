@@ -2,6 +2,7 @@
 // CSP headers, pitch artifacts, G19 silent clips, and live human-gated status (zero fabrication).
 //
 //   node scripts/submission-check.mjs                 audit automated + report human-gated items
+//   node scripts/submission-check.mjs --ci            clean CI runner mode (skips local-only judges/ and cook/)
 //   node scripts/submission-check.mjs --json          machine-readable report
 //   node scripts/submission-check.mjs --strict-human  also exit 1 if human-gated items remain pending
 import { spawnSync } from 'node:child_process';
@@ -18,6 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_FILES = [
   'README.md',
   'LICENSE',
+  'docs/index.html',
   'docs/plans/2026-11-30-tawfiq-v1-spec.md',
   'docs/review/scholar-review-packet.md',
   'docs/review/ustaz-review.html',
@@ -25,6 +27,7 @@ const REPO_FILES = [
   'docs/validation/user-study-protocol.md',
   'docs/validation/sessions.csv',
   'docs/validation/field-logger.html',
+  'docs/validation/device-check.html',
   'docs/validation/device-checks.md',
   'docs/validation/device-checks.json',
   'docs/submission/HACKATHON_SUBMISSION.md',
@@ -37,7 +40,13 @@ const LOCAL_PITCH_EXPORTS = [
   'judges/Tawfiq-Judges.mp4',
 ];
 
-const G19_CLIPS = [
+const COMMITTED_G19_CLIPS = [
+  'docs/validation/clips/clip-food-stop-notext.mp4',
+  'docs/validation/clips/clip-prayer-result-notext.mp4',
+  'docs/validation/clips/clip-food-ask-notext.mp4',
+];
+
+const LOCAL_G19_CLIPS = [
   'cook/stills/g19-clips/clip-food-stop-notext.mp4',
   'cook/stills/g19-clips/clip-prayer-result-notext.mp4',
   'cook/stills/g19-clips/clip-food-ask-notext.mp4',
@@ -52,9 +61,10 @@ const FORBIDDEN_TRACKED = [
 ];
 
 export function parseArgs(argv) {
-  const args = { json: false, strictHuman: false };
+  const args = { ci: false, json: false, strictHuman: false };
   for (const raw of argv) {
-    if (raw === '--json') args.json = true;
+    if (raw === '--ci') args.ci = true;
+    else if (raw === '--json') args.json = true;
     else if (raw === '--strict-human') args.strictHuman = true;
     else throw new Error(`Unknown option ${raw}`);
   }
@@ -106,10 +116,11 @@ function checkFiles(paths) {
   return { ok: missing.length === 0, present, missing };
 }
 
-async function runAudit() {
+async function runAudit({ ci = false } = {}) {
   const repoFiles = checkFiles(REPO_FILES);
-  const localPitch = checkFiles(LOCAL_PITCH_EXPORTS);
-  const g19Clips = checkFiles(G19_CLIPS);
+  const committedClips = checkFiles(COMMITTED_G19_CLIPS);
+  const localPitch = ci ? { ok: true, present: [], missing: [] } : checkFiles(LOCAL_PITCH_EXPORTS);
+  const localClips = ci ? { ok: true, present: [], missing: [] } : checkFiles(LOCAL_G19_CLIPS);
   const headers = checkDistHeaders();
   const hygiene = checkTrackedHygiene();
   const snapshot = checkOffSnapshotConsistency();
@@ -122,8 +133,21 @@ async function runAudit() {
 
   const automatedChecks = [
     { id: 'repo_files', ok: repoFiles.ok, detail: repoFiles.ok ? `${repoFiles.present.length}/${REPO_FILES.length} present` : `missing: ${repoFiles.missing.join(', ')}` },
-    { id: 'local_pitch_exports', ok: localPitch.ok, detail: localPitch.ok ? `${localPitch.present.length}/${LOCAL_PITCH_EXPORTS.length} local presentation files present` : `missing locally: ${localPitch.missing.join(', ')}` },
-    { id: 'g19_clips', ok: g19Clips.ok, detail: g19Clips.ok ? `${g19Clips.present.length}/${G19_CLIPS.length} non-empty MP4 clips in cook/stills/g19-clips/` : `missing: ${g19Clips.missing.join(', ')}` },
+    { id: 'g19_clips_hosted', ok: committedClips.ok, detail: committedClips.ok ? `${committedClips.present.length}/${COMMITTED_G19_CLIPS.length} non-empty MP4 clips in docs/validation/clips/` : `missing: ${committedClips.missing.join(', ')}` },
+    {
+      id: 'local_pitch_exports',
+      ok: localPitch.ok,
+      detail: ci
+        ? 'skipped in --ci (untracked local presentation exports)'
+        : (localPitch.ok ? `${localPitch.present.length}/${LOCAL_PITCH_EXPORTS.length} local presentation files present` : `missing locally: ${localPitch.missing.join(', ')}`),
+    },
+    {
+      id: 'g19_clips_local',
+      ok: localClips.ok,
+      detail: ci
+        ? 'skipped in --ci (gitignored cook/ build output)'
+        : (localClips.ok ? `${localClips.present.length}/${LOCAL_G19_CLIPS.length} non-empty MP4 clips in cook/stills/g19-clips/` : `missing: ${localClips.missing.join(', ')}`),
+    },
     { id: 'dist_headers', ok: headers.ok, detail: headers.detail },
     { id: 'git_hygiene', ok: hygiene.ok, detail: hygiene.ok ? 'no secrets, scratch, or cook/ files tracked' : `forbidden tracked files: ${hygiene.issues.join(', ')}` },
     { id: 'off_snapshot', ok: snapshot.ok, detail: snapshot.detail },
@@ -190,7 +214,7 @@ async function main(argv) {
     return 1;
   }
 
-  const report = await runAudit();
+  const report = await runAudit({ ci: args.ci });
   if (args.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   else process.stdout.write(formatText(report));
 

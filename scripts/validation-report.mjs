@@ -283,7 +283,7 @@ function formatText(summary) {
   return `${lines.join('\n')}\n`;
 }
 
-function formatMarkdown(summary) {
+export function formatMarkdown(summary) {
   if (summary.totalParticipants === 0) {
     return [
       '## Field Study Status',
