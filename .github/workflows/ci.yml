@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit and Engine Law tests (106 files)
+        run: pnpm test
+
+      - name: Draft and Review builds
+        run: |
+          pnpm build:draft
+          pnpm build:review
+
+      - name: Verify CSP headers and bundle size budget
+        run: |
+          node scripts/headers.mjs --check dist/_headers
+          pnpm size
+
+      - name: Audit ruleset approval status and submission readiness
+        run: |
+          node scripts/review-status.mjs
+          node scripts/submission-check.mjs --ci
