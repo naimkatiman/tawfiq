@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../contract/samples.models';
-import { HAND_AT_REST, advanceHand, drag, giveUp, grab, handDown, handFree, handGone, handLeave, handNow, handSettled, letGo, type Hand, type Pointer, type Touch, type Touched } from './hand';
+import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
+import { ASK, HELD_ON_INK, PROCEED, REST as AT_REST, SEALED_STOP, dissolve, standing, travel } from './fixture';
+import { HAND_AT_REST, advanceHand, drag, giveUp, grab, handDown, handFree, handGone, handLeave, handNow, handSettled, handStands, letGo, type Hand, type Pointer, type Touch, type Touched } from './hand';
 import { HAND, REST } from './motion';
 import { SPRING_STEP_S } from './spring';
 
@@ -397,5 +399,81 @@ describe('a door that may no longer be moved by a hand', () => {
     expect(yawOf(settling)).toBe(yawOf(held));
     expect(after(settling, LONG)).toBe(HAND_AT_REST);
     expect(handGone(HAND_AT_REST, 'settle')).toBe(HAND_AT_REST);
+  });
+});
+
+describe('when a hand may take hold of the door on the glass', () => {
+  const moving = { reducedMotion: false, cameraBehind: false };
+  const live = (state: Parameters<typeof standing>[0] | ReturnType<typeof travel>): StageSource => ({ kind: 'live', state: 'from' in state ? state : standing(state) });
+  const FRAME_MS = 1000 / 60;
+
+  /** What the canvas does: one answer a frame, each from the frame's tick and the answer before it. */
+  function film(driver: Driver, before: boolean, fromMs: number): { readonly driver: Driver; readonly stands: readonly boolean[]; readonly endMs: number } {
+    const stands: boolean[] = [];
+    let [current, held, now] = [driver, before, fromMs];
+    for (let frame = 0; frame < 2000; frame += 1) {
+      const ticked = tick(current, now);
+      current = ticked.driver;
+      held = handStands(ticked, held, moving);
+      stands.push(held);
+      if (!ticked.again) return { driver: current, stands, endMs: now };
+      now += FRAME_MS;
+    }
+    throw new Error('The door never came to rest');
+  }
+
+  it('is a door standing at rest, from its first frame', () => {
+    expect(film(startDriver(live(AT_REST), moving), false, 0).stands).toEqual([true]);
+  });
+
+  it('is not a door still on its way back from a verdict or from a sealed repeat: not until it has arrived (L13, L14)', () => {
+    for (const answer of [PROCEED, ASK, SEALED_STOP]) {
+      const shown = film(startDriver(live(answer), moving), false, 0);
+      expect(shown.stands.every((stands) => !stands)).toBe(true);
+      const home = film(drive(shown.driver, live(travel(answer, AT_REST)), moving), shown.stands.at(-1) ?? false, shown.endMs + 1000);
+      // The way back takes many frames, and on every one of them but the last the answer is still leaving the door.
+      expect(home.stands.length).toBeGreaterThan(10);
+      expect(home.stands.slice(0, -1).every((stands) => !stands)).toBe(true);
+      expect(home.stands.at(-1)).toBe(true);
+    }
+  });
+
+  it('is not a door that set off for a question before it had come back from an answer', () => {
+    const shown = film(startDriver(live(PROCEED), moving), false, 0);
+    let driver = drive(shown.driver, live(travel(PROCEED, AT_REST)), moving);
+    let stands = false;
+    let now = shown.endMs + 1000;
+    for (let frame = 0; frame < 6; frame += 1) {
+      const ticked = tick(driver, now);
+      driver = ticked.driver;
+      stands = handStands(ticked, stands, moving);
+      now += FRAME_MS;
+    }
+    const onward = film(drive(driver, live(travel(AT_REST, HELD_ON_INK)), moving), stands, now);
+    expect(onward.stands.slice(0, -1).every((seen) => !seen)).toBe(true);
+    expect(onward.stands.at(-1)).toBe(true);
+  });
+
+  it('stays a door that stood free and travels on to another setting a hand may move', () => {
+    const home = film(startDriver(live(AT_REST), moving), false, 0);
+    const question = film(drive(home.driver, live(travel(AT_REST, HELD_ON_INK)), moving), true, home.endMs + 1000);
+    expect(question.stands.length).toBeGreaterThan(10);
+    expect(question.stands.every((stands) => stands)).toBe(true);
+  });
+
+  it('is no door on its way to an answer, no door arriving by the dissolve, and no door that is not live', () => {
+    const home = film(startDriver(live(AT_REST), moving), false, 0);
+    const verdict = film(drive(home.driver, live(travel(AT_REST, PROCEED)), moving), true, home.endMs + 1000);
+    expect(verdict.stands.some((stands) => stands)).toBe(false);
+    const sealed = film(drive(home.driver, live(dissolve(AT_REST, SEALED_STOP)), moving), true, home.endMs + 1000);
+    expect(sealed.stands.some((stands) => stands)).toBe(false);
+    const shot: StageSource = { kind: 'frozen', state: standing(AT_REST), timeMs: 0 };
+    expect(handStands(tick(startDriver(shot, moving), 0), true, moving)).toBe(false);
+  });
+
+  it('is no door under reduced motion or with a camera image behind it', () => {
+    const ticked = tick(startDriver(live(AT_REST), moving), 0);
+    expect(handStands(ticked, true, { reducedMotion: true, cameraBehind: false })).toBe(false);
+    expect(handStands(ticked, true, { reducedMotion: false, cameraBehind: true })).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from 
 import { Door } from './Door';
 import { dissolveFrame } from './dissolve';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
-import { handFree, handLeave, type HandOffsets } from './hand';
+import { handFree, handLeave, handStands, type HandOffsets } from './hand';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
@@ -90,6 +90,8 @@ export function Scene(props: SceneProps) {
   const press = useRef<{ press: Press; clock: StepClock } | null>(null);
   /** The display's own time for the frame about to be drawn, where the loop hands one out. */
   const frameTime = useRef<number | null>(null);
+  /** True when the door last drawn stands where a hand may take hold of it (hand.ts `handStands`). */
+  const standing = useRef(false);
   const shown = useRef<DoorPose | null>(null);
   const visible = useRef(true);
   /** The pose shown when the running dissolve began, or null when none runs. */
@@ -234,7 +236,7 @@ export function Scene(props: SceneProps) {
   // The door answers a hand only while it is live and has no answer on it (hand.ts).
   const handOptions = { reducedMotion: props.reducedMotion, cameraBehind: props.cameraBehind };
   const free = props.source.kind === 'live' && handFree(props.source.state, handOptions);
-  const hand = useHand(rig, free, props.source.kind === 'live' ? handLeave(props.source.state, handOptions) : 'drop');
+  const hand = useHand(rig, free, props.source.kind === 'live' ? handLeave(props.source.state, handOptions) : 'drop', standing);
 
   useFrame(() => {
     const now = performance.now();
@@ -244,6 +246,7 @@ export function Scene(props: SceneProps) {
     const current = latest.current;
     const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), drawnAt);
     driver.current = ticked.driver;
+    standing.current = handStands(ticked, standing.current, { reducedMotion: current.reducedMotion, cameraBehind: current.cameraBehind });
     const { pose } = ticked;
 
     const held = press.current;

@@ -8,10 +8,11 @@
  * and it is nothing the app can hear. It always ends where it began, so a door at rest is drawn exactly as its pose
  * says and the canvas stops drawing (gate G13).
  *
- * A door with an answer on it does not move for a hand at all (`handFree`): a verdict that can be played with is a
- * surface to check again (L13, L14).
+ * A door with an answer on it does not move for a hand at all (`handFree`, `handStands`): a verdict that can be played
+ * with is a surface to check again (L13, L14).
  */
 import type { DoorState } from '../contract';
+import type { Ticked } from './driver';
 import { HAND, REST, SPRINGS, type Spring } from './motion';
 import { advanceTrack, springTo, trackAt, trackSettled, type Limit, type RestBand, type Segment, type Track } from './sim';
 
@@ -243,6 +244,17 @@ export function handFree(state: DoorState, options: { readonly reducedMotion: bo
   if (options.reducedMotion || options.cameraBehind) return false;
   if (state.form !== 'live' || state.view !== 'standard' || state.backing !== 'ink' || !state.visible) return false;
   return state.stance.pose === 'rest' || state.stance.pose === 'held';
+}
+
+/**
+ * Whether the door a frame has just drawn stands where a hand may take hold of it. `before` is the answer for the
+ * frame before it. A door on its way still shows what it is leaving, and where that was an answer the token and the
+ * closed leaves are on the glass for as long as the travel takes: it is not taken until it has arrived. A door that
+ * stood free and travels on to another setting a hand may move stays free on the way.
+ */
+export function handStands(ticked: Pick<Ticked, 'driver' | 'again'>, before: boolean, options: { readonly reducedMotion: boolean; readonly cameraBehind: boolean }): boolean {
+  const { source } = ticked.driver;
+  return source.kind === 'live' && handFree(source.state, options) && (before || !ticked.again);
 }
 
 /** How a door a hand may no longer move gives the hand up: it squares up as it sets off (`giveUp`), or it stands square at once. */
