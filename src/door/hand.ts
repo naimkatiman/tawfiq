@@ -10,6 +10,10 @@
  *
  * A door with an answer on it does not move for a hand at all (`handFree`, `handStands`): a verdict that can be played
  * with is a surface to check again (L13, L14).
+ *
+ * One finger holds the door. A second finger put on a roundel meanwhile opens nothing, because a browser turns only
+ * the first finger's release into the click a check opens on (L16, L24), and so it does not seat the roundel either
+ * (press.ts `pressStart`).
  */
 import type { DoorState } from '../contract';
 import type { Ticked } from './driver';

@@ -20,9 +20,9 @@ import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
-import { advancePress, pressDown, pressUp, pressedNow, roundelsLive, type Press } from './press';
+import { advancePress, pressStart, pressUp, pressedNow, type HeldPress } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
-import { CLOCK_AT_START, runClock, stepShare, type StepClock } from './spring';
+import { CLOCK_AT_START, runClock, stepShare } from './spring';
 import { useHand } from './useHand';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
@@ -87,7 +87,7 @@ export function Scene(props: SceneProps) {
   const tier = useRef(props.tier);
   const asked = useRef(props.tier);
   const driver = useRef<Driver | null>(null);
-  const press = useRef<{ press: Press; clock: StepClock } | null>(null);
+  const press = useRef<HeldPress | null>(null);
   /** The display's own time for the frame about to be drawn, where the loop hands one out. */
   const frameTime = useRef<number | null>(null);
   /** True when the door last drawn stands where a hand may take hold of it (hand.ts `handStands`). */
@@ -285,11 +285,10 @@ export function Scene(props: SceneProps) {
     else if (frameMs !== null) current.onSettled?.(pose);
   });
 
-  const handlePressStart = (check: Check): void => {
-    if (!roundelsLive(latest.current.mode)) return;
-    const before = press.current;
-    const moving = before !== null && !before.press.settled;
-    press.current = { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : CLOCK_AT_START };
+  const handlePressStart = (check: Check, primary: boolean): void => {
+    const begun = pressStart(press.current, check, { mode: latest.current.mode, primary });
+    if (begun === press.current) return;
+    press.current = begun;
     invalidate();
   };
 
