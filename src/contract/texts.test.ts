@@ -40,6 +40,10 @@ const STATED_TOTALS: Readonly<Partial<Record<ScreenId, number>>> = {
   S01: 5, S02: 12, S03: 16, S04: 21, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
   S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
 };
+/** A line the door acts out is not drawn and not counted (17 Dec 2026): what those samples total now. */
+const ACTED_TOTALS: Readonly<Partial<Record<ScreenId, number>>> = {
+  S23: 0,
+};
 const SOURCE_BUDGET = 90;
 
 describe('sample models', () => {
@@ -159,9 +163,9 @@ describe('textsOf', () => {
     expect(question?.text).not.toContain('lard');
   });
 
-  it('adds up to the word total the spec prints under each screen', () => {
+  it('adds up to the word total the spec prints under each screen, less the lines the door acts out', () => {
     for (const id of SCREEN_IDS) {
-      const stated = STATED_TOTALS[id];
+      const stated = ACTED_TOTALS[id] ?? STATED_TOTALS[id];
       if (stated === undefined) continue;
       expect(words(MODELS[id]), id).toBe(stated);
     }

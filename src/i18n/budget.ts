@@ -4,6 +4,10 @@ import { isCounted, textsOf, ITEM_SLOT, type ScreenId, type ScreenModel } from '
  * The word budget of each screen state, the "of N" printed under it in spec section 5 (L17).
  * The counts include the draft line. S07 takes 32, the figure for the day `food.real-doubt`
  * is signed; today's sealed screens stay at 24 or fewer.
+ *
+ * Where the door has taken a line over from the words (the owner's ask of 17 Dec 2026: the 3D
+ * object instead of text to read), the ceiling is the count that is left and no longer the
+ * figure section 5 prints, so the words cannot come back unnoticed: S23, from 3.
  */
 export const BUDGET: Readonly<Record<ScreenId, number>> = {
   S01: 6,
@@ -28,7 +32,7 @@ export const BUDGET: Readonly<Record<ScreenId, number>> = {
   S20: 30,
   S21: 30,
   S22: 30,
-  S23: 3,
+  S23: 0,
   S24: 4,
   S25: 6,
   S26: 12,

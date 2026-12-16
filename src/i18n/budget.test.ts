@@ -15,13 +15,26 @@ const SPEC_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
   S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
 };
 
+/**
+ * What the door has taken over from the words since section 5 was printed (17 Dec 2026). A line the
+ * door acts out is not drawn, so it leaves the sample's total, and where that lowers the most a
+ * screen can show, the ceiling comes down to it.
+ */
+const DOOR_CEILING: Readonly<Partial<Record<ScreenId, number>>> = {
+  S23: 0,
+};
+const DOOR_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
+  S23: 0,
+};
+
 describe('BUDGET', () => {
   it('has one entry per screen state and nothing else', () => {
     expect(Object.keys(BUDGET).sort()).toEqual([...SCREEN_IDS].sort());
   });
 
-  it('matches section 5 for every state', () => {
-    for (const id of SCREEN_IDS) expect(BUDGET[id], id).toBe(SPEC_BUDGET[id]);
+  it('matches section 5 for every state, or the lower count the door leaves', () => {
+    for (const id of SCREEN_IDS) expect(BUDGET[id], id).toBe(DOOR_CEILING[id] ?? SPEC_BUDGET[id]);
+    for (const id of SCREEN_IDS) expect(BUDGET[id], id).toBeLessThanOrEqual(SPEC_BUDGET[id]);
   });
 });
 
@@ -54,9 +67,9 @@ describe('countWordsIn', () => {
 });
 
 describe('countWords', () => {
-  it('reproduces the total section 5 prints under each screen', () => {
+  it('reproduces the total section 5 prints under each screen, less the lines the door acts out', () => {
     for (const id of SCREEN_IDS) {
-      const expected = SPEC_TOTAL[id];
+      const expected = DOOR_TOTAL[id] ?? SPEC_TOTAL[id];
       if (expected !== undefined) expect(countWords(MODELS[id]), id).toBe(expected);
     }
   });
