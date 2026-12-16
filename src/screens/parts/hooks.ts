@@ -3,9 +3,8 @@
  * never cuts a row, a word that leaves over 80 ms, the screen that was showing a moment ago, and a canvas that takes
  * the size of its stage box in the frame the box changes.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import type { DoorBeat, ScreenModel } from '../../contract';
-import { beatDeadlineMs, type BeatFeed } from '../../door/beat';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { ScreenModel } from '../../contract';
 import { MOTION, swapKey } from '../motion';
 
 /** A key phrase is set at 34 px. A long one in Malay may shrink this far before it is allowed to clip. */
@@ -214,28 +213,6 @@ export function useLast<T>(value: T | null): T | null {
   const [last, setLast] = useState(value);
   if (value !== null && value !== last) setLast(value);
   return value ?? last;
-}
-
-const UNHEARD = (): (() => void) => () => undefined;
-const NOT_YET = (): boolean => false;
-
-/**
- * Whether the words that wait for `beat` may land: the door has delivered it since they mounted. The feed is read
- * with `useSyncExternalStore`, so a beat struck inside the door's frame is on the page in that same frame, before it
- * is painted. A door that does not report (a tab out of sight, a lost context) is given up on at the beat's deadline:
- * the words are late then, and never missing. Words with no beat to wait for have landed from the start.
- */
-export function useLanded(beat: DoorBeat | null, beats: BeatFeed | null): boolean {
-  // The count as these words mounted. A beat struck after it is theirs.
-  const [mark] = useState(() => beats?.count() ?? 0);
-  const struck = useSyncExternalStore(beats?.subscribe ?? UNHEARD, () => (beats?.count() ?? 0) > mark, NOT_YET);
-  const [overdue, setOverdue] = useState(false);
-  useEffect(() => {
-    if (beat === null) return undefined;
-    const timer = setTimeout(() => setOverdue(true), beatDeadlineMs(beat));
-    return () => clearTimeout(timer);
-  }, [beat]);
-  return beat === null || struck || overdue;
 }
 
 export interface Swap {

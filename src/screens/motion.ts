@@ -6,8 +6,7 @@
  * follows the same law: a spring is sampled here into a CSS `linear()` curve, so the slab and
  * the press return are the door's own motion and not an easing picked by eye.
  */
-import { QUIET_MOTION_MS, assertNever, type DoorBeat, type ScreenModel } from '../contract';
-import { BEATS, beatOf } from '../door/beat';
+import { QUIET_MOTION_MS, assertNever, type ScreenModel } from '../contract';
 
 export const MOTION = {
   /** Text in: opacity and a rise of 6 px, `cubic-bezier(0.2, 0, 0, 1)`. Text out: linear. */
@@ -76,21 +75,38 @@ export function springEasing(response: number, zeta: number): { readonly easing:
 }
 
 /**
- * The beat of the door the words of `model` wait for when they arrive after `previous`, or null when they arrive as
- * words do. Only a verdict the door is delivering now waits (`beatOf`): a sealed repeat and a quiet verdict dissolve
- * (L13), and a verdict met again from its source view, or in the other language, finds the door already there.
+ * What the words of a verdict are told of the door while it has yet to deliver that verdict. The app reads it off the
+ * door's own motion table, so this folder types no time of the door's.
  */
-export function stagedBeat(previous: ScreenModel | null, model: ScreenModel): DoorBeat | null {
-  if (previous === null || model.layout !== 'verdict') return null;
-  return beatOf(previous.door, model.door);
+export interface DoorWait {
+  /** How long after its answer the door only settles. The words under the key phrase wait that long more. */
+  readonly followMs: number;
+  /** Whether the door strikes something as it answers. Under a strike the key phrase lands whole. With none it eases in. */
+  readonly struck: boolean;
+}
+
+/**
+ * The wait the words of a screen mount in: the door's, when they are a verdict and the door has yet to deliver it,
+ * and none otherwise. It is asked once, as the words mount, so a verdict met in the other language before the door
+ * has answered waits like the words it replaces, and one met after the answer arrives as words do.
+ */
+export const stagedWait = (layout: ScreenModel['layout'], wait: DoorWait | null): DoorWait | null => (layout === 'verdict' ? wait : null);
+
+/**
+ * How words that mounted in a wait are marked. They are staged from the first, and landed from the render in which
+ * the door owes nothing more, which is the frame of its answer. Words that mounted in no wait are marked with nothing.
+ */
+export function stagingOf(staged: DoorWait | null, wait: DoorWait | null): readonly string[] {
+  if (staged === null) return [];
+  return ['is-staged', ...(wait === null ? ['is-landed'] : []), ...(staged.struck ? [] : ['is-eased'])];
 }
 
 /**
  * The timing of the words that follow a verdict's key phrase, as custom properties of their layer: how long after the
- * beat the door only settles, read from the door's table, and the step between one part and the next.
+ * answer the door only settles, and the step between one part and the next.
  */
-export function followVars(beat: DoorBeat): Readonly<Record<'--follow-ms' | '--follow-step-ms', string>> {
-  return { '--follow-ms': `${round(BEATS[beat].settle - BEATS[beat].answer)}ms`, '--follow-step-ms': `${MOTION.followStepMs}ms` };
+export function followVars(wait: DoorWait): Readonly<Record<'--follow-ms' | '--follow-step-ms', string>> {
+  return { '--follow-ms': `${round(wait.followMs)}ms`, '--follow-step-ms': `${MOTION.followStepMs}ms` };
 }
 
 /**

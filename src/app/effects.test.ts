@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CameraErrorName, Effect } from '../contract';
 import { ALL_EFFECTS } from '../contract/samples';
-import { BEATS, beatDeadlineMs } from '../door/beat';
+import { BEAT_GRACE_MS } from '../door/beat';
 import { createEffectRunner } from './effects';
 import { CACHED, flush, kit } from './effects.testkit';
 import { GTIN, UPC } from './testkit';
@@ -54,6 +54,7 @@ const answer = (runEffect: (effect: Effect) => void): void => {
 const given = (k: ReturnType<typeof kit>): readonly string[] => k.calls.filter((call) => call.startsWith('vibrate:') || call.startsWith('cue:'));
 
 // The door speaks first: the vibration and the sound of a verdict are taken in the tap and given on the door's beat.
+// How the watch they are held on keeps time is in `beatWatch.test.ts`.
 describe('the cues of a verdict wait for the door', () => {
   it('holds them through the tap and gives them once, in order, when the door reports the beat', () => {
     const k = kit();
@@ -62,24 +63,21 @@ describe('the cues of a verdict wait for the door', () => {
     // The audio context is still built inside the tap (L24). Only the cue waits.
     expect(k.calls).toContain('sound:true');
     expect(given(k)).toEqual([]);
-    vi.advanceTimersByTime(BEATS.stop.answer - 1);
-    expect(given(k)).toEqual([]);
-    runner.doorBeat('stop');
+    expect(runner.beats.owed()).toBe('stop');
+    runner.beats.reached('stop');
     expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
-    runner.doorBeat('stop');
+    runner.beats.reached('stop');
     vi.advanceTimersByTime(5000);
     expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
   });
 
-  it('gives them at the deadline of the beat when the door never reports, late and not lost', () => {
+  it('gives them when the door has drawn nothing for the grace, late and not lost', () => {
     const k = kit();
     const runner = createEffectRunner(k.host, k.devices);
     answer(runner.runEffect);
-    vi.advanceTimersByTime(beatDeadlineMs('stop') - 1);
+    vi.advanceTimersByTime(BEAT_GRACE_MS - 1);
     expect(given(k)).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
-    runner.doorBeat('stop');
     expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
   });
 
@@ -90,20 +88,29 @@ describe('the cues of a verdict wait for the door', () => {
       answer(runner.runEffect);
       vi.advanceTimersByTime(200);
       runner.runEffect(next);
-      runner.doorBeat('stop');
+      expect(runner.beats.owed(), next.motion).toBeNull();
+      runner.beats.reached('stop');
       vi.advanceTimersByTime(5000);
       expect(given(k), next.motion).toEqual([]);
     }
   });
 
-  it('gives nothing for a beat that is not theirs, and nothing after the runner is let go', () => {
+  it('keeps them when the door is only framed for the source view: it stands where it stood and still owes its beat', () => {
     const k = kit();
     const runner = createEffectRunner(k.host, k.devices);
     answer(runner.runEffect);
-    runner.doorBeat('ask');
-    expect(given(k)).toEqual([]);
+    runner.runEffect({ type: 'animate', motion: 'source', ms: 600 });
+    expect(runner.beats.owed()).toBe('stop');
+    runner.beats.reached('stop');
+    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
+  });
+
+  it('gives nothing after the runner is let go', () => {
+    const k = kit();
+    const runner = createEffectRunner(k.host, k.devices);
+    answer(runner.runEffect);
     runner.dispose();
-    runner.doorBeat('stop');
+    runner.beats.reached('stop');
     vi.advanceTimersByTime(5000);
     expect(given(k)).toEqual([]);
   });

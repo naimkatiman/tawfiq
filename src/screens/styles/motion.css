@@ -53,12 +53,14 @@
 
 /*
  * A verdict the door delivers (src/door/beat.ts). The door speaks first: its words wait for the frame the bolts lock,
- * the token lands or the leaves stand open (`is-landed`). The key phrase lands in that frame, whole, with only its
- * rise left to settle. The line under it, the dock line, the chip and the way out follow one at a time once the door
- * only settles: `--follow-ms` after the beat, from the door's own table, and `--follow-step-ms` apart. The draft line
- * says nothing of the answer, so it crosses with the words that leave and the screen is never without words. A part
- * that waits is hidden, not clear: a control cannot take a press before it can be seen. Reduced motion has none of
- * this: the layer is the one cross-dissolve below.
+ * the token lands or the leaves reach the top of their swing (`is-landed`). The key phrase lands in that frame,
+ * whole, with only its rise left to settle: the strike covers the cut. The qibla estimate strikes nothing
+ * (`is-eased`), so there the key phrase eases in as words do, from the frame the light starts up through the doorway.
+ * The line under it, the dock line, the chip and the way out follow one at a time once the door only settles:
+ * `--follow-ms` after the beat, from the door's own table, and `--follow-step-ms` apart. The draft line says nothing
+ * of the answer, so it crosses with the words that leave and the screen is never without words. A part that waits is
+ * hidden, not clear: a control cannot take a press before it can be seen. Reduced motion has none of this: the layer
+ * is the one cross-dissolve above.
  */
 @keyframes tq-land {
   from {
@@ -94,6 +96,10 @@
 
   .tq-layer.is-landed .tq-key {
     animation: tq-land var(--in-ms) cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .tq-layer.is-landed.is-eased .tq-key {
+    animation-name: tq-in;
   }
 
   /* `backwards`, not `both`: once a part is in, the dimming of a verdict left alone is its own again. */

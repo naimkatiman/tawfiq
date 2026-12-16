@@ -4,7 +4,7 @@
  * beat that drifted off the door's event would put the answer in words before the door had given it.
  */
 import { describe, expect, it } from 'vitest';
-import { BEATS, BEAT_GRACE_MS, beatDeadlineMs, beatOf, createBeatFeed, dueBeat, strikes } from './beat';
+import { BEATS, beatOf, dueBeat, strikes } from './beat';
 import { ASK, DIAL, ESTIMATE, HELD, HELD_ON_INK, PROCEED, REST, SEALED_STOP, STOP, dissolve, setting, standing, trace, travel } from './fixture';
 import { stepsOfMs } from './spring';
 
@@ -69,7 +69,6 @@ describe('BEATS: the answer of each verdict falls on the event of the door itsel
     for (const beat of ['proceed', 'stop', 'ask', 'estimate'] as const) {
       expect(BEATS[beat].settle).toBeGreaterThanOrEqual(BEATS[beat].answer);
       expect(stepOf(BEATS[beat].settle)).toBeLessThan(rests[beat].length - 1);
-      expect(beatDeadlineMs(beat)).toBe(BEATS[beat].answer + BEAT_GRACE_MS);
     }
   });
 });
@@ -107,21 +106,5 @@ describe('dueBeat: the step of the simulation a beat falls on', () => {
   it('under reduced motion is the swap of the one cross-dissolve, where the end door stands', () => {
     // 75 ms of the 150 ms dissolve: nine steps.
     expect(dueBeat(HELD, travel(HELD, STOP), true, 0)).toEqual({ beat: 'stop', step: 9 });
-  });
-});
-
-describe('createBeatFeed', () => {
-  it('counts each beat and tells whoever listens, until they stop listening', () => {
-    const feed = createBeatFeed();
-    let heard = 0;
-    const stop = feed.subscribe(() => {
-      heard += 1;
-    });
-    expect(feed.count()).toBe(0);
-    feed.strike();
-    expect([feed.count(), heard]).toEqual([1, 1]);
-    stop();
-    feed.strike();
-    expect([feed.count(), heard]).toEqual([2, 1]);
   });
 });

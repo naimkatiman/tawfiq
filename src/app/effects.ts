@@ -7,21 +7,22 @@
  * the tap is made before it returns (L24).
  *
  * The one thing it holds back is a cue that carries a `beat`: the vibration and the sound of a
- * verdict. The door speaks first, so they are given when the door reports that beat on its own
- * clock (`doorBeat`), at the beat's deadline if the door never reports, and not at all if the
- * door is sent on another move first. A vibration needs no more than a page that was tapped
- * (src/feedback/haptics.ts), and the audio context is still built inside the tap.
+ * verdict. The door speaks first, so they are held on the watch the words of the verdict wait on
+ * too (`beats`, beatWatch.ts) and given when the door reports that beat on its own clock, when
+ * the door has stopped drawing, and not at all if the door is sent on another move first. A
+ * vibration needs no more than a page that was tapped (src/feedback/haptics.ts), and the audio
+ * context is still built inside the tap.
  *
  * Each of the camera, the lookup and the sensors has a session number. A stop moves it on, and
  * an answer that comes back for an older number is dropped: a prompt can be answered long
  * after the person has left the screen.
  */
-import { assertNever, type CameraErrorName, type CameraFacing, type DoorBeat, type Effect } from '../contract';
-import { beatDeadlineMs } from '../door/beat';
+import { assertNever, type CameraErrorName, type CameraFacing, type Effect } from '../contract';
 import { DETECTOR_TICK_MS, GATE_START, reduceGate, type GateState } from '../food/barcode';
 import { classifyFood, productName, type LookupResult } from '../food/classify';
 import type { FoodDetector } from '../food/detector';
 import { initialQiblaGate, reduceQibla, type QiblaGateState, type QiblaInput } from '../qibla/gate';
+import { createBeatWatch } from './beatWatch';
 import type { Devices, EffectHost, EffectRunner, PrayerSession } from './ports';
 import { DIAL_UPDATES_PER_SECOND } from './timing';
 
@@ -43,27 +44,8 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
   let gate: QiblaGateState | null = null;
   let dialAt = Number.NEGATIVE_INFINITY;
   let prayer: PrayerSession | null = null;
-  /** The cues of a verdict, taken in its tap and held until the door reaches the beat they belong to. */
-  let held: { readonly beat: DoorBeat; readonly cues: (() => void)[]; readonly deadline: ReturnType<typeof setTimeout> } | null = null;
-
-  function dropCues(): void {
-    if (held !== null) clearTimeout(held.deadline);
-    held = null;
-  }
-
-  /** The door has reached this beat, or its deadline has come with no word from the door: the cues held for it are given, once. */
-  function giveCues(beat: DoorBeat): void {
-    if (held === null || held.beat !== beat) return;
-    const { cues } = held;
-    dropCues();
-    for (const give of cues) give();
-  }
-
-  function holdCue(beat: DoorBeat, give: () => void): void {
-    if (held !== null && held.beat !== beat) dropCues();
-    held ??= { beat, cues: [], deadline: setTimeout(() => giveCues(beat), beatDeadlineMs(beat)) };
-    held.cues.push(give);
-  }
+  /** The cues of a verdict are held here from its tap until the door reaches the beat they belong to. */
+  const beats = createBeatWatch();
 
   function stopScan(): void {
     if (scanTimer !== null) clearTimeout(scanTimer);
@@ -299,7 +281,7 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
       case 'vibrate': {
         const { cue, beat } = effect;
         if (beat === undefined) devices.vibrate(cue);
-        else holdCue(beat, () => devices.vibrate(cue));
+        else beats.hold(beat, () => devices.vibrate(cue));
         return undefined;
       }
       case 'sound': {
@@ -309,7 +291,7 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         devices.setSoundEnabled(true);
         const { cue, beat } = effect;
         if (beat === undefined) devices.cue(cue);
-        else holdCue(beat, () => devices.cue(cue));
+        else beats.hold(beat, () => devices.cue(cue));
         return undefined;
       }
       case 'speak':
@@ -323,7 +305,9 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
       case 'animate':
         // The canvas draws from the screen model's door, which says the same thing. A door sent on a new move leaves
         // the beat of its last one behind: a person who left before the answer, or a sealed repeat, is given no cue (L13).
-        return dropCues();
+        // The source view only frames the door where it stands, so the door still owes its beat there (src/door/driver.ts).
+        if (effect.motion !== 'source') beats.forget();
+        return undefined;
       case 'fire':
         // Drawn by the canvas as well.
         return undefined;
@@ -347,10 +331,10 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
 
   return {
     runEffect,
-    doorBeat: giveCues,
+    beats,
     readWitness: () => prayer?.witness() ?? 'none',
     dispose() {
-      dropCues();
+      beats.forget();
       stopCamera();
       stopSensors();
       abortLookup();

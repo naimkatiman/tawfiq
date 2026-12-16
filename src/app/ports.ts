@@ -6,7 +6,6 @@
 import type {
   AppEvent,
   CameraFacing,
-  DoorBeat,
   Effect,
   HapticCue,
   Lang,
@@ -20,6 +19,7 @@ import type { DetectorPath, FoodDetector } from '../food/detector';
 import type { FactReader } from '../food/lookup';
 import type { QiblaInput } from '../qibla/gate';
 import type { SensorsOutcome } from '../qibla/sensors';
+import type { BeatWatch } from './beatWatch';
 
 /** What perf mode and the live network check read off a running app. Review builds only. */
 export interface Probe {
@@ -93,8 +93,8 @@ export interface EffectHost {
 
 export interface EffectRunner {
   runEffect(effect: Effect): void;
-  /** The door has delivered its answer (src/door/beat.ts): the cues held for that beat are given now. */
-  doorBeat(beat: DoorBeat): void;
+  /** The watch the cues of a verdict are held on until the door delivers its answer. The page tells it of the door, and the words wait on it. */
+  readonly beats: BeatWatch;
   /** The witness latch as it stands, for the event that ends a filmed prayer. */
   readWitness(): Witness;
   /** Lets go of the camera, the sensors, the lookup and the wake lock. The runner can be used again. */

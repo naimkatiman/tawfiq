@@ -1,8 +1,8 @@
 /**
  * The beat of a verdict: the step of its motion on which the door delivers the answer, and the step from which it
  * only settles. The door speaks first. The words of a verdict (src/screens), its vibration and its sound
- * (src/app/effects.ts) wait for the door to report the first, on the door's own clock, so a slow frame holds all four
- * back together and none of them can tell the answer before the door has.
+ * (src/app/effects.ts) wait for the door to report the first, on the door's own clock (src/app/beatWatch.ts), so a
+ * door that draws slowly holds all four back with it and none of them tells the answer before the door has.
  *
  * Every time here is read off the motion table (motion.ts). None is typed again, so retiming the door retimes what
  * waits for it.
@@ -46,14 +46,12 @@ export const BEATS = {
 export const strikes = (beat: DoorBeat): boolean => BEATS[beat].settle > BEATS[beat].answer;
 
 /**
- * How long after a beat was due the door is given up on. The door counts its own clock, which a frame longer than
- * 1/30 s holds back (spring.ts `MAX_FRAME_S`), so a beat may be late. A door this late is not drawing at all (a tab
- * out of sight, a lost context): what waited for it goes ahead, a quarter of a second late at most and never lost.
+ * How long a door that owes a beat may go without drawing a frame before it is given up on. The door counts its own
+ * clock, which a frame longer than 1/30 s holds back (spring.ts `MAX_FRAME_S`): a slow door is late and is waited
+ * for, however late. Only a door that draws nothing for this long (a lost context) is not coming, and what waited
+ * for it goes ahead. A quarter of a second between frames is four frames a second: no door that draws is that slow.
  */
 export const BEAT_GRACE_MS = 250;
-
-/** The latest a beat is waited for, in milliseconds from the start of its move. */
-export const beatDeadlineMs = (beat: DoorBeat): number => BEATS[beat].answer + BEAT_GRACE_MS;
 
 const isBeat = (pose: string): pose is DoorBeat => Object.hasOwn(BEATS, pose);
 
@@ -66,33 +64,6 @@ export function beatOf(from: DoorSetting | null, to: DoorState): DoorBeat | null
   const { pose } = to.stance;
   if (from === null || to.arrival !== 'travel' || to.form !== 'live' || from.stance.pose === pose) return null;
   return isBeat(pose) ? pose : null;
-}
-
-/**
- * The door's beats as the page hears them: a count that goes up by one each time the door delivers an answer. The
- * words of a verdict read it as they mount and land when it has moved on.
- */
-export interface BeatFeed {
-  readonly subscribe: (heard: () => void) => () => void;
-  readonly count: () => number;
-  /** The door has delivered an answer. The stage calls this in the frame that draws it. */
-  readonly strike: () => void;
-}
-
-export function createBeatFeed(): BeatFeed {
-  const hearers = new Set<() => void>();
-  let struck = 0;
-  return {
-    subscribe(heard) {
-      hearers.add(heard);
-      return () => hearers.delete(heard);
-    },
-    count: () => struck,
-    strike() {
-      struck += 1;
-      for (const heard of hearers) heard();
-    },
-  };
 }
 
 /** A beat the door has yet to reach, and the step of its simulation it falls on. */
