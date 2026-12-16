@@ -86,7 +86,18 @@ describe('MOTION', () => {
     expect(MOTION.stageMs).toBe(240);
     expect(MOTION.pressScale).toBe(0.96);
     expect(MOTION.press).toEqual({ response: 0.2, zeta: 1 });
+    expect(MOTION.pressHoldMs).toBe(80);
     expect(MOTION.source).toEqual({ response: 0.45, zeta: 0.8 });
+  });
+});
+
+describe('the press hold', () => {
+  it('shows a tap for at least five frames at 60 Hz, and lasts no longer than the words take to leave', () => {
+    expect(MOTION.pressHoldMs).toBeGreaterThanOrEqual((4 * 1000) / 60);
+    // The pressed control leaves after the rest of its screen: a longer hold would keep the next screen waiting on it.
+    expect(MOTION.pressHoldMs).toBeLessThanOrEqual(MOTION.textOutMs);
+    // Under the 150 ms of the quiet dissolve, where nothing is held at all (L13).
+    expect(MOTION.pressHoldMs).toBeLessThan(MOTION.dissolveMs);
   });
 });
 

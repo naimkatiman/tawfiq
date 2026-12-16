@@ -4,6 +4,27 @@
  * comes back on a spring. Nothing loops, and at rest nothing moves.
  */
 
+/*
+ * The two springs of this layer arrive as `linear()` curves (`--press-ease`, `--source-ease`,
+ * src/screens/place.ts). A browser without `linear()` would drop every declaration that names
+ * one, and the press would snap back and the slab appear with no rise. It gets the nearest
+ * cubic curve instead, fitted to the same spring over the same time: within 0.021 of the press
+ * spring and never past its end, within 0.022 of the slab's with its one small overshoot kept.
+ */
+.tq-root {
+  --press-curve: cubic-bezier(0.28, 0.42, 0.06, 1);
+  --source-curve: cubic-bezier(0.29, 0.44, 0.04, 1.17);
+  /* Reduced motion: a pressed control does not move, it steps back to this opacity (below). */
+  --press-dim: 0.72;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  .tq-root {
+    --press-curve: var(--press-ease);
+    --source-curve: var(--source-ease);
+  }
+}
+
 @keyframes tq-in {
   from {
     opacity: 0;
@@ -60,34 +81,31 @@
   opacity: 0;
 }
 
-/* An instrument's privacy words move up to the hint's row when the hint passes (S14): they glide there, as words arrive. */
-.tq-layer[data-layout='sense'] .tq-passing {
-  transition:
-    opacity var(--out-ms) linear,
-    top var(--in-ms) cubic-bezier(0.2, 0, 0, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tq-layer[data-layout='sense'] .tq-passing {
-    transition: opacity var(--out-ms) linear;
-  }
-}
-
 /* The slab rises as the camera travels back, on the same spring. */
 .tq-slab {
-  animation: tq-rise var(--source-ms) var(--source-ease) both;
+  animation: tq-rise var(--source-ms) var(--source-curve) both;
 }
 
-/* A press: there in one frame, back on the spring. */
-:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet) {
-  transition: transform var(--press-ms) var(--press-ease);
+/*
+ * A press: there in one frame, back on the spring. The look is `data-pressed`, set from the
+ * pointer going down (src/screens/press.ts) and not `:active`, which a finger sets late or not at
+ * all. Every control takes it whole: a pill, a chip, an icon, a row of the sheet, a label of
+ * Home. The answer and count tiles go down the same way and sink as well (styles/controls.css).
+ */
+:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet, .tq-row-link, .tq-label) {
+  transition:
+    transform var(--press-ms) var(--press-curve),
+    background-color var(--press-ms) var(--press-curve);
 }
 
-:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet):active,
-.tq-socket:active .tq-answer,
-.tq-stair:active > .tq-stack {
+:is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet, .tq-row-link, .tq-label)[data-pressed] {
   transform: scale(var(--press-scale));
   transition: none;
+}
+
+/* A label of Home is a bare word with no surface to go down, and the press scale alone is not seen on it. Touched, it steps back to Mist as well. */
+.tq-label[data-pressed] {
+  color: var(--mist);
 }
 
 /* A shot is a still: the frame must be the same however long the page has been open. */
@@ -111,9 +129,9 @@
     animation: tq-fade-out var(--dissolve-ms) linear both;
   }
 
-  :is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet):active,
-  .tq-socket:active .tq-answer,
-  .tq-stair:active > .tq-stack {
+  /* A press does not move. It steps back in value for as long as it is held, so it is still seen. */
+  :is(.tq-pill, .tq-chip, .tq-button, .tq-icon, .tq-quiet, .tq-row-link, .tq-label, .tq-socket, .tq-stair)[data-pressed] {
     transform: none;
+    opacity: var(--press-dim);
   }
 }

@@ -23,6 +23,7 @@ import { Handover, Source } from './parts/Slab';
 import { TopBar } from './parts/TopBar';
 import type { Send } from './parts/controls';
 import { useLast, useReframe, useSwap } from './parts/hooks';
+import { usePress } from './parts/usePress';
 import { cx } from './parts/text';
 import './styles.css';
 
@@ -106,6 +107,8 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame (`reframes`).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
   const swap = useSwap(model, still);
+  // Every control shows its press from the frame the finger lands (src/screens/press.ts).
+  const root = usePress<HTMLDivElement>();
   const reframe = swap.previous !== null && reframes(swap.previous.layout, model.layout);
   useReframe(air);
   const { top } = model;
@@ -113,6 +116,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
   const touchName = useLast(model.layout === 'watch' ? model.note : null);
   return (
     <div
+      ref={root}
       className={cx('tq-root', still && 'is-still')}
       style={air === null ? vars : { ...vars, ...air }}
       lang={model.lang}
