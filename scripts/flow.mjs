@@ -7,7 +7,10 @@
 // then every CSS animation set to its time by hand, then a photograph. Touches are real touch events
 // over the DevTools protocol, sent at the start of a frame, so pointerdown, click and :active are the
 // browser's own. Work the browser does in real time (a script loading, a promise settling, a layout
-// pass) is waited for before the clock moves again, so two runs of one build give the same frames.
+// pass) is waited for before the clock moves again, so two runs of one build are given the same time
+// and the same touches and give the same frames. What the GPU makes of one draw is the build's own: two
+// faces at one depth can come out either way from one draw to the next, and measures.json keeps the
+// sha256 of every frame (frameHashes) so that two runs can be told apart to the pixel.
 //
 // A scenario of scripts/flow.config.json finds what it touches by role and accessible name, or by a
 // part of the door carried by the stage canvas, and waits for a control or for rest, never for a time.
