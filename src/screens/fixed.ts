@@ -24,9 +24,6 @@ const HELD_STILL: Backdrop = { kind: 'camera', feed: 'still', scrim: 'held' };
 /** Each of the four framing conditions closes the leaves by a quarter (S10). */
 const FRAMING_CONDITIONS = 4;
 
-/** A screen whose door says none of its lines for it: both are drawn as words. */
-const IN_WORDS = { instruction: false, hint: false } as const;
-
 export function homeModel(frame: Frame): ModelOf<'home'> {
   const { lang } = frame;
   return {
@@ -48,7 +45,6 @@ export function foodLookModel(phase: PhaseOf<'foodLook'>, frame: Frame): ModelOf
     screen: 'S02',
     instruction: appText('food.look.instruction', lang),
     hint: null,
-    acted: IN_WORDS,
     note: phase.fresh ? appText('food.look.note', lang) : null,
     link: appText('food.look.type', lang),
   };
@@ -68,7 +64,6 @@ export function foodLookupModel(phase: PhaseOf<'foodLookup'>, frame: Frame): Mod
     screen: 'S24',
     instruction: appText('food.lookup', lang),
     hint: null,
-    acted: IN_WORDS,
     note: null,
     link: null,
   };
@@ -84,7 +79,6 @@ export function prayerLoadingModel(phase: PhaseOf<'prayerLoading'>, frame: Frame
     screen: 'S23',
     instruction: appText('prayer.loading', lang),
     hint: null,
-    acted: IN_WORDS,
     note: null,
     link: null,
   };
@@ -109,7 +103,6 @@ export function prayerFramingModel(phase: PhaseOf<'prayerFraming'>, frame: Frame
     screen: 'S10',
     instruction: appText('prayer.frame.instruction', lang),
     hint: phase.hint === null ? null : appText(FRAMING_HINT[phase.hint], lang),
-    acted: IN_WORDS,
     // Section 5 gives S10 the privacy words of S02, five and four words.
     note: phase.fresh ? appText('food.look.note', lang) : null,
     link: null,
@@ -127,7 +120,6 @@ export function qiblaFindModel(phase: PhaseOf<'qiblaFind'>, frame: Frame): Model
     screen: 'S14',
     instruction: appText('qibla.find.instruction', lang),
     hint: hint ? appText('qibla.find.hint', lang) : null,
-    acted: IN_WORDS,
     // Section 5 shows the privacy words for the first 4 s. The dial has no other control below
     // it, so they stay while the sensors run and the dock is never an empty third (S14b).
     note: appText('qibla.find.note', lang),

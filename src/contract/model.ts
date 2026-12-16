@@ -150,12 +150,6 @@ export interface SenseModel extends ModelBase {
   readonly screen: ScreenIn<'sense'>;
   readonly instruction: string;
   readonly hint: string | null;
-  /**
-   * The lines the door says with its body, so the screen draws no words for them: a hinge move
-   * driven by a real quantity, or a hint the door acts out. Their words stay in the model as
-   * what a screen reader hears.
-   */
-  readonly acted: { readonly instruction: boolean; readonly hint: boolean };
   /** The privacy words, present only for the first seconds of the screen. */
   readonly note: string | null;
   /** "Type the number" on S02. */

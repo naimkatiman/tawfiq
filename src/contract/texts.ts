@@ -72,9 +72,8 @@ function bodyTexts(model: ScreenModel): readonly ScreenText[] {
       ];
     case 'sense':
       return [
-        // A line the door acts out is said to a screen reader and not drawn.
-        ...one('instruction', model.acted.instruction ? 'aria' : 'app', model.instruction),
-        ...one('hint', model.acted.hint ? 'aria' : 'app', model.hint),
+        ...one('instruction', 'app', model.instruction),
+        ...one('hint', 'app', model.hint),
         ...one('note', 'app', model.note),
         ...one('link', 'app', model.link),
       ];
