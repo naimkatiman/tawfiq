@@ -21,6 +21,7 @@ import {
   type Ruleset,
   type ScreenModel,
 } from '../contract';
+import { beatOf } from '../door/beat';
 import { settleMsOf } from '../door/poses';
 import { describeScreen } from '../screens/model';
 
@@ -128,11 +129,14 @@ export function doorEffects(before: AppState, after: AppState, ruleset: Ruleset)
 
   const hue = hueOf(to.stance);
   const cue = cueOf(to);
+  // The door speaks first: each cue names the beat of this move, and the runner gives it when the door gets there.
+  const beat = beatOf(from, to);
+  const onBeat = beat === null ? {} : { beat };
   return [
-    // The vibration first: it is the one effect here that needs the tap it came from (L24).
-    ...(cue === null ? [] : [{ type: 'vibrate', cue } as const]),
+    // The move first. The cues after it belong to its beat, and the runner drops the cues of any move before it.
     animate,
+    ...(cue === null ? [] : [{ type: 'vibrate', cue, ...onBeat } as const]),
     ...(hue === null ? [] : [{ type: 'fire', hue } as const]),
-    ...(hue !== null && after.sound ? [{ type: 'sound', cue: hue } as const] : []),
+    ...(hue !== null && after.sound ? [{ type: 'sound', cue: hue, ...onBeat } as const] : []),
   ];
 }

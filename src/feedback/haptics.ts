@@ -3,7 +3,9 @@
  * member, so there the call is a quiet no-op and nothing in the app waits on it.
  *
  * The browser honours `vibrate` only after a tap on the page (sticky activation). The tap
- * that opened the check counts, so a detector tick or a lookup result may call this later.
+ * that opened the check counts, so a detector tick or a lookup result may call this later, and
+ * so may the frame in which the door delivers a verdict: its cue is held from the tap to the
+ * door's beat (src/app/effects.ts), so the hand feels the bolts as the eye sees them lock.
  * If the browser declines anyway, the answer is `false` and nothing else happens.
  */
 import type { HapticCue } from '../contract';

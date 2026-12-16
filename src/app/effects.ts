@@ -6,11 +6,18 @@
  * against stand-ins. `runEffect` is synchronous up to the device call: a request that needs
  * the tap is made before it returns (L24).
  *
+ * The one thing it holds back is a cue that carries a `beat`: the vibration and the sound of a
+ * verdict. The door speaks first, so they are given when the door reports that beat on its own
+ * clock (`doorBeat`), at the beat's deadline if the door never reports, and not at all if the
+ * door is sent on another move first. A vibration needs no more than a page that was tapped
+ * (src/feedback/haptics.ts), and the audio context is still built inside the tap.
+ *
  * Each of the camera, the lookup and the sensors has a session number. A stop moves it on, and
  * an answer that comes back for an older number is dropped: a prompt can be answered long
  * after the person has left the screen.
  */
-import { assertNever, type CameraErrorName, type CameraFacing, type Effect } from '../contract';
+import { assertNever, type CameraErrorName, type CameraFacing, type DoorBeat, type Effect } from '../contract';
+import { beatDeadlineMs } from '../door/beat';
 import { DETECTOR_TICK_MS, GATE_START, reduceGate, type GateState } from '../food/barcode';
 import { classifyFood, productName, type LookupResult } from '../food/classify';
 import type { FoodDetector } from '../food/detector';
@@ -36,6 +43,27 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
   let gate: QiblaGateState | null = null;
   let dialAt = Number.NEGATIVE_INFINITY;
   let prayer: PrayerSession | null = null;
+  /** The cues of a verdict, taken in its tap and held until the door reaches the beat they belong to. */
+  let held: { readonly beat: DoorBeat; readonly cues: (() => void)[]; readonly deadline: ReturnType<typeof setTimeout> } | null = null;
+
+  function dropCues(): void {
+    if (held !== null) clearTimeout(held.deadline);
+    held = null;
+  }
+
+  /** The door has reached this beat, or its deadline has come with no word from the door: the cues held for it are given, once. */
+  function giveCues(beat: DoorBeat): void {
+    if (held === null || held.beat !== beat) return;
+    const { cues } = held;
+    dropCues();
+    for (const give of cues) give();
+  }
+
+  function holdCue(beat: DoorBeat, give: () => void): void {
+    if (held !== null && held.beat !== beat) dropCues();
+    held ??= { beat, cues: [], deadline: setTimeout(() => giveCues(beat), beatDeadlineMs(beat)) };
+    held.cues.push(give);
+  }
 
   function stopScan(): void {
     if (scanTimer !== null) clearTimeout(scanTimer);
@@ -268,15 +296,22 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         return undefined;
       case 'releaseWake':
         return devices.releaseWake();
-      case 'vibrate':
-        devices.vibrate(effect.cue);
+      case 'vibrate': {
+        const { cue, beat } = effect;
+        if (beat === undefined) devices.vibrate(cue);
+        else holdCue(beat, () => devices.vibrate(cue));
         return undefined;
-      case 'sound':
+      }
+      case 'sound': {
         // A cue is only asked for while sound is on. A preference saved on an earlier visit has
         // no audio context yet, so it is built here, on the first cue, and not when the page loads.
+        // That is inside the tap also when the cue itself waits for the door.
         devices.setSoundEnabled(true);
-        devices.cue(effect.cue);
+        const { cue, beat } = effect;
+        if (beat === undefined) devices.cue(cue);
+        else holdCue(beat, () => devices.cue(cue));
         return undefined;
+      }
       case 'speak':
         devices.speak(effect.texts, effect.lang);
         return undefined;
@@ -286,8 +321,11 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         // The store writes the preference. The audio context has to be built inside this tap as well.
         return devices.setSoundEnabled(effect.on);
       case 'animate':
+        // The canvas draws from the screen model's door, which says the same thing. A door sent on a new move leaves
+        // the beat of its last one behind: a person who left before the answer, or a sealed repeat, is given no cue (L13).
+        return dropCues();
       case 'fire':
-        // The canvas draws from the screen model's door, which says the same thing.
+        // Drawn by the canvas as well.
         return undefined;
       case 'seal':
       case 'recordRepeat':
@@ -309,8 +347,10 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
 
   return {
     runEffect,
+    doorBeat: giveCues,
     readWitness: () => prayer?.witness() ?? 'none',
     dispose() {
+      dropCues();
       stopCamera();
       stopSensors();
       abortLookup();

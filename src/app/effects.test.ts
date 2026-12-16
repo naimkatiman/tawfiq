@@ -5,8 +5,9 @@
  * `effects.devices.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CameraErrorName } from '../contract';
+import type { CameraErrorName, Effect } from '../contract';
 import { ALL_EFFECTS } from '../contract/samples';
+import { BEATS, beatDeadlineMs } from '../door/beat';
 import { createEffectRunner } from './effects';
 import { CACHED, flush, kit } from './effects.testkit';
 import { GTIN, UPC } from './testkit';
@@ -39,6 +40,80 @@ describe('L24: a request that needs the tap is made before runEffect returns', (
     const { runEffect } = createEffectRunner(k.host, k.devices);
     for (const effect of ALL_EFFECTS) expect(() => runEffect(effect), effect.type).not.toThrow();
     expect(k.calls).toEqual(expect.arrayContaining(['holdWake', 'releaseWake', 'cue:stop', 'stopCamera', 'stopSensors']));
+  });
+});
+
+/** The effects of a first stop verdict, in the order `doorEffects` emits them, with sound on. */
+const answer = (runEffect: (effect: Effect) => void): void => {
+  runEffect({ type: 'animate', motion: 'stop', ms: 875 });
+  runEffect({ type: 'vibrate', cue: 'stop', beat: 'stop' });
+  runEffect({ type: 'fire', hue: 'stop' });
+  runEffect({ type: 'sound', cue: 'stop', beat: 'stop' });
+};
+/** The vibrations and the sounds the phone was asked for, in order. */
+const given = (k: ReturnType<typeof kit>): readonly string[] => k.calls.filter((call) => call.startsWith('vibrate:') || call.startsWith('cue:'));
+
+// The door speaks first: the vibration and the sound of a verdict are taken in the tap and given on the door's beat.
+describe('the cues of a verdict wait for the door', () => {
+  it('holds them through the tap and gives them once, in order, when the door reports the beat', () => {
+    const k = kit();
+    const runner = createEffectRunner(k.host, k.devices);
+    answer(runner.runEffect);
+    // The audio context is still built inside the tap (L24). Only the cue waits.
+    expect(k.calls).toContain('sound:true');
+    expect(given(k)).toEqual([]);
+    vi.advanceTimersByTime(BEATS.stop.answer - 1);
+    expect(given(k)).toEqual([]);
+    runner.doorBeat('stop');
+    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
+    runner.doorBeat('stop');
+    vi.advanceTimersByTime(5000);
+    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
+  });
+
+  it('gives them at the deadline of the beat when the door never reports, late and not lost', () => {
+    const k = kit();
+    const runner = createEffectRunner(k.host, k.devices);
+    answer(runner.runEffect);
+    vi.advanceTimersByTime(beatDeadlineMs('stop') - 1);
+    expect(given(k)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
+    runner.doorBeat('stop');
+    expect(given(k)).toEqual(['vibrate:stop', 'cue:stop']);
+  });
+
+  it('drops them when the door is sent on another move first: leaving, or a sealed repeat, gives nothing (L13)', () => {
+    for (const next of [{ type: 'animate', motion: 'rest', ms: 400 }, { type: 'animate', motion: 'dissolve', ms: 150 }] as const) {
+      const k = kit();
+      const runner = createEffectRunner(k.host, k.devices);
+      answer(runner.runEffect);
+      vi.advanceTimersByTime(200);
+      runner.runEffect(next);
+      runner.doorBeat('stop');
+      vi.advanceTimersByTime(5000);
+      expect(given(k), next.motion).toEqual([]);
+    }
+  });
+
+  it('gives nothing for a beat that is not theirs, and nothing after the runner is let go', () => {
+    const k = kit();
+    const runner = createEffectRunner(k.host, k.devices);
+    answer(runner.runEffect);
+    runner.doorBeat('ask');
+    expect(given(k)).toEqual([]);
+    runner.dispose();
+    runner.doorBeat('stop');
+    vi.advanceTimersByTime(5000);
+    expect(given(k)).toEqual([]);
+  });
+
+  it('gives a cue that names no beat at once, as a lock is', () => {
+    const k = kit();
+    const runner = createEffectRunner(k.host, k.devices);
+    runner.runEffect({ type: 'vibrate', cue: 'lock' });
+    runner.runEffect({ type: 'sound', cue: 'proceed' });
+    expect(given(k)).toEqual(['vibrate:lock', 'cue:proceed']);
   });
 });
 

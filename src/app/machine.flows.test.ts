@@ -65,7 +65,9 @@ describe('food', () => {
 
     const answered = r.send({ type: 'answer', questionId: 'food.q.listed', answer: 'solid' });
     expect(phaseOf(r)).toMatchObject({ at: 'verdict', form: 'first', dimmed: false, decision: { entryId: 'food.listed-prohibited', preview: false } });
-    expect(ofType(answered, 'vibrate')).toEqual([{ type: 'vibrate', cue: 'stop' }]);
+    // The door speaks first: the cue names the beat of the move it follows, and the runner holds it for the lock.
+    expect(ofType(answered, 'vibrate')).toEqual([{ type: 'vibrate', cue: 'stop', beat: 'stop' }]);
+    expect(typesOf(answered).indexOf('animate')).toBeLessThan(typesOf(answered).indexOf('vibrate'));
     expect(ofType(answered, 'fire')).toEqual([{ type: 'fire', hue: 'stop' }]);
     expect(ofType(answered, 'animate').map((effect) => effect.motion)).toEqual(['stop']);
     expect(ofType(answered, 'sound')).toEqual([]);

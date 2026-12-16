@@ -7,7 +7,7 @@
  * idle timer, the tab going out of sight, and the list of voices arriving late.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { AppEvent, AppState, Check, Ruleset } from '../contract';
+import type { AppEvent, AppState, Check, DoorBeat, Ruleset } from '../contract';
 import { createBeatFeed } from '../door/beat';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
@@ -138,6 +138,14 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     },
     [page, probe],
   );
+  // The door has delivered its answer: the cues held for it are given and the words of the verdict land, in this frame.
+  const beat = useCallback(
+    (reached: DoorBeat): void => {
+      runner.doorBeat(reached);
+      beats.strike();
+    },
+    [runner, beats],
+  );
   const setVideo = useCallback(
     (element: HTMLVideoElement | null): void => {
       page.video = element;
@@ -151,7 +159,7 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onBeat: beats.strike, onReady: probe?.ready });
+  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onBeat: beat, onReady: probe?.ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />

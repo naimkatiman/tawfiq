@@ -6,6 +6,7 @@
 import type {
   AppEvent,
   CameraFacing,
+  DoorBeat,
   Effect,
   HapticCue,
   Lang,
@@ -92,6 +93,8 @@ export interface EffectHost {
 
 export interface EffectRunner {
   runEffect(effect: Effect): void;
+  /** The door has delivered its answer (src/door/beat.ts): the cues held for that beat are given now. */
+  doorBeat(beat: DoorBeat): void;
   /** The witness latch as it stands, for the event that ends a filmed prayer. */
   readWitness(): Witness;
   /** Lets go of the camera, the sensors, the lookup and the wake lock. The runner can be used again. */
