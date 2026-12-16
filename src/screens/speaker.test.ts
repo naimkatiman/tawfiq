@@ -1,10 +1,9 @@
 /**
- * Cook round 67 (glyphs): the speaker of the source view's sound toggle (S08). Critics in rounds 61 to 66 read its off
- * state, round 18's bare hollow cone, as mute ("a bare speaker cone with no waves reads as 'muted'", cook/defects-r100.md
- * to defects-r106.md S08). With `SPEAKER_WAVES` the off state draws the on state's two wave arcs round its hollow cone,
- * laid out as the on state is, so only the fill tells off from on. The on state, the toggle, its size, place, edge and
- * name do not change, and with the switch off the speaker is round 18's markup byte for byte. The suite reads the drawn
- * paths back as round-capped strokes on the 24 unit grid and measures their ink.
+ * The speaker of the source view's sound toggle (S08). Critics in rounds 61 to 66 read its off state, round 18's bare
+ * hollow cone, as mute ("a bare speaker cone with no waves reads as 'muted'", cook/defects-r100.md to defects-r106.md
+ * S08). Since 17 Dec 2026 the off state draws the on state's two wave arcs round its hollow cone, laid out as the on
+ * state is, so only the fill tells off from on. The on state, the toggle, its size, place, edge and name do not change.
+ * The suite reads the drawn paths back as round-capped strokes on the 24 unit grid and measures their ink.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -15,10 +14,10 @@ import { RULESET } from '../ruleset/ruleset';
 import { SHOT_SLUGS, longestFoodFixture, stateForSlug } from '../shot/fixtures';
 import { describeScreen } from './model';
 import { Screen } from './Screen';
-import { SPEAKER_WAVES, SpeakerGlyph } from './parts/glyphs';
+import { SpeakerGlyph } from './parts/glyphs';
 import { BOTH, everyState, finished } from './support';
 
-/** Round 18's speaker while sound is off, as live shows it on S08 (cook/stills/r107): a hollow cone, centred. */
+/** Round 18's speaker while sound was off, as cook/stills/r107 shows it on S08: a bare hollow cone, centred. No screen draws it now. */
 const ROUND_18_OFF =
   '<svg class="tq-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 8.75h4L16 3.5v17l-6.5-5.25h-4z" fill="none"></path></svg>';
 /** Round 18's speaker while sound is on: the cone solid and moved left, its two waves on the right. */
@@ -211,17 +210,16 @@ const apart = (a: readonly Point[], b: readonly Point[]): number =>
 
 /** The viewBox's centre, which the toggle centres in its seat (`.tq-icon`: a grid, its items placed in the centre). */
 const CENTRE = 12;
+/** One CSS px in viewBox units: the toggle draws the 24 unit grid 28 px wide (slab.css `.tq-slab-sound > .tq-glyph`). */
+const UNITS_PER_PX = 24 / 28;
 
 describe('the speaker (SpeakerGlyph)', () => {
-  it('is round 18 byte for byte while sound is on, with the switch either way', () => {
+  it('is round 18 byte for byte while sound is on', () => {
     expect(speaker(true)).toBe(ROUND_18_ON);
   });
 
-  it.skipIf(SPEAKER_WAVES)('is round 18 byte for byte while sound is off with SPEAKER_WAVES off', () => {
-    expect(speaker(false)).toBe(ROUND_18_OFF);
-  });
-
-  it.runIf(SPEAKER_WAVES)('draws the on state while off with SPEAKER_WAVES on, the cone hollow: the same cone in the same place, the same two waves', () => {
+  it('draws the on state while off, the cone hollow: the same cone in the same place, the same two waves, and no bare cone', () => {
+    expect(speaker(false)).not.toBe(ROUND_18_OFF);
     expect(speaker(false)).toBe(ROUND_18_ON.replace('fill="currentColor"', 'fill="none"'));
     const off = read(speaker(false)).paths;
     const on = read(speaker(true)).paths;
@@ -257,24 +255,34 @@ describe('the speaker (SpeakerGlyph)', () => {
     // Round 18's off speaker: 19.25 units tall (22.5 CSS px in its 28 px box) and 12.75 wide.
     expect(was.box.y1 - was.box.y0).toBeCloseTo(19.25, 6);
     expect(was.box.x1 - was.box.x0).toBeCloseTo(12.75, 6);
-    if (SPEAKER_WAVES) expect(now.area / was.area).toBeGreaterThan(1.3);
+    // The two waves add about a third to the bare cone's ink.
+    expect(now.area / was.area).toBeGreaterThan(1.3);
   });
 
-  it('stands centred in its seat while off: its ink balanced on the centre, as round 18 is', () => {
+  it('stands centred in its seat in both states: one drawing, its box on the centre, its ink leaning under a pixel either way', () => {
     const was = inkOf(ROUND_18_OFF);
-    const now = inkOf(speaker(false));
-    // Round 18 centred the cone by its weight: its box sits 1.25 units left of the centre, its ink on it.
+    // Round 18 centred the bare cone by its weight: its box sat 1.25 units left of the centre, its ink on it.
     expect(was.centroid[0]).toBeCloseTo(CENTRE, 0);
     expect((was.box.x0 + was.box.x1) / 2).toBeCloseTo(CENTRE - 1.25, 6);
-    for (const axis of [0, 1] as const) expect(Math.abs((now.centroid[axis] ?? Number.NaN) - CENTRE), `axis ${axis}`).toBeLessThanOrEqual(0.5);
-    expect(Math.abs((now.box.y0 + now.box.y1) / 2 - CENTRE)).toBeLessThanOrEqual(1e-9);
-    // With its waves the box is balanced too: about a third of a unit (0.34 CSS px) right of the centre.
-    if (SPEAKER_WAVES) expect(Math.abs((now.box.x0 + now.box.x1) / 2 - CENTRE)).toBeLessThanOrEqual(0.5);
+    const off = inkOf(speaker(false));
+    const on = inkOf(speaker(true));
+    // One drawing serves both states, so nothing moves on a press. Its box is centred: about a third of a unit (0.34 CSS px) right of the centre.
+    expect(off.box).toEqual(on.box);
+    expect(Math.abs((off.box.x0 + off.box.x1) / 2 - CENTRE)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((off.box.y0 + off.box.y1) / 2 - CENTRE)).toBeLessThanOrEqual(1e-9);
+    // Its ink leans toward the waves while the cone is hollow (0.64 units) and toward the cone while it is solid (0.39),
+    // so the centre lies between the two, and neither lean reaches a CSS px.
+    expect(off.centroid[0]).toBeGreaterThan(CENTRE);
+    expect(on.centroid[0]).toBeLessThan(CENTRE);
+    for (const ink of [off, on]) {
+      expect(Math.abs(ink.centroid[0] - CENTRE)).toBeLessThan(UNITS_PER_PX);
+      expect(Math.abs(ink.centroid[1] - CENTRE)).toBeLessThanOrEqual(1e-6);
+    }
   });
 
-  it('keeps its waves clear of the cone and of each other wherever it draws them', () => {
+  it('keeps its waves clear of the cone and of each other in both states', () => {
     const width = 2.25;
-    for (const markup of SPEAKER_WAVES ? [speaker(false), speaker(true)] : [speaker(true)]) {
+    for (const markup of [speaker(false), speaker(true)]) {
       const [cone, waves] = read(markup).paths;
       const [inner, outer] = waves?.runs ?? [];
       if (cone?.runs[0] === undefined || inner === undefined || outer === undefined) throw new Error('a speaker with waves draws a cone and two arcs');
@@ -344,10 +352,11 @@ describe('the sound toggle', () => {
   });
 
   it('is drawn on no screen of the shot list but the source view (S08), so S08 is the one still it changes', () => {
-    const known = [speaker(false), speaker(true), ROUND_18_OFF];
+    const known = [speaker(false), speaker(true)];
     for (const slug of SHOT_SLUGS) {
       for (const lang of BOTH) {
         const markup = draw(stateForSlug(slug), lang);
+        expect(markup.includes(ROUND_18_OFF), `${slug} ${lang}: the bare cone`).toBe(false);
         const speakers = known.filter((drawn) => markup.includes(drawn)).length;
         expect(markup.match(BUTTON)?.length ?? 0, `${slug} ${lang}`).toBe(slug === 'source' ? 1 : 0);
         expect(speakers > 0, `${slug} ${lang}`).toBe(slug === 'source');
