@@ -4,13 +4,15 @@
  *
  * Nothing is decided here. A press sends an event, `step` answers, and the model of the new
  * state is drawn. What this component adds is the page itself: the video and its still, the
- * idle timer, the tab going out of sight, and the list of voices arriving late.
+ * idle timer, the tab going out of sight, the list of voices arriving late, and the browser's
+ * way back.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
 import { MOTION } from '../screens/motion';
+import { BACK_ENTRY, createBack, isBackEntry } from './back';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { hasDeadline } from './machine';
@@ -104,9 +106,38 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     return () => document.removeEventListener('visibilitychange', changed);
   }, [store, runner]);
 
+  // The browser's back, the phone's back gesture and Escape press the way back drawn on the screen (src/app/back.ts).
+  const [back] = useState(() =>
+    createBack({
+      at: () => store.getState().phase.at,
+      send: store.dispatch,
+      readWitness: runner.readWitness,
+      // No address is given, so the entry is this page as it was opened (L19).
+      push: () => window.history.pushState(BACK_ENTRY, ''),
+      drop: () => window.history.back(),
+      standing: isBackEntry(window.history.state),
+    }),
+  );
+  const at = state.phase.at;
+  useEffect(() => {
+    back.moved();
+  }, [back, at]);
+  useEffect(() => {
+    const popped = (event: PopStateEvent): void => back.popped(isBackEntry(event.state));
+    const pressed = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.repeat) back.escaped();
+    };
+    window.addEventListener('popstate', popped);
+    window.addEventListener('keydown', pressed);
+    return () => {
+      window.removeEventListener('popstate', popped);
+      window.removeEventListener('keydown', pressed);
+    };
+  }, [back]);
+
   // Browsers fill the voice list late, and a verdict takes no event but its four (L14): so the
   // list is read when it changes and again on every return to Home.
-  const atHome = state.phase.at === 'home';
+  const atHome = at === 'home';
   useEffect(() => {
     const report = (): void => store.dispatch({ type: 'voices', voice: localVoices() });
     report();
