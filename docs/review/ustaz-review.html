@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tawfiq — Priority 1 Prayer Review Card (Ustaz Sign-Off)</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <style>
     :root {
       --ink: #0b0f12;
@@ -168,7 +169,12 @@
       <button type="button" class="lang-btn" id="langToggle">Switch to English</button>
     </header>
 
-    <div class="banner" data-ms="STATUS: DRAF AI BELUM DISEMAK. Tawfiq tidak menjana fatwa melalui AI. Setiap ayat ialah teks tetap bertulis yang memerlukan kelulusan ulama bertauliah sebelum dibina untuk kegunaan awam (Gate G21)." data-en="STATUS: UNREVIEWED AI DRAFT. Tawfiq never uses AI to generate fatwas at runtime. Every line is fixed cited text awaiting named scholarly sign-off before any public build can compile (Gate G21)."></div>
+    <div class="banner">
+      <div data-ms="STATUS: DRAF AI BELUM DISEMAK. Tawfiq tidak menjana fatwa melalui AI. Setiap ayat ialah teks tetap bertulis yang memerlukan kelulusan ulama bertauliah sebelum dibina untuk kegunaan awam (Gate G21)." data-en="STATUS: UNREVIEWED AI DRAFT. Tawfiq never uses AI to generate fatwas at runtime. Every line is fixed cited text awaiting named scholarly sign-off before any public build can compile (Gate G21)."></div>
+      <div style="margin-top: 8px;">
+        <a href="https://tawfiq-preview--ggv0nngmfh.expo.app/" target="_blank" rel="noopener noreferrer" data-ms="Cuba prototaip langsung Tawfiq di telefon anda &rarr;" data-en="Try the live Tawfiq prototype on your phone &rarr;"></a>
+      </div>
+    </div>
 
     <section class="card">
       <h2 data-ms="1. Dua Soalan Saringan Solat (S12 & S12b)" data-en="1. Two Prayer Screening Questions (S12 & S12b)"></h2>
@@ -278,7 +284,9 @@
         <textarea id="revNotes" placeholder="..."></textarea>
       </div>
       <div class="actions">
-        <button type="button" class="btn btn-primary" id="copyMd">Copy Signed Record (Markdown)</button>
+        <button type="button" class="btn btn-primary" id="shareWa">Send via WhatsApp</button>
+        <button type="button" class="btn btn-secondary" id="copyMd">Copy Markdown</button>
+        <button type="button" class="btn btn-secondary" id="copyJson">Copy JSON</button>
         <button type="button" class="btn btn-secondary" id="downloadJson">Download JSON</button>
         <button type="button" class="btn btn-secondary" id="clearAll">Reset</button>
       </div>
@@ -436,6 +444,37 @@
     document.getElementById('langToggle').addEventListener('click', () => {
       lang = lang === 'ms' ? 'en' : 'ms';
       applyLang();
+    });
+
+    function formatWhatsApp(rec) {
+      const qLines = rec.questions.map((q) => `${q.code}: ${q.decision}${q.note ? ` (${q.note})` : ''}`).join('\n');
+      return [
+        'Tawfiq Ustaz Review Sign-Off (Priority 1)',
+        `Ruleset: ${rec.rulesetVersion}`,
+        `Reviewer: ${rec.reviewerName || '(pending)'}`,
+        `Credentials: ${rec.credentials || '(pending)'}`,
+        `Date: ${rec.reviewDate || '(pending)'}`,
+        `Verdict: ${rec.verdict}`,
+        rec.notes ? `Notes: ${rec.notes}` : null,
+        '',
+        qLines,
+      ].filter((line) => line !== null).join('\n');
+    }
+
+    document.getElementById('shareWa').addEventListener('click', () => {
+      const rec = buildRecord();
+      const url = `https://wa.me/?text=${encodeURIComponent(formatWhatsApp(rec))}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      status('Opened WhatsApp share sheet with signed review summary.');
+    });
+
+    document.getElementById('copyJson').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(buildRecord(), null, 2));
+        status('Copied JSON sign-off for `node scripts/apply-evidence.mjs scholar`.');
+      } catch {
+        status('Clipboard blocked; use Download JSON instead.');
+      }
     });
 
     document.getElementById('copyMd').addEventListener('click', async () => {

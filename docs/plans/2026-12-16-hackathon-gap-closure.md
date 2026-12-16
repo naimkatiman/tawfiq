@@ -27,7 +27,8 @@ Target event: Conf Muslim '26 Hackathon, Sunway University, Saturday 19 December
    - Write root `README.md` with product overview, Track 3 pitch summary, enforced Engine Laws (L1-L24), architecture, local verification commands, honest review/validation status, complete tool/AI disclosure, pre-existing code disclosure, and licensing.
    - Create `docs/submission/HACKATHON_SUBMISSION.md` with organiser pre-existing code eligibility inquiry message, portal submission copy, YouTube video metadata and timestamps, and judge Q&A defense matrix.
    - Add `.scratch-*.log` to `.gitignore` so local preview logs stay untracked.
-   - Add `scripts/submission-check.mjs` to verify public-repo hygiene, automated gates, and honest human-gated readiness status in one command.
+   - Add `scripts/submission-check.mjs` (including `--ci` mode) to verify public-repo hygiene, automated gates, and honest human-gated readiness status in one command.
+   - Add GitHub Actions CI (`.github/workflows/ci.yml`), GitHub Pages deployment (`.github/workflows/pages.yml`) hosting `docs/index.html`, `docs/review/ustaz-review.html`, `docs/validation/field-logger.html` (with committed silent Gate G19 clips in `docs/validation/clips/`), and `docs/validation/device-check.html`, plus `scripts/apply-evidence.mjs` for strict zero-fabrication import of real scholar, session, and phone evidence.
 
 ## Hard Boundaries
 

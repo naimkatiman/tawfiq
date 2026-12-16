@@ -10,6 +10,10 @@ Registration & "Contact the Host": `https://luma.com/5khh0pn7` (Hosts: Mohamed A
 Official WhatsApp community: `https://chat.whatsapp.com/EreRB1uFCVT70PQ9AGIyy1`
 Public GitHub repository: `https://github.com/naimkatiman/tawfiq`
 Live draft prototype: `https://tawfiq-preview--ggv0nngmfh.expo.app/`
+Hosted Field & Review Hub (GitHub Pages): `https://naimkatiman.github.io/tawfiq/`
+- Ustaz 5-min review card (WhatsApp-ready): `https://naimkatiman.github.io/tawfiq/review/ustaz-review.html`
+- Muslim user study logger (with inline Gate G19 clips): `https://naimkatiman.github.io/tawfiq/validation/field-logger.html`
+- Physical phone G14 + U-item checker: `https://naimkatiman.github.io/tawfiq/validation/device-check.html`
 
 ---
 

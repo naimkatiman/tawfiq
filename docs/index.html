@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tawfiq — Conf Muslim '26 Credibility & Field Hub</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    :root {
+      --ink: #0b0f12;
+      --slate: #151c22;
+      --line: #27333d;
+      --porcelain: #f4f1ea;
+      --mist: #a6b1ba;
+      --gold: #d7b46a;
+      --ok: #5bb98c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--porcelain);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    header {
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.45rem; margin: 0; letter-spacing: -0.01em; }
+    .sub { color: var(--mist); font-size: 0.92rem; margin: 6px 0 0; }
+    .banner {
+      background: #1d1912;
+      border: 1px solid #594624;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      color: #f0dfb7;
+      margin-bottom: 18px;
+    }
+    .grid { display: grid; gap: 12px; }
+    .card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      transition: border-color 0.15s ease;
+    }
+    .card:hover { border-color: var(--gold); }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+    .card h2 { font-size: 1.08rem; margin: 0 0 6px; }
+    .card p { margin: 0; color: var(--mist); font-size: 0.9rem; }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+    .links a {
+      color: var(--gold);
+      text-decoration: none;
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 13px;
+    }
+    .links a:hover { border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Tawfiq Field &amp; Review Hub</h1>
+      <p class="sub">Conf Muslim '26 Hackathon (Track 3) &middot; Mobile-ready tools for real Ustaz sign-off, 20 to 30 Muslim user sessions, and physical iPhone / Android checks.</p>
+    </header>
+
+    <div class="banner">
+      <strong>Honest Draft Status:</strong> All religious strings remain unreviewed AI drafts until signed by a named qualified scholar (Gate G21). Every tool below records genuine human evidence only.
+    </div>
+
+    <div class="grid">
+      <a class="card" href="review/ustaz-review.html">
+        <div class="badge">Gap 1 &middot; 5 Minutes &middot; BM / EN</div>
+        <h2>Ustaz Priority 1 Prayer Review Card</h2>
+        <p>Bilingual sign-off card for the Prayer Hero rulings (E6, E7, N1, N2) with exact Arabic passages from Minhaj al-Talibin and Mufti WP Irsyad Hukum 158. Exports WhatsApp summary, Markdown, and CLI JSON.</p>
+      </a>
+
+      <a class="card" href="validation/field-logger.html">
+        <div class="badge">Gap 2 &middot; 20 to 30 Participants &middot; Inline G19 Clips</div>
+        <h2>Muslim User Field Study Logger</h2>
+        <p>15-tap session logger with all three silent 1-second Gate G19 ceramic door clips playable inline on any phone. Exports exact <code>sessions.csv</code> format for <code>scripts/validation-report.mjs</code>.</p>
+      </a>
+
+      <a class="card" href="validation/device-check.html">
+        <div class="badge">Gap 3 &middot; Physical iPhone Safari &amp; Android Chrome</div>
+        <h2>Physical Phone G14 &amp; U-Item Checker</h2>
+        <p>Open directly on a real iPhone or Android device to detect WebGL GPU, native BarcodeDetector, camera, compass, wake lock, and log Gate G14 + Spec section 12.4 verification into <code>device-checks.json</code>.</p>
+      </a>
+    </div>
+
+    <div class="links">
+      <a href="https://tawfiq-preview--ggv0nngmfh.expo.app/" target="_blank" rel="noopener noreferrer">Open Live Tawfiq Prototype</a>
+      <a href="https://github.com/naimkatiman/tawfiq" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+      <a href="https://theconfidentmuslim.app/events/hackathon-2026" target="_blank" rel="noopener noreferrer">Conf Muslim '26 Page</a>
+      <a href="https://chat.whatsapp.com/EreRB1uFCVT70PQ9AGIyy1" target="_blank" rel="noopener noreferrer">Official WhatsApp Community</a>
+    </div>
+  </div>
+</body>
+</html>

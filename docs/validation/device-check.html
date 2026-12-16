@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tawfiq — Physical Phone Verification (iPhone &amp; Android G14)</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <style>
+    :root {
+      --ink: #0b0f12;
+      --slate: #151c22;
+      --line: #27333d;
+      --porcelain: #f4f1ea;
+      --mist: #a6b1ba;
+      --gold: #d7b46a;
+      --ok: #5bb98c;
+      --stop: #d96b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--porcelain);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 16px 16px 48px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .sub { color: var(--mist); font-size: 0.88rem; margin: 4px 0 14px; }
+    .card {
+      background: var(--slate);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 0.98rem; color: var(--gold); margin: 0 0 10px; }
+    .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 10px; font-size: 0.85rem; }
+    @media (max-width: 560px) { .kv { grid-template-columns: 1fr; } }
+    .kv .k { color: var(--mist); }
+    .kv .v { word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--mist); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: #0f151a;
+      color: var(--porcelain);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.88rem;
+    }
+    .check-row {
+      border-top: 1px solid var(--line);
+      padding: 10px 0;
+    }
+    .check-row:first-of-type { border-top: none; padding-top: 0; }
+    .check-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .check-title { font-size: 0.88rem; font-weight: 600; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      background: #0f151a;
+      color: var(--porcelain);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .pill.active-pass { background: var(--ok); color: #0c1711; border-color: var(--ok); font-weight: 700; }
+    .pill.active-fail { background: var(--stop); color: #190909; border-color: var(--stop); font-weight: 700; }
+    .pill.active-na { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 700; }
+    .pill.active-pending { background: #22303c; color: var(--porcelain); border-color: var(--mist); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.88rem;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-primary { background: var(--gold); color: #111; }
+    .btn-ok { background: var(--ok); color: #0c1711; }
+    .btn-sec { background: #22303c; color: var(--porcelain); border: 1px solid var(--line); }
+    .msg { font-size: 0.86rem; margin-top: 8px; min-height: 1.2em; color: var(--ok); }
+    .msg.err { color: var(--stop); }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Tawfiq Physical Phone Verification</h1>
+    <p class="sub">Open directly on a real iPhone (Safari) or Android phone (Chrome). Auto-reads real browser/WebGL hardware telemetry and exports valid JSON for <code>node scripts/apply-evidence.mjs device</code>.</p>
+
+    <div class="card">
+      <h2>1. Live Hardware &amp; API Probe (This Device)</h2>
+      <div class="kv" id="probeGrid"></div>
+      <div class="actions">
+        <button type="button" class="btn btn-sec" id="probeCam">Test Camera Permission</button>
+        <button type="button" class="btn btn-sec" id="probeCompass">Test Compass Permission</button>
+        <button type="button" class="btn btn-sec" id="probeRaf">Run 3s Frame Timing Probe</button>
+      </div>
+      <div class="msg" id="probeMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Open Live Tawfiq Prototype Routes</h2>
+      <p class="sub" style="margin-top:0;">Tap each route on this physical phone, verify visuals/timings, then record real values below.</p>
+      <div class="links">
+        <a class="btn btn-primary" href="https://tawfiq-preview--ggv0nngmfh.expo.app/" target="_blank" rel="noopener noreferrer">Live App (Home)</a>
+        <a class="btn btn-sec" href="https://tawfiq-preview--ggv0nngmfh.expo.app/?perf=food-proceed" target="_blank" rel="noopener noreferrer">G14 food-proceed</a>
+        <a class="btn btn-sec" href="https://tawfiq-preview--ggv0nngmfh.expo.app/?perf=food-look" target="_blank" rel="noopener noreferrer">G14 food-look</a>
+        <a class="btn btn-sec" href="https://tawfiq-preview--ggv0nngmfh.expo.app/?perf=qibla-find" target="_blank" rel="noopener noreferrer">G14 qibla-find</a>
+        <a class="btn btn-sec" href="https://tawfiq-preview--ggv0nngmfh.expo.app/?review=1" target="_blank" rel="noopener noreferrer">Reviewer Preview</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Device Metadata</h2>
+      <div class="grid2">
+        <div class="field">
+          <label for="slot">Ledger Slot</label>
+          <select id="slot">
+            <option value="iphone">iphone (iPhone Safari)</option>
+            <option value="android">android (Android Chrome)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="deviceModel">Physical Device Model</label>
+          <input id="deviceModel" type="text" placeholder="e.g. iPhone 15 Pro / Pixel 8 / Galaxy A54">
+        </div>
+        <div class="field">
+          <label for="osVersion">OS Version</label>
+          <input id="osVersion" type="text" placeholder="e.g. iOS 18.2 / Android 15">
+        </div>
+        <div class="field">
+          <label for="browserVersion">Browser Version</label>
+          <input id="browserVersion" type="text" placeholder="e.g. Safari 18.2 / Chrome 131">
+        </div>
+        <div class="field">
+          <label for="routeUsed">Route Tested</label>
+          <select id="routeUsed">
+            <option value="https://tawfiq-preview--ggv0nngmfh.expo.app/">Hosted Expo Preview HTTPS</option>
+            <option value="adb reverse http://localhost:4173">Android USB adb reverse</option>
+            <option value="self-signed LAN HTTPS (phone-lab.mjs)">iPhone LAN Self-Signed HTTPS</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="overallStatus">Overall Device Status</label>
+          <select id="overallStatus">
+            <option value="pending">pending</option>
+            <option value="verified">verified (all required checks run on hardware)</option>
+            <option value="failed">failed (blocking hardware defect found)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. Gate G14 Measurements (ms)</h2>
+      <div class="grid3">
+        <div class="field"><label for="fp1_p95">food-proceed 1st p95</label><input id="fp1_p95" type="number" step="0.1" placeholder="<= 20"></div>
+        <div class="field"><label for="fp1_max">food-proceed 1st max</label><input id="fp1_max" type="number" step="0.1" placeholder="<= 50"></div>
+        <div class="field"><label for="fp1_status">food-proceed 1st status</label><select id="fp1_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+
+        <div class="field"><label for="fpw_p95">food-proceed warm p95</label><input id="fpw_p95" type="number" step="0.1" placeholder="<= 18"></div>
+        <div class="field"><label for="fpw_max">food-proceed warm max</label><input id="fpw_max" type="number" step="0.1" placeholder="<= 33"></div>
+        <div class="field"><label for="fpw_status">food-proceed warm status</label><select id="fpw_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+
+        <div class="field"><label for="fl_p95">food-look 5s p95</label><input id="fl_p95" type="number" step="0.1" placeholder="<= 22"></div>
+        <div class="field"><label for="fl_dec">decode p95</label><input id="fl_dec" type="number" step="0.1" placeholder="<= 120"></div>
+        <div class="field"><label for="fl_status">food-look status</label><select id="fl_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+
+        <div class="field"><label for="qf_p95">qibla-find 5s p95</label><input id="qf_p95" type="number" step="0.1" placeholder="<= 20"></div>
+        <div class="field"><label for="qf_max">qibla-find 5s max</label><input id="qf_max" type="number" step="0.1" placeholder="<= 40"></div>
+        <div class="field"><label for="qf_status">qibla-find status</label><select id="qf_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+
+        <div class="field"><label for="st_first">startup firstFrame ms</label><input id="st_first" type="number" step="1" placeholder="ms"></div>
+        <div class="field"><label for="st_open">open-to-question ms</label><input id="st_open" type="number" step="1" placeholder="<= 4000"></div>
+        <div class="field"><label for="st_status">startup status</label><select id="st_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+      </div>
+      <div class="grid2" id="lpmWrap" style="margin-top:6px;">
+        <div class="field"><label for="lpm_status">iPhone Low Power Mode 30fps</label><select id="lpm_status"><option value="pending">pending</option><option value="pass">pass</option><option value="fail">fail</option></select></div>
+        <div class="field"><label for="lpm_notes">Low Power Mode notes</label><input id="lpm_notes" type="text" placeholder="Optional notes"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Pitch Flows &amp; Spec Section 12.4 U-Items</h2>
+      <div id="checksList"></div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="downloadJson">Download Device JSON</button>
+        <button type="button" class="btn btn-ok" id="copyJson">Copy JSON</button>
+        <button type="button" class="btn btn-sec" id="shareWa">Send via WhatsApp</button>
+      </div>
+      <div class="msg" id="exportMsg"></div>
+    </div>
+  </div>
+
+  <script>
+    const CHECK_SPECS = {
+      iphone: [
+        ['pitchPrayerFirstTap', 'Prayer first tap -> door opens into warm light'],
+        ['pitchSecondTapSealed', 'Second tap -> "Already answered." + original time'],
+        ['pitchSourceViewArabic', 'Source View -> Arabic passage + source link'],
+        ['pitchReferralFlow', 'Referral ("Sure, or other" -> "Ask in person.")'],
+        ['pitchMalayToggle', 'Bahasa Melayu toggle across screens'],
+        ['U3_ponyfillEan8', 'U3: ZXing WASM ponyfill scans EAN-8 / EAN-13 on iOS'],
+        ['U7_localMalayVoice', 'U7: Speech synthesis Malay voice behavior'],
+        ['U9_cameraPermissionReload', 'U9: Camera permission persists across reload'],
+        ['U12_qiblaTwoPrompts', 'U12: Qibla geolocation + iOS compass prompts'],
+        ['U14_arabicDiacriticsAndFigures', 'U14: Arabic diacritics & tabular numerals crisp'],
+        ['U16_wiredVideoOut', 'U16: HDMI / AirPlay stage output clean'],
+        ['U19_compassAccuracyIndoors', 'U19: Indoor compass stability & bearing'],
+        ['U22_selfSignedHttpsCameraAndSw', 'U22: HTTPS camera + Service Worker registration'],
+      ],
+      android: [
+        ['pitchPrayerFirstTap', 'Prayer first tap -> door opens into warm light'],
+        ['pitchSecondTapSealed', 'Second tap -> "Already answered." + original time'],
+        ['pitchSourceViewArabic', 'Source View -> Arabic passage + source link'],
+        ['pitchReferralFlow', 'Referral ("Sure, or other" -> "Ask in person.")'],
+        ['pitchMalayToggle', 'Bahasa Melayu toggle across screens'],
+        ['U2_offlineNativeBarcodeDetector', 'U2: Native BarcodeDetector works offline'],
+        ['U7_localMalayVoice', 'U7: Speech synthesis Malay voice behavior'],
+        ['U9_cameraPermissionReload', 'U9: Camera permission persists across reload'],
+        ['U10_magneticDeclination', 'U10: True north / magnetic declination'],
+        ['U12_stickyHaptics', 'U12: Vibration haptics on result & silent on sealed'],
+        ['U14_arabicDiacriticsAndFigures', 'U14: Arabic diacritics & tabular numerals crisp'],
+        ['U16_wiredVideoOut', 'U16: USB-C / cast stage output clean'],
+      ],
+    };
+
+    const probe = {
+      ua: navigator.userAgent,
+      viewport: `${window.innerWidth}x${window.innerHeight} @ ${window.devicePixelRatio}x`,
+      webgl: 'checking...',
+      detector: 'BarcodeDetector' in window ? 'native' : 'ponyfill (no native BarcodeDetector)',
+      cameraApi: Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'available' : 'unavailable',
+      compassApi: typeof DeviceOrientationEvent !== 'undefined'
+        ? (typeof DeviceOrientationEvent.requestPermission === 'function' ? 'iOS permission API' : 'standard event')
+        : 'unavailable',
+      wakeLock: 'wakeLock' in navigator ? 'available' : 'unavailable',
+      vibrate: 'vibrate' in navigator ? 'available' : 'unavailable',
+      rafProbe: 'not run',
+    };
+
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) probe.webgl = 'unavailable';
+      else {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        probe.webgl = ext ? `${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)} (${gl instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL1'})` : 'available';
+      }
+    } catch {
+      probe.webgl = 'error';
+    }
+
+    const slotEl = document.getElementById('slot');
+    if (/Android/i.test(navigator.userAgent)) slotEl.value = 'android';
+    else slotEl.value = 'iphone';
+
+    if (/iPhone|iPad/i.test(navigator.userAgent)) {
+      const m = /OS (\d+_\d+(?:_\d+)?)/.exec(navigator.userAgent);
+      if (m) document.getElementById('osVersion').value = `iOS ${m[1].replace(/_/g, '.')}`;
+      const v = /Version\/([\d.]+)/.exec(navigator.userAgent);
+      if (v) document.getElementById('browserVersion').value = `Safari ${v[1]}`;
+    } else if (/Android/i.test(navigator.userAgent)) {
+      const m = /Android ([\d.]+)/.exec(navigator.userAgent);
+      if (m) document.getElementById('osVersion').value = `Android ${m[1]}`;
+      const c = /Chrome\/([\d.]+)/.exec(navigator.userAgent);
+      if (c) document.getElementById('browserVersion').value = `Chrome ${c[1]}`;
+    }
+
+    function renderProbe() {
+      const entries = [
+        ['Viewport / DPR', probe.viewport],
+        ['WebGL GPU', probe.webgl],
+        ['BarcodeDetector', probe.detector],
+        ['Camera API', probe.cameraApi],
+        ['Compass API', probe.compassApi],
+        ['WakeLock / Vibrate', `${probe.wakeLock} / ${probe.vibrate}`],
+        ['3s rAF Probe', probe.rafProbe],
+        ['User-Agent', probe.ua],
+      ];
+      document.getElementById('probeGrid').innerHTML = entries
+        .map(([k, v]) => `<div class="k">${k}</div><div class="v">${String(v).replace(/</g, '&lt;')}</div>`)
+        .join('');
+    }
+
+    const checkState = { iphone: {}, android: {} };
+
+    function renderChecks() {
+      const slot = slotEl.value;
+      document.getElementById('lpmWrap').style.display = slot === 'iphone' ? 'grid' : 'none';
+      const wrap = document.getElementById('checksList');
+      wrap.innerHTML = '';
+      for (const [key, label] of CHECK_SPECS[slot]) {
+        const cur = checkState[slot][key] || { status: 'pending', notes: '' };
+        const row = document.createElement('div');
+        row.className = 'check-row';
+        row.innerHTML = `
+          <div class="check-head">
+            <div class="check-title">${label}</div>
+            <div class="pills">
+              ${['pass', 'fail', 'na', 'pending'].map((st) =>
+                `<button type="button" class="pill ${cur.status === st ? `active-${st}` : ''}" data-st="${st}">${st}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <input type="text" placeholder="Optional observation note" value="${(cur.notes || '').replace(/"/g, '&quot;')}">
+        `;
+        row.querySelectorAll('.pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            checkState[slot][key] = { ...(checkState[slot][key] || { notes: '' }), status: btn.dataset.st };
+            renderChecks();
+          });
+        });
+        row.querySelector('input').addEventListener('input', (ev) => {
+          checkState[slot][key] = { ...(checkState[slot][key] || { status: 'pending' }), notes: ev.target.value };
+        });
+        wrap.appendChild(row);
+      }
+    }
+
+    function numOrNull(id) {
+      const v = document.getElementById(id).value.trim();
+      if (v === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function buildExport() {
+      const slot = slotEl.value;
+      const checks = {};
+      for (const [key] of CHECK_SPECS[slot]) {
+        const cur = checkState[slot][key] || { status: 'pending', notes: '' };
+        checks[key] = { status: cur.status, notes: cur.notes.trim() || null };
+      }
+      const g14 = {
+        foodProceedFirstRun: { status: document.getElementById('fp1_status').value, p95Ms: numOrNull('fp1_p95'), maxMs: numOrNull('fp1_max'), frames: null },
+        foodProceedWarmRuns: { status: document.getElementById('fpw_status').value, p95Ms: numOrNull('fpw_p95'), maxMs: numOrNull('fpw_max'), frames: null },
+        foodLook5s: { status: document.getElementById('fl_status').value, p95Ms: numOrNull('fl_p95'), decodeP95Ms: numOrNull('fl_dec'), detector: probe.detector.startsWith('native') ? 'native' : 'ponyfill' },
+        qiblaFind5s: { status: document.getElementById('qf_status').value, p95Ms: numOrNull('qf_p95'), maxMs: numOrNull('qf_max'), frames: null },
+        startup: { status: document.getElementById('st_status').value, geometryMs: null, envMs: null, compileMs: null, firstFrameMs: numOrNull('st_first'), openToQuestionMs: numOrNull('st_open') },
+      };
+      if (slot === 'iphone') {
+        g14.lowPowerMode30fps = {
+          status: document.getElementById('lpm_status').value,
+          notes: document.getElementById('lpm_notes').value.trim() || null,
+        };
+      }
+      return {
+        slot,
+        probe,
+        device: {
+          label: slot === 'iphone' ? 'iPhone Safari' : 'Android Chrome',
+          status: document.getElementById('overallStatus').value,
+          measuredAt: new Date().toISOString().slice(0, 10),
+          deviceModel: document.getElementById('deviceModel').value.trim() || null,
+          osVersion: document.getElementById('osVersion').value.trim() || null,
+          browserVersion: document.getElementById('browserVersion').value.trim() || null,
+          routeUsed: document.getElementById('routeUsed').value,
+          g14,
+          checks,
+        },
+      };
+    }
+
+    const setProbeMsg = (t, err = false) => {
+      const el = document.getElementById('probeMsg');
+      el.textContent = t;
+      el.className = err ? 'msg err' : 'msg';
+    };
+    const setExportMsg = (t, err = false) => {
+      const el = document.getElementById('exportMsg');
+      el.textContent = t;
+      el.className = err ? 'msg err' : 'msg';
+    };
+
+    document.getElementById('probeCam').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const track = stream.getVideoTracks()[0];
+        const label = track?.label || 'camera granted';
+        stream.getTracks().forEach((t) => t.stop());
+        probe.cameraApi = `granted (${label})`;
+        renderProbe();
+        setProbeMsg(`Camera granted and immediately released: ${label}`);
+      } catch (err) {
+        setProbeMsg(`Camera probe failed: ${err.name || err.message}`, true);
+      }
+    });
+
+    document.getElementById('probeCompass').addEventListener('click', async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          probe.compassApi = `iOS permission: ${perm}`;
+          renderProbe();
+          setProbeMsg(`iOS compass permission: ${perm}`, perm !== 'granted');
+        } else {
+          const onEv = (ev) => {
+            window.removeEventListener('deviceorientation', onEv);
+            probe.compassApi = `live event (alpha=${ev.alpha === null ? 'null' : ev.alpha.toFixed(1)})`;
+            renderProbe();
+            setProbeMsg(`Compass event received: ${probe.compassApi}`);
+          };
+          window.addEventListener('deviceorientation', onEv, { once: true });
+          setProbeMsg('Listening for deviceorientation event (move phone slightly)...');
+        }
+      } catch (err) {
+        setProbeMsg(`Compass probe failed: ${err.message}`, true);
+      }
+    });
+
+    document.getElementById('probeRaf').addEventListener('click', () => {
+      const deltas = [];
+      let prev = performance.now();
+      const start = prev;
+      setProbeMsg('Measuring real requestAnimationFrame deltas for 3 seconds...');
+      function step(now) {
+        deltas.push(now - prev);
+        prev = now;
+        if (now - start < 3000) requestAnimationFrame(step);
+        else {
+          deltas.sort((a, b) => a - b);
+          const p95 = deltas[Math.min(deltas.length - 1, Math.floor(deltas.length * 0.95))];
+          const max = deltas[deltas.length - 1];
+          probe.rafProbe = `p95=${p95.toFixed(1)}ms max=${max.toFixed(1)}ms (${deltas.length} frames)`;
+          renderProbe();
+          setProbeMsg(`Done: ${probe.rafProbe}`);
+        }
+      }
+      requestAnimationFrame(step);
+    });
+
+    document.getElementById('downloadJson').addEventListener('click', () => {
+      const data = buildExport();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tawfiq-device-${data.slot}-${data.device.measuredAt}.json`;
+      a.click();
+      setExportMsg(`Downloaded ${a.download}. Import with: node scripts/apply-evidence.mjs device <file.json> --write`);
+    });
+
+    document.getElementById('copyJson').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(buildExport(), null, 2));
+        setExportMsg('Copied device check JSON to clipboard.');
+      } catch {
+        setExportMsg('Clipboard blocked; use Download Device JSON.', true);
+      }
+    });
+
+    document.getElementById('shareWa').addEventListener('click', () => {
+      const data = buildExport();
+      const url = `https://wa.me/?text=${encodeURIComponent(JSON.stringify(data))}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setExportMsg('Opened WhatsApp share sheet with device check JSON.');
+    });
+
+    slotEl.addEventListener('change', renderChecks);
+    renderProbe();
+    renderChecks();
+  </script>
+</body>
+</html>

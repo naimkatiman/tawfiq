@@ -1,5 +1,7 @@
 # Tawfiq
 
+[![CI](https://github.com/naimkatiman/tawfiq/actions/workflows/ci.yml/badge.svg)](https://github.com/naimkatiman/tawfiq/actions/workflows/ci.yml)
+
 Point the camera, get one sourced verdict, stop second-guessing.
 
 Tawfiq is an open-source, mobile-first web application built for Muslims dealing with *waswas* (persistent, recurring doubt after prayer, when checking packaged food, or when finding qibla).
@@ -8,8 +10,11 @@ Most applications are built to bring you back. Tawfiq is designed to help you wa
 
 - **Public repository:** `https://github.com/naimkatiman/tawfiq`
 - **Live draft preview:** `https://tawfiq-preview--ggv0nngmfh.expo.app/`
-- **Interactive Ustaz 5-min review card:** `docs/review/ustaz-review.html` (full packet: `docs/review/scholar-review-packet.md`)
-- **Offline user-study logger:** `docs/validation/field-logger.html` (protocol: `docs/validation/user-study-protocol.md`)
+- **Hosted Field & Review Hub (GitHub Pages):** `https://naimkatiman.github.io/tawfiq/`
+  - **Ustaz 5-min review card (BM/EN):** `https://naimkatiman.github.io/tawfiq/review/ustaz-review.html` (packet: `docs/review/scholar-review-packet.md`)
+  - **Muslim user study logger (with inline Gate G19 clips):** `https://naimkatiman.github.io/tawfiq/validation/field-logger.html` (protocol: `docs/validation/user-study-protocol.md`)
+  - **Physical iPhone & Android G14 checker:** `https://naimkatiman.github.io/tawfiq/validation/device-check.html` (ledger: `docs/validation/device-checks.json`)
+- **Evidence importer CLI:** `node scripts/apply-evidence.mjs <scholar|sessions|device> <file> [--write]`
 - **Full build specification:** `docs/plans/2026-11-30-tawfiq-v1-spec.md`
 
 > **Important status notice:** Every religious verdict string in this repository is currently an **unreviewed AI draft** (`approvedBy: null`). Tawfiq is **not** a fatwa, **not** halal certification, and **not** clinical therapy or diagnosis. The public production build (`pnpm build`) intentionally fails to compile until a named human reviewer approves every reachable string (Gate G21).
