@@ -25,6 +25,7 @@ import type { Send } from './parts/controls';
 import { useLast, useReframe, useSwap } from './parts/hooks';
 import { usePress } from './parts/usePress';
 import { useSeats } from './parts/useSeats';
+import { layerKey } from './swap';
 import { cx } from './parts/text';
 import './styles.css';
 
@@ -138,8 +139,8 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
       <main ref={frame} className="tq-frame">
         {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} dissolve={swap.dissolve} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
-        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} />}
-        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} />
+        {swap.previous === null ? null : <Layer key={layerKey(swap.turn - 1, swapKey(swap.previous))} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} />}
+        <Layer key={layerKey(swap.turn, swapKey(model))} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">

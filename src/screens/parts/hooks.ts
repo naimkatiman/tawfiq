@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
 import { MOTION, swapKey } from '../motion';
+import { heldAfter, leavingMs, type Held } from '../swap';
 
 /** A key phrase is set at 34 px. A long one in Malay may shrink this far before it is allowed to clip. */
 const SMALLEST_FIT = 0.7;
@@ -220,6 +221,8 @@ export interface Swap {
   readonly previous: ScreenModel | null;
   /** The words cross-dissolve in 150 ms with nothing rising: a sealed repeat, a quiet verdict (L13). */
   readonly dissolve: boolean;
+  /** How many swaps there have been: a layer is keyed by the swap it arrived in (`layerKey`, src/screens/swap.ts). */
+  readonly turn: number;
 }
 
 /**
@@ -229,8 +232,8 @@ export interface Swap {
 export function useSwap(model: ScreenModel, still: boolean): Swap {
   const key = swapKey(model);
   const committed = useRef(model);
-  const [held, setHeld] = useState<{ readonly key: string; readonly previous: ScreenModel | null }>({ key, previous: null });
-  if (held.key !== key) setHeld({ key, previous: still ? null : committed.current });
+  const [held, setHeld] = useState<Held<ScreenModel>>({ key, previous: null, turn: 0 });
+  if (held.key !== key) setHeld(heldAfter(held, key, committed.current, still));
   useEffect(() => {
     committed.current = model;
   }, [model]);
@@ -238,9 +241,8 @@ export function useSwap(model: ScreenModel, still: boolean): Swap {
   const waiting = held.previous !== null;
   useEffect(() => {
     if (!waiting) return undefined;
-    // The pressed control stands `pressHoldMs` before it leaves over the 80 ms (src/screens/swap.ts), so the leaving words are kept that long.
-    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), dissolve ? MOTION.dissolveMs : MOTION.pressHoldMs + MOTION.textOutMs);
+    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), leavingMs(dissolve));
     return () => clearTimeout(timer);
   }, [waiting, dissolve, key]);
-  return { previous: held.key === key ? held.previous : null, dissolve };
+  return { previous: held.key === key ? held.previous : null, dissolve, turn: held.turn };
 }

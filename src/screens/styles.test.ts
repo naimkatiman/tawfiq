@@ -135,7 +135,17 @@ describe('the top bar', () => {
     expect(withoutComments(motion)).toMatch(/\.tq-top > \.is-going\s*\{\s*opacity:\s*0;\s*transition:\s*opacity var\(--out-ms\) linear;/);
     expect(withoutComments(motion)).toMatch(/\.tq-top > \.is-next\s*\{\s*animation:\s*tq-fade-in var\(--in-ms\)/);
   });
+
+  it('brings a new lead in by the one 150 ms dissolve under reduced motion', () => {
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(withoutComments(motion))?.[1] ?? '';
+    expect(reduced).toMatch(/\.tq-top > \.is-next\s*\{\s*animation:\s*tq-fade-in var\(--dissolve-ms\) linear both;/);
+  });
 });
+
+const seated = rules(motion).filter((rule) => rule.selector.includes('data-swap') || rule.selector.includes('data-ink'));
+const LEAVING_PARTS = ['out', 'off', 'gone'];
+const ARRIVING_PARTS = ['stay', 'stand', 'in', 'words'];
+const partsIn = (selector: string): readonly string[] => [...selector.matchAll(/\[data-swap='(\w+)'\]/g)].map((match) => match[1] ?? '');
 
 describe('a seated swap', () => {
   it('stills the two layers and moves the pieces instead', () => {
@@ -145,6 +155,38 @@ describe('a seated swap', () => {
   it('draws the leaving layer on top only while a surface holds under it', () => {
     expect(withoutComments(motion)).toMatch(/\.tq-frame > \.tq-layer\.is-leaving\[data-over\]\s*\{\s*z-index:\s*1;/);
     expect(withoutComments(motion)).not.toMatch(/\.is-leaving\[data-seated\]\s*\{\s*z-index/);
+  });
+
+  it('has a rule for every part the swap writes, in both kinds of swap', () => {
+    for (const mode of ["[data-seated='plain']", "[data-seated='quiet']"]) {
+      const drawn = new Set(seated.filter((rule) => rule.selector.includes(mode) || rule.selector.includes('[data-seated] ')).flatMap((rule) => partsIn(rule.selector)));
+      for (const part of [...LEAVING_PARTS, ...ARRIVING_PARTS]) expect(drawn.has(part), `${mode} ${part}`).toBe(true);
+    }
+  });
+
+  it('draws a leaving part only in the leaving layer and an arriving part only in the arriving one', () => {
+    // The layer that leaves now arrived a moment ago. A part of its arrival left on it (the ink of a button, the words
+    // of a tile) must not be drawn again as it goes: it stood at full for the whole leave and was cut in one frame.
+    expect(seated.length).toBeGreaterThan(10);
+    for (const rule of seated) {
+      const parts = partsIn(rule.selector);
+      const arriving = parts.some((part) => ARRIVING_PARTS.includes(part)) || rule.selector.includes('[data-ink]');
+      const leaving = parts.some((part) => LEAVING_PARTS.includes(part));
+      expect(arriving && leaving, rule.selector).toBe(false);
+      if (arriving) expect(rule.selector, rule.selector).toMatch(/^\.tq-layer:not\(\.is-leaving\)\[data-seated/);
+      if (leaving) expect(rule.selector, rule.selector).toMatch(/^\.tq-layer\.is-leaving\[data-seated/);
+    }
+  });
+
+  it('fades a leaving piece out over the 80 ms after its own wait, and keeps it gone', () => {
+    const out = seated.find((rule) => rule.selector.includes("[data-seated='plain']") && partsIn(rule.selector).includes('out'));
+    expect(partsIn(out?.selector ?? '')).toEqual(['out', 'off']);
+    expect(out?.body).toMatch(/animation:\s*tq-fade-out var\(--out-ms\) linear var\(--wait, 0ms\) both;/);
+  });
+
+  it('brings a new piece in as words arrive, after its own wait, and lets it take no press before it is whole', () => {
+    const into = seated.find((rule) => rule.selector.includes("[data-seated='plain']") && partsIn(rule.selector).includes('in'));
+    expect(into?.body).toMatch(/tq-in var\(--in-ms\) cubic-bezier\(0\.2, 0, 0, 1\) var\(--wait, 0ms\) backwards,\s*tq-shut calc\(var\(--wait, 0ms\) \+ var\(--in-ms\)\) linear;/);
   });
 
   it('hides the old twin of a piece that stays, so the piece is drawn once and does not blink', () => {
@@ -164,11 +206,18 @@ describe('a seated swap', () => {
     for (const rule of quiet) {
       expect(rule.body, rule.selector).not.toMatch(/tq-in\b|tq-rise|--in-ms|--out-ms|--source-ms|--press-ms/);
       const timed = /animation:\s*(?!none|\s)/.test(rule.body);
-      // Each piece has the whole dissolve, or half of it where a held surface turns its words.
-      if (timed) expect(rule.body, rule.selector).toMatch(/tq-(fade-in|fade-out|ink-in) (var\(--dissolve-ms\)|calc\(var\(--dissolve-ms\) \/ 2\)) linear/);
-      // Only what comes onto a held surface waits, and the rule gives it the first half to wait (src/screens/swap.test.ts).
-      if (rule.body.includes('--wait')) expect(rule.selector).toMatch(/\[data-swap='words'\]|\[data-ink\]/);
+      const leaves = rule.selector.startsWith('.tq-layer.is-leaving');
+      // A leaving piece has the whole dissolve, or its first half where something comes to its place.
+      if (timed && leaves) expect(rule.body, rule.selector).toMatch(/tq-fade-out (var\(--dissolve-ms\)|calc\(var\(--dissolve-ms\) \/ 2\)) linear both;/);
+      // An arriving piece waits at most for that half (src/screens/swap.test.ts) and has what is left of the 150 ms, so it ends with them.
+      if (timed && !leaves) expect(rule.body, rule.selector).toMatch(/tq-(fade-in|ink-in) calc\(var\(--dissolve-ms\) - var\(--wait, 0ms\)\) linear var\(--wait, 0ms\) backwards;/);
     }
-    expect(MOTION.dissolveMs).toBe(150);
+    expect(quiet.some((rule) => partsIn(rule.selector).includes('off') && rule.body.includes('calc(var(--dissolve-ms) / 2)'))).toBe(true);
+  });
+});
+
+describe('a verdict that keeps its own arrival', () => {
+  it('waits as long as the swap wrote on its layer, and the 80 ms where nothing was written', () => {
+    expect(withoutComments(motion)).toMatch(/\.tq-layer\.is-after\s*\{\s*animation-delay:\s*var\(--after, var\(--out-ms\)\);/);
   });
 });

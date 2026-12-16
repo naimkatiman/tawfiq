@@ -8,8 +8,7 @@
  */
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
-import { MOTION } from '../motion';
-import { planSwap, type Seat } from '../swap';
+import { seatSwap, type Mark, type Seat, type Seating } from '../swap';
 import type { Swap } from './hooks';
 import { PRESSED_ATTRIBUTE } from './usePress';
 
@@ -33,11 +32,35 @@ const SEATED_ATTRIBUTE = 'data-seated';
 /** On the leaving layer while a surface of the arriving one holds under it. */
 const OVER_ATTRIBUTE = 'data-over';
 const PART_ATTRIBUTE = 'data-swap';
-/** The part of what a standing surface holds: its words and pictures, which come onto it once the old ones are off. */
+/** The part of what a standing surface holds: its words and pictures, which come onto it as the old ones go. */
 const WORDS = 'words';
 /** A surface that holds bare text has no element to bring in, so its text colour is brought in instead. */
 const INK_ATTRIBUTE = 'data-ink';
 const WAIT_PROPERTY = '--wait';
+/** On the layer of a verdict that keeps its own arrival: how long that arrival waits (styles/motion.css). */
+const ARRIVAL_PROPERTY = '--after';
+/** Everything a swap has written a part on. */
+const MARKED = `[${PART_ATTRIBUTE}], [${INK_ATTRIBUTE}]`;
+
+/** What is written on. An element of the page is one, and in a test a plain object stands in for it. */
+export interface Markable {
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  toggleAttribute(name: string, force?: boolean): boolean;
+  readonly style: { setProperty(name: string, value: string): void; removeProperty(name: string): string };
+}
+
+/** A layer and its placed pieces, in the order their seats were given to the rule. */
+export interface SeatedLayer {
+  readonly layer: Markable;
+  readonly pieces: readonly Markable[];
+}
+
+/**
+ * Whether the person asked for less motion. It is read when a swap begins and not once, because the setting can
+ * change while the page is open. Where there is no page to ask (the markup drawn in a test) the answer is no.
+ */
+export const reducedMotion = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
 const piecesOf = (layer: Element): readonly HTMLElement[] => [...layer.querySelectorAll<HTMLElement>(PLACED)].filter((piece) => !piece.matches(OWN_MOTION));
 
@@ -58,10 +81,40 @@ function seatOf(piece: HTMLElement, kind = `${piece.tagName} ${piece.className}`
   };
 }
 
-function write(piece: HTMLElement, part: string, waitMs: number): void {
-  piece.setAttribute(PART_ATTRIBUTE, part);
-  if (waitMs > 0) piece.style.setProperty(WAIT_PROPERTY, `${waitMs}ms`);
+function write(piece: Markable, mark: Mark | { readonly part: typeof WORDS; readonly waitMs: number }): void {
+  piece.setAttribute(PART_ATTRIBUTE, mark.part);
+  if (mark.waitMs > 0) piece.style.setProperty(WAIT_PROPERTY, `${mark.waitMs}ms`);
   else piece.style.removeProperty(WAIT_PROPERTY);
+}
+
+/**
+ * Takes off what the swap before wrote. The layer that leaves now arrived in a swap of its own, and the part a word
+ * played in arriving (onto a held surface, after a wait) says nothing about its leaving: left on, it would keep the
+ * word standing at full while its screen fades around it.
+ */
+export function unmark(piece: Markable): void {
+  piece.removeAttribute(PART_ATTRIBUTE);
+  piece.removeAttribute(INK_ATTRIBUTE);
+  piece.style.removeProperty(WAIT_PROPERTY);
+}
+
+/** Writes a seating on the two layers and their pieces. */
+export function writeSeating(seating: Seating, going: SeatedLayer, coming: SeatedLayer): void {
+  going.layer.setAttribute(SEATED_ATTRIBUTE, seating.mode);
+  going.layer.toggleAttribute(OVER_ATTRIBUTE, seating.over);
+  going.pieces.forEach((piece, i) => {
+    const mark = seating.going[i];
+    if (mark !== undefined) write(piece, mark);
+  });
+  if (seating.coming === null) {
+    coming.layer.style.setProperty(ARRIVAL_PROPERTY, `${seating.arrivalWaitMs}ms`);
+    return;
+  }
+  coming.layer.setAttribute(SEATED_ATTRIBUTE, seating.mode);
+  coming.pieces.forEach((piece, i) => {
+    const mark = seating.coming?.[i];
+    if (mark !== undefined) write(piece, mark);
+  });
 }
 
 const boxOf = (part: HTMLElement): string => `${part.offsetLeft} ${part.offsetTop} ${part.offsetWidth} ${part.offsetHeight}`;
@@ -88,12 +141,10 @@ function writeWords(piece: HTMLElement, waitMs: number, frame: HTMLElement, stoo
   for (const surface of surfaces) {
     const stands = (child: HTMLElement): boolean => child.matches(STANDING) && stood.has(drawnAs(child, frame));
     const held = [...surface.children].filter((child): child is HTMLElement => child instanceof HTMLElement && !stands(child));
-    for (const child of held) write(child, WORDS, waitMs);
+    for (const child of held) write(child, { part: WORDS, waitMs });
     surface.toggleAttribute(INK_ATTRIBUTE, held.length === 0);
   }
 }
-
-const reducedMotion = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
 /** Returns the ref of the frame that holds the two layers. */
 export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel): RefObject<T | null> {
@@ -106,32 +157,19 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     const going = holder.querySelector<HTMLElement>(':scope > .tq-layer.is-leaving');
     const coming = holder.querySelector<HTMLElement>(':scope > .tq-layer:not(.is-leaving)');
     if (going === null || coming === null) return;
-    const quiet = dissolve || reducedMotion();
-    // A verdict that arrives with its door keeps its own arrival: only the screen it replaces is seated.
-    const whole = !quiet && layout === 'verdict';
+    // Before anything is measured: a piece is compared by all it draws, and a part left on it from its arrival is not that.
+    going.querySelectorAll<HTMLElement>(MARKED).forEach(unmark);
     const goingPieces = piecesOf(going);
-    const comingPieces = whole ? [] : piecesOf(coming);
+    const comingPieces = piecesOf(coming);
     const field = previous.layout === 'type' ? [...holder.querySelectorAll<HTMLElement>(DIGITS)].map((piece) => seatOf(piece, DIGITS)) : [];
-    const plan = planSwap([...goingPieces.map((piece) => seatOf(piece)), ...field], comingPieces.map((piece) => seatOf(piece)), quiet);
-    const mode = quiet ? 'quiet' : 'plain';
-    going.setAttribute(SEATED_ATTRIBUTE, mode);
-    going.toggleAttribute(OVER_ATTRIBUTE, plan.held);
-    goingPieces.forEach((piece, i) => {
-      const part = plan.going[i];
-      if (part !== undefined) write(piece, part.part, part.part === 'gone' ? 0 : part.waitMs);
-    });
-    if (whole) {
-      // The verdict's words wait for the last piece of the question to be gone, as arriving words wait for the 80 ms.
-      if (plan.clearMs > MOTION.textOutMs) coming.style.animationDelay = `${plan.clearMs}ms`;
-      return;
-    }
-    coming.setAttribute(SEATED_ATTRIBUTE, mode);
+    const kind = { dissolve, reducedMotion: reducedMotion(), verdict: layout === 'verdict' };
+    const seating = seatSwap([...goingPieces.map((piece) => seatOf(piece)), ...field], comingPieces.map((piece) => seatOf(piece)), kind);
+    // Read before the parts are written: the status under a sheet stands only where the old sheet drew it the same.
     const stood = new Set([...going.querySelectorAll<HTMLElement>(STANDING)].map((part) => drawnAs(part, holder)));
-    comingPieces.forEach((piece, i) => {
-      const part = plan.coming[i];
-      if (part === undefined) return;
-      write(piece, part.part, part.part === 'stay' ? 0 : part.waitMs);
-      if (part.part === 'stand') writeWords(piece, part.waitMs, holder, stood);
+    writeSeating(seating, { layer: going, pieces: goingPieces }, { layer: coming, pieces: comingPieces });
+    seating.coming?.forEach((mark, i) => {
+      const piece = comingPieces[i];
+      if (piece !== undefined && mark.part === 'stand') writeWords(piece, mark.waitMs, holder, stood);
     });
   }, [previous, dissolve, layout]);
   return frame;
