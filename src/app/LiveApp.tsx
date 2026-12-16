@@ -14,6 +14,7 @@ import { Screen } from '../screens/Screen';
 import { shutBefore } from '../screens/doors';
 import { MOTION } from '../screens/motion';
 import { doorAhead } from './ahead';
+import { warmUp } from './devices';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { doorOfLookup } from './lookupWait';
@@ -21,7 +22,7 @@ import { hasDeadline } from './machine';
 import { modeOfPhase } from './mode';
 import { createSession, localVoices } from './session';
 import { dropStill } from './still';
-import { DIAL_UPDATES_PER_SECOND, PROMPT_GRACE_MS, TICK_MS } from './timing';
+import { DIAL_UPDATES_PER_SECOND, PROMPT_GRACE_MS, TICK_MS, WARM_AFTER_MS } from './timing';
 
 /** What a review build may watch of a running app: perf mode and the live network check. */
 export interface LiveProbe extends Probe {
@@ -182,6 +183,13 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
   const ahead = useMemo(() => doorAhead(state, ruleset), [state, ruleset]);
   // The door the app starts with arrives: until the stage has drawn it, it comes from standing shut, where its outline stood (index.html).
   const [arrived, setArrived] = useState(false);
+  // Once the door stands on Home and before anything is asked of the person, the reader the food check needs is made ready.
+  useEffect(() => {
+    if (!arrived) return undefined;
+    const timer = setTimeout(warmUp, WARM_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [arrived]);
+
   // While a lookup runs, the leaves close with the share of its budget that is spent (`doorOfLookup`).
   const lookupMs = useLookupMs(state.phase.at === 'foodLookup');
   const door = useMemo(() => ahead ?? doorOfLookup(arrived ? model.door : shutBefore(model.door), lookupMs), [ahead, arrived, model.door, lookupMs]);

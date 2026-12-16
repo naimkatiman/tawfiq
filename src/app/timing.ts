@@ -25,5 +25,11 @@ export const TICK_MS = 500;
  */
 export const PROMPT_GRACE_MS = 700;
 
+/**
+ * How long after the door has arrived on Home the barcode reader is made ready (`warmUp`): past the door's own
+ * arrival and the words', so compiling it takes no frame from either. PROPOSAL.
+ */
+export const WARM_AFTER_MS = 1_200;
+
 /** The dial follows the heading at most this often (motion table, "Qibla yaw follow"). */
 export const DIAL_UPDATES_PER_SECOND = 30;
