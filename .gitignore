@@ -25,3 +25,4 @@ public/_headers
 coverage/
 .vite/
 .scratch-*/
+.scratch-*.log
