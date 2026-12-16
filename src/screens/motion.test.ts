@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../contract/samples.models';
-import { MOTION, settleMs, springAt, springEasing, swapKey } from './motion';
+import { BEATS } from '../door/beat';
+import { PHASES } from '../door/motion';
+import { MOTION, followVars, settleMs, springAt, springEasing, stagedBeat, swapKey } from './motion';
 
 describe('springAt', () => {
   it('starts at 0 and comes to rest at 1', () => {
@@ -87,6 +89,42 @@ describe('MOTION', () => {
     expect(MOTION.pressScale).toBe(0.96);
     expect(MOTION.press).toEqual({ response: 0.2, zeta: 1 });
     expect(MOTION.source).toEqual({ response: 0.45, zeta: 0.8 });
+    expect(MOTION.followStepMs).toBe(50);
+  });
+});
+
+// The door speaks first: the words of a verdict the door is delivering wait for its beat (src/door/beat.ts).
+describe('stagedBeat', () => {
+  it('is the beat of the door for each verdict that arrives from its question or its dial', () => {
+    expect(stagedBeat(MODELS.S03, MODELS.S04)).toBe('proceed');
+    expect(stagedBeat(MODELS.S03, MODELS.S05)).toBe('stop');
+    expect(stagedBeat(MODELS.S03, MODELS.S06)).toBe('ask');
+    expect(stagedBeat(MODELS.S14, MODELS.S15)).toBe('estimate');
+  });
+
+  it('is nothing for a sealed repeat, a quiet verdict and the handover: they keep the one cross-dissolve (L13)', () => {
+    expect(stagedBeat(MODELS.S02, MODELS.S07)).toBeNull();
+    expect(stagedBeat(MODELS.S03, MODELS.S21)).toBeNull();
+    expect(stagedBeat(MODELS.S08, MODELS.S16)).toBeNull();
+  });
+
+  it('is nothing when the door already stands in the answer, and for any screen that is no verdict', () => {
+    // Back from the source view, and the same verdict in the other language.
+    expect(stagedBeat(MODELS.S08, MODELS.S05)).toBeNull();
+    expect(stagedBeat(MODELS.S05, { ...MODELS.S05, lang: 'ms' })).toBeNull();
+    expect(stagedBeat(MODELS.S05, MODELS.S01)).toBeNull();
+    expect(stagedBeat(MODELS.S02, MODELS.S03)).toBeNull();
+    expect(stagedBeat(null, MODELS.S05)).toBeNull();
+  });
+});
+
+describe('followVars', () => {
+  it('reads the wait of the following words off the motion table of the door, and types no time of its own', () => {
+    expect(followVars('stop')).toEqual({ '--follow-ms': `${PHASES.stop.bounce - PHASES.stop.recoil}ms`, '--follow-step-ms': '50ms' });
+    expect(followVars('proceed')).toEqual({ '--follow-ms': `${PHASES.proceed.settle - PHASES.proceed.back}ms`, '--follow-step-ms': '50ms' });
+    expect(followVars('ask')['--follow-ms']).toBe(`${BEATS.ask.settle - BEATS.ask.answer}ms`);
+    // The estimate has no rebound: its words follow the light at once.
+    expect(followVars('estimate')['--follow-ms']).toBe('0ms');
   });
 });
 

@@ -6,7 +6,8 @@
  * follows the same law: a spring is sampled here into a CSS `linear()` curve, so the slab and
  * the press return are the door's own motion and not an easing picked by eye.
  */
-import { QUIET_MOTION_MS, assertNever, type ScreenModel } from '../contract';
+import { QUIET_MOTION_MS, assertNever, type DoorBeat, type ScreenModel } from '../contract';
+import { BEATS, beatOf } from '../door/beat';
 
 export const MOTION = {
   /** Text in: opacity and a rise of 6 px, `cubic-bezier(0.2, 0, 0, 1)`. Text out: linear. */
@@ -17,6 +18,12 @@ export const MOTION = {
   dissolveMs: QUIET_MOTION_MS,
   /** The stage backdrop and the rig change over 240 ms on a verdict (section 3.3). */
   stageMs: 240,
+  /**
+   * Under a verdict's key phrase the rest line, the dock line, the chip and the way out arrive one at a time, this far
+   * apart: three frames at 60 Hz, the least that reads as one after another, and short enough that the last of them
+   * is whole as the door comes to rest.
+   */
+  followStepMs: 50,
   /** A ring or a disc goes to this scale in one frame and springs back on release. */
   pressScale: 0.96,
   press: { response: 0.2, zeta: 1 },
@@ -66,6 +73,24 @@ export function springEasing(response: number, zeta: number): { readonly easing:
   const ms = settleMs(response, zeta, REST_TOLERANCE);
   const inner = Array.from({ length: EASING_STOPS - 1 }, (_, i) => round(springAt(response, zeta, ((i + 1) / EASING_STOPS) * (ms / 1000))));
   return { easing: `linear(${[0, ...inner, 1].join(', ')})`, ms };
+}
+
+/**
+ * The beat of the door the words of `model` wait for when they arrive after `previous`, or null when they arrive as
+ * words do. Only a verdict the door is delivering now waits (`beatOf`): a sealed repeat and a quiet verdict dissolve
+ * (L13), and a verdict met again from its source view, or in the other language, finds the door already there.
+ */
+export function stagedBeat(previous: ScreenModel | null, model: ScreenModel): DoorBeat | null {
+  if (previous === null || model.layout !== 'verdict') return null;
+  return beatOf(previous.door, model.door);
+}
+
+/**
+ * The timing of the words that follow a verdict's key phrase, as custom properties of their layer: how long after the
+ * beat the door only settles, read from the door's table, and the step between one part and the next.
+ */
+export function followVars(beat: DoorBeat): Readonly<Record<'--follow-ms' | '--follow-step-ms', string>> {
+  return { '--follow-ms': `${round(BEATS[beat].settle - BEATS[beat].answer)}ms`, '--follow-step-ms': `${MOTION.followStepMs}ms` };
 }
 
 /**

@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
+import { createBeatFeed } from '../door/beat';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
 import { MOTION } from '../screens/motion';
@@ -68,6 +69,7 @@ function useShown(state: AppState): AppState {
 
 export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage }: LiveAppProps) {
   const [{ store, runner, page }] = useState(() => createSession({ ruleset, review, probe }));
+  const [beats] = useState(createBeatFeed);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const shown = useShown(state);
   // The same model `step` read the door from when it made this state: it is not built twice.
@@ -149,12 +151,12 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: probe?.ready });
+  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onBeat: beats.strike, onReady: probe?.ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />
       <canvas ref={setStill} hidden aria-hidden="true" />
     </>
   );
-  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} />;
+  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} beats={beats} />;
 }

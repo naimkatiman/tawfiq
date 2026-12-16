@@ -12,9 +12,10 @@
  * it `model.door`), and `feed`, the `<video>` or the still `<canvas>`.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
-import { airVars, reframes, rootVars } from './place';
-import { swapKey } from './motion';
+import { assertNever, type AppEvent, type DoorBeat, type ScreenModel, type Witness } from '../contract';
+import type { BeatFeed } from '../door/beat';
+import { airVars, reframes, rootVars, vars as varsOf } from './place';
+import { followVars, stagedBeat, swapKey } from './motion';
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
 import { Digits } from './parts/Digits';
@@ -22,7 +23,7 @@ import { Gate, Home, Sense, Start, TypeNumber, Watch } from './parts/Plain';
 import { Handover, Source } from './parts/Slab';
 import { TopBar } from './parts/TopBar';
 import type { Send } from './parts/controls';
-import { useLast, useReframe, useSwap } from './parts/hooks';
+import { useLanded, useLast, useReframe, useSwap } from './parts/hooks';
 import { cx } from './parts/text';
 import './styles.css';
 
@@ -40,6 +41,11 @@ export interface ScreenProps {
   readonly still?: boolean;
   /** The witness latch as it stands, read when a touch ends a filmed prayer (S11). */
   readonly readWitness?: () => Witness;
+  /**
+   * The door's beats (src/door/beat.ts). With it, the words of a verdict the door delivers wait for the door: the key
+   * phrase lands in the frame of the door's event and the rest follows. Without it every screen arrives as words do.
+   */
+  readonly beats?: BeatFeed | null;
 }
 
 const LEAVE: AppEvent = { type: 'leave' };
@@ -84,14 +90,20 @@ interface LayerProps {
   readonly dissolve: boolean;
   /** Whether other words are leaving as these arrive, which is when the arrival waits for them. */
   readonly after: boolean;
+  /** The beat of the door these words wait for (`stagedBeat`), or null when they arrive as words do. */
+  readonly beat: DoorBeat | null;
+  readonly beats: BeatFeed | null;
 }
 
-function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
+function Layer({ model, send, leaving = false, dissolve, after, beat, beats }: LayerProps) {
   // How a layer arrives is settled when it mounts. A later change would restart its animation.
-  const [arrival] = useState({ dissolve, after });
+  const [arrival] = useState({ dissolve, after, beat });
+  const landed = useLanded(arrival.beat, beats);
+  const staged = arrival.beat !== null;
   return (
     <div
-      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after')}
+      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', staged && 'is-staged', staged && landed && 'is-landed')}
+      style={arrival.beat === null ? undefined : varsOf(followVars(arrival.beat))}
       data-layout={model.layout}
       aria-hidden={leaving || undefined}
       inert={leaving}
@@ -101,12 +113,14 @@ function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
   );
 }
 
-export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness }: ScreenProps) {
+export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness, beats = null }: ScreenProps) {
   const vars = useMemo(rootVars, []);
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame (`reframes`).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
   const swap = useSwap(model, still);
   const reframe = swap.previous !== null && reframes(swap.previous.layout, model.layout);
+  // Words wait for the door only where the door reports: a shot holds no previous screen, so it never waits.
+  const beat = beats === null ? null : stagedBeat(swap.previous, model);
   useReframe(air);
   const { top } = model;
   // The note of S11 leaves after a few seconds. The control keeps it as its name.
@@ -131,8 +145,8 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
       <main className="tq-frame">
         {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
-        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} />}
-        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} />
+        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} beat={null} beats={beats} />}
+        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} beat={beat} beats={beats} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">
