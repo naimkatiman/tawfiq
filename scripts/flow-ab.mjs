@@ -167,18 +167,25 @@ function ffmpeg(args) {
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim()}`);
 }
 
-/** The frames of `frames` a film of `total` frames holds, and for any frame the place in that list of its tile: past the film's end, the last one. */
+/**
+ * The run of a film of `total` frames that holds the frames of a plan, and for any frame of the plan its
+ * place in that run: past the film's end, the place of the last frame the film has.
+ */
 export function tilesOf(frames, total) {
   const held = frames.filter((frame) => frame < total);
-  return { held, at: (frame) => Math.max(0, frame < total ? held.indexOf(frame) : held.length - 1) };
+  const [first, last] = [held[0], held.at(-1)];
+  return { first, last, at: (frame) => Math.min(frame, last) - first };
 }
 
-/** Cuts the frames of a plan out of a film. Returns the file of a frame; past the film's end, of its last one. */
+/**
+ * Cuts the run of a plan out of a film, every frame of it: a list of single frames outgrows what ffmpeg
+ * takes as one expression once a long film has many marked ones. Returns the file of a frame.
+ */
 async function cutTiles(film, frames, folder, total) {
   await mkdir(folder, { recursive: true });
-  const { held, at } = tilesOf(frames, total);
-  const chosen = `select=${held.map((frame) => `eq(n\\,${frame})`).join('+')},scale=${TILE_SOURCE_WIDTH}:-2`;
-  ffmpeg(['-i', film, '-vf', chosen, '-fps_mode', 'passthrough', '-q:v', String(TILE_QUALITY), join(folder, 't%05d.jpg')]);
+  const { first, last, at } = tilesOf(frames, total);
+  const run = `select=between(n\\,${first}\\,${last}),scale=${TILE_SOURCE_WIDTH}:-2`;
+  ffmpeg(['-i', film, '-vf', run, '-fps_mode', 'passthrough', '-q:v', String(TILE_QUALITY), join(folder, 't%05d.jpg')]);
   return (frame) => join(folder, `t${String(at(frame) + 1).padStart(5, '0')}.jpg`);
 }
 

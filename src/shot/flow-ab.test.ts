@@ -139,9 +139,10 @@ describe('the paired table', () => {
   });
 
   it('finds the tile of a frame in a film, and gives a film that has ended its last one', () => {
-    const { held, at } = tilesOf([4, 6, 8, 12, 13, 14, 16], 14);
-    expect(held).toEqual([4, 6, 8, 12, 13]);
-    expect([4, 8, 13, 14, 16].map(at)).toEqual([0, 2, 4, 4, 4]);
+    const { first, last, at } = tilesOf([4, 6, 8, 12, 13, 14, 16], 14);
+    expect([first, last]).toEqual([4, 13]);
+    // Every frame from 4 to 13 is cut, so a frame's tile is its distance from the first.
+    expect([4, 8, 13, 14, 16].map(at)).toEqual([0, 4, 9, 9, 9]);
   });
 
   it('prints both columns under the names it is given and says same or differs, never better', () => {
