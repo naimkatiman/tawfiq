@@ -196,7 +196,7 @@ export const STANDINS = [
   'camera image: a still procedural picture through getUserMedia, not a camera; it starts after standins.cameraMs of film time',
   'barcode reader: a BarcodeDetector class that reports the digits of the config pack from the frame a scenario says the pack is in view',
   'food record: /api/food/<digits> is answered by the harness from standins.packs after standins.lookupMs of film time; no Worker runs',
-  'typed number: the digits are written into the number field by the harness, not typed on a phone keyboard',
+  'typed number: the digits are written into the number field by the harness, not typed on a phone keyboard, and no text caret is drawn (a caret blinks on real time)',
   'compass: DeviceOrientationEvent.requestPermission answers granted and the harness sends deviceorientationabsolute events',
   'location: the browser context reports the config fix after standins.locationMs of film time',
   'clock: film time, 1/60 s a frame; real frame pacing, dropped frames and start-up cost are not in a film (start-up is timed apart, on the real clock, in realTime.startup of the cold film)',
@@ -502,7 +502,7 @@ export function overviewPlan(total, count = OVERVIEW_TILES) {
  */
 function installPage({ standins, limits }) {
   const realFrame = window.requestAnimationFrame.bind(window);
-  const flow = { frame: 0, pending: 0, draws: 0, lost: 0, posts: 0, clicks: 0, canvases: [], vibrate: [], sound: [], pack: null, callbacks: new Map(), timers: new Map(), nextId: 1, animations: new Map() };
+  const flow = { frame: 0, pending: 0, draws: 0, lost: 0, posts: 0, clicks: 0, ran: 0, canvases: [], vibrate: [], sound: [], pack: null, callbacks: new Map(), timers: new Map(), nextId: 1, animations: new Map() };
   window.__flow = flow;
 
   // A click the browser sends after a tap, counted so that the harness knows the tap has landed.
@@ -754,7 +754,8 @@ function installPage({ standins, limits }) {
  * Runs after the clock is installed: the page's animation frames are called by the harness, once a
  * film frame. The clock's own stand-in fires on a 16 ms grid, which against 1/60 s frames calls a
  * frame twice about every 24th frame (seen: twice every 16th under steps of 17 ms). Timeouts are the
- * clock's, noted here with when they are due so that rest can wait for one. With a `nowStepMs`,
+ * clock's, noted here with when they are due so that rest can wait for one, and every callback the
+ * clock runs is counted so that the harness knows a step of the clock ran one. With a `nowStepMs`,
  * performance.now() reads that much later at every call inside one task and starts again with the
  * next task: a frame the app times takes a little time, the same little on every run.
  */
@@ -773,6 +774,7 @@ function installFrames({ nowStepMs }) {
   window.setTimeout = (callback, delay = 0, ...args) => {
     const id = setClockTimeout(() => {
       flow.timers.delete(id);
+      flow.ran += 1;
       callback(...args);
     }, delay);
     flow.timers.set(id, { due: Date.now() + delay, frame: flow.frame });
@@ -782,6 +784,17 @@ function installFrames({ nowStepMs }) {
     flow.timers.delete(id);
     clearClockTimeout(id);
   };
+  const [setClockInterval, askClockIdle] = [window.setInterval, window.requestIdleCallback];
+  window.setInterval = (callback, delay = 0, ...args) =>
+    setClockInterval(() => {
+      flow.ran += 1;
+      callback(...args);
+    }, delay);
+  window.requestIdleCallback = (callback, options) =>
+    askClockIdle((deadline) => {
+      flow.ran += 1;
+      callback(deadline);
+    }, options);
   if (nowStepMs > 0) {
     const clockNow = performance.now.bind(performance);
     let calls = 0;
@@ -981,19 +994,31 @@ export async function openStage(browser, config, base, motion, path = '/', nowSt
     }
   };
 
-  /** One film frame: the touches due now, 1/60 s of timers, one round of frame callbacks, CSS time, then the facts. */
+  /**
+   * One film frame: the touches due now, 1/60 s of timers, one round of frame callbacks, CSS time, then the
+   * facts. A browser finishes the tasks one of these sets going (a render React hands to a later task, a
+   * promise of the camera) before it starts the next, so the page is waited quiet after a touch, and after
+   * the clock where it ran a callback. Without that wait a render begun by a timer lands before the frame
+   * callbacks on a free machine and after them on a busy one, and what it starts is a frame late.
+   */
+  let ran = 0;
   stage.step = async (touches = []) => {
     for (const sent of touches) await touch(sent);
     if (finger !== null) {
       await show(pressSpan(finger));
       if (finger.up !== null && shown === null) finger = null;
     }
-    if (stage.compass !== null && stage.frame % COMPASS_EVERY === 0) {
+    const turned = stage.compass !== null && stage.frame % COMPASS_EVERY === 0;
+    if (turned) {
       const { from, to, frames, since } = stage.compass;
       const off = lerp(from, to, Math.min(1, (stage.frame - since) / frames));
       await page.evaluate((alpha) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha, beta: 1, gamma: 1, absolute: true })), alphaFor(stage.qiblaDeg, off));
     }
+    if (touches.length > 0 || turned) await stage.drain();
     await page.clock.runFor(frameEnd(stage.frame + 1) - frameEnd(stage.frame));
+    const before = ran;
+    ran = await page.evaluate(() => window.__flow.ran);
+    if (ran > before) await stage.drain();
     await page.evaluate(
       (frameMs) => {
         window.__flow.callFrame();
@@ -1009,6 +1034,8 @@ export async function openStage(browser, config, base, motion, path = '/', nowSt
   };
 
   await page.goto(`${base}${path}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
+  // A text caret blinks on real time, so no film could show it the same way twice.
+  await page.addStyleTag({ content: '* { caret-color: transparent !important; }' });
   await stage.drain();
   return { stage, close: () => context.close() };
 }
@@ -1078,6 +1105,7 @@ export async function walk(stage, steps, onFrame) {
       }
     } else if (step.type !== undefined) {
       await located(stage.page, step.into).fill(step.type, { timeout: FIND_TIMEOUT_MS });
+      await stage.drain();
     } else if (step.pack !== undefined) {
       const digits = step.pack === null ? null : stage.packs[step.pack].digits;
       await stage.page.evaluate((value) => {
