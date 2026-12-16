@@ -22,11 +22,9 @@ const SPEC_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
  */
 const DOOR_CEILING: Readonly<Partial<Record<ScreenId, number>>> = {
   S23: 0,
-  S24: 0,
 };
 const DOOR_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
   S23: 0,
-  S24: 0,
 };
 
 describe('BUDGET', () => {

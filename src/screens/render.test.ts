@@ -210,8 +210,6 @@ describe('every string of the model is on the screen', () => {
     expect([...left].sort()).toEqual([
       'S23 en Getting ready',
       'S23 ms Sedang bersedia',
-      'S24 en Looking it up',
-      'S24 ms Sedang menyemak',
     ]);
   });
 

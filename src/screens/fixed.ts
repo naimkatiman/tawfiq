@@ -68,8 +68,7 @@ export function foodLookupModel(phase: PhaseOf<'foodLookup'>, frame: Frame): Mod
     screen: 'S24',
     instruction: appText('food.lookup', lang),
     hint: null,
-    // The door has closed on what it read and holds it, for 1500 ms at most: "Looking it up" is said to a screen reader and not drawn.
-    acted: { instruction: true, hint: false },
+    acted: IN_WORDS,
     note: null,
     link: null,
   };
