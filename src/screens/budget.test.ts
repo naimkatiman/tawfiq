@@ -118,9 +118,13 @@ describe('G07: word budgets', () => {
   });
 
   it('holds no em dash in any string of any model', () => {
+    const found: string[] = [];
     for (const item of ALL) {
-      for (const entry of textsOf(item.model)) expect(entry.text.includes(EM_DASH), `${item.label} ${entry.slot}`).toBe(false);
+      for (const entry of textsOf(item.model)) {
+        if (entry.text.includes(EM_DASH)) found.push(`${item.label} ${entry.slot}`);
+      }
     }
+    expect(found).toEqual([]);
   });
 
   it('prints the gate marker', () => {

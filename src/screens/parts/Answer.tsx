@@ -17,6 +17,9 @@ const LEADING: Style = { '--leading': ASKED.leading };
 const EAR_AT: Style = at(EAR.box);
 const TILE = vars({ '--glyph': ANSWER_GLYPH, '--pose': ANSWER_POSE });
 
+/** Cook round 67 (type): the product name on frame Q in the question's Porcelain, at its weight (600), size and place; false draws today's line in Mist, pixel for pixel. */
+export const PRODUCT_LEAD: boolean = false;
+
 interface SocketProps {
   readonly questionId: QuestionId;
   readonly answer: Answer;
@@ -75,9 +78,9 @@ export function Question({ model, send }: { readonly model: ModelOf<'question'>;
       >
         <FilledLine value={model.question} />
       </h1>
-      {/* The question leads, and the product name is bound to it as its last row, at the strong weight in Mist (cook round 18). The draft line stands a step apart. The name gives way with an ellipsis like any record phrase. */}
+      {/* The question leads, and the product name is bound to it as its last row, at the strong weight in Mist (cook round 18). The draft line stands a step apart. The name gives way with an ellipsis like any record phrase. Departure (cook round 67, `PRODUCT_LEAD`): section 5 sets the name in Mist, a step between the question's Porcelain and the draft line's `--hush`, where critics read it as a stray subtitle; with the switch it drops `is-mist` and takes the question's Porcelain at the same weight, size and box. */}
       {model.subject === null ? null : (
-        <p className="tq-at tq-body is-strong is-mist tq-centre" style={at(ASKED.withSubject.subject)}>
+        <p className={cx('tq-at tq-body is-strong', !PRODUCT_LEAD && 'is-mist', 'tq-centre')} style={at(ASKED.withSubject.subject)}>
           <span className="tq-filled">
             <span className="tq-filled-item">{model.subject}</span>
           </span>

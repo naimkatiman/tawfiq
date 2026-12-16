@@ -84,17 +84,26 @@ export function StatusLensGlyph() {
   );
 }
 
+/** Cook round 67 (glyphs): the speaker draws its two waves while sound is off too (`SpeakerGlyph`); false draws today's speaker, pixel for pixel. */
+export const SPEAKER_WAVES: boolean = false;
+
 /**
  * Hollow while sound is off, solid with a wave while it is on: the same two forms as the ring and
  * the disc. Cook round 18 (lead decision): the speaker is drawn about 20 px tall at a 2.25 px line
  * (round 17's stood 11 px tall at 2 px inside its seat and read as tiny and thin), centred while
  * off, and moved left to leave its wave room while on.
+ *
+ * Cook round 67 (`SPEAKER_WAVES`): critics in rounds 61 to 66 read the bare hollow cone as mute
+ * ("a bare speaker cone with no waves reads as muted"), the platforms' mute icon. With the switch
+ * the off state draws the on state's two wave arcs, laid out as the on state is, so it reads as
+ * sound that can play; only the fill tells off from on, and the on state is unchanged.
  */
 export function SpeakerGlyph({ on }: { readonly on: boolean }) {
+  const waves = on || SPEAKER_WAVES;
   return (
     <svg className="tq-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d={on ? 'M2.5 8.75h4L13 3.5v17l-6.5-5.25h-4z' : 'M5.5 8.75h4L16 3.5v17l-6.5-5.25h-4z'} fill={on ? 'currentColor' : 'none'} />
-      {on ? <path d="M16.75 8.75a4.5 4.5 0 0 1 0 6.5M19.5 6a8.25 8.25 0 0 1 0 12" /> : null}
+      <path d={waves ? 'M2.5 8.75h4L13 3.5v17l-6.5-5.25h-4z' : 'M5.5 8.75h4L16 3.5v17l-6.5-5.25h-4z'} fill={on ? 'currentColor' : 'none'} />
+      {waves ? <path d="M16.75 8.75a4.5 4.5 0 0 1 0 6.5M19.5 6a8.25 8.25 0 0 1 0 12" /> : null}
     </svg>
   );
 }
