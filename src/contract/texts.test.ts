@@ -43,6 +43,7 @@ const STATED_TOTALS: Readonly<Partial<Record<ScreenId, number>>> = {
 /** A line the door acts out is not drawn and not counted (17 Dec 2026): what those samples total now. */
 const ACTED_TOTALS: Readonly<Partial<Record<ScreenId, number>>> = {
   S23: 0,
+  S24: 0,
 };
 const SOURCE_BUDGET = 90;
 

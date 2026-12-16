@@ -101,6 +101,7 @@ describe('G07: word budgets', () => {
     // Since then the door has taken a line over on these screens (17 Dec 2026): the most each one shows now.
     const leftByTheDoor: Readonly<Partial<Record<ScreenId, number>>> = {
       S23: 0,
+      S24: 0,
     };
     const users = USERS.filter((item) => item.lang === 'en' && !item.review);
     for (const id of SCREEN_IDS) {

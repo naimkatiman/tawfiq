@@ -7,7 +7,10 @@ import { isCounted, textsOf, ITEM_SLOT, type ScreenId, type ScreenModel } from '
  *
  * Where the door has taken a line over from the words (the owner's ask of 17 Dec 2026: the 3D
  * object instead of text to read), the ceiling is the count that is left and no longer the
- * figure section 5 prints, so the words cannot come back unnoticed: S23, from 3.
+ * figure section 5 prints, so the words cannot come back unnoticed:
+ *
+ *   S23  from 3  the leaves closing as bytes arrive say "Getting ready"
+ *   S24  from 4  the door held on what it read says "Looking it up"
  */
 export const BUDGET: Readonly<Record<ScreenId, number>> = {
   S01: 6,
@@ -33,7 +36,7 @@ export const BUDGET: Readonly<Record<ScreenId, number>> = {
   S21: 30,
   S22: 30,
   S23: 0,
-  S24: 4,
+  S24: 0,
   S25: 6,
   S26: 12,
 };

@@ -369,7 +369,7 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     door: door(STANCES.held, { backing: 'camera' }, { ...LOOKING, stance: STANCES.looking }),
     instruction: 'Looking it up',
     hint: null,
-    acted: { instruction: false, hint: false },
+    acted: { instruction: true, hint: false },
     note: null,
     link: null,
   },
