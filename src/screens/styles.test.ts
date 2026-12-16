@@ -52,8 +52,17 @@ describe('the pressed look', () => {
     expect(CODE).not.toMatch(/\.tq-stair[^,{]*\.tq-stack[^{]*\{[^}]*scale/);
   });
 
-  it('shows on S11 too, whose one control is the whole screen', () => {
-    expect(CODE).toMatch(/\.tq-touch\[data-pressed\]/);
+  it('shows on S11 too, whose one control is the whole screen: the lens stands at its full value, in one frame', () => {
+    const touched = rules(ALL).filter((rule) => rule.selector.includes('.tq-touch[data-pressed]'));
+    expect(touched.length).toBe(1);
+    expect(touched[0]?.selector).toContain(".tq-privacy[data-privacy='live']");
+    expect(touched[0]?.body).toMatch(/opacity:\s*1;\s*transition:\s*none;/);
+  });
+
+  it('never draws the lens of S11 as off under a finger: the camera films until the lift, and the colour of the lens is its state', () => {
+    for (const rule of rules(ALL).filter((entry) => entry.selector.includes('[data-pressed]') && entry.selector.includes('.tq-privacy'))) expect(rule.body, rule.selector).not.toMatch(/color/);
+    // At rest the lens is drawn at the share of its value the screen gives it, which the pressed look lifts.
+    expect(CODE).toMatch(/\.tq-privacy\s*\{[^}]*opacity:\s*var\(--rest, 1\);/);
   });
 
   it('keeps a look under reduced motion, where a press does not move', () => {

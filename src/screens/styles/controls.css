@@ -98,19 +98,30 @@
   color: var(--porcelain);
 }
 
-/* S11's lens (round 11's drawing): Porcelain while live, Mist when off. */
+/*
+ * S11's lens (round 11's drawing): Porcelain while live, Mist when off. Its colour is its state. It rests at `--rest`
+ * of its value (parts/Plain.tsx), so it does not light a dark room during a prayer.
+ */
 .tq-privacy {
   display: block;
   color: var(--mist);
+  opacity: var(--rest, 1);
+  transition: opacity var(--press-ms) var(--press-curve);
 }
 
 .tq-privacy[data-privacy='live'] {
   color: var(--porcelain);
 }
 
-/* S11's one control is the whole black screen. Touched, its lens is drawn as off, which is what lifting the finger will make it; a finger that slides away lights it again. */
+/*
+ * S11's one control is the whole black screen. Touched, its lens stands at its full value, in the frame the finger
+ * lands. The camera films until the finger lifts, so the lens keeps the colour of live and only says it more plainly:
+ * a lens drawn as off under a finger would say the filming had stopped while it had not. A finger that slides away
+ * lets it rest again.
+ */
 .tq-touch[data-pressed] ~ .tq-frame .tq-privacy[data-privacy='live'] {
-  color: var(--mist);
+  opacity: 1;
+  transition: none;
 }
 
 .tq-lens {
@@ -437,8 +448,9 @@
 
 /*
  * The field and its button stand outside the swapped words (parts/Digits.tsx), so they keep the words' own times: in
- * over 120 ms once the 80 ms of the leaving words are over, out over those 80 ms. They used to start with the leaving
- * words still under them, and the button, whose transition the press rule replaced, came with no fade at all.
+ * over 120 ms once the 80 ms of the leaving words are over, out over those 80 ms. Without the wait they would start with
+ * the leaving words still under them. The button names its fade beside its press return, because a second `transition`
+ * would replace the first and it would come with no fade at all.
  */
 .tq-digits[data-open='false'] > * {
   opacity: 0;
@@ -560,9 +572,9 @@
 /*
  * Touched, the tile goes down whole, in the frame the finger lands (`data-pressed`, src/screens/press.ts): to the press
  * scale, its lit edge and its shadow gone, as the picked tile stands (below), but still in its own Slate and Line edge,
- * which change only when the finger lifts on it. Rounds 22 to 67 scaled the picture alone, and with a finger not even
- * that. The sunk shadow is written as the raised pair at nothing with the shade after them, so a finger that slides off
- * sees the tile ease back up and not jump.
+ * which change only when the finger lifts on it. The picture alone at the press scale is too little to be seen under a
+ * finger. The sunk shadow is written as the raised pair at nothing with the shade after them, so a finger that slides
+ * off sees the tile ease back up and not jump.
  */
 .tq-socket[data-pressed],
 .tq-stair[data-pressed] {
