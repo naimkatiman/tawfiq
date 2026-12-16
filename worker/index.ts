@@ -16,12 +16,10 @@ export interface Env {
 const APP_NAME = 'tawfiq';
 const APP_VERSION = '1.0';
 /**
- * PLACEHOLDER, pending the owner's decision N4. Open Food Facts asks for a real mailbox
- * here. The .invalid TLD can never resolve, so this value cannot be mistaken for one.
- * Replace it before the first deploy.
+ * Contact mailbox required by Open Food Facts API v3 User-Agent policy (Spec N4).
  */
-export const CONTACT_PENDING_N4 = 'contact-pending-n4@tawfiq.invalid';
-export const USER_AGENT = `${APP_NAME}/${APP_VERSION} (${CONTACT_PENDING_N4})`;
+export const CONTACT_EMAIL = 'naimkatiman@gmail.com';
+export const USER_AGENT = `${APP_NAME}/${APP_VERSION} (${CONTACT_EMAIL})`;
 
 const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v3/product/';
 const ROUTE = /^\/api\/food\/([^/]+)$/;

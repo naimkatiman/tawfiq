@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker, { CONTACT_PENDING_N4, USER_AGENT, type Env } from './index';
+import worker, { CONTACT_EMAIL, USER_AGENT, type Env } from './index';
 import { OFF_FIELDS } from '../src/food/normalize';
 
 const VALID = '4006381333931';
@@ -79,7 +79,8 @@ describe('upstream', () => {
     const ua = (init.headers as Record<string, string>)['user-agent'];
     expect(ua).toBe(USER_AGENT);
     expect(ua).toMatch(/^tawfiq\/\S+ \(.+\)$/);
-    expect(ua).toContain(CONTACT_PENDING_N4);
+    expect(ua).toContain(CONTACT_EMAIL);
+    expect(ua).not.toContain('.invalid');
   });
 
   it('answers a found product, normalised, with a day of cache', async () => {
