@@ -108,6 +108,33 @@ export function runClock(clock: StepClock, nowMs: number): { readonly steps: num
   return { steps: taken.steps, clock: { lastMs: nowMs, remainderS: taken.remainderS } };
 }
 
+/**
+ * The time each canvas frame is stepped on. The loop hands every frame the display's own time for it before the frame
+ * is drawn, and motion stepped on that time loses no evenness to a callback that runs late (`stepShare`). A frame
+ * drawn with no time handed out for it is stepped on the page's clock, the only one there is then. A time handed out
+ * is spent on one frame: a later frame never steps on it again.
+ */
+export interface FrameClock {
+  /** The display's time for the frame about to be drawn. */
+  hand(displayMs: number): void;
+  /** The time to step the frame now being drawn on, given the page's clock. */
+  take(pageMs: number): number;
+}
+
+export function startFrameClock(): FrameClock {
+  let handed: number | null = null;
+  return {
+    hand: (displayMs) => {
+      handed = displayMs;
+    },
+    take: (pageMs) => {
+      const drawnAt = handed ?? pageMs;
+      handed = null;
+      return drawnAt;
+    },
+  };
+}
+
 /** Whole steps simulated by `tMs` milliseconds. A time that is negative or not a number counts as zero. */
 export function stepsAt(tMs: number): number {
   if (!Number.isFinite(tMs) || tMs <= 0) return 0;

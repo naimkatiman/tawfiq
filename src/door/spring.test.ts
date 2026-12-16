@@ -13,6 +13,7 @@ import {
   STEPS_PER_SECOND,
   runClock,
   springConstants,
+  startFrameClock,
   stepShare,
   stepSpring,
   stepsAt,
@@ -226,6 +227,30 @@ describe('a step clock', () => {
     expect(runClock(CLOCK_AT_START, 5000).steps).toBe(1);
     // Only the first frame is paid that way: a later long frame is clamped as any frame is.
     expect(runClock(runClock(CLOCK_AT_START, 0).clock, 5000).steps).toBe(4);
+  });
+});
+
+describe('the frame clock', () => {
+  it('steps a frame on the display time handed out for it, not on the moment the frame happens to run', () => {
+    const clock = startFrameClock();
+    clock.hand(1000);
+    expect(clock.take(1007.3)).toBe(1000);
+    clock.hand(1016.7);
+    expect(clock.take(1016.9)).toBe(1016.7);
+  });
+
+  it('steps a frame with no time handed out on the page clock, and never on the time of a frame before it', () => {
+    const clock = startFrameClock();
+    expect(clock.take(250)).toBe(250);
+    clock.hand(1000);
+    expect(clock.take(1001)).toBe(1000);
+    expect(clock.take(1400)).toBe(1400);
+  });
+
+  it('takes the display time of zero for what it is', () => {
+    const clock = startFrameClock();
+    clock.hand(0);
+    expect(clock.take(12)).toBe(0);
   });
 });
 

@@ -22,7 +22,7 @@ import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressStart, pressUp, pressedNow, type HeldPress } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
-import { CLOCK_AT_START, runClock, stepShare } from './spring';
+import { CLOCK_AT_START, runClock, startFrameClock, stepShare } from './spring';
 import { useHand } from './useHand';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
@@ -88,8 +88,7 @@ export function Scene(props: SceneProps) {
   const asked = useRef(props.tier);
   const driver = useRef<Driver | null>(null);
   const press = useRef<HeldPress | null>(null);
-  /** The display's own time for the frame about to be drawn, where the loop hands one out. */
-  const frameTime = useRef<number | null>(null);
+  const frameClock = useMemo(startFrameClock, []);
   /** True when the door last drawn stands where a hand may take hold of it (hand.ts `handStands`). */
   const standing = useRef(false);
   const shown = useRef<DoorPose | null>(null);
@@ -223,15 +222,8 @@ export function Scene(props: SceneProps) {
     };
   }, [invalidate]);
 
-  // The loop hands every frame the display's time for it before it calls `useFrame`. Motion is stepped on that time and
-  // not on the moment the callback happens to run, so a callback that runs late costs no evenness (spring.ts `stepShare`).
-  useEffect(
-    () =>
-      addEffect((timestamp) => {
-        frameTime.current = timestamp;
-      }),
-    [],
-  );
+  // The loop hands every frame the display's time for it before it calls `useFrame` (spring.ts `FrameClock`).
+  useEffect(() => addEffect((timestamp) => frameClock.hand(timestamp)), [frameClock]);
 
   // The door answers a hand only while it is live and has no answer on it (hand.ts).
   const handOptions = { reducedMotion: props.reducedMotion, cameraBehind: props.cameraBehind };
@@ -240,9 +232,7 @@ export function Scene(props: SceneProps) {
 
   useFrame(() => {
     const now = performance.now();
-    // A frame drawn with no time handed out for it is stepped on the page's clock, as every frame was before.
-    const drawnAt = frameTime.current ?? now;
-    frameTime.current = null;
+    const drawnAt = frameClock.take(now);
     const current = latest.current;
     const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), drawnAt);
     driver.current = ticked.driver;
