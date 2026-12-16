@@ -1,7 +1,7 @@
 /**
  * Back: the browser's back button, the back gesture of a phone and Escape do what the control
- * drawn on the screen does. They close the source view, leave a question, leave a verdict. Until
- * now they left the app in the middle of a check.
+ * drawn on the screen does. They close the source view, leave a question, leave a verdict. A
+ * browser left to itself would take the person out of the app in the middle of a check.
  *
  * There is no stack of screens here, and no way back into one. While the app is away from Home it
  * keeps one entry of its own on the browser's history, above the page's, with the page's own
@@ -10,6 +10,12 @@
  * the entry is put back. A verdict or a sealed screen is sent `leave` and nothing else (L14),
  * and nothing can return to one: forward lands on an entry that means only "away", which the
  * app, being Home, drops again.
+ *
+ * One limit is the browser's and is left alone. Chrome passes over an entry that a page wrote with
+ * no touch since the step before, so that a page cannot hold the back button. The entry put back
+ * after closing the source view is such a one if the person then steps back again without having
+ * touched the page: that second step may leave the app, which is what every step back did without
+ * this rule.
  *
  * This file is the rule, with no browser in it. `LiveApp` binds it to `history` and the keyboard.
  */
@@ -95,5 +101,20 @@ export function createBack(ports: BackPorts): Back {
       keep();
     },
     escaped: goBack,
+  };
+}
+
+/** The two events of the page the rule answers, by the name each is bound under on `window`. */
+export interface BackListeners {
+  readonly popstate: (event: { readonly state: unknown }) => void;
+  readonly keydown: (event: { readonly key: string; readonly repeat: boolean }) => void;
+}
+
+export function backListeners(back: Back): BackListeners {
+  return {
+    popstate: (event) => back.popped(isBackEntry(event.state)),
+    keydown: (event) => {
+      if (event.key === 'Escape' && !event.repeat) back.escaped();
+    },
   };
 }

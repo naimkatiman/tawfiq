@@ -1,13 +1,16 @@
 /**
- * Back (src/app/back.ts), driven on the real machine with a history that behaves as a browser's
- * does: `pushState` cuts the forward entries, `back()` is answered later with a `popstate`.
+ * Back (src/app/back.ts), driven on the real machine with a history that behaves as Chrome's
+ * does: `pushState` cuts the forward entries, and `back()` is answered later with a `popstate`
+ * that lands where the history stood when `back()` was called. An entry pushed between the call
+ * and its answer is lost: measured in Chrome, `history.back(); history.pushState(b, '')` ends one
+ * entry back with `b` gone.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SETTLED_EVENTS, type AppEvent, type AppState } from '../contract';
-import { BACK_ENTRY, backEvent, createBack, isBackEntry, type Back } from './back';
+import { BACK_ENTRY, backEvent, backListeners, createBack, isBackEntry, type Back } from './back';
 import { OPEN_PRAYER, prayerDone, stop } from './machine.testkit';
 import { GTIN, rig, type Rig } from './testkit';
 
@@ -26,14 +29,20 @@ interface Browser {
   readonly sent: AppEvent[];
   /** A person steps back or forward. The browser answers at once here: the tests of its lateness use `late`. */
   step(by: -1 | 1): void;
-  /** Delivers the `popstate` of every `history.back()` the app has asked for. */
+  /** Delivers the `popstate` of the `history.back()` the app has asked for. */
   late(): void;
+}
+
+/** A `history.back()` the browser has not answered yet: the history as it stood at the call, and the entry one step back in it. */
+interface Asked {
+  readonly entries: readonly unknown[];
+  readonly target: number;
 }
 
 function browser(r: Rig, standing = false): Browser {
   const entries: unknown[] = standing ? [OPENED, BACK_ENTRY] : [OPENED];
   let at = entries.length - 1;
-  let asked = 0;
+  const asked: Asked[] = [];
   const sent: AppEvent[] = [];
   const land = (by: number): void => {
     at += by;
@@ -53,7 +62,7 @@ function browser(r: Rig, standing = false): Browser {
       at += 1;
     },
     drop: () => {
-      asked += 1;
+      asked.push({ entries: [...entries], target: at - 1 });
     },
     standing,
   });
@@ -64,7 +73,10 @@ function browser(r: Rig, standing = false): Browser {
     sent,
     step: (by) => land(by),
     late: () => {
-      for (; asked > 0; asked -= 1) land(-1);
+      for (const { entries: then, target } of asked.splice(0)) {
+        entries.splice(0, entries.length, ...then);
+        land(target - at);
+      }
     },
   };
 }
@@ -237,9 +249,14 @@ describe('going back', () => {
     press(r, b, { type: 'leave' });
     // Home asked the browser to drop the entry. Before it answers, the next check opens.
     press(r, b, OPEN_PRAYER);
+    expect(b.entries).toEqual([OPENED, BACK_ENTRY, BACK_ENTRY]);
     b.late();
+    // The answer lands on the page's own entry, off the app's, exactly as a person's step back would. It is not one.
     expect(r.state().phase.at).toBe('question');
     expect(b.sent).toEqual([]);
+    // The entry written for the new check went with the answer, so it is written again.
+    expect(b.entries).toEqual([OPENED, BACK_ENTRY]);
+    expect(b.index()).toBe(1);
     // And the way back still works from there.
     b.step(-1);
     expect(r.state().phase.at).toBe('home');
@@ -278,6 +295,38 @@ describe('Escape', () => {
   });
 });
 
+describe('the listeners of the page', () => {
+  interface Heard {
+    readonly popped: boolean[];
+    escapes: number;
+  }
+
+  function listen(): { readonly heard: Heard; readonly on: ReturnType<typeof backListeners> } {
+    const heard: Heard = { popped: [], escapes: 0 };
+    const back: Back = { moved: () => undefined, popped: (onEntry) => void heard.popped.push(onEntry), escaped: () => void (heard.escapes += 1) };
+    return { heard, on: backListeners(back) };
+  }
+
+  it('tell the rule of every step of the history, and whether it landed on the entry of the app or off it', () => {
+    const { heard, on } = listen();
+    on.popstate({ state: null });
+    on.popstate({ state: { ...BACK_ENTRY } });
+    on.popstate({ state: { other: 'page' } });
+    expect(heard.popped).toEqual([false, true, false]);
+    expect(heard.escapes).toBe(0);
+  });
+
+  it('press the way back for Escape, once for a key held down, and for no other key', () => {
+    const { heard, on } = listen();
+    on.keydown({ key: 'Escape', repeat: false });
+    on.keydown({ key: 'Escape', repeat: true });
+    on.keydown({ key: 'Enter', repeat: false });
+    on.keydown({ key: 'Backspace', repeat: false });
+    expect(heard.escapes).toBe(1);
+    expect(heard.popped).toEqual([]);
+  });
+});
+
 describe('the binding to the browser (LiveApp)', () => {
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'LiveApp.tsx'), 'utf8');
 
@@ -286,9 +335,11 @@ describe('the binding to the browser (LiveApp)', () => {
     expect(writes).toEqual(["BACK_ENTRY, ''"]);
   });
 
-  it('listens for the step back and for Escape, and for nothing else of the history', () => {
-    expect(source).toMatch(/addEventListener\('popstate', popped\)/);
-    expect(source).toMatch(/event\.key === 'Escape'/);
+  it('binds both listeners to the window, tells the rule of every change of phase, and asks nothing else of the history', () => {
+    expect(source).toMatch(/const \{ popstate, keydown \} = backListeners\(back\);/);
+    expect(source).toMatch(/window\.addEventListener\('popstate', popstate\)/);
+    expect(source).toMatch(/window\.addEventListener\('keydown', keydown\)/);
+    expect(source).toMatch(/useEffect\(\(\) => \{\s*back\.moved\(\);\s*\}, \[back, phase\]\);/);
     expect(source).not.toMatch(/history\.(go|forward)\(/);
   });
 });

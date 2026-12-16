@@ -12,7 +12,7 @@ import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
 import { MOTION } from '../screens/motion';
-import { BACK_ENTRY, createBack, isBackEntry } from './back';
+import { BACK_ENTRY, backListeners, createBack, isBackEntry } from './back';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { hasDeadline } from './machine';
@@ -118,26 +118,23 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
       standing: isBackEntry(window.history.state),
     }),
   );
-  const at = state.phase.at;
+  const phase = state.phase.at;
   useEffect(() => {
     back.moved();
-  }, [back, at]);
+  }, [back, phase]);
   useEffect(() => {
-    const popped = (event: PopStateEvent): void => back.popped(isBackEntry(event.state));
-    const pressed = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.repeat) back.escaped();
-    };
-    window.addEventListener('popstate', popped);
-    window.addEventListener('keydown', pressed);
+    const { popstate, keydown } = backListeners(back);
+    window.addEventListener('popstate', popstate);
+    window.addEventListener('keydown', keydown);
     return () => {
-      window.removeEventListener('popstate', popped);
-      window.removeEventListener('keydown', pressed);
+      window.removeEventListener('popstate', popstate);
+      window.removeEventListener('keydown', keydown);
     };
   }, [back]);
 
   // Browsers fill the voice list late, and a verdict takes no event but its four (L14): so the
   // list is read when it changes and again on every return to Home.
-  const atHome = at === 'home';
+  const atHome = state.phase.at === 'home';
   useEffect(() => {
     const report = (): void => store.dispatch({ type: 'voices', voice: localVoices() });
     report();
