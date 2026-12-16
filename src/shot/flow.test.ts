@@ -21,18 +21,27 @@ import {
   findJumps,
   findPops,
   firstActive,
+  flaggedFrames,
   frameEnd,
   gestureFrames,
   halfWay,
   headline,
+  idleOf,
   lastActive,
   measureFilm,
   measurePixels,
+  mostOf,
+  ordinal,
   overviewPlan,
+  paceOf,
   parseArgs,
+  pressSpan,
   selectFilms,
   setupOf,
+  shownAs,
+  startupOf,
   validateConfig,
+  walk,
 } from '../../scripts/flow.mjs';
 import { CANVAS, DOOR } from '../contract/stage';
 
@@ -136,7 +145,13 @@ describe('the scenario list', () => {
 
   it('names every stand-in a film has in place of a phone', () => {
     const text = STANDINS.join('\n');
-    for (const word of ['camera', 'barcode', '/api/food', 'typed number', 'compass', 'location', 'clock', 'tier']) expect(text).toContain(word);
+    for (const word of ['camera', 'barcode', '/api/food', 'typed number', 'compass', 'location', 'clock', 'pressed state', 'tier']) expect(text).toContain(word);
+  });
+
+  it('waits for the control it interrupts with, not for a count of frames', () => {
+    const film = CONFIG.scenarios.find((scenario: { name: string }) => scenario.name === 'source-interrupted').film;
+    const close = film.findIndex((step: { tap?: { name?: string } }) => step.tap?.name === 'Close');
+    expect(film.slice(0, close).some((step: { until?: { name?: string } }) => step.until?.name === 'Close')).toBe(true);
   });
 });
 
@@ -205,6 +220,100 @@ describe('the touches of a gesture', () => {
     expect(CANVAS.top + y * (CANVAS.bottom - CANVAS.top)).toBeCloseTo(DOOR.roundels[1].y, 5);
     expect(doorShare('roundel-food')[0] ?? 1).toBeLessThan(doorShare('roundel-qibla')[0] ?? 0);
     expect(() => doorShare('handle')).toThrow(/No door part/);
+  });
+});
+
+describe('the pressed state under a finger', () => {
+  it('shows a held press 100 ms after the finger lands, not before', () => {
+    expect(pressSpan({ down: 6, up: null, slid: null })).toEqual({ from: 12, until: null });
+  });
+
+  it('drops it the frame the finger moves past the slop, and shows nothing when that is before the press was due', () => {
+    expect(pressSpan({ down: 6, up: null, slid: 24 })).toEqual({ from: 12, until: 24 });
+    expect(pressSpan({ down: 6, up: 30, slid: 24 })).toEqual({ from: 12, until: 24 });
+    expect(pressSpan({ down: 6, up: 14, slid: 7 })).toEqual({ from: null, until: null });
+  });
+
+  it('shows a tap shorter than that from its release, for 150 ms', () => {
+    expect(pressSpan({ down: 67, up: 69, slid: null })).toEqual({ from: 69, until: 78 });
+    expect(pressSpan({ down: 6, up: 12, slid: null })).toEqual({ from: 12, until: 21 });
+  });
+
+  it('keeps a press shown for 150 ms at least, and ends a longer one on the release', () => {
+    expect(pressSpan({ down: 6, up: 15, slid: null })).toEqual({ from: 12, until: 21 });
+    expect(pressSpan({ down: 6, up: 40, slid: null })).toEqual({ from: 12, until: 40 });
+  });
+});
+
+describe('coming to rest', () => {
+  const word = { text: 'Ask in person.', bar: false, opacity: 1, box: [0, 0, 100, 20] };
+  /** A page that stops drawing after `busy` frames and holds the timers `timersAt(frame)` gives; `late` is a frame its words change at. */
+  const pageOf = (busy: number, timersAt: (frame: number) => { inMs: number; frame: number }[], late = -1) => {
+    const stage = {
+      frame: 0,
+      step: () => {
+        const frame = stage.frame;
+        stage.frame += 1;
+        return Promise.resolve({ draws: Math.min(frame, busy), animations: 0, words: frame >= late && late >= 0 ? [word, word] : [word], stage: null, timers: timersAt(frame) });
+      },
+    };
+    return stage;
+  };
+  const framesToRest = async (stage: ReturnType<typeof pageOf>) => {
+    await walk(stage, [{ settle: 300 }], () => undefined);
+    return stage.frame;
+  };
+
+  it('is twelve frames in a row with nothing drawn and no word moved', async () => {
+    expect(await framesToRest(pageOf(5, () => []))).toBe(18);
+  });
+
+  it('waits for a timer set before the quiet began and due within the second, so late words are in the film', async () => {
+    // Set at frame 3, due at frame 40: the words change when it fires, 34 quiet frames after the door stopped.
+    const stage = pageOf(5, (frame) => (frame < 40 ? [{ inMs: (40 - frame) * 17, frame: 3 }] : []), 40);
+    expect(await framesToRest(stage)).toBe(53);
+  });
+
+  it('does not wait for a tick that is set again during the quiet, nor for a timer far off', async () => {
+    expect(await framesToRest(pageOf(5, (frame) => [{ inMs: 250, frame: Math.max(0, frame - (frame % 15)) }]))).toBeLessThan(40);
+    expect(await framesToRest(pageOf(5, () => [{ inMs: 8000, frame: 0 }]))).toBe(18);
+  });
+
+  it('gives up at the limit when the page never rests', async () => {
+    await expect(walk(pageOf(1000, () => []), [{ settle: 30 }], () => undefined)).rejects.toThrow(/not at rest after 30 frames/);
+  });
+});
+
+describe('the watch after a film', () => {
+  const quiet = Array.from({ length: 180 }, () => false);
+
+  it('is at rest when nothing changed', () => {
+    expect(idleOf(quiet, 0, 0, 0)).toEqual({ frames: 180, draws: 0, wordChanges: 0, animations: 0, lastChangeFrame: null, atRest: true });
+  });
+
+  it('counts a change the app makes once and calls the page at rest when its last second is still', () => {
+    const dimmed = quiet.map((_, i) => i >= 40 && i < 52);
+    expect(idleOf(dimmed, 12, 3, 1)).toMatchObject({ draws: 12, wordChanges: 3, lastChangeFrame: 51, atRest: true });
+  });
+
+  it('is not at rest when something still changes in the last second', () => {
+    expect(idleOf(quiet.map((_, i) => i % 2 === 0), 90, 0, 0).atRest).toBe(false);
+    expect(idleOf(quiet.map((_, i) => i === 150), 1, 0, 0).atRest).toBe(false);
+  });
+});
+
+describe('what the real clock gives a capture', () => {
+  it('takes the tier most loads picked', () => {
+    expect(mostOf(['mid', 'high', 'high'])).toBe('high');
+    expect(mostOf(['mid', 'high', 'mid'])).toBe('mid');
+    expect(mostOf(['mid'])).toBe('mid');
+  });
+
+  it('gives the middle load of a start-up, and how long the first words stood with no door', () => {
+    // The first load of a capture is the slow one: nothing is cached yet.
+    const startup = startupOf([{ wordsMs: 900, doorMs: 2600, tier: 'mid' }, { wordsMs: 500, doorMs: 1400, tier: 'mid' }, { wordsMs: 430, doorMs: 1290, tier: 'mid' }]);
+    expect(startup).toMatchObject({ wordsMs: 500, doorMs: 1400, wordsBeforeDoorMs: 900 });
+    expect(startup.loads).toEqual([{ wordsMs: 900, doorMs: 2600 }, { wordsMs: 500, doorMs: 1400 }, { wordsMs: 430, doorMs: 1290 }]);
   });
 });
 
@@ -294,9 +403,27 @@ describe('the pixels of a film', () => {
     expect(pixels.doorDrawn).toEqual([0.25, 0.25, 0]);
   });
 
-  it('sees the door meet the edge of the screen', () => {
-    const raw = filmOf([[[0, 1], [1, 1], [0, 2], [1, 2]]]);
-    expect(measurePixels(raw, [4, 4], [fact([-1, 1, 3, 2])], [0, 0, 0]).edge).toEqual([true]);
+  it('sees the door meet each edge of the screen, and a door clear of them all', () => {
+    const edgeOf = (lit: [number, number][], box: number[]) => measurePixels(filmOf([lit]), [4, 4], [fact(box)], [0, 0, 0]).edge;
+    expect(edgeOf([[0, 1], [1, 1], [0, 2], [1, 2]], [-1, 1, 3, 2])).toEqual([true]);
+    expect(edgeOf([[3, 1], [2, 1], [3, 2], [2, 2]], [2, 1, 3, 2])).toEqual([true]);
+    expect(edgeOf([[1, 0], [2, 0], [1, 1], [2, 1]], [1, -1, 2, 3])).toEqual([true]);
+    expect(edgeOf([[1, 3], [2, 3], [1, 2], [2, 2]], [1, 2, 2, 3])).toEqual([true]);
+    expect(edgeOf([[1, 1], [2, 1], [1, 2], [2, 2]], [0, 0, 4, 4])).toEqual([false]);
+  });
+
+  it('calls a door cut through its dark doorway cut: the arch alone crosses the edge', () => {
+    /** A 100 x 100 film, the stage all of it: one band of ceramic `tall` px high that runs into the right edge. */
+    const band = (tall: number): Buffer => {
+      const raw = Buffer.alloc(100 * 100 * 3);
+      for (let y = 20; y < 20 + tall; y += 1) for (let x = 60; x < 100; x += 1) raw.fill(255, (y * 100 + x) * 3, (y * 100 + x) * 3 + 3);
+      return raw;
+    };
+    const wide = { viewportWidth: 100, feed: false, stage: { box: [0, 0, 100, 100], shown: true } };
+    // Four px of arch on the last column is under an eighth of it, and is the door at the edge all the same.
+    expect(measurePixels(band(4), [100, 100], [wide], [0, 0, 0]).edge).toEqual([true]);
+    // Two px there is a line of text or a glint, not a door.
+    expect(measurePixels(band(2), [100, 100], [wide], [0, 0, 0]).edge).toEqual([false]);
   });
 });
 
@@ -367,7 +494,8 @@ describe('the measures of a film', () => {
   });
 
   it('counts a change inside the hold as the control answering', () => {
-    const held = measureFilm({ facts, touches, pixels: { ...pixels, change: change.map((share, i) => (i === 3 ? 0.004 : share)) }, idle });
+    // A pill that dips by a twentieth changes a five hundredth of the screen: small, and an answer.
+    const held = measureFilm({ facts, touches, pixels: { ...pixels, change: change.map((share, i) => (i === 3 ? 0.002 : share)) }, idle });
     expect(held.touch.presses[0].changeWhileHeld).toEqual({ frame: 3, frames: 1, ms: 33 });
     expect(held.touch.firstChangeAfterDown?.ms).toBe(33);
   });
@@ -399,6 +527,61 @@ describe('the measures of a film', () => {
     expect(measures.idle).toEqual(idle);
   });
 
+  it('logs the words that stand on the screen, frame by frame', () => {
+    expect(measures.words).toEqual([{ frame: 0, texts: ['Still praying', 'After salam'] }, { frame: 5, texts: [] }, { frame: 8, texts: ['Ask in person.'] }]);
+  });
+
+  it('does not call the door moving when pixels change on the stage and the canvas did not draw', () => {
+    // Frame 13: a sheet fades over the stage. The canvas drew last at 12.
+    const covered = measureFilm({ facts, touches, pixels: { ...pixels, door: pixels.door.map((share, i) => (i === 13 ? 0.02 : share)) }, idle });
+    expect(covered.order.doorSettleFrame).toBe(12);
+  });
+
+  it('says whose a pop is: the door\'s when most of it is on the stage', () => {
+    const popped = (door: number) => measureFilm({ facts, touches, pixels: { ...pixels, change: change.map((share, i) => (i === 13 ? 0.3 : share)), door: pixels.door.map((share, i) => (i === 13 ? door : share)) }, idle }).pops;
+    expect(popped(0.28)).toEqual([{ frame: 13, share: 0.3, where: 'door' }]);
+    expect(popped(0.05)).toEqual([{ frame: 13, share: 0.3, where: 'screen' }]);
+  });
+
+  it('carries what the watch after the film saw into the one line of a film', () => {
+    expect(headline({ ...measures, name: 'tap', vibrate: [] }).atRest).toBe(true);
+    expect(headline({ ...measures, name: 'tap', vibrate: [], idle: { ...idle, atRest: false } }).atRest).toBe(false);
+  });
+
+  /**
+   * A cold start, written by hand: frame 0 is blank, at 1 the labels stand over an empty stage, at 2 the
+   * door is drawn while the labels are between two fades, at 3 it meets the screen edge, at 4 the canvas
+   * takes a larger backing.
+   */
+  describe('a film that opens on nothing', () => {
+    const shown = { backing: '585x786', box: [0, 180, 390, 524], shown: true };
+    const base = { draws: 0, drawsBefore: 0, screen: 'S01', feed: false };
+    const cold = [
+      { ...base, words: [], stage: null, screen: null },
+      { ...base, words: [word('Food')], stage: shown },
+      { ...base, words: [word('Food', 0)], stage: shown, draws: 1 },
+      { ...base, words: [word('Food')], stage: shown, draws: 2 },
+      { ...base, words: [word('Food')], stage: { ...shown, backing: '780x1048' }, draws: 3 },
+    ];
+    const film = measureFilm({
+      facts: cold,
+      touches: cold.map(() => []),
+      pixels: { change: [0, 0.1, 0.2, 0.1, 0.1], door: [0, 0, 0.2, 0.1, 0.1], drawn: [0, 0.05, 0.3, 0.3, 0.3], doorDrawn: [0, 0, 0.4, 0.4, 0.4], doorWidth: [null, null, 262, 262, 262], chroma: [null, null, 8, 8, 8], edge: [false, false, false, true, false] },
+      idle,
+    });
+
+    it('lists the blank frame, the frame with words and no door, and the frame with a door and no words', () => {
+      expect(film.blankFrames).toEqual([0]);
+      expect(film.doorlessFrames).toEqual([1]);
+      expect(film.wordlessFrames).toEqual([2]);
+    });
+
+    it('lists the frame the door meets the edge at, and every size the stage takes with its frame', () => {
+      expect(film.doorEdgeFrames).toEqual([3]);
+      expect(film.stageSizes).toEqual([{ frame: 0, size: 'none' }, { frame: 1, size: '585x786 css 390x524' }, { frame: 4, size: '780x1048 css 390x524' }]);
+    });
+  });
+
   it('writes what was measured under the frame it was measured on', () => {
     const report = { ...measures, vibrate: [{ frame: 5, pattern: [12, 60, 24] }] };
     expect(captionOf(2, report)).toEqual({ caption: '2 down', mark: 'touch' });
@@ -421,6 +604,28 @@ describe('the contact sheets', () => {
     expect(plan.step).toBe(3);
     expect(plan.pages.length).toBeLessThanOrEqual(8);
     expect(plan.pages.flat().every((frame: number) => frame % 3 === 0)).toBe(true);
+  });
+
+  it('keeps every marked frame of a long film on a sheet, with the frame before and after it', () => {
+    const PAIR = { columns: 12, rows: 2, tile: 126, gap: 4, maxPages: 4 };
+    const marked = flaggedFrames({ touch: { downFrames: [67], upFrames: [73] }, pops: [{ frame: 13 }], cuts: [200], doorJumps: [{ frame: 80 }], vibrate: [{ frame: 247 }], wordlessFrames: [251] });
+    expect(marked).toEqual([13, 67, 73, 80, 200, 247, 251]);
+    const plan = densePlan(0, 299, PAIR, marked);
+    expect(plan.step).toBe(4);
+    const tiles = plan.pages.flat();
+    for (const frame of marked) expect(tiles).toEqual(expect.arrayContaining([frame - 1, frame, frame + 1]));
+    expect(tiles).toEqual(tiles.toSorted((a: number, b: number) => a - b));
+    expect(new Set(tiles).size).toBe(tiles.length);
+    expect(tiles).toContain(296);
+    expect(densePlan(0, 299, PAIR).pages.flat()).not.toContain(13);
+  });
+
+  it('says in words which frames a sheet shows', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd']);
+    expect(shownAs(1)).toBe('every frame');
+    expect(shownAs(2)).toBe('every 2nd frame and every marked one with its neighbours');
+    expect(paceOf(1)).toBe('17 ms a tile');
+    expect(paceOf(3)).toBe('50 ms a tile, less around a marked one');
   });
 
   it('closes in on a touch: the square around the finger, from just before it lands to just after it lifts', () => {

@@ -5,12 +5,19 @@
 // How a film is made. The page clock is installed and paused before the app loads, so time moves only
 // when the harness says so. One frame is 1/60 s of timers, then one round of animation-frame callbacks,
 // then every CSS animation set to its time by hand, then a photograph. Touches are real touch events
-// over the DevTools protocol, sent at the start of a frame, so pointerdown, click and :active are the
-// browser's own. Work the browser does in real time (a script loading, a promise settling, a layout
-// pass) is waited for before the clock moves again, so two runs of one build are given the same time
-// and the same touches and give the same frames. What the GPU makes of one draw is the build's own: two
-// faces at one depth can come out either way from one draw to the next, and measures.json keeps the
-// sha256 of every frame (frameHashes) so that two runs can be told apart to the pixel.
+// over the DevTools protocol, sent at the start of a frame, so pointerdown and click are the browser's
+// own. The pressed state (:active) is not: the DevTools touch raises it only after a tap and for a
+// length of real time, so the harness keeps it in film time, as a phone browser does (see PRESS).
+// Work the browser does in real time (a script loading, a promise settling, a layout pass, a resize)
+// is waited for until two reads of the page agree before the clock moves again, so two runs of one
+// build are given the same time and the same touches and give the same frames. What the GPU makes of
+// one draw is the build's own: two faces at one depth can come out either way from one draw to the
+// next, and measures.json keeps the sha256 of every frame (frameHashes) so that two runs can be told
+// apart to the pixel.
+//
+// What a paused clock cannot film is measured beside it, in real time, once per capture: the page is
+// loaded a few times on the real clock, which gives the tier the build picks on this machine (the
+// films are then made at that tier) and how long the first words stand before the door is drawn.
 //
 // A scenario of scripts/flow.config.json finds what it touches by role and accessible name, or by a
 // part of the door carried by the stage canvas, and waits for a control or for rest, never for a time.
@@ -24,7 +31,8 @@
 // scripts/flow-ab.mjs pairs two such folders blind.
 //
 // What is a stand-in (a film of this harness is not a phone): the camera image, the barcode reader,
-// the Worker's /api/food answer, the compass and its permission, and the latency of each. See STANDINS.
+// the Worker's /api/food answer, the compass and its permission, the latency of each, and the pressed
+// state. See STANDINS.
 // Exit code 1 on a page error, a console error or a scenario that could not be walked.
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
@@ -51,8 +59,19 @@ export const FRAME_MS = 1000 / 60;
 export const frameEnd = (frame) => Math.round(frame * FRAME_MS);
 /** A scene is at rest when this many frames in a row drew nothing and moved no word (0.2 s). */
 const QUIET_FRAMES = 12;
-/** After the film the page is watched this long with no picture taken: 3 s, short of the 4 s note and the 8 s dim. */
+/**
+ * Rest also waits for a timer the page set before the quiet began and that is due this soon: words a
+ * build holds back for a moment after its door is still are part of the film. A timer set during the
+ * quiet is a tick that repeats (the reader's, the idle clock's) and is not waited for.
+ */
+const SETTLE_AHEAD_MS = 1000;
+/** After the film the page is watched this long with no picture taken (3 s). */
 const IDLE_FRAMES = 180;
+/**
+ * At rest means the last second of that watch saw nothing draw, animate or move a word. A change the app
+ * makes once by its own clock (a note that leaves, a verdict that dims) is counted and is not a loop.
+ */
+const IDLE_TAIL_FRAMES = 60;
 /** A real-time wait that never ends is a broken page, not a slow one. */
 const DRAIN_TIMEOUT_MS = 20_000;
 const DRAIN_POLL_MS = 5;
@@ -61,8 +80,30 @@ const LOAD_TIMEOUT_MS = 30_000;
 const FILM_TIMEOUT_MS = 300_000;
 /** A control the scenario names is on the page already or the scenario is wrong: no long wait for it. */
 const FIND_TIMEOUT_MS = 2000;
+/** The click of a tap comes within a few ms of its release; a tap is not waited on longer than this. */
+const TAP_TIMEOUT_MS = 2000;
 /** The clock is paused this far after the instant it is installed at: a pause may not reach back in time. */
 const PAUSE_AHEAD_MS = 1000;
+/**
+ * The pressed state of a phone browser, in film frames. Chrome on Android raises :active when its
+ * show-press fires, 100 ms after the finger lands (the platform's tap timeout), or at the release of a
+ * shorter tap, keeps it at least 150 ms, and drops it at once when the finger moves past the touch slop
+ * (8 px). Modelled on that browser's rules, not measured on a phone.
+ */
+const PRESS = { showFrames: 6, minFrames: 9, slopPx: 8 };
+/** The page is loaded this many times on the real clock; the tier is the one most of them picked. */
+const REAL_LOADS = 3;
+/** A real load is given this long after its door shows, so a tier that steps down has done so. */
+const REAL_SETTLE_MS = 1500;
+/**
+ * When the paused clock alone does not give the tier of the real loads, performance.now() moves this
+ * much with every call inside one task, so a frame the app times reads as fast, not as no time at all.
+ */
+const NOW_STEP_MS = 0.001;
+/** On the film the tier is read this many frames after the stage first shows. */
+const TIER_FRAMES = 12;
+/** A page that has not shown its stage after this many frames has none to read a tier from (10 s). */
+const START_FRAMES = 600;
 /** The film is encoded at this width, the clip width of scripts/shots.mjs. */
 const FILM_WIDTH = 780;
 /** Pixels are measured on the frame scaled to half its CSS size: 195 x 422 for the 390 x 844 frame. */
@@ -95,11 +136,23 @@ const POP_RATIO = 3;
 const CUT_SHARE = 0.5;
 /** A frame with less than this share of drawn pixels is blank. */
 const BLANK_SHARE = 0.005;
+/** A frame has no words when its word ink is under this share of the ink of the film's resting frames. */
+const WORDLESS_SHARE = 0.05;
+/** A word is on the screen, for the log of words and for a real load, from this opacity. */
+const WORD_SHOWN = 0.5;
+/** A pop is the door's when this share of its changed pixels lies on the stage. */
+const POP_DOOR_SHARE = 0.6;
 /**
  * The door's outline is read from the columns and rows where at least this share of the stage is ceramic.
  * A leg of the arch fills a third of its column; the white text of a sheet drawn over the stage never fills an eighth.
  */
 const OUTLINE_SHARE = 0.12;
+/**
+ * The door meets an edge of the screen when a run of its ceramic this long, as a share of the screen's
+ * width, lies on the first or last column or row (12 of 390 px: the arch is wider wherever a line cuts
+ * it). A door that is whole keeps clear of every edge; a line of a sheet's text is a few px at most.
+ */
+const EDGE_RUN_SHARE = 0.03;
 /** The door changes size in one frame when its width moves this much while both neighbours move a quarter of it or less. */
 const JUMP_SHARE = 0.03;
 /**
@@ -113,6 +166,14 @@ const SLOW_FRAME_MS = 250;
 const SHEET = { columns: 12, rows: 3, tile: 126, gap: 4, maxPages: 8 };
 const OVERVIEW_TILES = 24;
 const SHEET_QUALITY = 86;
+/** The width of the X and Y labels at the left of a paired sheet. */
+const SHEET_LABEL_WIDTH = 28;
+/** A sheet is photographed whole, whatever its height; the browser window it is laid out in starts this tall. */
+const SHEET_WINDOW_HEIGHT = 600;
+/** The JPEG quality ffmpeg cuts a tile at (2 is the best, 31 the worst): no block shows on a tile. */
+export const TILE_QUALITY = 3;
+/** The film's x264 quality: 18 is visually lossless, so a judge who plays the film sees the frames. */
+const FILM_CRF = 18;
 /**
  * A close-up of a touch: the square of the screen around the finger (CSS px, a roundel whole and most of
  * a tile), from just before the finger lands to just after it lifts, in at most two rows of a sheet.
@@ -132,8 +193,9 @@ export const STANDINS = [
   'typed number: the digits are written into the number field by the harness, not typed on a phone keyboard',
   'compass: DeviceOrientationEvent.requestPermission answers granted and the harness sends deviceorientationabsolute events',
   'location: the browser context reports the config fix after standins.locationMs of film time',
-  'clock: film time, 1/60 s a frame; real frame pacing, dropped frames and start-up cost are not in a film',
-  'tier: the app times its hidden first frame on the paused clock and so runs its Mid tier (pixel ratio 1.5, no shadow map)',
+  'clock: film time, 1/60 s a frame; real frame pacing, dropped frames and start-up cost are not in a film (start-up is timed apart, on the real clock, in realTime.startup of the cold film)',
+  'pressed state: :active is raised and dropped by the harness in film time by the rules of Chrome on Android (100 ms after the finger lands or at the release of a shorter tap, kept 150 ms at least, dropped past 8 px of movement), not by a phone',
+  'tier: hidden frames take no time on a paused clock, so the tier is the one the build picks on this machine on the real clock (tier in every measures.json says which, and how the film was brought to it)',
 ];
 
 function baseOf(value) {
@@ -335,7 +397,7 @@ export function findPops(series) {
   const pops = [];
   for (let i = 1; i < series.length; i += 1) {
     const [before, here, after] = [series[i - 1] ?? 0, series[i], series[i + 1] ?? 0];
-    if (here >= POP_SHARE && here < CUT_SHARE && here >= POP_RATIO * Math.max(i === 1 ? 0 : before, after)) pops.push(i);
+    if (here >= POP_SHARE && here < CUT_SHARE && here >= POP_RATIO * Math.max(before, after)) pops.push(i);
   }
   return pops;
 }
@@ -383,17 +445,43 @@ export function halfWay(series, from) {
   return null;
 }
 
-/** The frames a dense sheet shows: every `step`th frame of the busy window, at most `maxPages` pages. */
-export function densePlan(from, to, sheet = SHEET) {
+/** Every frame a caption marks: a touch landing or lifting, a pop, a cut, a size jump, a buzz, and the frames with no words. */
+export function flaggedFrames(measures) {
+  const { touch, pops, cuts, doorJumps, vibrate, wordlessFrames } = measures;
+  const frames = [...touch.downFrames, ...touch.upFrames, ...pops.map((pop) => pop.frame), ...cuts, ...doorJumps.map((jump) => jump.frame), ...vibrate.map((cue) => cue.frame), ...wordlessFrames];
+  return [...new Set(frames)].toSorted((a, b) => a - b);
+}
+
+/**
+ * The frames a dense sheet shows: every `step`th frame of the busy window, `maxPages` pages of them at
+ * most, and whatever the thinning would drop of the `flagged` frames, each with the frame before and
+ * after it. A frame the measures name is on a sheet, however long the film.
+ */
+export function densePlan(from, to, sheet = SHEET, flagged = []) {
   const perPage = sheet.columns * sheet.rows;
   const span = Math.max(1, to - from + 1);
   const step = Math.max(1, Math.ceil(span / (perPage * sheet.maxPages)));
-  const frames = [];
-  for (let frame = from; frame <= to; frame += step) frames.push(frame);
+  const chosen = new Set();
+  for (let frame = from; frame <= to; frame += step) chosen.add(frame);
+  for (const frame of flagged) for (const near of [frame - 1, frame, frame + 1]) if (near >= from && near <= to) chosen.add(near);
+  const frames = [...chosen].toSorted((a, b) => a - b);
   const pages = [];
   for (let i = 0; i < frames.length; i += perPage) pages.push(frames.slice(i, i + perPage));
-  return { step, pages };
+  return { step, frames, pages };
 }
+
+/** 2 as "2nd", 3 as "3rd": how a sheet says which frames it shows. */
+export function ordinal(n) {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
+  return `${n}${suffix}`;
+}
+
+/** How far apart in time the tiles of a sheet are. */
+export const paceOf = (step) => `${Math.round(step * FRAME_MS)} ms a tile${step === 1 ? '' : ', less around a marked one'}`;
+
+/** What a sheet says of the frames it shows: all of them, or every nth and the marked ones. */
+export const shownAs = (step) => (step === 1 ? 'every frame' : `every ${ordinal(step)} frame and every marked one with its neighbours`);
 
 /** At most `count` frames spread evenly over a film of `total`, the first and the last among them. */
 export function overviewPlan(total, count = OVERVIEW_TILES) {
@@ -408,8 +496,20 @@ export function overviewPlan(total, count = OVERVIEW_TILES) {
  */
 function installPage({ standins, limits }) {
   const realFrame = window.requestAnimationFrame.bind(window);
-  const flow = { frame: 0, pending: 0, draws: 0, lost: 0, canvases: [], vibrate: [], sound: [], pack: null, callbacks: new Map(), nextId: 1, animations: new Map() };
+  const flow = { frame: 0, pending: 0, draws: 0, lost: 0, posts: 0, clicks: 0, canvases: [], vibrate: [], sound: [], pack: null, callbacks: new Map(), timers: new Map(), nextId: 1, animations: new Map() };
   window.__flow = flow;
+
+  // A click the browser sends after a tap, counted so that the harness knows the tap has landed.
+  window.addEventListener('click', () => {
+    flow.clicks += 1;
+  }, true);
+  // Work a page hands to a later task goes through a message port (React's scheduler does). A read of the
+  // page with more posts than the read before it was taken while such work was under way.
+  const post = MessagePort.prototype.postMessage;
+  MessagePort.prototype.postMessage = function counted(...args) {
+    flow.posts += 1;
+    return post.apply(this, args);
+  };
 
   for (const Context of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
     if (Context === undefined) continue;
@@ -542,19 +642,17 @@ function installPage({ standins, limits }) {
     for (const callback of due) callback(now);
   };
 
-  /** Lets real-time work land: two real frames (layout, resize observers), then the tasks they queued. */
+  /** Lets real-time work land: one real frame (style, layout, resize observers), then the tasks queued before it ended. */
   flow.breathe = () =>
     new Promise((done) => {
-      realFrame(() =>
-        realFrame(() => {
-          const channel = new MessageChannel();
-          channel.port1.onmessage = () => {
-            channel.port1.close();
-            done();
-          };
-          channel.port2.postMessage(null);
-        }),
-      );
+      realFrame(() => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          channel.port1.close();
+          done();
+        };
+        post.call(channel.port2, null);
+      });
     });
 
   /** Sets every CSS animation and transition to its film time. One first seen now began inside this frame. */
@@ -612,12 +710,19 @@ function installPage({ standins, limits }) {
     }
     const stage = flow.stageCanvas();
     const stageBox = stage?.getBoundingClientRect();
+    const now = Date.now();
     const feed = [...document.querySelectorAll('video')].some((video) => video.readyState >= 2 && video.checkVisibility({ visibilityProperty: true }));
     const still = [...document.querySelectorAll('canvas')].some((canvas) => canvas !== stage && canvas.width > 0 && canvas.checkVisibility({ visibilityProperty: true }));
     return {
       draws: flow.draws,
       lost: flow.lost,
-      pending: flow.pending,
+      pending: flow.pending + (document.fonts.status === 'loading' ? 1 : 0),
+      posts: flow.posts,
+      clicks: flow.clicks,
+      queued: flow.callbacks.size,
+      // The root is never given the harness's pressed state, so on it :active is the browser's own.
+      pressed: document.documentElement.matches(':active'),
+      timers: [...flow.timers.values()].map((timer) => ({ inMs: timer.due - now, frame: timer.frame })),
       words,
       overlaps,
       stage:
@@ -627,7 +732,10 @@ function installPage({ standins, limits }) {
               backing: `${stage.width}x${stage.height}`,
               box: [stageBox.left, stageBox.top, stageBox.width, stageBox.height].map(round),
               shown: stage.checkVisibility({ visibilityProperty: true }),
+              opacity: Math.round(opacityOf(stage) * 1000) / 1000,
             },
+      // The tier as the build names it, where it does; else the stage's px to the CSS px tells one tier from another.
+      tier: document.querySelector('[data-door-tier]')?.getAttribute('data-door-tier') ?? (stage === null || stageBox.width === 0 ? null : `${Math.round((stage.width / stageBox.width) * 100) / 100} px to the CSS px`),
       feed: feed || still,
       animations: document.getAnimations().filter((animation) => animation.playState === 'running').length,
       screen: document.querySelector('[data-screen]')?.getAttribute('data-screen') ?? null,
@@ -639,9 +747,12 @@ function installPage({ standins, limits }) {
 /**
  * Runs after the clock is installed: the page's animation frames are called by the harness, once a
  * film frame. The clock's own stand-in fires on a 16 ms grid, which against 1/60 s frames calls a
- * frame twice about every 24th frame (seen: twice every 16th under steps of 17 ms).
+ * frame twice about every 24th frame (seen: twice every 16th under steps of 17 ms). Timeouts are the
+ * clock's, noted here with when they are due so that rest can wait for one. With a `nowStepMs`,
+ * performance.now() reads that much later at every call inside one task and starts again with the
+ * next task: a frame the app times takes a little time, the same little on every run.
  */
-function installFrames() {
+function installFrames({ nowStepMs }) {
   const flow = window.__flow;
   window.requestAnimationFrame = (callback) => {
     const id = flow.nextId;
@@ -652,10 +763,54 @@ function installFrames() {
   window.cancelAnimationFrame = (id) => {
     flow.callbacks.delete(id);
   };
+  const [setClockTimeout, clearClockTimeout] = [window.setTimeout, window.clearTimeout];
+  window.setTimeout = (callback, delay = 0, ...args) => {
+    const id = setClockTimeout(() => {
+      flow.timers.delete(id);
+      callback(...args);
+    }, delay);
+    flow.timers.set(id, { due: Date.now() + delay, frame: flow.frame });
+    return id;
+  };
+  window.clearTimeout = (id) => {
+    flow.timers.delete(id);
+    clearClockTimeout(id);
+  };
+  if (nowStepMs > 0) {
+    const clockNow = performance.now.bind(performance);
+    let calls = 0;
+    const startAgain = () => {
+      calls = 0;
+    };
+    performance.now = () => {
+      if (calls === 0) queueMicrotask(startAgain);
+      calls += 1;
+      return clockNow() + calls * nowStepMs;
+    };
+  }
 }
 
-/** One page under the paused clock, and the ways to move it one frame, touch it and read it. */
-export async function openStage(browser, config, base, motion, path = '/') {
+/**
+ * Runs in a page on the real clock: notes when the first words stand and when the door is first drawn
+ * and shown, in ms from the start of the load. A real load is this machine's and never the same twice.
+ */
+function watchStart({ wordShown }) {
+  const flow = window.__flow;
+  flow.start = { wordsMs: null, doorMs: null };
+  const look = () => {
+    if (document.body !== null) {
+      const facts = flow.read();
+      const now = Math.round(performance.now());
+      if (flow.start.wordsMs === null && facts.words.some((word) => !word.bar && word.opacity > wordShown)) flow.start.wordsMs = now;
+      if (flow.start.doorMs === null && facts.draws > 0 && facts.stage !== null && facts.stage.shown && facts.stage.opacity > wordShown) flow.start.doorMs = now;
+    }
+    if (flow.start.wordsMs === null || flow.start.doorMs === null) window.requestAnimationFrame(look);
+  };
+  window.requestAnimationFrame(look);
+}
+
+/** The browser context of a film and of a real load: the same phone, the same stand-ins. */
+async function openContext(browser, config, motion) {
   const { viewport, deviceScaleFactor, geolocation, standins } = config;
   const context = await browser.newContext({
     viewport,
@@ -673,6 +828,31 @@ export async function openStage(browser, config, base, motion, path = '/') {
     standins: { cameraMs: standins.cameraMs, lookupMs: standins.lookupMs, locationMs: standins.locationMs },
     limits: { overlapShare: OVERLAP_SHARE, overlapOpacity: OVERLAP_OPACITY },
   });
+  return context;
+}
+
+/** What two reads of a page must agree on for it to be quiet: what is drawn, what is queued for the next frame, what was handed to a later task. */
+const quietMark = (facts) => JSON.stringify([facts.words, facts.stage, facts.draws, facts.queued, facts.posts, facts.clicks, facts.pressed]);
+
+/**
+ * The frame a press shows from and until, by the rules of PRESS. `down` and `up` are the frames the
+ * finger lands and lifts at (`up` null while it is down), `slid` the frame it moved past the slop at, or
+ * null. A press not yet shown has `from` null; one whose end is not yet known has `until` null.
+ */
+export function pressSpan({ down, up, slid }) {
+  const due = down + PRESS.showFrames;
+  // A finger that moves before the show-press is due cancels the tap with nothing shown; one that moves later drops the press at once.
+  if (slid !== null) return slid < due ? { from: null, until: null } : { from: due, until: slid };
+  if (up === null) return { from: due, until: null };
+  // A tap shorter than the show-press is shown from its release.
+  const from = Math.min(up, due);
+  return { from, until: Math.max(up, from + PRESS.minFrames) };
+}
+
+/** One page under the paused clock, and the ways to move it one frame, touch it and read it. */
+export async function openStage(browser, config, base, motion, path = '/', nowStepMs = 0) {
+  const { viewport, deviceScaleFactor, geolocation, standins } = config;
+  const context = await openContext(browser, config, motion);
   const byDigits = new Map(Object.values(standins.packs).map((pack) => [pack.digits, pack.answer]));
   await context.route('**/api/food/**', (route) => {
     const digits = new URL(route.request().url()).pathname.split('/').pop() ?? '';
@@ -696,7 +876,7 @@ export async function openStage(browser, config, base, motion, path = '/') {
   const start = Date.parse(config.clock);
   await page.clock.install({ time: start });
   await page.clock.pauseAt(start + PAUSE_AHEAD_MS);
-  await context.addInitScript(installFrames);
+  await context.addInitScript(installFrames, { nowStepMs });
   const cdp = await context.newCDPSession(page);
   // The photographs are taken through this session. It carries the context's own screen, so a photograph is
   // the viewport at the device pixel ratio; without it this session photographs at 1 px to the CSS px.
@@ -704,29 +884,103 @@ export async function openStage(browser, config, base, motion, path = '/') {
   // The rate holds for every document of the page: no CSS animation moves until `stepAnimations` moves it.
   await cdp.send('Animation.enable');
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
+  // The pressed state is forced through the CSS domain, which needs the DOM one.
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
 
   const stage = { page, cdp, errors, frame: 0, compass: null, qiblaDeg: bearing(geolocation, KAABA), packs: standins.packs, viewport };
 
-  /** Waits, in real time and with the clock stopped, until the page has nothing under way, then reads it. */
+  /**
+   * Waits, in real time and with the clock stopped, until the page has nothing under way, then reads it.
+   * Quiet is two reads in a row that agree, with nothing pending: a resize the browser delivers a real
+   * frame late, or a render React finishes in a later task, shows in the second read and is waited out,
+   * so it lands in the same film frame on every run however busy the machine is.
+   */
   stage.drain = async () => {
     const started = Date.now();
-    for (let wasBusy = false; ; ) {
+    for (let before = null; ; ) {
       const facts = await page.evaluate(() => window.__flow.breathe().then(() => window.__flow.read()));
       const busy = facts.pending > 0 || inFlight > 0;
-      // What was waited for may have queued more: after a busy pass the page breathes once more.
-      if (!busy && !wasBusy) return facts;
-      wasBusy = busy;
-      if (!busy) continue;
-      if (Date.now() - started > DRAIN_TIMEOUT_MS) throw new Error(`the page was still busy after ${DRAIN_TIMEOUT_MS} ms of real time (pending ${facts.pending}, requests ${inFlight})`);
-      await new Promise((done) => setTimeout(done, DRAIN_POLL_MS));
+      const mark = quietMark(facts);
+      if (!busy && mark === before) return facts;
+      before = busy ? null : mark;
+      if (Date.now() - started > DRAIN_TIMEOUT_MS) throw new Error(`the page was not quiet after ${DRAIN_TIMEOUT_MS} ms of real time (pending ${facts.pending}, requests ${inFlight})`);
+      if (busy) await new Promise((done) => setTimeout(done, DRAIN_POLL_MS));
+    }
+  };
+
+  /** The nodes a finger at this point presses: the element under it and every ancestor but the root. */
+  const nodesAt = async ([x, y]) => {
+    await cdp.send('DOM.getDocument', { depth: 0 });
+    const chain = `(() => { const chain = []; for (let el = document.elementFromPoint(${x}, ${y}); el !== null && el !== document.documentElement; el = el.parentElement) chain.push(el); return chain; })()`;
+    const { result } = await cdp.send('Runtime.evaluate', { expression: chain });
+    const { result: items } = await cdp.send('Runtime.getProperties', { objectId: result.objectId, ownProperties: true });
+    const nodes = [];
+    for (const item of items) {
+      if (!/^\d+$/.test(item.name)) continue;
+      const { nodeId } = await cdp.send('DOM.requestNode', { objectId: item.value.objectId });
+      nodes.push(nodeId);
+    }
+    await cdp.send('Runtime.releaseObject', { objectId: result.objectId });
+    return nodes;
+  };
+  /** Raises or drops :active on `nodes`. A node the page has since removed has no state left to change. */
+  const press = async (nodes, on) => {
+    for (const nodeId of nodes) await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: on ? ['active'] : [] }).catch(() => undefined);
+  };
+  // The finger now down, if any, and the press now shown, if any: see pressSpan.
+  let finger = null;
+  let shown = null;
+  const show = async (span) => {
+    if (shown === null && span.from !== null && span.from <= stage.frame && (span.until === null || span.until > stage.frame)) {
+      await press(finger.nodes, true);
+      shown = { nodes: finger.nodes, until: span.until };
+    } else if (shown !== null) shown.until = span.until;
+    if (shown !== null && shown.until !== null && shown.until <= stage.frame) {
+      await press(shown.nodes, false);
+      shown = null;
+    }
+  };
+  /**
+   * A tap ends in a click, and in a pressed state of the browser's own that lasts a length of real time.
+   * Both are waited out, under the state the harness holds, so neither falls into a later frame. A page
+   * that takes the touch for itself gets no click, and the wait ends at its limit.
+   */
+  const tapLanded = async (clicksBefore) => {
+    const started = Date.now();
+    for (;;) {
+      const facts = await page.evaluate(() => window.__flow.breathe().then(() => window.__flow.read()));
+      if ((facts.clicks > clicksBefore && !facts.pressed) || Date.now() - started > TAP_TIMEOUT_MS) return;
+    }
+  };
+  const touch = async (sent) => {
+    const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    if (sent.type === 'down') {
+      if (shown !== null) await press(shown.nodes, false);
+      shown = null;
+      await send('touchStart', [{ x: sent.x, y: sent.y, id: 1 }]);
+      const clicks = await page.evaluate(() => window.__flow.clicks);
+      finger = { down: stage.frame, up: null, slid: null, nodes: await nodesAt([sent.x, sent.y]), at: [sent.x, sent.y], clicks };
+    } else if (sent.type === 'move') {
+      await send('touchMove', [{ x: sent.x, y: sent.y, id: 1 }]);
+      if (finger !== null && finger.slid === null && Math.hypot(sent.x - finger.at[0], sent.y - finger.at[1]) > PRESS.slopPx) finger.slid = stage.frame;
+    } else if (finger === null) {
+      await send('touchEnd', []);
+    } else {
+      finger.up = stage.frame;
+      // A tap shorter than the show-press is shown from its release: raised before the release is sent, so no frame is between.
+      if (finger.slid === null) await show(pressSpan(finger));
+      await send('touchEnd', []);
+      if (finger.slid === null) await tapLanded(finger.clicks);
     }
   };
 
   /** One film frame: the touches due now, 1/60 s of timers, one round of frame callbacks, CSS time, then the facts. */
   stage.step = async (touches = []) => {
-    for (const touch of touches) {
-      const type = { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[touch.type];
-      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: touch.type === 'up' ? [] : [{ x: touch.x, y: touch.y, id: 1 }] });
+    for (const sent of touches) await touch(sent);
+    if (finger !== null) {
+      await show(pressSpan(finger));
+      if (finger.up !== null && shown === null) finger = null;
     }
     if (stage.compass !== null && stage.frame % COMPASS_EVERY === 0) {
       const { from, to, frames, since } = stage.compass;
@@ -805,7 +1059,9 @@ export async function walk(stage, steps, onFrame) {
       for (let i = 0; i < step.run; i += 1) await frame();
     } else if (step.settle !== undefined) {
       quiet = 0;
-      for (let i = 0; quiet < QUIET_FRAMES; i += 1) {
+      // A timer set before the quiet began and due soon is the page about to move again: see SETTLE_AHEAD_MS.
+      const waiting = () => last !== null && last.timers.some((timer) => timer.frame < stage.frame - quiet && timer.inMs <= SETTLE_AHEAD_MS);
+      for (let i = 0; quiet < QUIET_FRAMES || waiting(); i += 1) {
         if (i >= step.settle) throw new Error(`not at rest after ${step.settle} frames: something still draws, animates or moves a word`);
         await frame();
       }
@@ -858,7 +1114,8 @@ export function measurePixels(raw, size, facts, ink) {
   const bytes = w * h * 3;
   const count = Math.floor(raw.length / bytes);
   const scale = w / facts[0].viewportWidth;
-  const out = { change: [], door: [], drawn: [], doorDrawn: [], doorWidth: [], doorTop: [], chroma: [], edge: [] };
+  const out = { change: [], door: [], drawn: [], doorDrawn: [], doorWidth: [], chroma: [], edge: [] };
+  const edgeRun = Math.max(1, Math.round(w * EDGE_RUN_SHARE));
   const rectOf = (fact) => {
     if (fact.stage === null || !fact.stage.shown) return null;
     const [x, y, bw, bh] = fact.stage.box;
@@ -881,7 +1138,13 @@ export function measurePixels(raw, size, facts, ink) {
     const level = peak < CERAMIC_PEAK ? Infinity : peak * CERAMIC_SHARE;
     let [changed, changedDoor, drawn, drawnDoor, chroma] = [0, 0, 0, 0, 0];
     const columns = new Uint32Array(w);
-    const rows = new Uint32Array(h);
+    // The longest run of ceramic on each border line of the screen, and the run now being read on each.
+    const border = { left: 0, right: 0, top: 0, bottom: 0 };
+    const run = { left: 0, right: 0, top: 0, bottom: 0 };
+    const along = (line, lit) => {
+      run[line] = lit ? run[line] + 1 : 0;
+      border[line] = Math.max(border[line], run[line]);
+    };
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         const p = at + (y * w + x) * 3;
@@ -889,12 +1152,16 @@ export function measurePixels(raw, size, facts, ink) {
         const isDrawn = Math.max(Math.abs(r - ink[0]), Math.abs(g - ink[1]), Math.abs(b - ink[2])) > OBJECT_THRESHOLD;
         if (isDrawn) drawn += 1;
         const onStage = inside(rect, x, y);
-        if (onStage && Math.max(r, g, b) >= level) {
+        const ceramic = onStage && Math.max(r, g, b) >= level;
+        if (ceramic) {
           drawnDoor += 1;
           columns[x] += 1;
-          rows[y] += 1;
           chroma += Math.max(r, g, b) - Math.min(r, g, b);
         }
+        if (x === 0) along('left', ceramic);
+        if (x === w - 1) along('right', ceramic);
+        if (y === 0) along('top', ceramic);
+        if (y === h - 1) along('bottom', ceramic);
         if (i > 0) {
           const q = p - bytes;
           if (Math.max(Math.abs(r - raw[q]), Math.abs(g - raw[q + 1]), Math.abs(b - raw[q + 2])) > CHANGE_THRESHOLD) {
@@ -914,25 +1181,21 @@ export function measurePixels(raw, size, facts, ink) {
     out.doorDrawn.push(rect === null ? 0 : drawnDoor / stageArea);
     if (!readable) {
       out.doorWidth.push(null);
-      out.doorTop.push(null);
       out.chroma.push(null);
       out.edge.push(false);
       continue;
     }
     const tall = (rect.y1 - rect.y0) * OUTLINE_SHARE;
-    const wide = (rect.x1 - rect.x0) * OUTLINE_SHARE;
-    let [left, right, top] = [-1, -1, -1];
+    let [left, right] = [-1, -1];
     for (let x = rect.x0; x < rect.x1; x += 1) {
       if (columns[x] < tall) continue;
       if (left < 0) left = x;
       right = x;
     }
-    for (let y = rect.y0; y < rect.y1 && top < 0; y += 1) if (rows[y] >= wide) top = y;
     out.doorWidth.push(left < 0 ? null : (right - left + 1) / scale);
-    out.doorTop.push(top < 0 ? null : top / scale);
     out.chroma.push(chroma / drawnDoor);
-    // The door meets an edge when its outline reaches the first or last column of the screen, or its top row.
-    out.edge.push(left === 0 || right === w - 1 || top === 0);
+    // The door meets an edge when a run of its ceramic lies on a border line of the screen: the edge cuts through it there.
+    out.edge.push(Math.max(border.left, border.right, border.top, border.bottom) >= edgeRun);
   }
   return out;
 }
@@ -993,8 +1256,10 @@ export function measureFilm({ facts, touches, pixels, idle }) {
   const [doorSettle, wordsSettle] = [settled(doorMoved), settled(wordsMoved)];
   const hue = facts.some((fact) => fact.feed) ? null : halfWay(pixels.chroma, origin);
   const inks = facts.map(wordInk);
-  const floor = 0.05 * Math.min(inks[0], inks.at(-1));
-  const wordless = framesOf(inks.map((ink) => floor > 0 && ink < floor));
+  // The resting ink is the lesser of the first frame's and the last's; a film that opens on no words (a cold start) rests on its last.
+  const floor = WORDLESS_SHARE * (inks[0] > 0 ? Math.min(inks[0], inks.at(-1)) : inks.at(-1));
+  // A blank frame is listed as blank: a frame with no words is one with something drawn and nothing to read.
+  const wordless = framesOf(inks.map((ink, i) => floor > 0 && ink < floor && pixels.drawn[i] >= BLANK_SHARE));
   const stageShown = facts.map((fact) => fact.stage !== null && fact.stage.shown);
   const doorless = framesOf(pixels.doorDrawn.map((share, i) => inks[i] > 0 && (!stageShown[i] || share < BLANK_SHARE)));
   const sizes = [];
@@ -1008,10 +1273,10 @@ export function measureFilm({ facts, touches, pixels, idle }) {
   });
   const wordLog = [];
   facts.forEach((fact, i) => {
-    const texts = fact.words.filter((word) => !word.bar && word.opacity > 0.5).map((word) => word.text);
+    const texts = fact.words.filter((word) => !word.bar && word.opacity > WORD_SHOWN).map((word) => word.text);
     if (i === 0 || JSON.stringify(texts) !== JSON.stringify(wordLog.at(-1).texts)) wordLog.push({ frame: i, texts });
   });
-  const pops = findPops(pixels.change).map((frame) => ({ frame, share: round4(pixels.change[frame]), where: pixels.door[frame] >= 0.6 * pixels.change[frame] ? 'door' : 'screen' }));
+  const pops = findPops(pixels.change).map((frame) => ({ frame, share: round4(pixels.change[frame]), where: pixels.door[frame] >= POP_DOOR_SHARE * pixels.change[frame] ? 'door' : 'screen' }));
   const busyFrom = Math.max(0, Math.min(firstChange ?? 0, firstDown ?? total) - 2);
   const busyTo = Math.min(total - 1, Math.max(lastActive(changed) ?? 0, lastUp ?? 0) + 3);
   return {
@@ -1067,7 +1332,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&am
  */
 export async function writeSheet(browser, { file, title, bands, sheet = SHEET }) {
   const tileWidth = sheet.tile;
-  const pageWidth = sheet.columns * (tileWidth + sheet.gap) + sheet.gap + (bands.some((band) => band.label) ? 28 : 0);
+  const pageWidth = sheet.columns * (tileWidth + sheet.gap) + sheet.gap + (bands.some((band) => band.label) ? SHEET_LABEL_WIDTH : 0);
   const cell = (tile) =>
     `<figure><img src="${pathToFileURL(tile.file).href}" width="${tileWidth}"><figcaption class="${tile.mark ?? ''}">${escapeHtml(tile.caption)}</figcaption></figure>`;
   const row = (band) => `<div class="band">${band.label ? `<div class="label">${escapeHtml(band.label)}</div>` : ''}<div class="tiles">${band.tiles.map(cell).join('')}</div></div>`;
@@ -1075,7 +1340,7 @@ export async function writeSheet(browser, { file, title, bands, sheet = SHEET })
     body { margin: 0; background: #202428; color: #e8e8e8; font: 11px/14px Arial, sans-serif; width: ${pageWidth}px; }
     h1 { font: 13px/20px Arial, sans-serif; margin: 0; padding: 2px ${sheet.gap}px; }
     .band { display: flex; align-items: stretch; margin-bottom: ${sheet.gap}px; }
-    .label { width: 28px; font: bold 20px/1 Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+    .label { width: ${SHEET_LABEL_WIDTH}px; font: bold 20px/1 Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
     .tiles { display: grid; grid-template-columns: repeat(${sheet.columns}, ${tileWidth}px); gap: ${sheet.gap}px; padding-left: ${sheet.gap}px; }
     figure { margin: 0; } img { display: block; }
     figcaption { text-align: center; background: #101214; }
@@ -1084,7 +1349,7 @@ export async function writeSheet(browser, { file, title, bands, sheet = SHEET })
   </style><h1>${escapeHtml(title)}</h1>${bands.map(row).join('')}`;
   const source = `${file}.html`;
   await writeFile(source, html);
-  const context = await browser.newContext({ viewport: { width: pageWidth, height: 600 }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width: pageWidth, height: SHEET_WINDOW_HEIGHT }, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
     await page.goto(pathToFileURL(source).href, { waitUntil: 'load' });
@@ -1125,7 +1390,7 @@ export function cutCloseUp(input, plan, scale, folder) {
   const { from, to, step, square } = plan;
   const [x, y, size] = [square.x, square.y, square.size].map((css) => Math.round(css * scale));
   const chosen = `select=between(n\\,${from}\\,${to})*not(mod(n-${from}\\,${step})),crop=${size}:${size}:${x}:${y},scale=${CLOSE_UP.sourcePx}:${CLOSE_UP.sourcePx}`;
-  ffmpeg(['-i', input, '-vf', chosen, '-fps_mode', 'passthrough', '-q:v', '3', join(folder, 'c%05d.jpg')]);
+  ffmpeg(['-i', input, '-vf', chosen, '-fps_mode', 'passthrough', '-q:v', String(TILE_QUALITY), join(folder, 'c%05d.jpg')]);
   return (frame) => join(folder, `c${String((frame - from) / step + 1).padStart(5, '0')}.jpg`);
 }
 
@@ -1134,11 +1399,10 @@ export const closeUpNote = `the ${CLOSE_UP.around} px around the finger, from ${
 
 async function writeSheets(browser, folder, outDir, one, measures, config) {
   const tile = (frame) => ({ file: frameFile(folder, frame), ...captionOf(frame, measures) });
-  const { step, pages } = densePlan(measures.busy.from, measures.busy.to);
+  const { step, pages } = densePlan(measures.busy.from, measures.busy.to, SHEET, flaggedFrames(measures));
   const head = `${one.name}: ${one.scenario.title} (${one.motion} motion)`;
   for (const [i, frames] of pages.entries()) {
-    const every = step === 1 ? 'every frame' : `every ${step}th frame`;
-    const title = `${head}. Dense ${i + 1} of ${pages.length}: ${every} from ${frames[0]} to ${frames.at(-1)}, ${Math.round(step * FRAME_MS)} ms a tile.`;
+    const title = `${head}. Dense ${i + 1} of ${pages.length}: ${shownAs(step)} from ${frames[0]} to ${frames.at(-1)}, ${paceOf(step)}.`;
     await writeSheet(browser, { file: join(outDir, `dense-${String(i + 1).padStart(2, '0')}.jpg`), title, bands: [{ tiles: frames.map(tile) }] });
   }
   const sparse = overviewPlan(measures.frames);
@@ -1157,8 +1421,14 @@ async function writeSheets(browser, folder, outDir, one, measures, config) {
   return pages.length;
 }
 
-/** Films one scenario under one motion setting and writes its folder. */
-async function film(browser, config, args, one, outRoot) {
+/** What the watch after a film saw: `changed` is one flag a frame, set when the canvas drew, a word moved or an animation ran. */
+export function idleOf(changed, draws, wordChanges, animations) {
+  const last = changed.lastIndexOf(true);
+  return { frames: changed.length, draws, wordChanges, animations, lastChangeFrame: last < 0 ? null : last, atRest: last < changed.length - IDLE_TAIL_FRAMES };
+}
+
+/** Films one scenario under one motion setting and writes its folder. `real` is what the real clock gave this capture. */
+async function film(browser, config, args, one, outRoot, real) {
   const outDir = join(outRoot, one.name);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -1171,7 +1441,7 @@ async function film(browser, config, args, one, outRoot) {
   let idle = null;
   let cues = { vibrate: [], sound: [] };
   try {
-    const { stage, close } = await openStage(browser, config, args.base, one.motion, one.scenario.url);
+    const { stage, close } = await openStage(browser, config, args.base, one.motion, one.scenario.url, real.tier.nowStepMs);
     try {
       await walk(stage, setupOf(config, one.scenario), () => undefined);
       const filmedFrom = stage.frame;
@@ -1187,15 +1457,17 @@ async function film(browser, config, args, one, outRoot) {
         since = Date.now();
       });
       // After the film: does anything still draw, animate or move a word with no touch.
-      const rest = { frames: IDLE_FRAMES, draws: 0, wordChanges: 0, animations: 0 };
+      const rest = { changed: [], draws: 0, wordChanges: 0, animations: 0 };
       let last = facts.at(-1);
       await walk(stage, [{ run: IDLE_FRAMES }], (fact) => {
-        if (fact.draws > last.draws) rest.draws += 1;
-        if (JSON.stringify(fact.words) !== JSON.stringify(last.words)) rest.wordChanges += 1;
+        const [drew, worded] = [fact.draws > last.draws, JSON.stringify(fact.words) !== JSON.stringify(last.words)];
+        if (drew) rest.draws += 1;
+        if (worded) rest.wordChanges += 1;
         rest.animations = Math.max(rest.animations, fact.animations);
+        rest.changed.push(drew || worded || fact.animations > 0);
         last = fact;
       });
-      idle = { ...rest, atRest: rest.draws === 0 && rest.wordChanges === 0 && rest.animations === 0 };
+      idle = idleOf(rest.changed, rest.draws, rest.wordChanges, rest.animations);
       // A cue of the walk to the start is not the film's: only cues from the first filmed frame on are kept.
       const inFilm = (list) => list.map((cue) => ({ ...cue, frame: cue.frame - filmedFrom })).filter((cue) => cue.frame >= 0 && cue.frame < facts.length);
       const heard = await stage.page.evaluate(() => ({ vibrate: window.__flow.vibrate, sound: window.__flow.sound }));
@@ -1209,15 +1481,17 @@ async function film(browser, config, args, one, outRoot) {
       await close();
     }
     if (facts.length === 0 || facts.at(-1).lost > 0) return { name: one.name, ok: false, errors: errors.length > 0 ? errors : ['no frame was filmed'] };
-    ffmpeg(['-framerate', '60', '-i', join(folder, FRAME_INPUT), '-vf', `scale=${FILM_WIDTH}:-2,format=yuv420p`, '-c:v', 'libx264', '-crf', '18', join(outDir, `${one.name}.mp4`)]);
+    ffmpeg(['-framerate', '60', '-i', join(folder, FRAME_INPUT), '-vf', `scale=${FILM_WIDTH}:-2,format=yuv420p`, '-c:v', 'libx264', '-crf', String(FILM_CRF), join(outDir, `${one.name}.mp4`)]);
     const size = [Math.round(config.viewport.width * ANALYSIS_SCALE), Math.round(config.viewport.height * ANALYSIS_SCALE)];
     const raw = ffmpeg(['-i', join(folder, FRAME_INPUT), '-vf', `scale=${size[0]}:${size[1]}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
     const ink = parseHex(facts[0].ink ?? '#000000');
     const measures = { ...measureFilm({ facts, touches, pixels: measurePixels(raw, size, facts, ink), idle }), ...cues };
     const sheets = await writeSheets(browser, folder, outDir, one, measures, config);
     const slowFrames = realMs.flatMap((took, frame) => (took >= SLOW_FRAME_MS ? [{ frame, ms: took }] : []));
-    const realTime = { note: 'real time on this machine, never the same twice and no part of a comparison', slowFrames };
-    const made = { name: one.name, title: one.scenario.title, motion: one.motion, base: args.base, viewport: config.viewport, filmWidth: FILM_WIDTH, standins: STANDINS };
+    // A film from the first frame of the page is a start-up: what the real clock made of the same load goes with it.
+    const startup = one.scenario.start === null ? { startup: real.startup } : {};
+    const realTime = { note: 'real time on this machine, never the same twice and no part of a comparison', slowFrames, ...startup };
+    const made = { name: one.name, title: one.scenario.title, motion: one.motion, base: args.base, viewport: config.viewport, filmWidth: FILM_WIDTH, standins: STANDINS, tier: real.tier };
     const report = { ...made, ...measures, errors, realTime, frameHashes: hashFrames(folder) };
     await writeFile(join(outDir, 'measures.json'), JSON.stringify(report, null, 1));
     return { name: one.name, ok: errors.length === 0, errors, sheets, report };
@@ -1255,15 +1529,84 @@ export function headline(report) {
 
 const launch = () => chromium.launch({ channel: 'chrome', headless: true, args: CHROME_ARGS });
 
+const middle = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/** The value most of `values` share; the earliest of them when none leads. */
+export function mostOf(values) {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
+}
+
+/** What REAL_LOADS loads on the real clock say of a start-up: each load's times and the middle one of each. */
+export function startupOf(loads) {
+  const holes = loads.map((load) => load.doorMs - load.wordsMs);
+  return {
+    note: `the page loaded ${loads.length} times on the real clock of this machine: ms from the start of the load to the first words and to the door drawn and shown`,
+    loads: loads.map(({ wordsMs, doorMs }) => ({ wordsMs, doorMs })),
+    wordsMs: middle(loads.map((load) => load.wordsMs)),
+    doorMs: middle(loads.map((load) => load.doorMs)),
+    wordsBeforeDoorMs: middle(holes),
+  };
+}
+
+/** Loads the page on the real clock, with no film made: when its first words and its door show, and the tier it picks. */
+async function realLoad(browser, config, base) {
+  const context = await openContext(browser, config, 'full');
+  try {
+    await context.addInitScript(watchStart, { wordShown: WORD_SHOWN });
+    const page = await context.newPage();
+    await page.goto(`${base}/`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
+    const seen = await page.waitForFunction(() => (window.__flow.start.wordsMs !== null && window.__flow.start.doorMs !== null ? window.__flow.start : null), null, { timeout: LOAD_TIMEOUT_MS });
+    await page.waitForTimeout(REAL_SETTLE_MS);
+    return { ...(await seen.jsonValue()), tier: await page.evaluate(() => window.__flow.read().tier) };
+  } finally {
+    await context.close();
+  }
+}
+
+/** The tier a film of this build runs at when performance.now() moves `nowStepMs` a call: read once the stage has shown. */
+async function tierOnFilm(browser, config, base, nowStepMs) {
+  const { stage, close } = await openStage(browser, config, base, 'full', '/', nowStepMs);
+  try {
+    let facts = await stage.step();
+    for (let i = 0; !(facts.stage !== null && facts.stage.shown && facts.draws > 0); i += 1) {
+      if (i >= START_FRAMES) throw new Error(`no stage shown after ${START_FRAMES} frames: the build did not start`);
+      facts = await stage.step();
+    }
+    for (let i = 0; i < TIER_FRAMES; i += 1) facts = await stage.step();
+    return facts.tier;
+  } finally {
+    await close();
+  }
+}
+
+/**
+ * What the real clock gives a capture: the start-up times of REAL_LOADS loads, and the tier most of them
+ * picked with the performance.now() step that brings a film to it. A film whose tier cannot be brought to
+ * the real one says so in `tier.film`.
+ */
+async function realClock(browser, config, base) {
+  const loads = [];
+  for (let i = 0; i < REAL_LOADS; i += 1) loads.push(await realLoad(browser, config, base));
+  const realTime = mostOf(loads.map((load) => load.tier));
+  let [nowStepMs, onFilm] = [0, await tierOnFilm(browser, config, base, 0)];
+  if (onFilm !== realTime) {
+    const stepped = await tierOnFilm(browser, config, base, NOW_STEP_MS);
+    if (stepped === realTime) [nowStepMs, onFilm] = [NOW_STEP_MS, stepped];
+  }
+  return { startup: startupOf(loads), tier: { realTime, film: onFilm, nowStepMs } };
+}
+
 /** Films one scenario with a limit on real time: past it the browser is closed, which fails whatever the film was waiting on. */
-async function filmInTime(browser, config, args, one, outRoot) {
+async function filmInTime(browser, config, args, one, outRoot, real) {
   let stalled = false;
   const watchdog = setTimeout(() => {
     stalled = true;
     browser.close().catch(() => undefined);
   }, FILM_TIMEOUT_MS);
   try {
-    const result = await film(browser, config, args, one, outRoot);
+    const result = await film(browser, config, args, one, outRoot, real);
     return stalled ? { ...result, ok: false, errors: [`the browser stopped answering: no end after ${FILM_TIMEOUT_MS} ms of real time`, ...result.errors] } : result;
   } finally {
     clearTimeout(watchdog);
@@ -1286,15 +1629,19 @@ async function main() {
   let browser = await launch();
   const reports = new Map();
   const failures = [];
+  let real = null;
   try {
+    real = await realClock(browser, config, args.base);
+    const { tier, startup } = real;
+    console.log(`real clock: first words ${startup.wordsMs} ms, door ${startup.doorMs} ms, tier ${tier.realTime}; films at tier ${tier.film}${tier.film === tier.realTime ? '' : ' (the real one could not be reached)'}`);
     for (const one of films) {
       const started = Date.now();
-      let result = await filmInTime(browser, config, args, one, outRoot);
+      let result = await filmInTime(browser, config, args, one, outRoot, real);
       // A browser that died, stalled or lost its GPU does not get it back: it is started again and the film is tried once more.
       if (result.report === undefined) {
         await browser.close().catch(() => undefined);
         browser = await launch();
-        result = await filmInTime(browser, config, args, one, outRoot);
+        result = await filmInTime(browser, config, args, one, outRoot, real);
       }
       if (!result.ok) failures.push(`${one.name}: ${result.errors.join(' | ')}`);
       if (result.report === undefined) {
@@ -1323,7 +1670,7 @@ async function main() {
     // A reduced film that matches its full one frame for frame shows nothing the full one does not.
     return [{ ...headline(report), ...(full === undefined ? {} : { sameAsFullMotion: full.length === report.frameHashes.length && full.every((hash, i) => hash === report.frameHashes[i]) }) }];
   });
-  await writeFile(join(outRoot, 'flow.json'), JSON.stringify({ base: args.base, clock: config.clock, frameMs: FRAME_MS, standins: STANDINS, films: rows }, null, 1));
+  await writeFile(join(outRoot, 'flow.json'), JSON.stringify({ base: args.base, clock: config.clock, frameMs: FRAME_MS, standins: STANDINS, realClock: real, films: rows }, null, 1));
   console.log(failures.length === 0 ? `films written: ${reports.size}, clean` : `films written: ${reports.size}, ${failures.length} with errors`);
   for (const failure of failures) console.error(`FAIL ${failure}`);
   if (failures.length > 0) process.exit(1);
