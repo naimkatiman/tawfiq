@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { aIsX, cell, pairRows, pairWindow, parseArgs, sameFrames, tableOf } from '../../scripts/flow-ab.mjs';
+import { aIsX, cell, inSheets, pairRows, pairWindow, parseArgs, placesOf, sameFrames, tableOf, tilesOf, turnRows } from '../../scripts/flow-ab.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const NAMES: string[] = JSON.parse(readFileSync(resolve(ROOT, 'scripts/flow.config.json'), 'utf8')).scenarios.map((scenario: { name: string }) => scenario.name);
@@ -37,6 +37,7 @@ const report = () => ({
   idle: { draws: 0, atRest: true },
   errors: [] as string[],
   busy: { from: 4, to: 58 },
+  tier: { realTime: 'mid', film: 'mid', nowStepMs: 0 },
 });
 
 describe('the command line', () => {
@@ -99,9 +100,53 @@ describe('the paired table', () => {
     expect([cell(null), cell([]), cell([16, 17]), cell(true), cell(false), cell(183)]).toEqual(['none', 'none', '16, 17', 'yes', 'no', '183']);
   });
 
+  it('sees a canvas that draws after the film, a page not at rest and another tier', () => {
+    const other = report();
+    other.idle = { draws: 3, atRest: false };
+    other.tier = { realTime: 'high', film: 'high', nowStepMs: 0.001 };
+    const moved = pairRows(report(), other).filter((row: { tie: boolean }) => !row.tie);
+    expect(moved).toEqual([
+      { measure: 'frames drawn after the film', a: 0, b: 3, tie: false },
+      { measure: 'at rest after the film', a: true, b: false, tie: false },
+      { measure: 'tier the film ran at', a: 'mid', b: 'high', tie: false },
+    ]);
+  });
+
+  /** One pair as the pairing keeps it: capture A measured 91 frames, capture B 80. */
+  const pairOf = (first: boolean) => ({ name: 'prayer-ask', title: 'Prayer question', first, identical: { same: 12, of: 91 }, rows: pairRows(report(), { ...report(), frames: 80 }), startup: [null, null] });
+
+  it('puts under X the capture the key says is X, and capture A on the left of the keyed table', () => {
+    const framesRow = (pairs: { rows: { measure: string; left: unknown; right: unknown }[] }[]) => pairs[0]?.rows.find((row) => row.measure === 'frames');
+    expect(framesRow(turnRows([pairOf(true)], true))).toMatchObject({ left: 91, right: 80 });
+    expect(framesRow(turnRows([pairOf(false)], true))).toMatchObject({ left: 80, right: 91 });
+    expect(framesRow(turnRows([pairOf(false)], false))).toMatchObject({ left: 91, right: 80 });
+  });
+
+  it('turns the start-up times with the rows, prints them, and does not count them', () => {
+    const startup = (wordsMs: number) => ({ wordsMs, doorMs: wordsMs + 900, wordsBeforeDoorMs: 900 });
+    const pair = { ...pairOf(false), startup: [startup(500), startup(120)] };
+    const blind = tableOf(turnRows([pair], true), ['X', 'Y']);
+    expect(blind).toContain('X: first words at 120 ms, door at 1020 ms, words before door 900 ms. Y: first words at 500 ms');
+    expect(blind).toContain('| prayer-ask | 1 of ');
+    expect(tableOf(turnRows([pairOf(true)], true), ['X', 'Y'])).not.toContain('real clock');
+  });
+
+  it('writes inside the folder a critic is handed only what is blind', () => {
+    const places = placesOf(resolve(ROOT, 'out/ab'));
+    expect(inSheets(places, places.blind)).toBe(true);
+    for (const named of [places.key, places.table, places.numbers]) expect(inSheets(places, named)).toBe(false);
+    expect(inSheets(places, resolve(places.sheets, 'prayer-ask-01.jpg'))).toBe(true);
+  });
+
+  it('finds the tile of a frame in a film, and gives a film that has ended its last one', () => {
+    const { held, at } = tilesOf([4, 6, 8, 12, 13, 14, 16], 14);
+    expect(held).toEqual([4, 6, 8, 12, 13]);
+    expect([4, 8, 13, 14, 16].map(at)).toEqual([0, 2, 4, 4, 4]);
+  });
+
   it('prints both columns under the names it is given and says same or differs, never better', () => {
     const rows = pairRows(report(), { ...report(), frames: 80 }).map((row: { a: unknown; b: unknown }) => ({ ...row, left: row.a, right: row.b }));
-    const text = tableOf([{ name: 'prayer-ask', title: 'Prayer question', identical: { same: 12, of: 91 }, rows }], ['X', 'Y']);
+    const text = tableOf([{ name: 'prayer-ask', title: 'Prayer question', identical: { same: 12, of: 91 }, rows, startup: [null, null] }], ['X', 'Y']);
     expect(text).toContain('| measure | X | Y | |');
     expect(text).toContain('| frames | 91 | 80 | differs |');
     expect(text).toContain('| words stop changing, ms | 183 | 183 | same |');

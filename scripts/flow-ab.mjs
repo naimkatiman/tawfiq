@@ -6,27 +6,29 @@
 // Which capture is X is decided per scenario from the seed and the scenario's name alone, so the same
 // seed gives the same sheets and adding a scenario moves no other. A critic is handed <out>/sheets and
 // nothing else: the pair sheets (<name>-NN.jpg, each one viewable image), the close-ups of each touch
-// (<name>-touch.jpg, the square around the finger) and measures.md, the paired numbers under X and Y. The key (key.json) and the same numbers under the captures' own names
-// (table.md, table.json) are written beside that folder, never inside it.
+// (<name>-touch.jpg, the square around the finger) and measures.md, the paired numbers under X and Y.
+// The key (key.json) and the same numbers under the captures' own names (table.md, table.json) are
+// written beside that folder, never inside it.
 //
-// The frames come out of the two films, so a capture needs no kept frames. A tie is an equal number;
-// a difference is printed as it is, with no better or worse: that call is the critic's.
+// The frames come out of the two films, so a capture needs no kept frames. A long scenario is thinned
+// to every nth frame, but a frame either film marks (a touch, a pop, a cut, a size jump, a buzz, no
+// words) is always on a sheet with the frame before and after it. A tie is an equal number; a
+// difference is printed as it is, with no better or worse: that call is the critic's.
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FRAME_MS, captionOf, closeUpNote, closeUpPlan, cutCloseUp, densePlan, writeSheet } from './flow.mjs';
+import { FRAME_MS, TILE_QUALITY, captionOf, closeUpNote, closeUpPlan, cutCloseUp, densePlan, flaggedFrames, paceOf, shownAs, writeSheet } from './flow.mjs';
 
 const DEFAULT_SEED = 'flow';
 /** A pair sheet: 12 frames a row, two pairs of rows, so one page is about 1590 x 1190 px and every tile reads. */
 const PAIR_SHEET = { columns: 12, rows: 2, tile: 126, gap: 4, maxPages: 4 };
 /** Tiles are cut from the film at twice their drawn width, so the browser scales down and never up. */
 const TILE_SOURCE_WIDTH = PAIR_SHEET.tile * 2;
-const TILE_QUALITY = 3;
 
 export function parseArgs(argv) {
   const args = { a: null, b: null, out: null, seed: DEFAULT_SEED, only: [] };
@@ -85,6 +87,7 @@ const MEASURES = [
   { measure: 'frames drawn after the film', pick: (r) => r.idle?.draws ?? null },
   { measure: 'at rest after the film', pick: (r) => r.idle?.atRest ?? null },
   { measure: 'errors', pick: (r) => r.errors.length },
+  { measure: 'tier the film ran at', pick: (r) => r.tier?.film ?? null },
 ];
 
 /** How many frames of two films are the same picture at the same number, of the longer film's count. */
@@ -111,6 +114,33 @@ export function cell(value) {
   return String(value);
 }
 
+/**
+ * The pairs with their rows turned for a table: `left` and `right` are the two columns it prints. The
+ * blind table puts X on the left, whichever capture that is for the scenario; the keyed one capture A.
+ */
+export function turnRows(pairs, blind) {
+  return pairs.map((pair) => {
+    const swap = blind && !pair.first;
+    const turn = ([a, b]) => (swap ? [b, a] : [a, b]);
+    return { ...pair, startup: turn(pair.startup), rows: pair.rows.map((row) => ({ ...row, left: turn([row.a, row.b])[0], right: turn([row.a, row.b])[1] })) };
+  });
+}
+
+/**
+ * Where a pairing is written. A critic is handed `sheets` and nothing else, so only what is blind is
+ * inside it: the key and the tables that name the captures are beside it.
+ */
+export function placesOf(out) {
+  const sheets = join(out, 'sheets');
+  return { sheets, blind: join(sheets, 'measures.md'), key: join(out, 'key.json'), table: join(out, 'table.md'), numbers: join(out, 'table.json') };
+}
+
+/** Whether `file` is inside the folder a critic is handed. */
+export const inSheets = (places, file) => !relative(places.sheets, file).startsWith('..');
+
+/** A start-up on the real clock as one line of a table, or none where the film is no start-up. */
+const startupLine = (name, startup) => (startup === null ? null : `${name}: first words at ${startup.wordsMs} ms, door at ${startup.doorMs} ms, words before door ${startup.wordsBeforeDoorMs} ms.`);
+
 /** The paired numbers as Markdown. `pairs` hold rows already turned so that `left` and `right` are the two columns named. */
 export function tableOf(pairs, [leftName, rightName]) {
   const lines = [`# Paired measures: ${leftName} and ${rightName}`, '', `One frame is ${FRAME_MS.toFixed(1)} ms of film time. "same" is an equal number, nothing more.`, ''];
@@ -119,6 +149,9 @@ export function tableOf(pairs, [leftName, rightName]) {
   for (const pair of pairs) {
     lines.push('', `## ${pair.name}`, '', pair.title, '', `| measure | ${leftName} | ${rightName} | |`, '|---|---|---|---|');
     for (const row of pair.rows) lines.push(`| ${row.measure} | ${cell(row.left)} | ${cell(row.right)} | ${row.tie ? 'same' : 'differs'} |`);
+    const startups = [startupLine(leftName, pair.startup[0]), startupLine(rightName, pair.startup[1])].filter((line) => line !== null);
+    // Real time is the machine's as much as the build's and is never the same twice: printed, not compared.
+    if (startups.length > 0) lines.push('', `Start-up on the real clock of the machine that filmed it (the middle of a few loads; not counted above). ${startups.join(' ')}`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -134,13 +167,19 @@ function ffmpeg(args) {
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim()}`);
 }
 
-/** Cuts every `step`th frame from `from` to `to` out of a film. Returns the file of a frame; past the film's end, of its last one. */
-async function cutTiles(film, { from, to, step }, folder, total) {
+/** The frames of `frames` a film of `total` frames holds, and for any frame the place in that list of its tile: past the film's end, the last one. */
+export function tilesOf(frames, total) {
+  const held = frames.filter((frame) => frame < total);
+  return { held, at: (frame) => Math.max(0, frame < total ? held.indexOf(frame) : held.length - 1) };
+}
+
+/** Cuts the frames of a plan out of a film. Returns the file of a frame; past the film's end, of its last one. */
+async function cutTiles(film, frames, folder, total) {
   await mkdir(folder, { recursive: true });
-  const chosen = `select=between(n\\,${from}\\,${to})*not(mod(n-${from}\\,${step})),scale=${TILE_SOURCE_WIDTH}:-2`;
+  const { held, at } = tilesOf(frames, total);
+  const chosen = `select=${held.map((frame) => `eq(n\\,${frame})`).join('+')},scale=${TILE_SOURCE_WIDTH}:-2`;
   ffmpeg(['-i', film, '-vf', chosen, '-fps_mode', 'passthrough', '-q:v', String(TILE_QUALITY), join(folder, 't%05d.jpg')]);
-  const last = Math.max(from, Math.min(to, total - 1));
-  return (frame) => join(folder, `t${String(Math.floor((Math.min(frame, last) - from) / step) + 1).padStart(5, '0')}.jpg`);
+  return (frame) => join(folder, `t${String(at(frame) + 1).padStart(5, '0')}.jpg`);
 }
 
 async function readCapture(dir) {
@@ -163,7 +202,8 @@ async function main() {
   const names = [...a.keys()].filter((name) => b.has(name) && wanted(name));
   const alone = [...a.keys(), ...b.keys()].filter((name) => wanted(name) && !(a.has(name) && b.has(name)));
   if (names.length === 0) throw new Error('The two captures share no scenario');
-  const sheets = join(out, 'sheets');
+  const places = placesOf(out);
+  const { sheets } = places;
   await rm(sheets, { recursive: true, force: true });
   await mkdir(sheets, { recursive: true });
   const scratch = await mkdtemp(join(tmpdir(), 'tawfiq-flow-ab-'));
@@ -177,16 +217,14 @@ async function main() {
       const first = aIsX(args.seed, name);
       key[name] = first ? { X: 'a', Y: 'b' } : { X: 'b', Y: 'a' };
       const window = pairWindow(ra, rb);
-      const { step, pages } = densePlan(window.from, window.to, PAIR_SHEET);
-      const plan = { ...window, step };
+      const { step, frames: plan, pages } = densePlan(window.from, window.to, PAIR_SHEET, [...flaggedFrames(ra), ...flaggedFrames(rb)]);
       const rows = [
         { label: 'X', report: first ? ra : rb, dir: first ? dirA : dirB },
         { label: 'Y', report: first ? rb : ra, dir: first ? dirB : dirA },
       ];
       for (const row of rows) row.file = await cutTiles(join(row.dir, name, `${name}.mp4`), plan, join(scratch, name, row.label), row.report.frames);
       for (const [i, page] of pages.entries()) {
-        const every = step === 1 ? 'every frame' : `every ${step}th frame`;
-        const shown = `${every} from ${page[0]} to ${page.at(-1)}, ${Math.round(step * FRAME_MS)} ms a tile`;
+        const shown = `${shownAs(step)} from ${page[0]} to ${page.at(-1)}, ${paceOf(step)}`;
         const title = `${name}: ${ra.title} (${ra.motion} motion). Pair ${i + 1} of ${pages.length}: ${shown}. X over Y, the same frames.`;
         const bands = [];
         for (let at = 0; at < page.length; at += PAIR_SHEET.columns) {
@@ -214,22 +252,17 @@ async function main() {
         await writeSheet(browser, { file: join(sheets, `${name}-touch.jpg`), title, bands, sheet: PAIR_SHEET });
         written += 1;
       }
-      pairs.push({ name, title: ra.title, first, identical: sameFrames(ra.frameHashes, rb.frameHashes), rows: pairRows(ra, rb) });
+      const startup = [ra, rb].map((report) => report.realTime?.startup ?? null);
+      pairs.push({ name, title: ra.title, first, identical: sameFrames(ra.frameHashes, rb.frameHashes), rows: pairRows(ra, rb), startup });
     }
   } finally {
     await browser.close();
     await rm(scratch, { recursive: true, force: true });
   }
-  // The blind table puts X on the left, the keyed one capture A.
-  const turned = (blind) =>
-    pairs.map((pair) => {
-      const swap = blind && !pair.first;
-      return { ...pair, rows: pair.rows.map((row) => ({ ...row, left: swap ? row.b : row.a, right: swap ? row.a : row.b })) };
-    });
-  await writeFile(join(sheets, 'measures.md'), tableOf(turned(true), ['X', 'Y']));
-  await writeFile(join(out, 'table.md'), tableOf(turned(false), [`A (${basename(dirA)})`, `B (${basename(dirB)})`]));
-  await writeFile(join(out, 'table.json'), JSON.stringify({ a: dirA, b: dirB, seed: args.seed, pairs: pairs.map(({ name, identical, rows }) => ({ name, identical, rows })) }, null, 1));
-  await writeFile(join(out, 'key.json'), JSON.stringify({ a: dirA, b: dirB, seed: args.seed, key }, null, 1));
+  await writeFile(places.blind, tableOf(turnRows(pairs, true), ['X', 'Y']));
+  await writeFile(places.table, tableOf(turnRows(pairs, false), [`A (${basename(dirA)})`, `B (${basename(dirB)})`]));
+  await writeFile(places.numbers, JSON.stringify({ a: dirA, b: dirB, seed: args.seed, pairs: pairs.map(({ name, identical, rows }) => ({ name, identical, rows })) }, null, 1));
+  await writeFile(places.key, JSON.stringify({ a: dirA, b: dirB, seed: args.seed, key }, null, 1));
   const tied = pairs.filter((pair) => pair.rows.every((row) => row.tie)).length;
   const differing = pairs.reduce((sum, pair) => sum + pair.rows.filter((row) => !row.tie).length, 0);
   console.log(`pairs written: ${pairs.length} scenarios on ${written} sheets in ${sheets}; key and table beside it in ${out}`);
