@@ -24,8 +24,9 @@
        * the app's stylesheet arrives with its script. `src/app/outline.test.ts` holds the rule, its numbers and
        * the outline to their sources.
        *
-       * It is shown only where the browser can tell, with no script, that the stage is ready. Anywhere else the
-       * page starts as it did before there was an outline.
+       * It is shown only where the browser can tell, with no script, that the stage is ready. Anywhere else there
+       * is no outline, and the page waits for the door on plain Ink. An app that fails to start takes the outline
+       * off the page (src/main.tsx): it would stand for a door that is not coming.
        */
       .tq-outline { display: none; }
 
