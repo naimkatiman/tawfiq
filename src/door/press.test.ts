@@ -55,6 +55,25 @@ describe('press', () => {
     expect(pressedNow(second)).toEqual({ check: 'prayer', travel: 0 });
   });
 
+  it('is caught where it is when the same roundel is pressed again on its way back up', () => {
+    const rising = run(pressUp(run(pressDown(null, 'food'), 6)), 8);
+    const caught = pressedNow(rising)?.travel ?? 0;
+    expect(caught).toBeLessThan(-0.003);
+    expect(caught).toBeGreaterThan(-0.027);
+    const again = pressDown(rising, 'food');
+    // It starts down from there, not from its rest, and is on its socket in the same 50 ms.
+    expect(pressedNow(again)?.travel).toBe(caught);
+    expect(pressedNow(run(again, 3))?.travel).toBeCloseTo((caught - 0.03) / 2, 9);
+    expect(pressedNow(run(again, 6))).toEqual({ check: 'food', travel: -0.03 });
+  });
+
+  it('is drawn between its steps by the share of a step the frame stands past the last one', () => {
+    const down = run(pressDown(null, 'food'), 2);
+    expect(pressedNow(down, 0.5)?.travel).toBeCloseTo(-0.0125, 9);
+    // A seated roundel has no next step to be drawn toward.
+    expect(pressedNow(run(down, 4), 0.5)?.travel).toBe(-0.03);
+  });
+
   it('ignores a release when nothing is pressed, and takes no step on a count that is not positive', () => {
     const down = pressDown(null, 'food');
     expect(advancePress(down, 0)).toBe(down);

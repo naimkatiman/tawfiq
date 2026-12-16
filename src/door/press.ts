@@ -21,9 +21,13 @@ export interface Press {
   readonly settled: boolean;
 }
 
-/** A pointer went down on a roundel. */
-export function pressDown(_before: Press | null, check: Check): Press {
-  return { check, held: true, track: trackAt(0), plan: [rampTo(0, -ROUNDEL.travel, RUNS.press)], step: 0, settled: false };
+/**
+ * A pointer went down on a roundel. One that is still on its way back up from the press before is caught where it
+ * is and travels down from there; any other roundel starts from its rest.
+ */
+export function pressDown(before: Press | null, check: Check): Press {
+  const track = before !== null && before.check === check ? { ...before.track, active: -1 } : trackAt(0);
+  return { check, held: true, track, plan: [rampTo(0, -ROUNDEL.travel, RUNS.press)], step: 0, settled: false };
 }
 
 /** The pointer was lifted, or left the canvas. */
@@ -42,8 +46,14 @@ export function advancePress(press: Press, steps: number): Press {
   return { ...press, track, step, settled: trackSettled(track, press.plan, step) };
 }
 
-/** What `applyPose` needs: the roundel and how far it has travelled. Null once a released roundel is back. */
-export function pressedNow(press: Press | null): { readonly check: Check; readonly travel: number } | null {
+/**
+ * What `applyPose` needs: the roundel and how far it has travelled. Null once a released roundel is back. `share` is
+ * how far the frame stands past the press's last whole step (spring.ts `stepShare`): the travel drawn is that far on
+ * toward the next step, as the door's own channels are drawn (poses.ts `liveFrame`).
+ */
+export function pressedNow(press: Press | null, share = 0): { readonly check: Check; readonly travel: number } | null {
   if (press === null || (!press.held && press.settled)) return null;
-  return { check: press.check, travel: press.track.x };
+  const { x } = press.track;
+  const next = share > 0 && !press.settled ? advanceTrack(press.track, press.plan, press.step).x : x;
+  return { check: press.check, travel: x + (next - x) * share };
 }

@@ -70,19 +70,33 @@ describe('driver', () => {
     expect(tick(frozen, 0).again).toBe(false);
   });
 
-  it('starts a move on its first frame at time zero, however long the canvas was idle', () => {
+  it('starts a move from the moment it was asked for, however long the canvas was idle before', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
-    const moving = drive(idle, live(travel(HELD, STOP)), options);
-    const first = tick(moving, 60_000);
-    expect(first.pose).toEqual(poseAt(travel(HELD, STOP), 0));
+    // Asked for after a minute of rest, and drawn 10 ms later: the first frame is 10 ms into the move, one step and a fifth.
+    const moving = drive(idle, live(travel(HELD, STOP)), options, 60_000);
+    const first = tick(moving, 60_010);
+    const [one, two] = [poseAt(travel(HELD, STOP), 1000 / 120), poseAt(travel(HELD, STOP), 2000 / 120)];
+    expect(first.pose.leafDeg).toBeCloseTo(one.leafDeg + (two.leafDeg - one.leafDeg) * 0.2, 9);
+    expect(first.pose.leafDeg).toBeGreaterThan(poseAt(travel(HELD, STOP), 0).leafDeg);
     expect(first.again).toBe(true);
-    const second = tick(first.driver, 60_000 + 1000 / 60);
-    expect(second.pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 60));
+    // From there it keeps the display's time: two whole steps for a 60 Hz frame.
+    const second = tick(first.driver, 60_010 + 1000 / 60);
+    const [three, four] = [poseAt(travel(HELD, STOP), 3000 / 120), poseAt(travel(HELD, STOP), 4000 / 120)];
+    expect(second.pose.leafDeg).toBeCloseTo(three.leafDeg + (four.leafDeg - three.leafDeg) * 0.2, 9);
+  });
+
+  it('never draws the unmoved pose as the first frame of a move, and never starts one with a jump', () => {
+    const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
+    const asked = drive(idle, live(travel(HELD, STOP)), options, 60_000);
+    // Drawn in the same instant it was asked for: one whole step, so the door has already moved.
+    expect(tick(asked, 60_000).pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 120));
+    // Drawn after the page hung for two seconds: one frame of a 60 Hz display and no more, so nothing is flung.
+    expect(tick(asked, 62_000).pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 60));
   });
 
   it('runs a move to rest and then stops asking for frames', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
-    const done = drain(drive(idle, live(travel(HELD, STOP)), options));
+    const done = drain(drive(idle, live(travel(HELD, STOP)), options, 0));
     expect(tick(done.driver, done.endMs + 16).pose).toEqual(poseAt(standing(STOP), 0));
     expect(tick(done.driver, done.endMs + 16).again).toBe(false);
     // Round 13: about 890 ms of motion at 60 frames a second, for the bolts' settle.
@@ -93,8 +107,8 @@ describe('driver', () => {
   it('does not start again when it is handed the same setting in a new object', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
     const sealed: DoorState = { ...setting(STANCES.stop, { form: 'sealed' }), from: HELD, arrival: 'dissolve' };
-    const done = drain(drive(idle, live(sealed), options));
-    const again = drive(done.driver, live({ ...sealed, stance: { ...STANCES.stop } }), options);
+    const done = drain(drive(idle, live(sealed), options, 0));
+    const again = drive(done.driver, live({ ...sealed, stance: { ...STANCES.stop } }), options, done.endMs);
     expect(again).toBe(done.driver);
     expect(tick(again, done.endMs + 500).again).toBe(false);
     expect(tick(again, done.endMs + 500).pose.dissolve).toBe(1);
@@ -103,7 +117,7 @@ describe('driver', () => {
   it('plays a sealed repeat as one dissolve of 150 ms and nothing else (L13)', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
     const sealed: DoorState = { ...setting(STANCES.stop, { form: 'sealed' }), from: HELD, arrival: 'dissolve' };
-    const done = drain(drive(idle, live(sealed), options));
+    const done = drain(drive(idle, live(sealed), options, 0));
     expect(done.endMs).toBeGreaterThanOrEqual(150);
     expect(done.endMs).toBeLessThanOrEqual(150 + 2 * (1000 / 60));
   });
@@ -111,15 +125,17 @@ describe('driver', () => {
   it('turns every travel into the dissolve under reduced motion', () => {
     const reduced = { reducedMotion: true };
     const idle = tick(startDriver(live(standing(HELD)), reduced), 0).driver;
-    const moving = drive(idle, live(travel(HELD, STOP)), reduced);
+    const moving = drive(idle, live(travel(HELD, STOP)), reduced, 0);
     const first = tick(moving, 0).pose;
-    expect([first.leafDeg, first.boltDeg, first.fire, first.dissolve]).toEqual([0, 90, 1, 0]);
+    // The end pose from the first frame, which is already one step of the 18 into the dissolve.
+    expect([first.leafDeg, first.boltDeg, first.fire]).toEqual([0, 90, 1]);
+    expect(first.dissolve).toBeCloseTo(1 / 18, 9);
     expect(drain(moving).endMs).toBeLessThanOrEqual(150 + 2 * (1000 / 60));
   });
 
   it('redirects a door in mid-flight from where it is, and from the setting it was really heading for', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
-    let moving = drive(idle, live(travel(HELD, setting({ pose: 'looking', read: 'none' }))), options);
+    let moving = drive(idle, live(travel(HELD, setting({ pose: 'looking', read: 'none' }))), options, 0);
     let drawnAt = 0;
     let leaf = 0;
     for (let frame = 0; frame < 8; frame += 1) {
@@ -130,7 +146,7 @@ describe('driver', () => {
     }
     expect(leaf).toBeGreaterThan(30);
     // The new state claims to come from rest, but the door was on its way to looking.
-    const turned = drive(moving, live(travel(setting(STANCES.rest), STOP)), options);
+    const turned = drive(moving, live(travel(setting(STANCES.rest), STOP)), options, drawnAt);
     // Drawn again at the same instant, it has not moved: no jump back to where rest would be.
     expect(tick(turned, drawnAt).pose.leafDeg).toBe(leaf);
     // And it keeps its clock: the next frame is one frame of motion on, not a fresh start.
@@ -139,9 +155,9 @@ describe('driver', () => {
 
   it('switches between a live door and a frozen one without carrying motion over', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
-    const frozen = drive(idle, { kind: 'pose', pose: POSES.ask }, options);
+    const frozen = drive(idle, { kind: 'pose', pose: POSES.ask }, options, 5);
     expect(tick(frozen, 10).pose).toBe(POSES.ask);
-    const back = drive(frozen, live(standing(STOP)), options);
+    const back = drive(frozen, live(standing(STOP)), options, 15);
     expect(tick(back, 20).pose).toEqual(poseAt(standing(STOP), 0));
   });
 });
@@ -152,7 +168,7 @@ describe('driver: a question opening and closing', () => {
 
   it('eases the token out when a question opens on the same held door, then asks for no frame', () => {
     const before = drain(startDriver(asked(false), options));
-    const opened = drive(before.driver, asked(true), options);
+    const opened = drive(before.driver, asked(true), options, 10_000);
     expect(opened).not.toBe(before.driver);
     const first = tick(opened, 10_000);
     expect(first.again).toBe(true);
@@ -167,7 +183,7 @@ describe('driver: a question opening and closing', () => {
   it('eases it back into its seat when the question closes', () => {
     const open = drain(startDriver(asked(true), options));
     expect(tick(open.driver, 9000).proud).toBe(1);
-    const closed = drain(drive(open.driver, asked(false), options), 10_000);
+    const closed = drain(drive(open.driver, asked(false), options, 10_000), 10_000);
     expect(closed.frames).toBeGreaterThan(5);
     expect(tick(closed.driver, 20_000).proud).toBe(0);
   });

@@ -6,7 +6,7 @@
  * Everything a frame changes is a transform or a uniform, set straight on the three objects
  * with no React render in between.
  */
-import { useFrame, useThree } from '@react-three/fiber';
+import { addEffect, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { NeutralToneMapping, type PerspectiveCamera } from 'three';
 import type { Check, DoorPose } from '../contract';
@@ -21,7 +21,7 @@ import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
-import { takeSteps } from './spring';
+import { runClock, startClock, stepShare, type StepClock } from './spring';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
 export interface StageReport {
@@ -85,7 +85,9 @@ export function Scene(props: SceneProps) {
   const tier = useRef(props.tier);
   const asked = useRef(props.tier);
   const driver = useRef<Driver | null>(null);
-  const press = useRef<{ press: Press; remainderS: number; lastMs: number | null } | null>(null);
+  const press = useRef<{ press: Press; clock: StepClock } | null>(null);
+  /** The display's own time for the frame about to be drawn, where the loop hands one out. */
+  const frameTime = useRef<number | null>(null);
   const shown = useRef<DoorPose | null>(null);
   const visible = useRef(true);
   /** The pose shown when the running dissolve began, or null when none runs. */
@@ -187,7 +189,7 @@ export function Scene(props: SceneProps) {
 
   useEffect(() => {
     const options = { reducedMotion: props.reducedMotion };
-    driver.current = driver.current === null ? startDriver(props.source, options) : drive(driver.current, props.source, options);
+    driver.current = driver.current === null ? startDriver(props.source, options) : drive(driver.current, props.source, options, performance.now());
     invalidate();
   }, [props.source, props.reducedMotion, invalidate]);
 
@@ -201,11 +203,12 @@ export function Scene(props: SceneProps) {
     invalidate();
   }, [props.mode, invalidate]);
 
-  // A press ends wherever the pointer is lifted, on the canvas or off it.
+  // A press ends wherever the pointer is lifted, on the canvas or off it. A roundel seated and still starts its way back from this moment.
   useEffect(() => {
     const release = (): void => {
-      if (press.current === null) return;
-      press.current = { ...press.current, press: pressUp(press.current.press) };
+      const held = press.current;
+      if (held === null) return;
+      press.current = { press: pressUp(held.press), clock: held.press.settled ? startClock(performance.now()) : held.clock };
       invalidate();
     };
     window.addEventListener('pointerup', release);
@@ -216,22 +219,36 @@ export function Scene(props: SceneProps) {
     };
   }, [invalidate]);
 
+  // The loop hands every frame the display's time for it before it calls `useFrame`. Motion is stepped on that time and
+  // not on the moment the callback happens to run, so a callback that runs late costs no evenness (spring.ts `stepShare`).
+  useEffect(
+    () =>
+      addEffect((timestamp) => {
+        frameTime.current = timestamp;
+      }),
+    [],
+  );
+
   useFrame(() => {
     const now = performance.now();
+    // A frame drawn with no time handed out for it is stepped on the page's clock, as every frame was before.
+    const drawnAt = frameTime.current ?? now;
+    frameTime.current = null;
     const current = latest.current;
-    const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), now);
+    const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), drawnAt);
     driver.current = ticked.driver;
     const { pose } = ticked;
 
     const held = press.current;
-    if (held !== null) {
-      const taken = takeSteps(held.remainderS, held.lastMs === null ? 0 : (now - held.lastMs) / 1000);
-      const advanced = advancePress(held.press, taken.steps);
-      press.current = pressedNow(advanced) === null ? null : { press: advanced, remainderS: taken.remainderS, lastMs: advanced.settled ? null : now };
+    if (held !== null && !held.press.settled) {
+      const ran = runClock(held.clock, drawnAt);
+      const advanced = advancePress(held.press, ran.steps);
+      press.current = pressedNow(advanced) === null ? null : { press: advanced, clock: ran.clock };
     }
     const pressing = press.current !== null && !press.current.press.settled;
+    const pressed = press.current === null ? null : pressedNow(press.current.press, stepShare(press.current.clock.remainderS));
 
-    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg, ticked.proud);
+    show(pose, pressed, ticked.trailDeg, ticked.proud);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;
@@ -258,7 +275,9 @@ export function Scene(props: SceneProps) {
   });
 
   const handlePressStart = (check: Check): void => {
-    press.current = { press: pressDown(press.current?.press ?? null, check), remainderS: 0, lastMs: null };
+    const before = press.current;
+    const moving = before !== null && !before.press.settled;
+    press.current = { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : startClock(performance.now()) };
     invalidate();
   };
 
