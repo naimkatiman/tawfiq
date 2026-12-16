@@ -193,26 +193,6 @@ describe('every string of the model is on the screen', () => {
     expect(draw({ ...base, hint: null, acted: { instruction: false, hint: true } })).not.toContain('<p class="tq-hidden">');
   });
 
-  it('leaves to the door exactly the lines it acts out, in both languages, each unseen and still said', () => {
-    // Screen, language and the line, for every line no screen draws. Everything else on an instrument screen is in words.
-    const left = new Set<string>();
-    for (const { model, markup, label } of ALL) {
-      if (model.layout !== 'sense') continue;
-      const lines = [model.acted.instruction ? model.instruction : null, model.acted.hint ? model.hint : null].filter((line): line is string => line !== null);
-      for (const line of lines) {
-        left.add(`${model.screen} ${model.lang} ${line}`);
-        expect(visible(markup), label).not.toContain(line);
-        expect(unseen(markup), label).toContain(line);
-      }
-      const inWords = [model.acted.instruction ? null : model.instruction, model.acted.hint ? null : model.hint].filter((line): line is string => line !== null);
-      for (const line of inWords) expect(visible(markup), label).toContain(line);
-    }
-    expect([...left].sort()).toEqual([
-      'S23 en Getting ready',
-      'S23 ms Sedang bersedia',
-    ]);
-  });
-
   it('draws no word that is not in the model', () => {
     for (const { model, markup, label } of ALL) {
       const known = new Set([WORDMARK, ...textsOf(model).flatMap((entry) => pieces(entry.text))]);

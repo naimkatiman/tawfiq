@@ -55,8 +55,7 @@ const SIGNED_DRAFT = count(signAll(RULESET), 'signed, unapproved');
 const USERS = count(RULESET_FOR_USERS, 'users');
 const ALL: readonly Counted[] = [...TODAY, ...SIGNED, ...SIGNED_DRAFT, ...USERS, ...shots()];
 
-/** How much of its budget a model uses. A screen with no words uses none of it, whatever its ceiling: S23's is 0. */
-const ratio = (item: Counted): number => (item.words === 0 ? 0 : item.words / BUDGET[item.model.screen]);
+const ratio = (item: Counted): number => item.words / BUDGET[item.model.screen];
 
 describe('G07: word budgets', () => {
   it('covers every screen state in both languages', () => {
@@ -92,24 +91,18 @@ describe('G07: word budgets', () => {
     expect(over.map((item) => `${item.label}: ${item.words}/${BUDGET[item.model.screen]}`)).toEqual([]);
   });
 
-  it('reproduces the totals section 5 prints for the English screens of today, less the lines the door acts out', () => {
+  it('reproduces the totals section 5 prints for the English screens of today', () => {
     // "Total n" as printed under each screen, typed from the spec. S07 is its "at most 24 today".
     const stated: Readonly<Partial<Record<ScreenId, number>>> = {
       S01: 5, S02: 12, S03: 16, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
       S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
     };
-    // Since then the door has taken a line over on these screens (17 Dec 2026): the most each one shows now.
-    const leftByTheDoor: Readonly<Partial<Record<ScreenId, number>>> = {
-      S23: 0,
-    };
     const users = USERS.filter((item) => item.lang === 'en' && !item.review);
     for (const id of SCREEN_IDS) {
-      const expected = leftByTheDoor[id] ?? stated[id];
+      const expected = stated[id];
       if (expected === undefined) continue;
       const worst = Math.max(...users.filter((item) => item.model.screen === id).map((item) => item.words));
       expect(worst, id).toBe(expected);
-      // A ceiling the door lowered is the count itself, so one more word on that screen fails the budget.
-      if (leftByTheDoor[id] !== undefined) expect(BUDGET[id], id).toBe(expected);
     }
   });
 

@@ -84,8 +84,7 @@ export function prayerLoadingModel(phase: PhaseOf<'prayerLoading'>, frame: Frame
     screen: 'S23',
     instruction: appText('prayer.loading', lang),
     hint: null,
-    // The closing leaves are the message, so "Getting ready" is said to a screen reader and not drawn.
-    acted: { instruction: true, hint: false },
+    acted: IN_WORDS,
     note: null,
     link: null,
   };

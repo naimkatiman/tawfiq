@@ -357,7 +357,7 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     door: door({ pose: 'closing', progress: 0.4, hint: false }, {}, AT_REST),
     instruction: 'Getting ready',
     hint: null,
-    acted: { instruction: true, hint: false },
+    acted: { instruction: false, hint: false },
     note: null,
     link: null,
   },
