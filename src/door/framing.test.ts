@@ -300,6 +300,26 @@ describe('the source view opens and closes as one move', () => {
     expect(on.drawn()).toEqual(pictureIn(AIR));
   });
 
+  it('lets go of the travel home when the camera is sent on to the dial before it is home, and eases the picture onto its zone', () => {
+    const [resting, dial] = [setting(STANCES.rest, { view: 'source' }), setting({ pose: 'dial', deltaDeg: 40, hint: false })];
+    const on = stage(SOURCE, resting);
+    play(on);
+    on.commit(CANVAS, travelTo(resting, REST), TRAVELS);
+    for (let i = 0; i < 20; i += 1) on.frame();
+    const before = on.drawn();
+    expect(apart(before, pictureIn(CANVAS))).toBeGreaterThan(2);
+    // The same zone, and a door that now travels to the dial: its camera never stands in the standard view on the way.
+    on.commit(CANVAS, travelTo(REST, dial), TRAVELS);
+    const rows = play(on);
+    expect(rows.every((row) => row.travel !== 0)).toBe(true);
+    expect(largestStep(rows, before)).toBeLessThan(4);
+    // At rest on the dial the picture is the zone's own, on the zone's own canvas.
+    expect(on.held()).toBe(false);
+    expect(on.transform()).toBe('');
+    expect(on.drawn()).toEqual(pictureIn(CANVAS));
+    expect(on.fits.at(-1)).toEqual({ width: width(CANVAS), height: height(CANVAS) });
+  });
+
   it('under reduced motion cuts the picture in the frame the camera cuts, not a frame before', () => {
     const on = stage(CANVAS, STOP, true);
     play(on);

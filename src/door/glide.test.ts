@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CANVAS, height, width, type Box } from '../contract/stage';
-import { canvasOf, carryOf, covers, gliding, homing, land, pictureIn, pictureOf, rezone, standing, stepGlide, type Glide, type Picture } from './glide';
+import { canvasOf, carryOf, covers, gliding, homing, land, pictureIn, pictureOf, rezone, standing, stepGlide, stray, type Glide, type Picture } from './glide';
 import { REFERENCE_VIEWPORT } from './layout';
 
 /** The stage zone of a question: the canvas's full width, 0.92 as tall (src/screens/place.ts `airOf`). */
@@ -212,6 +212,22 @@ describe('a travel to the source view and back', () => {
     expect(home).toEqual(standing(CANVAS, false));
     // The picture is the same in the last frame of the source canvas and the first of the zone's own.
     expect(apart(pictureOf(stepGlide(closing, 2), 0), pictureOf(home, 0))).toBeLessThan(1e-9);
+  });
+
+  it('lets go of a travel home the camera has left for the dial: the picture where it stood, the spring closing the rest on the same canvas', () => {
+    const closing = rezone(stepGlide(opened, 2), travels(CANVAS, false), 1);
+    const left = stray(closing, 0.08);
+    expect(apart(pictureOf(left, 0.08), pictureOf(closing, 0.08))).toBeLessThan(1e-9);
+    expect(left.arc).toBeNull();
+    expect(canvasOf(left)).toBe(SOURCE);
+    // From here the camera's distance says nothing of the picture: it lands on its zone wherever the camera stands.
+    const frames = run(left, 0.075);
+    expect(frames.length).toBeGreaterThan(10);
+    expect(fromEnd(frames, 1)).toEqual(standing(CANVAS, false));
+    // Nothing to let go of on the way there, in the source view or with no travel at all.
+    expect(stray(opened, 0.5)).toBe(opened);
+    const still = standing(CANVAS, false);
+    expect(stray(still, 0.075)).toBe(still);
   });
 
   it('turns round with the camera when it is closed half way, with no jump and no new canvas', () => {

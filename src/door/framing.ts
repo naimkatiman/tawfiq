@@ -13,8 +13,8 @@
 import type { DoorState } from '../contract';
 import { height, width, type Box, type StageCarry } from '../contract/stage';
 import type { View } from './dims';
-import { canvasOf, carryOf, gliding, homing, lagOf, land, pictureOf, rezone, sameBox, standing, stepGlide, type Glide } from './glide';
-import { sourceTravel, type Viewport } from './layout';
+import { canvasOf, carryOf, gliding, homing, lagOf, land, pictureOf, rezone, sameBox, standing, stepGlide, stray, type Glide } from './glide';
+import { dialShare, sourceTravel, type Viewport } from './layout';
 import { takeSteps } from './spring';
 
 /** What the stage knows about the screen its parent has committed. */
@@ -67,6 +67,9 @@ const boxOf = (element: Measured): Box => {
 };
 
 const px = (value: number): string => `${value}px`;
+
+/** A camera this far toward the dial view (layout.ts `dialShare`) is no longer on a travel to the source view or back: past rounding, and before a px of that turn shows. */
+const OFF_THE_ARC = 1e-3;
 
 export function startFraming({ wrapper, canvas, source, fit, follow, wait, invalidate }: FramingParts): Framing {
   /** The zone is the parent's element. The wrapper fills it, except while it holds a canvas of another box. */
@@ -125,7 +128,8 @@ export function startFraming({ wrapper, canvas, source, fit, follow, wait, inval
     frame: (view, nowMs) => {
       travel = sourceTravel(view);
       const taken = takeSteps(clock?.remainderS ?? 0, clock === null ? 0 : (nowMs - clock.lastMs) / 1000);
-      glide = land(stepGlide(glide, taken.steps), travel);
+      const stepped = stepGlide(glide, taken.steps);
+      glide = land(dialShare(view) > OFF_THE_ARC ? stray(stepped, travel) : stepped, travel);
       show();
       const again = gliding(glide);
       clock = again ? { lastMs: nowMs, remainderS: taken.remainderS } : null;

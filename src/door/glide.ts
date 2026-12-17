@@ -198,6 +198,23 @@ export function land(glide: Glide, travel: number): Glide {
 }
 
 /**
+ * Lets go of a travel home that the camera has left for another view: the dial, asked for before the camera was home.
+ * It will not come to rest in the standard view, where `land` lets go, and the picture would stand between its two
+ * zones for as long as the dial is shown. The picture stays where it is drawn in this frame and the spring closes what
+ * the travel had left, on the canvas it has until it has landed.
+ */
+export function stray(glide: Glide, travel: number): Glide {
+  if (glide.arc === null || glide.source) return glide;
+  const [before, canvas, place] = [pictureOf(glide, travel), canvasOf(glide), pictureIn(glide.zone)];
+  const offset = rested({
+    x: { x: before.x - place.x, v: glide.offset.x.v },
+    y: { x: before.y - place.y, v: glide.offset.y.v },
+    scale: { x: before.scale - place.scale, v: glide.offset.scale.v },
+  });
+  return { ...glide, arc: null, held: offset === LANDED || sameBox(canvas, glide.zone) ? null : canvas, offset };
+}
+
+/**
  * What the page is to carry with the door (contract `StageCarry`): only what the spring still owes, so it is null on a
  * landed picture and through a travel to the source view, where the camera moves the door inside its picture and
  * nothing of the page keeps register with it.
