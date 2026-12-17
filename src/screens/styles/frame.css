@@ -408,6 +408,17 @@
   inset: 0;
 }
 
+/*
+ * Words that arrive while the door is still on its way home from the source view wait for it (contract `STAGE_HOMING`,
+ * parts/hooks.ts `holdWords`): until then the door is drawn over the place of a verdict's head and above the labels
+ * that name its roundels. Waiting words are not drawn, take no press and have not begun to arrive, so their arrival
+ * runs from its start when the mark is taken off. A door that arrives by its cross-dissolve makes nothing wait.
+ */
+.tq-root > .tq-frame > .tq-layer[data-waits] {
+  visibility: hidden;
+  animation: none;
+}
+
 .tq-top,
 .tq-labels,
 .tq-group,

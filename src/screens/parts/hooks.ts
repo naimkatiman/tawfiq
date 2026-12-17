@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
-import { STAGE_CARRY, type StageCarry } from '../../contract/stage';
+import { STAGE_CARRY, STAGE_HOMING, type StageCarry } from '../../contract/stage';
 import { MOTION, swapKey } from '../motion';
 import { CARRIED, CARRY_VARS, carriedVars } from '../place';
 
@@ -201,35 +201,74 @@ export function useLast<T>(value: T | null): T | null {
   return value ?? last;
 }
 
+/** A part of the page the stage's messages are put on. Narrow, so a test can stand in for the elements. */
+export interface StagePart {
+  readonly dataset: DOMStringMap;
+  readonly style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>;
+  readonly matches: (selector: string) => boolean;
+  readonly closest: (selector: string) => { readonly dataset: DOMStringMap } | null;
+}
+
+/** The page: the root element of a screen, which names its layout, and what is found under it. */
+export interface StagePage {
+  readonly dataset: DOMStringMap;
+  readonly querySelectorAll: (selector: string) => Iterable<StagePart>;
+}
+
+/** What the stage has carried and has not yet let go of, and the words that wait for the door (styles/frame.css). */
+const CARRIED_NOW = '[data-carried]';
+const ARRIVING_WORDS = '.tq-layer:not(.is-leaving)';
+const WAITING_WORDS = '.tq-layer[data-waits]:not(.is-leaving)';
+
 /**
- * Keeps what the page draws in register with the door on the door while its picture is on its way between two stage
- * boxes (contract `STAGE_CARRY`, src/door/glide.ts). The stage says on every frame of that move how far its picture
- * still is from its place, and each carried part (place.ts `CARRIED`) is given it there and then, before the frame is
- * painted. When the door has landed nothing of it is left on the page, so a settled screen is drawn by the stylesheet
- * alone. The ref is for the root element, whose `data-layout` the commit that moved the stage box has already set.
+ * Puts one frame of the door's carry on the page (contract `StageCarry`): each carried part (place.ts `CARRIED`) is
+ * given it as the stylesheet takes it. With null the door has landed, and nothing of the carry is left on any part, so
+ * a settled screen is drawn by the stylesheet alone.
+ */
+export function carryParts(page: StagePage, carry: StageCarry | null): void {
+  if (carry === null) {
+    for (const part of page.querySelectorAll(CARRIED_NOW)) {
+      delete part.dataset.carried;
+      for (const name of CARRY_VARS) part.style.removeProperty(name);
+    }
+    return;
+  }
+  for (const part of page.querySelectorAll(CARRIED)) {
+    const screen = part.closest('.tq-layer')?.dataset.layout;
+    part.dataset.carried = '';
+    for (const [name, value] of Object.entries(carriedVars(page.dataset.layout, carry, (selector) => part.matches(selector), screen))) part.style.setProperty(name, String(value));
+  }
+}
+
+/**
+ * Has the arriving words wait for a door that is still on its way home from the source view (contract `STAGE_HOMING`),
+ * and lets them arrive when it is near: their arrival then starts from its beginning. Words that are told to leave
+ * while they wait never showed and are not shown on their way out, so they keep the mark until they are gone.
+ */
+export function holdWords(page: StagePage, homing: boolean): void {
+  if (homing) for (const layer of page.querySelectorAll(ARRIVING_WORDS)) layer.dataset.waits = '';
+  else for (const layer of page.querySelectorAll(WAITING_WORDS)) delete layer.dataset.waits;
+}
+
+/**
+ * Keeps the page in step with a door whose picture is on its way: between two stage boxes, when what the page draws in
+ * register with the door is carried with it (`carryParts`), and home from the source view, when the words wait for it
+ * (`holdWords`). The stage says which on every frame of the move, before the frame is painted (src/door/framing.ts).
+ * The ref is for the root element, whose `data-layout` the commit that moved the stage box has already set.
  */
 export function useCarry(): RefObject<HTMLDivElement | null> {
   const root = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const page = root.current;
     if (page === null) return undefined;
-    const carried = (event: Event): void => {
-      const carry = (event as CustomEvent<StageCarry | null>).detail;
-      if (carry === null) {
-        for (const part of page.querySelectorAll<HTMLElement | SVGElement>('[data-carried]')) {
-          delete part.dataset.carried;
-          for (const name of CARRY_VARS) part.style.removeProperty(name);
-        }
-        return;
-      }
-      for (const part of page.querySelectorAll<HTMLElement | SVGElement>(CARRIED)) {
-        const screen = part.closest<HTMLElement>('.tq-layer')?.dataset.layout;
-        part.dataset.carried = '';
-        for (const [name, value] of Object.entries(carriedVars(page.dataset.layout, carry, (selector) => part.matches(selector), screen))) part.style.setProperty(name, String(value));
-      }
-    };
+    const carried = (event: Event): void => carryParts(page, (event as CustomEvent<StageCarry | null>).detail);
+    const homing = (event: Event): void => holdWords(page, (event as CustomEvent<boolean>).detail);
     page.addEventListener(STAGE_CARRY, carried);
-    return () => page.removeEventListener(STAGE_CARRY, carried);
+    page.addEventListener(STAGE_HOMING, homing);
+    return () => {
+      page.removeEventListener(STAGE_CARRY, carried);
+      page.removeEventListener(STAGE_HOMING, homing);
+    };
   }, []);
   return root;
 }
