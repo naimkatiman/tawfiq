@@ -17,6 +17,12 @@ export const MOTION = {
   dissolveMs: QUIET_MOTION_MS,
   /** The stage backdrop and the rig change over 240 ms on a verdict (section 3.3). */
   stageMs: 240,
+  /**
+   * Under a verdict's key phrase the rest line, the dock line, the chip and the way out arrive one at a time, this far
+   * apart: three frames at 60 Hz, the least that reads as one after another, and short enough that the last of them
+   * is whole as the door comes to rest.
+   */
+  followStepMs: 50,
   /** A ring or a disc goes to this scale in one frame and springs back on release. */
   pressScale: 0.96,
   press: { response: 0.2, zeta: 1 },
@@ -66,6 +72,41 @@ export function springEasing(response: number, zeta: number): { readonly easing:
   const ms = settleMs(response, zeta, REST_TOLERANCE);
   const inner = Array.from({ length: EASING_STOPS - 1 }, (_, i) => round(springAt(response, zeta, ((i + 1) / EASING_STOPS) * (ms / 1000))));
   return { easing: `linear(${[0, ...inner, 1].join(', ')})`, ms };
+}
+
+/**
+ * What the words of a verdict are told of the door while it has yet to deliver that verdict. The app reads it off the
+ * door's own motion table, so this folder types no time of the door's.
+ */
+export interface DoorWait {
+  /** How long after its answer the door only settles. The words under the key phrase wait that long more. */
+  readonly followMs: number;
+  /** Whether the door strikes something as it answers. Under a strike the key phrase lands whole. With none it eases in. */
+  readonly struck: boolean;
+}
+
+/**
+ * The wait the words of a screen mount in: the door's, when they are a verdict and the door has yet to deliver it,
+ * and none otherwise. It is asked once, as the words mount, so a verdict met in the other language before the door
+ * has answered waits like the words it replaces, and one met after the answer arrives as words do.
+ */
+export const stagedWait = (layout: ScreenModel['layout'], wait: DoorWait | null): DoorWait | null => (layout === 'verdict' ? wait : null);
+
+/**
+ * How words that mounted in a wait are marked. They are staged from the first, and landed from the render in which
+ * the door owes nothing more, which is the frame of its answer. Words that mounted in no wait are marked with nothing.
+ */
+export function stagingOf(staged: DoorWait | null, wait: DoorWait | null): readonly string[] {
+  if (staged === null) return [];
+  return ['is-staged', ...(wait === null ? ['is-landed'] : []), ...(staged.struck ? [] : ['is-eased'])];
+}
+
+/**
+ * The timing of the words that follow a verdict's key phrase, as custom properties of their layer: how long after the
+ * answer the door only settles, and the step between one part and the next.
+ */
+export function followVars(wait: DoorWait): Readonly<Record<'--follow-ms' | '--follow-step-ms', string>> {
+  return { '--follow-ms': `${round(wait.followMs)}ms`, '--follow-step-ms': `${MOTION.followStepMs}ms` };
 }
 
 /**

@@ -51,6 +51,75 @@
   animation: tq-fade-out var(--dissolve-ms) linear both;
 }
 
+/*
+ * A verdict the door delivers (src/door/beat.ts). The door speaks first: its words wait for the frame the bolts lock,
+ * the token lands or the leaves reach the top of their swing (`is-landed`). The key phrase lands in that frame,
+ * whole, with only its rise left to settle: the strike covers the cut. The qibla estimate strikes nothing
+ * (`is-eased`), so there the key phrase eases in as words do, from the frame the light starts up through the doorway.
+ * The line under it, the dock line, the chip and the way out follow one at a time once the door only settles:
+ * `--follow-ms` after the beat, from the door's own table, and `--follow-step-ms` apart. The draft line says nothing
+ * of the answer, so it crosses with the words that leave and the screen is never without words. A part that waits is
+ * hidden, not clear: a control cannot take a press before it can be seen. Reduced motion has none of this: the layer
+ * is the one cross-dissolve above.
+ */
+@keyframes tq-land {
+  from {
+    transform: translateY(calc(var(--rise) * var(--u)));
+  }
+}
+
+/* Hidden through its wait and its first tenth, less than a frame: at time zero a part is still clear. */
+@keyframes tq-follow {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--rise) * var(--u)));
+  }
+
+  from,
+  10% {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tq-layer.is-staged:not(.is-leaving) {
+    animation: none;
+  }
+
+  .tq-layer.is-staged .is-note {
+    animation: tq-fade-in var(--out-ms) linear both;
+  }
+
+  .tq-layer.is-staged:not(.is-landed) :is(.tq-key, .tq-line, .tq-dockline, .tq-chip, .tq-pill) {
+    visibility: hidden;
+  }
+
+  .tq-layer.is-landed .tq-key {
+    animation: tq-land var(--in-ms) cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .tq-layer.is-landed.is-eased .tq-key {
+    animation-name: tq-in;
+  }
+
+  /* `backwards`, not `both`: once a part is in, the dimming of a verdict left alone is its own again. */
+  .tq-layer.is-landed :is(.tq-line, .tq-dockline, .tq-chip, .tq-pill) {
+    animation: tq-follow var(--in-ms) cubic-bezier(0.2, 0, 0, 1) calc(var(--follow-ms) + var(--turn, 0) * var(--follow-step-ms)) backwards;
+  }
+
+  .tq-layer.is-landed .tq-dockline {
+    --turn: 1;
+  }
+
+  .tq-layer.is-landed .tq-chip {
+    --turn: 2;
+  }
+
+  .tq-layer.is-landed .tq-pill {
+    --turn: 3;
+  }
+}
+
 .tq-passing {
   animation: tq-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) both;
   transition: opacity var(--out-ms) linear;

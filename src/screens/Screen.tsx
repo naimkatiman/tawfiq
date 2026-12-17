@@ -13,8 +13,8 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
-import { airVars, rootVars } from './place';
-import { swapKey } from './motion';
+import { airVars, rootVars, vars as varsOf } from './place';
+import { followVars, stagedWait, stagingOf, swapKey, type DoorWait } from './motion';
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
 import { Digits } from './parts/Digits';
@@ -40,6 +40,12 @@ export interface ScreenProps {
   readonly still?: boolean;
   /** The witness latch as it stands, read when a touch ends a filmed prayer (S11). */
   readonly readWitness?: () => Witness;
+  /**
+   * Set while the door has yet to deliver the verdict it was sent for, and null from the frame it has. The words of
+   * that verdict wait for the door: the key phrase lands in the frame of the door's answer and the rest follows.
+   * Without it every screen arrives as words do.
+   */
+  readonly wait?: DoorWait | null;
 }
 
 const LEAVE: AppEvent = { type: 'leave' };
@@ -84,14 +90,17 @@ interface LayerProps {
   readonly dissolve: boolean;
   /** Whether other words are leaving as these arrive, which is when the arrival waits for them. */
   readonly after: boolean;
+  /** What the door has yet to deliver (`ScreenProps.wait`). */
+  readonly wait: DoorWait | null;
 }
 
-function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
+function Layer({ model, send, leaving = false, dissolve, after, wait }: LayerProps) {
   // How a layer arrives is settled when it mounts. A later change would restart its animation.
-  const [arrival] = useState({ dissolve, after });
+  const [arrival] = useState({ dissolve, after, staged: stagedWait(model.layout, wait) });
   return (
     <div
-      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after')}
+      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', ...stagingOf(arrival.staged, wait))}
+      style={arrival.staged === null ? undefined : varsOf(followVars(arrival.staged))}
       data-layout={model.layout}
       aria-hidden={leaving || undefined}
       inert={leaving}
@@ -101,7 +110,7 @@ function Layer({ model, send, leaving = false, dissolve, after }: LayerProps) {
   );
 }
 
-export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness }: ScreenProps) {
+export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness, wait = null }: ScreenProps) {
   const vars = useMemo(rootVars, []);
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame; the door carries its picture there (src/door/glide.ts).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
@@ -130,8 +139,8 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
       <main className="tq-frame">
         {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
-        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} />}
-        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} />
+        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} wait={wait} />}
+        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} wait={wait} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">

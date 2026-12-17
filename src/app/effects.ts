@@ -6,6 +6,13 @@
  * against stand-ins. `runEffect` is synchronous up to the device call: a request that needs
  * the tap is made before it returns (L24).
  *
+ * The one thing it holds back is a cue that carries a `beat`: the vibration and the sound of a
+ * verdict. The door speaks first, so they are held on the watch the words of the verdict wait on
+ * too (`beats`, beatWatch.ts) and given when the door reports that beat on its own clock, when
+ * the door has stopped drawing, and not at all if the door is sent on another move first. A
+ * vibration needs no more than a page that was tapped (src/feedback/haptics.ts), and the audio
+ * context is still built inside the tap.
+ *
  * Each of the camera, the lookup and the sensors has a session number. A stop moves it on, and
  * an answer that comes back for an older number is dropped: a prompt can be answered long
  * after the person has left the screen.
@@ -15,6 +22,7 @@ import { DETECTOR_TICK_MS, GATE_START, reduceGate, type GateState } from '../foo
 import { classifyFood, productName, type LookupResult } from '../food/classify';
 import type { FoodDetector } from '../food/detector';
 import { initialQiblaGate, reduceQibla, type QiblaGateState, type QiblaInput } from '../qibla/gate';
+import { createBeatWatch } from './beatWatch';
 import type { Devices, EffectHost, EffectRunner, PrayerSession } from './ports';
 import { DIAL_UPDATES_PER_SECOND } from './timing';
 
@@ -36,6 +44,8 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
   let gate: QiblaGateState | null = null;
   let dialAt = Number.NEGATIVE_INFINITY;
   let prayer: PrayerSession | null = null;
+  /** The cues of a verdict are held here from its tap until the door reaches the beat they belong to. */
+  const beats = createBeatWatch();
 
   function stopScan(): void {
     if (scanTimer !== null) clearTimeout(scanTimer);
@@ -268,15 +278,22 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         return undefined;
       case 'releaseWake':
         return devices.releaseWake();
-      case 'vibrate':
-        devices.vibrate(effect.cue);
+      case 'vibrate': {
+        const { cue, beat } = effect;
+        if (beat === undefined) devices.vibrate(cue);
+        else beats.hold(beat, () => devices.vibrate(cue));
         return undefined;
-      case 'sound':
+      }
+      case 'sound': {
         // A cue is only asked for while sound is on. A preference saved on an earlier visit has
         // no audio context yet, so it is built here, on the first cue, and not when the page loads.
+        // That is inside the tap also when the cue itself waits for the door.
         devices.setSoundEnabled(true);
-        devices.cue(effect.cue);
+        const { cue, beat } = effect;
+        if (beat === undefined) devices.cue(cue);
+        else beats.hold(beat, () => devices.cue(cue));
         return undefined;
+      }
       case 'speak':
         devices.speak(effect.texts, effect.lang);
         return undefined;
@@ -286,8 +303,13 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         // The store writes the preference. The audio context has to be built inside this tap as well.
         return devices.setSoundEnabled(effect.on);
       case 'animate':
+        // The canvas draws from the screen model's door, which says the same thing. A door sent on a new move leaves
+        // the beat of its last one behind: a person who left before the answer, or a sealed repeat, is given no cue (L13).
+        // The source view only frames the door where it stands, so the door still owes its beat there (src/door/driver.ts).
+        if (effect.motion !== 'source') beats.forget();
+        return undefined;
       case 'fire':
-        // The canvas draws from the screen model's door, which says the same thing.
+        // Drawn by the canvas as well.
         return undefined;
       case 'seal':
       case 'recordRepeat':
@@ -309,8 +331,10 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
 
   return {
     runEffect,
+    beats,
     readWitness: () => prayer?.witness() ?? 'none',
     dispose() {
+      beats.forget();
       stopCamera();
       stopSensors();
       abortLookup();

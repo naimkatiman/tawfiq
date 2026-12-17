@@ -6,11 +6,12 @@
  * state is drawn. What this component adds is the page itself: the video and its still, the
  * idle timer, the tab going out of sight, and the list of voices arriving late.
  */
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
 import { MOTION } from '../screens/motion';
+import { tokenOpens, waitOf } from './beatWatch';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
 import { hasDeadline } from './machine';
@@ -69,6 +70,9 @@ function useShown(state: AppState): AppState {
 export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage }: LiveAppProps) {
   const [{ store, runner, page }] = useState(() => createSession({ ruleset, review, probe }));
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  // The beat the door still owes. It is read in step with the door's frame, so the words of a verdict land in the frame of its answer.
+  const owed = useSyncExternalStore(runner.beats.subscribe, runner.beats.owed);
+  const wait = useMemo(() => (owed === null ? null : waitOf(owed)), [owed]);
   const shown = useShown(state);
   // The same model `step` read the door from when it made this state: it is not built twice.
   const model = modelOf(shown, ruleset);
@@ -96,6 +100,8 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
   useEffect(() => {
     const changed = (): void => {
       const hidden = document.visibilityState === 'hidden';
+      // Out of sight the door draws nothing: its beat is neither missed nor given up on until the page is back.
+      runner.beats.seen(!hidden);
       // A filmed prayer ends as a touch would end it, with the witness as it stood.
       if (hidden && store.getState().phase.at === 'prayerWatch') store.dispatch({ type: 'endSession', witness: runner.readWitness() });
       else store.dispatch({ type: 'visibility', hidden });
@@ -125,16 +131,16 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
 
   const press = useCallback((check: Check): void => store.dispatch({ type: 'openCheck', check }), [store]);
   const token = useCallback((): void => {
-    // The token is a way to the routes only where it is held out or seated on an answer.
-    const { at } = store.getState().phase;
-    if (at === 'verdict' || at === 'sealed' || at === 'handover') store.dispatch({ type: 'openSource', focus: 'routes' });
-  }, [store]);
+    if (tokenOpens(store.getState().phase.at, runner.beats.owed())) store.dispatch({ type: 'openSource', focus: 'routes' });
+  }, [store, runner]);
   const frame = useCallback(
     (sample: FrameSample): void => {
       page.doorMoving = !sample.settled;
+      // A door that draws is on its way to its beat, however slowly.
+      runner.beats.frame();
       probe?.frame?.(sample);
     },
-    [page, probe],
+    [page, probe, runner],
   );
   const setVideo = useCallback(
     (element: HTMLVideoElement | null): void => {
@@ -149,12 +155,12 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     [page],
   );
 
-  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onReady: probe?.ready });
+  const stage = renderStage({ state: model.door, mode: modeOfPhase(shown.phase), tier: 'auto', cameraBehind: model.backdrop.kind === 'camera', onPress: press, onToken: token, onFrame: frame, onBeat: runner.beats.reached, onReady: probe?.ready });
   const feed = (
     <>
       <video ref={setVideo} playsInline muted autoPlay aria-hidden="true" />
       <canvas ref={setStill} hidden aria-hidden="true" />
     </>
   );
-  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} />;
+  return <Screen model={model} dispatch={store.dispatch} stage={stage} feed={feed} readWitness={runner.readWitness} wait={wait} />;
 }

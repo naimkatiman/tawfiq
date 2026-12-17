@@ -9,7 +9,7 @@
 import { addEffect, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { NeutralToneMapping, type PerspectiveCamera } from 'three';
-import type { Check, DoorPose } from '../contract';
+import type { Check, DoorBeat, DoorPose } from '../contract';
 import type { Box } from '../contract/stage';
 import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from './assembly';
 import { Door } from './Door';
@@ -67,6 +67,8 @@ export interface SceneProps {
   readonly onResolved: (averageFrameMs: number) => void;
   readonly onFrame?: ((sample: FrameSample) => void) | undefined;
   readonly onSettled?: ((pose: DoorPose) => void) | undefined;
+  /** The door has delivered its answer: called once per travel to a verdict, in the frame that draws the event (beat.ts). */
+  readonly onBeat?: ((beat: DoorBeat) => void) | undefined;
   readonly onPress?: ((check: Check) => void) | undefined;
   readonly onToken?: (() => void) | undefined;
 }
@@ -265,6 +267,7 @@ export function Scene(props: SceneProps) {
     const again = ticked.again || pressing || handed.again || gliding;
     lastFrameMs.current = again ? now : null;
     current.onFrame?.({ frameMs, programs: gl.info.programs?.length ?? 0, settled: !again });
+    if (ticked.beat !== null) current.onBeat?.(ticked.beat);
 
     // The first travel to a verdict is the one resolve the tier rule times.
     const resolving = current.source.kind === 'live' && VERDICT_POSES.includes(current.source.state.stance.pose);

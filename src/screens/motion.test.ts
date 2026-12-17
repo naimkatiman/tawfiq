@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../contract/samples.models';
-import { MOTION, settleMs, springAt, springEasing, swapKey } from './motion';
+import { MOTION, followVars, settleMs, springAt, springEasing, stagedWait, stagingOf, swapKey, type DoorWait } from './motion';
 
 describe('springAt', () => {
   it('starts at 0 and comes to rest at 1', () => {
@@ -87,6 +87,45 @@ describe('MOTION', () => {
     expect(MOTION.pressScale).toBe(0.96);
     expect(MOTION.press).toEqual({ response: 0.2, zeta: 1 });
     expect(MOTION.source).toEqual({ response: 0.45, zeta: 0.8 });
+    expect(MOTION.followStepMs).toBe(50);
+  });
+});
+
+// The door speaks first: the words of a verdict wait while the door has yet to deliver it (src/app/beatWatch.ts).
+const STRUCK: DoorWait = { followMs: 75, struck: true };
+const EASED: DoorWait = { followMs: 0, struck: false };
+
+describe('stagedWait', () => {
+  it('is the wait of the door for a verdict that mounts in it, and nothing for every other screen', () => {
+    for (const model of Object.values(MODELS)) expect(stagedWait(model.layout, STRUCK), model.screen).toBe(model.layout === 'verdict' ? STRUCK : null);
+  });
+
+  it('is nothing once the door owes nothing: a sealed repeat, a quiet verdict, a verdict met again after its answer (L13)', () => {
+    expect(stagedWait('verdict', null)).toBeNull();
+  });
+});
+
+describe('stagingOf', () => {
+  it('marks nothing on words that mounted in no wait, whatever the door owes later', () => {
+    expect(stagingOf(null, null)).toEqual([]);
+    expect(stagingOf(null, STRUCK)).toEqual([]);
+  });
+
+  it('holds staged words back while the door owes its answer, and lands them from the render in which it does not', () => {
+    expect(stagingOf(STRUCK, STRUCK)).toEqual(['is-staged']);
+    expect(stagingOf(STRUCK, null)).toEqual(['is-staged', 'is-landed']);
+  });
+
+  it('eases the key phrase in where the door strikes nothing', () => {
+    expect(stagingOf(EASED, EASED)).toEqual(['is-staged', 'is-eased']);
+    expect(stagingOf(EASED, null)).toEqual(['is-staged', 'is-landed', 'is-eased']);
+  });
+});
+
+describe('followVars', () => {
+  it('hands the wait it was told to the stylesheet, with the one step between the parts that follow', () => {
+    expect(followVars(STRUCK)).toEqual({ '--follow-ms': '75ms', '--follow-step-ms': `${MOTION.followStepMs}ms` });
+    expect(followVars(EASED)['--follow-ms']).toBe('0ms');
   });
 });
 

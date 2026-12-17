@@ -19,7 +19,7 @@
  *   saveConsent, saveLang, saveSound   the three preference keys
  */
 import type { CameraFacing, HapticCue, SoundCue } from './device';
-import type { DoorMotion, FireHue } from './door';
+import type { DoorMotion, DoorPoseName, FireHue } from './door';
 import type { FoodKey } from './doubt';
 import type { Check, EntryId } from './ids';
 import type { Lang } from './lang';
@@ -28,6 +28,12 @@ import type { CachedFact, PendingQuestion, SealRecord } from './stored';
 
 /** Longest motion a sealed repeat may play: the one cross-dissolve (L13). */
 export const QUIET_MOTION_MS = 150;
+
+/**
+ * The stances the door delivers an answer in. The travel to each has a beat: the step on which the bolts lock, the
+ * token lands or the leaves stand open (`BEATS` in src/door/beat.ts). The cues and the words of a verdict wait for it.
+ */
+export type DoorBeat = Extract<DoorPoseName, 'proceed' | 'stop' | 'ask' | 'estimate'>;
 
 export type Effect =
   /** Rear starts the barcode detector with it, front the pose detector. */
@@ -43,8 +49,13 @@ export type Effect =
   | { readonly type: 'loadPose' }
   | { readonly type: 'holdWake' }
   | { readonly type: 'releaseWake' }
-  | { readonly type: 'vibrate'; readonly cue: HapticCue }
-  | { readonly type: 'sound'; readonly cue: SoundCue }
+  /**
+   * `beat` names the move of the door this cue belongs to. `step` still emits the cue in the transition that earned
+   * it and `runEffect` still takes it in that call (L24); with a beat it is held there until the door reaches that
+   * step of its motion, and put down if the door is sent elsewhere first. Without one it is given at once.
+   */
+  | { readonly type: 'vibrate'; readonly cue: HapticCue; readonly beat?: DoorBeat }
+  | { readonly type: 'sound'; readonly cue: SoundCue; readonly beat?: DoorBeat }
   /** The question and both labels, through a local voice only. */
   | { readonly type: 'speak'; readonly lang: Lang; readonly texts: readonly string[] }
   /** Focus the numeric field of S26 inside the tap that opened it. */
@@ -83,7 +94,10 @@ export type EffectOf<T extends EffectType> = Extract<Effect, { readonly type: T 
  *
  * `gesture`: run synchronously inside the DOM event handler that produced it, before any
  * `await` and before React renders again. A permission prompt, a speech request and a focus
- * call are refused outside a user gesture, and no laptop gate can see that (L24).
+ * call are refused outside a user gesture, and no laptop gate can see that (L24). A vibration
+ * needs only that the page was tapped once (src/feedback/haptics.ts), so `runEffect`, which is
+ * handed a `vibrate` in the tap like the other four, may hold one that carries a `beat` until
+ * the door reaches it.
  * `device`: other work on the phone. `door`: read by the canvas. `store`: a guard write.
  */
 export const EFFECT_CLASS = {

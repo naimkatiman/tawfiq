@@ -5,7 +5,7 @@
  * (L13).
  */
 import { describe, expect, it } from 'vitest';
-import type { DoorSetting, DoorStance, DoorState } from '../contract';
+import type { DoorPose, DoorSetting, DoorStance, DoorState } from '../contract';
 import { STANCES } from '../contract/samples';
 import { POSES, POSES_IN_MOTION } from '../contract/samples.poses';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
@@ -153,6 +153,82 @@ describe('driver', () => {
     expect(tick(frozen, 10).pose).toBe(POSES.ask);
     const back = drive(frozen, live(standing(STOP)), options);
     expect(tick(back, 20).pose).toEqual(poseAt(standing(STOP), 0));
+  });
+});
+
+/** Every frame that reported a beat, until the door rests: which frame, which beat, and the pose it drew. */
+function beatsOf(driver: Driver, frameMs = 1000 / 60): readonly { readonly frame: number; readonly beat: string; readonly pose: DoorPose }[] {
+  const heard: { frame: number; beat: string; pose: DoorPose }[] = [];
+  let current = driver;
+  for (let frame = 0; frame < 5000; frame += 1) {
+    const ticked = tick(current, frame * frameMs);
+    current = ticked.driver;
+    if (ticked.beat !== null) heard.push({ frame, beat: ticked.beat, pose: ticked.pose });
+    if (!ticked.again) return heard;
+  }
+  throw new Error('The driver never came to rest');
+}
+
+/** A held door that has drawn its one frame and is at rest. */
+const idle = (): Driver => tick(startDriver(live(standing(HELD)), options), 0).driver;
+
+// The door speaks first: what waits for a verdict (its words, its vibration, its sound) is told on the door's own clock.
+describe('driver: the beat of a verdict', () => {
+  it('reports the beat once, in the frame that draws the lock: 550 ms in at 60 Hz', () => {
+    const heard = beatsOf(drive(idle(), live(travel(HELD, STOP)), options));
+    expect(heard.map(({ frame, beat }) => [frame, beat])).toEqual([[33, 'stop']]);
+    expect(heard[0]?.pose.boltDeg).toBeGreaterThanOrEqual(90);
+    expect(heard[0]?.pose.fire).toBe(1);
+  });
+
+  it('holds the beat back with the door when frames are slow, so nothing is told before the door has drawn it', () => {
+    // A frame of 100 ms pays for 1/30 s of motion (`MAX_FRAME_S`), four steps: the lock's 66th step is drawn on frame 17.
+    const heard = beatsOf(drive(idle(), live(travel(HELD, STOP)), options), 100);
+    expect(heard.map(({ frame, beat }) => [frame, beat])).toEqual([[17, 'stop']]);
+    expect(heard[0]?.pose.boltDeg).toBeGreaterThanOrEqual(90);
+  });
+
+  it('owes the beat from its first frame when it starts on a door already sent to a verdict', () => {
+    const heard = beatsOf(startDriver(live(travel(HELD, STOP)), options));
+    expect(heard.map(({ frame, beat }) => [frame, beat])).toEqual([[33, 'stop']]);
+  });
+
+  it('reports a beat still owed in the frame the door comes to rest, so nothing that waits is left waiting', () => {
+    // No move of the table rests before its beat today. A table retimed so that one does must not strand the words.
+    const moving = drive(idle(), live(travel(HELD, STOP)), options);
+    const late: Driver = { ...moving, due: { beat: 'stop', step: Number.MAX_SAFE_INTEGER } };
+    const rest = drain(moving).frames - 1;
+    expect(beatsOf(late).map(({ frame, beat }) => [frame, beat])).toEqual([[rest, 'stop']]);
+  });
+
+  it('owes no beat once the door is sent elsewhere before it', () => {
+    let moving = drive(idle(), live(travel(HELD, STOP)), options);
+    for (let frame = 0; frame < 10; frame += 1) moving = tick(moving, (frame * 1000) / 60).driver;
+    expect(beatsOf(drive(moving, live(travel(STOP, setting(STANCES.rest))), options))).toEqual([]);
+  });
+
+  it('keeps the beat it owes when only the token of the door changes on the way', () => {
+    let moving = drive(idle(), live(travel(HELD, STOP)), options);
+    for (let frame = 0; frame < 10; frame += 1) moving = tick(moving, (frame * 1000) / 60).driver;
+    const heard = beatsOf(drive(moving, live(travel(HELD, setting(STANCES.stop, { token: 'solid' }))), options));
+    expect(heard.map(({ beat }) => beat)).toEqual(['stop']);
+    expect(heard[0]?.pose.boltDeg).toBeGreaterThanOrEqual(90);
+  });
+
+  it('reports none for a sealed repeat, a standing door or a move that is no verdict (L13)', () => {
+    const sealed: DoorState = { ...setting(STANCES.stop, { form: 'sealed' }), from: HELD, arrival: 'dissolve' };
+    expect(beatsOf(drive(idle(), live(sealed), options))).toEqual([]);
+    expect(beatsOf(startDriver(live(standing(STOP)), options))).toEqual([]);
+    expect(beatsOf(drive(idle(), live(travel(HELD, setting(STANCES.rest))), options))).toEqual([]);
+  });
+
+  it('under reduced motion reports it at the swap of the one dissolve, with the end door drawn', () => {
+    const reduced = { reducedMotion: true };
+    const still = tick(startDriver(live(standing(HELD)), reduced), 0).driver;
+    const heard = beatsOf(drive(still, live(travel(HELD, STOP)), reduced));
+    // Nine steps. The first frame of a move draws one and each frame after it two: the fifth frame at 60 Hz.
+    expect(heard.map(({ frame, beat }) => [frame, beat])).toEqual([[4, 'stop']]);
+    expect(heard[0]?.pose.boltDeg).toBe(90);
   });
 });
 
