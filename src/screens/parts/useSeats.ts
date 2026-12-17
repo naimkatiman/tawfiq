@@ -8,6 +8,7 @@
  */
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
+import { MOTION } from '../motion';
 import { seatSwap, type Mark, type Seat, type Seating } from '../swap';
 import type { Swap } from './hooks';
 import { PRESSED_ATTRIBUTE } from './usePress';
@@ -23,8 +24,6 @@ const OWN_MOTION = '.tq-scan';
  */
 const HELD_BACK = '.tq-late';
 
-/** Words of a verdict the door delivers: each part under the key phrase follows the answer in its turn (styles/motion.css). */
-const STAGED = '.is-staged';
 /** What has a filled surface, or holds one: its fill must not dip while its words change. */
 const SURFACES = '.tq-pill, .tq-chip, .tq-button, .tq-socket, .tq-stair, .tq-slab';
 /** The attributes that change how a piece is drawn without changing its markup inside. */
@@ -126,13 +125,48 @@ export function writeSeating(seating: Seating, going: SeatedLayer, coming: Seate
   });
 }
 
+/** When a piece's seated arrival began, so an interrupt after `.is-leaving` drops `:not(.is-leaving)` rules still knows how much of it had been drawn. */
+export interface ArrivalTiming {
+  readonly startedAt: number;
+  readonly waitMs: number;
+  readonly durationMs: number;
+  readonly linear: boolean;
+}
+
+const ARRIVALS = new WeakMap<Markable, ArrivalTiming>();
+
+/** How much of an arriving piece has been drawn at `now` (0 before its wait ends, 1 once its arrival has finished). */
+export function arrivalOpacity(arrival: ArrivalTiming, now: number): number {
+  const elapsed = now - arrival.startedAt;
+  if (elapsed <= arrival.waitMs) return 0;
+  if (arrival.durationMs <= 0 || elapsed >= arrival.waitMs + arrival.durationMs) return 1;
+  const t = (elapsed - arrival.waitMs) / arrival.durationMs;
+  return arrival.linear ? t : 1 - (1 - t) ** 3;
+}
+
 /**
- * Keeps a piece at the opacity it is drawn at. A leaving part fades from what the piece is without its arrival
- * (styles/motion.css `tq-fade-out`), which is whole. A piece whose arrival is not over, the line of a wait still held
- * back or a part of a verdict that follows the door's answer in its turn, would be shown whole for the first time as it goes.
+ * Freezes any piece or marked child whose arrival is not yet complete before `unmark` clears its arrival attributes.
+ * React adds `.is-leaving` before this effect runs, dropping `:not(.is-leaving)` arrival rules, so both computed
+ * opacity (for `.tq-late`, `.is-staged`, dimmed tiles) and recorded arrival timing are checked.
  */
-function holdAsDrawn(piece: HTMLElement): void {
-  piece.style.opacity = getComputedStyle(piece).opacity;
+export function freezeBeforeUnmark<T extends Markable>(
+  pieces: readonly T[],
+  marked: readonly T[],
+  opacityOf: (element: T) => string,
+  now = typeof performance === 'undefined' ? 0 : performance.now(),
+): void {
+  const freeze = (element: T): void => {
+    const computed = Number(opacityOf(element));
+    const timing = ARRIVALS.get(element);
+    const drawnNow = timing === undefined ? computed : Math.min(computed, arrivalOpacity(timing, now));
+    if (drawnNow < 1) element.style.setProperty('opacity', String(drawnNow));
+  };
+  pieces.forEach(freeze);
+  marked.forEach((piece) => {
+    freeze(piece);
+    ARRIVALS.delete(piece);
+    unmark(piece);
+  });
 }
 
 /**
@@ -165,12 +199,15 @@ function drawnAs(part: HTMLElement, frame: HTMLElement): string {
 }
 
 /** Marks what a standing piece holds, surface by surface, to come onto it after `waitMs`. `stood`: what the old screen drew that may stand. */
-function writeWords(piece: HTMLElement, waitMs: number, frame: HTMLElement, stood: ReadonlySet<string>): void {
+function writeWords(piece: HTMLElement, waitMs: number, frame: HTMLElement, stood: ReadonlySet<string>, timing: Omit<ArrivalTiming, 'waitMs'>): void {
   const surfaces = piece.matches(SURFACES) ? [piece] : [...piece.querySelectorAll<HTMLElement>(SURFACES)];
   for (const surface of surfaces) {
     const stands = (child: HTMLElement): boolean => child.matches(STANDING) && stood.has(drawnAs(child, frame));
     const held = [...surface.children].filter((child): child is HTMLElement => child instanceof HTMLElement && !stands(child));
-    for (const child of held) write(child, { part: WORDS, waitMs });
+    for (const child of held) {
+      write(child, { part: WORDS, waitMs });
+      ARRIVALS.set(child, { ...timing, waitMs });
+    }
     surface.toggleAttribute(INK_ATTRIBUTE, held.length === 0);
   }
 }
@@ -186,12 +223,10 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     const going = holder.querySelector<HTMLElement>(':scope > .tq-layer.is-leaving');
     const coming = holder.querySelector<HTMLElement>(':scope > .tq-layer:not(.is-leaving)');
     if (going === null || coming === null) return;
-    // Before anything is measured: a piece is compared by all it draws, and a part left on it from its arrival is not that.
-    going.querySelectorAll<HTMLElement>(MARKED).forEach(unmark);
+    const now = performance.now();
     const leavingPieces = piecesOf(going);
-    // Only pieces whose arrival may not be over. Any other fades from what its look now makes it, an answer not picked from its dimming.
-    const arriving = going.matches(STAGED) ? leavingPieces : leavingPieces.filter((piece) => piece.matches(HELD_BACK));
-    arriving.forEach(holdAsDrawn);
+    // Snapshot any piece or marked child still arriving before `unmark` clears its arrival attributes.
+    freezeBeforeUnmark(leavingPieces, [...going.querySelectorAll<HTMLElement>(MARKED)], (element) => getComputedStyle(element).opacity, now);
     const goingPieces = drawn(going) ? leavingPieces.filter(drawn) : [];
     const comingPieces = piecesOf(coming).filter((piece) => !piece.matches(HELD_BACK));
     const field = previous.layout === 'type' ? [...holder.querySelectorAll<HTMLElement>(DIGITS)].map((piece) => seatOf(piece, DIGITS)) : [];
@@ -200,9 +235,13 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     // Read before the parts are written: the status under a sheet stands only where the old sheet drew it the same.
     const stood = new Set([...going.querySelectorAll<HTMLElement>(STANDING)].map((part) => drawnAs(part, holder)));
     writeSeating(seating, { layer: going, pieces: goingPieces }, { layer: coming, pieces: comingPieces });
+    const quiet = seating.mode === 'quiet';
     seating.coming?.forEach((mark, i) => {
       const piece = comingPieces[i];
-      if (piece !== undefined && mark.part === 'stand') writeWords(piece, mark.waitMs, holder, stood);
+      if (piece === undefined) return;
+      const durationMs = quiet ? Math.max(0, MOTION.dissolveMs - mark.waitMs) : MOTION.textInMs;
+      if (mark.part === 'in') ARRIVALS.set(piece, { startedAt: now, waitMs: mark.waitMs, durationMs, linear: quiet });
+      else if (mark.part === 'stand') writeWords(piece, mark.waitMs, holder, stood, { startedAt: now, durationMs, linear: quiet });
     });
   }, [previous, dissolve, layout]);
   return frame;

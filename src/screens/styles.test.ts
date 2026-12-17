@@ -219,9 +219,23 @@ describe('a seated swap', () => {
       // A leaving piece has the whole dissolve, or its first half where something comes to its place.
       if (timed && leaves) expect(rule.body, rule.selector).toMatch(/tq-fade-out (var\(--dissolve-ms\)|calc\(var\(--dissolve-ms\) \/ 2\)) linear both;/);
       // An arriving piece waits at most for that half (src/screens/swap.test.ts) and has what is left of the 150 ms, so it ends with them.
-      if (timed && !leaves) expect(rule.body, rule.selector).toMatch(/tq-(fade-in|ink-in) calc\(var\(--dissolve-ms\) - var\(--wait, 0ms\)\) linear var\(--wait, 0ms\) backwards;/);
+      if (timed && !leaves) {
+        expect(rule.body, rule.selector).toMatch(
+          /(?:tq-(?:fade-in|ink-in) calc\(var\(--dissolve-ms\) - var\(--wait, 0ms\)\) linear var\(--wait, 0ms\) backwards(?:,\s*tq-shut var\(--dissolve-ms\) linear)?|tq-shut var\(--dissolve-ms\) linear);/,
+        );
+      }
     }
     expect(quiet.some((rule) => partsIn(rule.selector).includes('off') && rule.body.includes('calc(var(--dissolve-ms) / 2)'))).toBe(true);
+  });
+
+  it('keeps arriving and standing controls in a quiet swap shut to presses through the 150 ms dissolve', () => {
+    const quiet = rules(motion).filter((rule) => rule.selector.includes("[data-seated='quiet']"));
+    const shutIn = quiet.find((rule) => rule.selector.includes("[data-swap='in']:not(.tq-slab)"));
+    const shutStand = quiet.find((rule) => rule.selector.endsWith("[data-swap='stand']"));
+    const shutInk = quiet.find((rule) => rule.selector.includes("[data-swap='stand'][data-ink]"));
+    expect(shutIn?.body).toMatch(/tq-shut var\(--dissolve-ms\) linear;/);
+    expect(shutStand?.body).toMatch(/tq-shut var\(--dissolve-ms\) linear;/);
+    expect(shutInk?.body).toMatch(/tq-shut var\(--dissolve-ms\) linear;/);
   });
 });
 

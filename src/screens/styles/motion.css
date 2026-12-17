@@ -126,7 +126,7 @@
   }
 
   .tq-layer.is-staged .is-note {
-    animation: tq-fade-in var(--out-ms) linear both;
+    animation: tq-fade-in var(--out-ms) linear min(var(--after, 0ms), var(--out-ms)) backwards;
   }
 
   .tq-layer.is-staged:not(.is-landed) :is(.tq-key, .tq-line, .tq-dockline, .tq-chip, .tq-pill) {
@@ -269,12 +269,24 @@
   animation: tq-fade-in calc(var(--dissolve-ms) - var(--wait, 0ms)) linear var(--wait, 0ms) backwards;
 }
 
+.tq-layer:not(.is-leaving)[data-seated='quiet'] [data-swap='in']:not(.tq-slab) {
+  animation:
+    tq-fade-in calc(var(--dissolve-ms) - var(--wait, 0ms)) linear var(--wait, 0ms) backwards,
+    tq-shut var(--dissolve-ms) linear;
+}
+
 .tq-layer:not(.is-leaving)[data-seated='quiet'] [data-swap='stand'] {
-  animation: none;
+  animation: tq-shut var(--dissolve-ms) linear;
 }
 
 .tq-layer:not(.is-leaving)[data-seated='quiet'] [data-ink] {
   animation: tq-ink-in calc(var(--dissolve-ms) - var(--wait, 0ms)) linear var(--wait, 0ms) backwards;
+}
+
+.tq-layer:not(.is-leaving)[data-seated='quiet'] [data-swap='stand'][data-ink] {
+  animation:
+    tq-ink-in calc(var(--dissolve-ms) - var(--wait, 0ms)) linear var(--wait, 0ms) backwards,
+    tq-shut var(--dissolve-ms) linear;
 }
 
 /*

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CHECKS } from '../contract';
-import { advancePress, pressDown, pressStart, pressUp, pressedNow, roundelsLive, type HeldPress, type Press } from './press';
+import { advancePress, pressDown, pressForPose, pressStart, pressUp, pressedNow, roundelsLive, type HeldPress, type Press } from './press';
 import { CLOCK_AT_START, runClock } from './spring';
 
 const run = (press: Press, steps: number): Press => {
@@ -131,5 +131,12 @@ describe('a pointer that goes down on a roundel', () => {
     const seated: HeldPress = { press: run(pressDown(null, 'food'), 6), clock };
     expect(seated.press.settled).toBe(true);
     expect(pressStart(seated, 'food', atHome)?.clock).toBe(CLOCK_AT_START);
+  });
+
+  it('drops a running release spring when a dissolve or sealed pose arrives (L13)', () => {
+    const rising: HeldPress = { press: pressUp(run(pressDown(null, 'prayer'), 6)), clock: CLOCK_AT_START };
+    expect(pressForPose(rising, false)).toBe(rising);
+    expect(pressForPose(rising, true)).toBeNull();
+    expect(pressForPose(null, true)).toBeNull();
   });
 });

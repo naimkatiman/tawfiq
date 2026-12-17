@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MOTION } from './motion';
-import { reducedMotion, unmark, writeSeating, type Markable } from './parts/useSeats';
+import { arrivalOpacity, freezeBeforeUnmark, reducedMotion, unmark, writeSeating, type Markable } from './parts/useSeats';
 import { LAP_MS, type Seating } from './swap';
 
 interface Written extends Markable {
@@ -115,6 +115,43 @@ describe('what a swap takes off first', () => {
     expect([...picture.attributes.keys()]).toEqual(['class']);
     // What the piece was drawn with is not the swap's to take.
     expect([...picture.properties.keys()]).toEqual(['--glyph']);
+  });
+
+  it('freezes the opacity of pieces still arriving before unmarking them, so an interrupted swap never flashes un-arrived pieces', () => {
+    const waiting = blank({ 'data-swap': 'in' }, { '--wait': '120ms' });
+    const midRise = blank({ 'data-swap': 'in' }, { '--wait': '64ms' });
+    const settled = blank({ 'data-swap': 'in' });
+    // Simulates live computed opacity before unmark strips data-swap: waiting is at 0, midRise at 0.45, settled at 1.
+    const liveOpacity = new Map<Markable, string>([
+      [waiting, '0'],
+      [midRise, '0.45'],
+      [settled, '1'],
+    ]);
+    const readOpacity = (piece: Markable): string => {
+      // Once data-swap is stripped without an inline opacity, CSS snaps back to 1.
+      const inline = (piece as Written).properties.get('opacity');
+      if (inline !== undefined) return inline;
+      return (piece as Written).attributes.has('data-swap') ? (liveOpacity.get(piece) ?? '1') : '1';
+    };
+    freezeBeforeUnmark([waiting, midRise, settled], [waiting, midRise, settled], readOpacity);
+    expect(waiting.attributes.has('data-swap')).toBe(false);
+    expect(waiting.properties.get('opacity')).toBe('0');
+    expect(midRise.properties.get('opacity')).toBe('0.45');
+    expect(settled.properties.has('opacity')).toBe(false);
+  });
+
+  it('tracks arrival progress from start, wait and duration so a piece interrupted before its wait ends reads as 0', () => {
+    const plain = { startedAt: 100, waitMs: 144, durationMs: 120, linear: false };
+    expect(arrivalOpacity(plain, 100)).toBe(0);
+    expect(arrivalOpacity(plain, 233)).toBe(0);
+    expect(arrivalOpacity(plain, 244)).toBe(0);
+    expect(arrivalOpacity(plain, 304)).toBeGreaterThan(0.5);
+    expect(arrivalOpacity(plain, 304)).toBeLessThan(1);
+    expect(arrivalOpacity(plain, 364)).toBe(1);
+    const quiet = { startedAt: 100, waitMs: 60, durationMs: 90, linear: true };
+    expect(arrivalOpacity(quiet, 160)).toBe(0);
+    expect(arrivalOpacity(quiet, 205)).toBeCloseTo(0.5, 5);
+    expect(arrivalOpacity(quiet, 250)).toBe(1);
   });
 });
 

@@ -68,9 +68,9 @@ describe('the line of a wait', () => {
     const seats = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'parts', 'useSeats.ts'), 'utf8');
     expect(seats).toMatch(/const HELD_BACK = '\.tq-late';/);
     expect(seats).toMatch(/const comingPieces = piecesOf\(coming\)\.filter\(\(piece\) => !piece\.matches\(HELD_BACK\)\);/);
-    // Leaving, it goes as any piece does, from the opacity it is drawn at: a line still held back is not shown as it goes.
-    expect(seats).toMatch(/const arriving = going\.matches\(STAGED\) \? leavingPieces : leavingPieces\.filter\(\(piece\) => piece\.matches\(HELD_BACK\)\);\s*arriving\.forEach\(holdAsDrawn\);/);
-    expect(seats).toMatch(/piece\.style\.opacity = getComputedStyle\(piece\)\.opacity;/);
+    // Leaving, every piece still arriving is frozen at its drawn opacity before unmark strips arrival attributes: a line still held back is not shown as it goes.
+    expect(seats).toMatch(/freezeBeforeUnmark\(leavingPieces, \[\.\.\.going\.querySelectorAll<HTMLElement>\(MARKED\)\], \(element\) => getComputedStyle\(element\)\.opacity, now\);/);
+    expect(seats).toMatch(/if \(drawnNow < 1\) element\.style\.setProperty\('opacity', String\(drawnNow\)\);/);
     // With none of it drawn it is no piece of the leaving screen: the heading that comes to its place does not wait for words nobody saw.
     expect(seats).toMatch(/return visibility !== 'hidden' && Number\(opacity\) > 0;/);
     expect(seats).toMatch(/const goingPieces = drawn\(going\) \? leavingPieces\.filter\(drawn\) : \[\];/);

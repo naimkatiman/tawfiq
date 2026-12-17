@@ -120,4 +120,9 @@ describe('motion.css: the staging of a verdict', () => {
     const follows = /\.tq-layer\.is-landed :is\(([^)]*)\) \{\s*animation: tq-follow [^;]*calc\(var\(--follow-ms\) \+ var\(--turn, 0\) \* var\(--follow-step-ms\)\) backwards;/.exec(landed)?.[1] ?? '';
     expect(follows.split(',').map((name) => name.trim().replace(/^\./, '')).toSorted()).toEqual(HELD_BACK.filter((name) => name !== 'tq-key').toSorted());
   });
+
+  it('holds the staged draft line until the leaving draft line has faded out, without adding a wait when nothing left', () => {
+    const staged = RULES.slice(queryStart, queryEnd);
+    expect(staged).toMatch(/\.tq-layer\.is-staged \.is-note \{\s*animation: tq-fade-in var\(--out-ms\) linear min\(var\(--after, 0ms\), var\(--out-ms\)\) backwards;/);
+  });
 });

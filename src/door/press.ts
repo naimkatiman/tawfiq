@@ -56,6 +56,12 @@ export function pressStart(before: HeldPress | null, check: Check, by: { readonl
   return { press: pressDown(before?.press ?? null, check), clock: moving ? before.clock : CLOCK_AT_START };
 }
 
+/**
+ * A door that arrives by cross-dissolve (a sealed repeat, reduced motion) takes no spring motion with it (L13):
+ * a roundel still springing back from the tap that opened it is let go at once.
+ */
+export const pressForPose = (held: HeldPress | null, dissolving: boolean): HeldPress | null => (dissolving ? null : held);
+
 /** The pointer was lifted, or left the canvas. */
 export function pressUp(press: Press): Press {
   if (!press.held) return press;

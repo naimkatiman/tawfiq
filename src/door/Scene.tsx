@@ -21,7 +21,7 @@ import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
-import { advancePress, pressStart, pressUp, pressedNow, type HeldPress } from './press';
+import { advancePress, pressForPose, pressStart, pressUp, pressedNow, type HeldPress } from './press';
 import { bakeEnvironment, timeHiddenFrame, timeStartFrames, type BakedEnvironment } from './rig';
 import { CLOCK_AT_START, runClock, startFrameClock, stepShare } from './spring';
 import { useHand } from './useHand';
@@ -248,6 +248,7 @@ export function Scene(props: SceneProps) {
     standing.current = handStands(ticked, standing.current, { reducedMotion: current.reducedMotion, cameraBehind: current.cameraBehind });
     const { pose } = ticked;
 
+    press.current = pressForPose(press.current, pose.dissolve < 1 || pose.sealed);
     const held = press.current;
     if (held !== null && !held.press.settled) {
       const ran = runClock(held.clock, drawnAt);
