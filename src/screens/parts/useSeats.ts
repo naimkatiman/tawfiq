@@ -169,6 +169,14 @@ export function freezeBeforeUnmark<T extends Markable>(
   });
 }
 
+/** Freezes a rising source slab's current transform before its descent starts, so an interrupted close falls from where it stood. */
+export function freezeSlabTransform<T extends Markable>(pieces: readonly T[], transformOf: (element: T) => string): void {
+  for (const piece of pieces) {
+    const transform = transformOf(piece);
+    if (transform !== '' && transform !== 'none') piece.style.setProperty('transform', transform);
+  }
+}
+
 /**
  * Whether any of a layer or a piece is drawn. A piece is not while its arrival has not begun or while it is hidden
  * until the door has answered, and a layer is not while its words wait for the door or the door has gone ahead of
@@ -226,6 +234,7 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     const now = performance.now();
     const leavingPieces = piecesOf(going);
     // Snapshot any piece or marked child still arriving before `unmark` clears its arrival attributes.
+    freezeSlabTransform(leavingPieces, (element) => (element.matches('.tq-slab[data-source]') ? getComputedStyle(element).transform : 'none'));
     freezeBeforeUnmark(leavingPieces, [...going.querySelectorAll<HTMLElement>(MARKED)], (element) => getComputedStyle(element).opacity, now);
     const goingPieces = drawn(going) ? leavingPieces.filter(drawn) : [];
     const comingPieces = piecesOf(coming).filter((piece) => !piece.matches(HELD_BACK));

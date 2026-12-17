@@ -209,6 +209,14 @@ describe('a seated swap', () => {
     for (const rule of stand) expect(rule.body, rule.selector).not.toMatch(/tq-rise/);
   });
 
+  it('glides a closing source slab down alongside the returning door instead of fading it into an empty void, while keeping topic swaps and quiet dissolves fading in place', () => {
+    expect(withoutComments(motion)).toMatch(/@keyframes tq-fall\s*\{\s*to\s*\{\s*transform:\s*translateY\(100%\);/);
+    const fall = seated.find((rule) => rule.selector.includes('.tq-slab[data-source]') && rule.selector.includes(':not([data-over])'));
+    expect(fall?.selector).toMatch(/^\.tq-layer\.is-leaving\[data-seated='plain'\]:not\(\[data-over\]\)/);
+    expect(partsIn(fall?.selector ?? '')).toEqual(['out', 'off']);
+    expect(fall?.body).toMatch(/animation:\s*tq-fall var\(--source-out-ms\)/);
+  });
+
   it('keeps a quiet swap to the 150 ms and to opacity alone (L13)', () => {
     const quiet = rules(motion).filter((rule) => rule.selector.includes("[data-seated='quiet']"));
     expect(quiet.length).toBeGreaterThan(2);

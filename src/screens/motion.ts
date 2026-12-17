@@ -31,8 +31,9 @@ export const MOTION = {
    * two frames is still seen. The control that sent its screen away stands that long while the rest leaves, then goes itself.
    */
   pressHoldMs: 80,
-  /** The slab of the source view rises with the camera's travel. */
+  /** The slab of the source view rises with the camera's travel, and clears smoothly as the door returns home. */
   source: { response: 0.45, zeta: 0.8 },
+  sourceOutMs: 280,
 } as const;
 
 /** Close enough to rest that the last step of a CSS curve cannot be seen. */

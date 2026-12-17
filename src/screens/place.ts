@@ -332,6 +332,7 @@ export function rootVars(): Style {
     '--press-ms': `${Math.round(press.ms)}ms`,
     '--source-ease': source.easing,
     '--source-ms': `${Math.round(source.ms)}ms`,
+    '--source-out-ms': `${MOTION.sourceOutMs}ms`,
   };
 }
 

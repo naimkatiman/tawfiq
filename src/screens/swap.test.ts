@@ -345,6 +345,12 @@ describe('the time the leaving screen is kept', () => {
     expect(leavingMs(false)).toBe(MOTION.pressHoldMs + MOTION.textOutMs);
     expect(leavingMs(true)).toBe(QUIET_MOTION_MS);
   });
+
+  it('keeps a closing source sheet mounted for its descent alongside the returning door, and still 150 ms in a quiet dissolve', () => {
+    expect(leavingMs(false, true)).toBe(MOTION.sourceOutMs);
+    expect(MOTION.sourceOutMs).toBeGreaterThanOrEqual(280);
+    expect(leavingMs(true, true)).toBe(QUIET_MOTION_MS);
+  });
 });
 
 /** The key of the layer on show, and of the one leaving, as Screen.tsx gives them. A screen stands here as its swap key. */

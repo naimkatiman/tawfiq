@@ -8,6 +8,7 @@ import { STAGE_CARRY, STAGE_HOMING, type StageCarry } from '../../contract/stage
 import { MOTION, swapKey } from '../motion';
 import { CARRIED, CARRY_VARS, carriedVars } from '../place';
 import { heldAfter, leavingMs, type Held } from '../swap';
+import { reducedMotion } from './useSeats';
 
 /** A key phrase is set at 34 px. A long one in Malay may shrink this far before it is allowed to clip. */
 const SMALLEST_FIT = 0.7;
@@ -300,11 +301,12 @@ export function useSwap(model: ScreenModel, still: boolean): Swap {
     committed.current = model;
   }, [model]);
   const dissolve = model.door.arrival === 'dissolve';
+  const closingSource = held.previous?.layout === 'source' && model.layout !== 'source' && !reducedMotion();
   const waiting = held.previous !== null;
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), leavingMs(dissolve));
+    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), leavingMs(dissolve, closingSource));
     return () => clearTimeout(timer);
-  }, [waiting, dissolve, key]);
+  }, [waiting, dissolve, closingSource, key]);
   return { previous: held.key === key ? held.previous : null, dissolve, turn: held.turn };
 }

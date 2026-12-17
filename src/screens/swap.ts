@@ -185,10 +185,11 @@ export function seatSwap(going: readonly Seat[], coming: readonly Seat[], kind: 
 }
 
 /**
- * How long the leaving screen's layer is kept, in ms from the swap. No plan runs longer: the pressed control
- * stands `pressHoldMs` and then leaves over the 80 ms, and a dissolve is over in its 150 ms.
+ * How long the leaving screen's layer is kept, in ms from the swap. No plain swap runs longer than the pressed control
+ * hold plus text out, except a closing source sheet whose descent clears as the door lands (`sourceOutMs`).
  */
-export const leavingMs = (dissolve: boolean): number => (dissolve ? MOTION.dissolveMs : MOTION.pressHoldMs + MOTION.textOutMs);
+export const leavingMs = (dissolve: boolean, closingSource = false): number =>
+  dissolve ? MOTION.dissolveMs : closingSource ? MOTION.sourceOutMs : MOTION.pressHoldMs + MOTION.textOutMs;
 
 /** The screen a frame shows and the one it is letting go, as `useSwap` holds them (parts/hooks.ts). `M` is the screen's model. */
 export interface Held<M> {

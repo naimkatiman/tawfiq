@@ -50,6 +50,12 @@
   }
 }
 
+@keyframes tq-fall {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 /* The words of a surface that holds bare text and no element: its text colour comes in, its fill stands. */
 @keyframes tq-ink-in {
   from {
@@ -208,6 +214,11 @@
 /* `off` is `out` from a place something new comes to. */
 .tq-layer.is-leaving[data-seated='plain'] :is([data-swap='out'], [data-swap='off']) {
   animation: tq-fade-out var(--out-ms) linear var(--wait, 0ms) both;
+}
+
+/* Closing the source slab glides it down alongside the returning door; topic swaps (`data-over`) still fade in place. */
+.tq-layer.is-leaving[data-seated='plain']:not([data-over]) .tq-slab[data-source]:is([data-swap='out'], [data-swap='off']) {
+  animation: tq-fall var(--source-out-ms) cubic-bezier(0.25, 0.1, 0.25, 1) both;
 }
 
 /* The same piece stands on the new screen already. */

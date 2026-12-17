@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MOTION } from './motion';
-import { arrivalOpacity, freezeBeforeUnmark, reducedMotion, unmark, writeSeating, type Markable } from './parts/useSeats';
+import { arrivalOpacity, freezeBeforeUnmark, freezeSlabTransform, reducedMotion, unmark, writeSeating, type Markable } from './parts/useSeats';
 import { LAP_MS, type Seating } from './swap';
 
 interface Written extends Markable {
@@ -152,6 +152,15 @@ describe('what a swap takes off first', () => {
     expect(arrivalOpacity(quiet, 160)).toBe(0);
     expect(arrivalOpacity(quiet, 205)).toBeCloseTo(0.5, 5);
     expect(arrivalOpacity(quiet, 250)).toBe(1);
+  });
+
+  it('freezes an in-flight slab transform before unmarking so closing a half-risen source sheet descends from where it stands', () => {
+    const slab = blank({ class: 'tq-slab', 'data-source': '', 'data-swap': 'in' });
+    const midRise = 'matrix(1, 0, 0, 1, 0, 180)';
+    freezeSlabTransform([slab], (piece) => (piece === slab ? midRise : 'none'));
+    freezeBeforeUnmark([slab], [slab], () => '1', 0);
+    expect(slab.properties.get('transform')).toBe(midRise);
+    expect(slab.attributes.has('data-swap')).toBe(false);
   });
 });
 
