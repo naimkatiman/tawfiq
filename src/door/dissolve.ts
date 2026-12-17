@@ -151,6 +151,7 @@ export function dissolveFrame(pose: DoorPose, from: DoorPose | null): DissolveFr
   const dip = doorDipAt(d, from !== null);
   const drawn: DoorPose = {
     ...pose,
+    camera: door.camera,
     leafDeg: door.leafDeg,
     boltDeg: door.boltDeg,
     arm: door.arm,

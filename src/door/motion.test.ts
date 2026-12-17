@@ -444,6 +444,26 @@ describe('the smaller moves of the table', () => {
     expect(poses.at(-1)?.tipRad).toEqual([0, 0]);
   });
 
+  it('approaches each figure-of-eight apex smoothly without snapping early onto REST.rad mid-rock', () => {
+    const hinting = setting({ pose: 'dial', deltaDeg: 40, hint: true });
+    const state = travel(DIAL, hinting);
+    // Sample every 1/60 s across the first loop (0..1600 ms); while approaching an apex (same sign as previous step and slowing),
+    // the step size must not suddenly jump more than 2x from an intermediate rest-band snap.
+    const frames = Array.from({ length: 96 }, (_, i) => at(state, (i * 1000) / 60).tipRad);
+    for (const axis of [0, 1] as const) {
+      let maxSnapRatio = 0;
+      for (let i = 2; i < frames.length; i += 1) {
+        const prev = (frames[i - 1]?.[axis] ?? 0) - (frames[i - 2]?.[axis] ?? 0);
+        const curr = (frames[i]?.[axis] ?? 0) - (frames[i - 1]?.[axis] ?? 0);
+        // Same direction and small tail approach (|prev| < 0.002 rad): a snap-to-target spikes curr well above prev.
+        if (prev * curr > 0 && Math.abs(prev) > 1e-6 && Math.abs(prev) < 0.002) {
+          maxSnapRatio = Math.max(maxSnapRatio, Math.abs(curr / prev));
+        }
+      }
+      expect(maxSnapRatio, `axis ${axis}`).toBeLessThan(2);
+    }
+  });
+
   it('lifts the bolts before the leaves open again', () => {
     const state = travel(STOP, REST);
     expect(at(state, 150).boltDeg).toBeLessThan(90);

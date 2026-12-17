@@ -111,7 +111,7 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number, hand: HandOffsets | null = null): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number, hand: HandOffsets | null = null): DoorPose => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
@@ -126,6 +126,7 @@ export function Scene(props: SceneProps) {
     applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud, hand });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
+    return frame.pose;
   };
 
   // Startup: environment, programs, the hidden first frame and the tier. All before anything is visible.
@@ -259,14 +260,14 @@ export function Scene(props: SceneProps) {
     const pressed = press.current === null ? null : pressedNow(press.current.press, stepShare(press.current.clock.remainderS));
     const handed = hand.frame(drawnAt);
 
-    show(pose, pressed, ticked.trailDeg, ticked.proud, handed.offsets);
+    const drawn = show(pose, pressed, ticked.trailDeg, ticked.proud, handed.offsets);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;
       current.onShown(pose.visible);
     }
 
-    const gliding = current.framing.current?.frame(pose.camera, drawnAt) ?? false;
+    const gliding = current.framing.current?.frame(drawn.camera, drawnAt) ?? false;
 
     const frameMs = lastFrameMs.current === null ? null : now - lastFrameMs.current;
     const again = ticked.again || pressing || handed.again || gliding;

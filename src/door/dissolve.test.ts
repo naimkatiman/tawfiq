@@ -93,6 +93,32 @@ describe('the sealed repeat dissolve', () => {
     const end = at(400);
     expect(dissolveFrame(end, looking).pose).toBe(end);
   });
+
+  it('keeps the outgoing camera view until the dark midpoint on a non-sealed view dissolve (source close and open under reduced motion)', () => {
+    const stop = { ...PROCEED, view: 'standard' as const };
+    const source = { ...PROCEED, view: 'source' as const };
+    const fromSource = settledPose(source);
+    const closing = dissolve(source, stop);
+    for (const t of [0, 20, 40, 60, 74]) {
+      const { pose } = dissolveFrame(poseAt(closing, t), fromSource);
+      expect(pose.camera, `closing at ${t} ms`).toEqual(VIEWS.source);
+    }
+    for (const t of [75, 100, 125, 149]) {
+      const { pose } = dissolveFrame(poseAt(closing, t), fromSource);
+      expect(pose.camera, `closing at ${t} ms`).toEqual(VIEWS.standard);
+    }
+
+    const fromStandard = settledPose(stop);
+    const opening = dissolve(stop, source);
+    for (const t of [0, 40, 74]) {
+      const { pose } = dissolveFrame(poseAt(opening, t), fromStandard);
+      expect(pose.camera, `opening at ${t} ms`).toEqual(VIEWS.standard);
+    }
+    for (const t of [75, 120, 149]) {
+      const { pose } = dissolveFrame(poseAt(opening, t), fromStandard);
+      expect(pose.camera, `opening at ${t} ms`).toEqual(VIEWS.source);
+    }
+  });
 });
 
 describe('the sealed finish dims the door and not the stage', () => {

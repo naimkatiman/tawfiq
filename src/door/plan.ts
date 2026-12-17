@@ -199,11 +199,14 @@ function actedHint(): readonly Segment[] {
   ]);
 }
 
+/** Intermediate beats of an oscillation never snap early onto their turning point; only the final seat settles. */
+const NO_REST = { x: 0, v: 0 } as const;
+
 /** The figure of eight: one channel rocks once per loop while the other rocks twice. */
 function tipHint(beatsPerLoop: number): readonly Segment[] {
   const beat = HINTS.tipPeriodMs / beatsPerLoop;
   const rocks = Array.from({ length: HINTS.repeats * beatsPerLoop }, (_, i) =>
-    springTo(i * beat, i % 2 === 0 ? HINTS.tipRad : -HINTS.tipRad, SPRINGS.tip, REST.rad),
+    springTo(i * beat, i % 2 === 0 ? HINTS.tipRad : -HINTS.tipRad, SPRINGS.tip, NO_REST),
   );
   return [...rocks, springTo(HINTS.repeats * HINTS.tipPeriodMs, 0, SPRINGS.tip, REST.rad)];
 }
