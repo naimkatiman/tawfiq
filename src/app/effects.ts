@@ -30,6 +30,8 @@ import { DIAL_UPDATES_PER_SECOND } from './timing';
 const MAX_DETECT_FAILURES = 5;
 const SECOND_MS = 1000;
 const DIAL_INTERVAL_MS = SECOND_MS / DIAL_UPDATES_PER_SECOND;
+/** Up to 1 ms of integer-ms clock rounding below 33.33 ms (two 60 Hz frames round to 33 ms) does not drop a 30 Hz tick. */
+const DIAL_JITTER_MS = 1;
 
 const FAILED: LookupResult = { status: 'failed' };
 
@@ -180,8 +182,8 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
     gate = result.state;
     const settled = result.observation !== null;
     // A position moves no dial. A heading moves it at most thirty times a second. The settle is never held back.
-    if (!settled && (input.kind === 'location' || now - dialAt < DIAL_INTERVAL_MS)) return;
-    dialAt = now;
+    if (!settled && (input.kind === 'location' || now - dialAt < DIAL_INTERVAL_MS - DIAL_JITTER_MS)) return;
+    dialAt = Math.max(now, dialAt + DIAL_INTERVAL_MS);
     // One settle per opening: after it the gate is put down, whatever the sensors still send.
     if (settled) gate = null;
     host.dispatch({ type: 'qiblaReading', deltaDeg: result.deltaDeg, trusted: result.trusted, accuracy: result.accuracy, observation: result.observation });

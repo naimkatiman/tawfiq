@@ -39,6 +39,30 @@ describe('the sensors and the qibla gate', () => {
     expect(k.events).toHaveLength(3);
   });
 
+  it('does not drop 30 Hz compass ticks rounded to 60 Hz integer milliseconds (33/34 ms spacing), while still capping 60 Hz input at 30/s', async () => {
+    const steady = kit();
+    createEffectRunner(steady.host, steady.devices).runEffect({ type: 'startSensors' });
+    steady.sensors.resolve({ started: true, position: KUALA_LUMPUR });
+    await flush();
+    // 30 compass readings arriving every second 60 Hz frame (0, 33, 67, 100, 133, ... ms).
+    for (let i = 0; i < 30; i += 1) {
+      steady.clock = Math.round((i * 2 * 1000) / 60);
+      steady.onReading?.(reading(10 + i));
+    }
+    expect(steady.events.filter((event) => event.type === 'qiblaReading')).toHaveLength(30);
+
+    const fast = kit();
+    createEffectRunner(fast.host, fast.devices).runEffect({ type: 'startSensors' });
+    fast.sensors.resolve({ started: true, position: KUALA_LUMPUR });
+    await flush();
+    // 60 compass readings over one second (every 60 Hz frame): at most 30 pass to the dial.
+    for (let i = 0; i < 60; i += 1) {
+      fast.clock = Math.round((i * 1000) / 60);
+      fast.onReading?.(reading(10 + i * 0.5));
+    }
+    expect(fast.events.filter((event) => event.type === 'qiblaReading')).toHaveLength(30);
+  });
+
   it('reports a refusal, but not a session that was stopped', async () => {
     const refused = kit();
     createEffectRunner(refused.host, refused.devices).runEffect({ type: 'startSensors' });
