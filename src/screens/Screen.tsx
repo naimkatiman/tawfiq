@@ -49,6 +49,8 @@ export interface ScreenProps {
    * Without it every screen arrives as words do.
    */
   readonly wait?: DoorWait | null;
+  /** The door has gone ahead of this screen's words while the browser is asked (`LiveApp`): they leave, and take no press. */
+  readonly ahead?: boolean;
 }
 
 const LEAVE: AppEvent = { type: 'leave' };
@@ -95,25 +97,39 @@ interface LayerProps {
   readonly after: boolean;
   /** What the door has yet to deliver (`ScreenProps.wait`). */
   readonly wait: DoorWait | null;
+  /** The door has gone ahead of these words (`ScreenProps.ahead`). */
+  readonly ahead?: boolean;
 }
 
-function Layer({ model, send, leaving = false, dissolve, after, wait }: LayerProps) {
+function Layer({ model, send, leaving = false, dissolve, after, wait, ahead = false }: LayerProps) {
   // How a layer arrives is settled when it mounts. A later change would restart its animation.
-  const [arrival] = useState({ dissolve, after, staged: stagedWait(model.layout, wait) });
+  const [arrival] = useState({ dissolve, after, staged: stagedWait(model.layout, wait), out: ahead });
+  // Words that are out when their screen leaves stay out: they have left once, and do not come back to leave again.
+  const [out, setOut] = useState(ahead);
+  if (!leaving && out !== ahead) setOut(ahead);
+  const gone = leaving || out;
   return (
     <div
-      className={cx('tq-layer', leaving && 'is-leaving', (leaving ? dissolve : arrival.dissolve) && 'is-dissolve', arrival.after && 'is-after', ...stagingOf(arrival.staged, wait))}
+      className={cx(
+        'tq-layer',
+        leaving && 'is-leaving',
+        (leaving ? dissolve : arrival.dissolve) && 'is-dissolve',
+        arrival.after && 'is-after',
+        ...stagingOf(arrival.staged, wait),
+        out && 'is-out',
+        out && arrival.out && 'is-unseen',
+      )}
       style={arrival.staged === null ? undefined : varsOf(followVars(arrival.staged))}
       data-layout={model.layout}
-      aria-hidden={leaving || undefined}
-      inert={leaving}
+      aria-hidden={gone || undefined}
+      inert={gone}
     >
-      <Body model={model} send={leaving ? IDLE : send} />
+      <Body model={model} send={gone ? IDLE : send} />
     </div>
   );
 }
 
-export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness, wait = null }: ScreenProps) {
+export function Screen({ model, dispatch, stage = null, feed = null, still = false, readWitness, wait = null, ahead = false }: ScreenProps) {
   const vars = useMemo(rootVars, []);
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame; the door carries its picture there (src/door/glide.ts).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
@@ -149,7 +165,7 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
         {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} dissolve={swap.dissolve} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
         {swap.previous === null ? null : <Layer key={layerKey(swap.turn - 1, swapKey(swap.previous))} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} wait={wait} />}
-        <Layer key={layerKey(swap.turn, swapKey(model))} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} wait={wait} />
+        <Layer key={layerKey(swap.turn, swapKey(model))} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} wait={wait} ahead={ahead} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">

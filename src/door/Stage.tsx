@@ -41,7 +41,7 @@ type StageWhat =
   | { readonly state: DoorState; readonly timeMs?: number | undefined; readonly pose?: undefined };
 
 export type StageProps = StageWhat & {
-  /** `auto` times a hidden first frame and settles on High or Mid before anything is visible. */
+  /** `auto` times hidden frames and settles on High or Mid before anything is visible. */
   readonly tier: Tier | 'auto';
   /** A camera image is behind the doorway: no ground disc, no Beyond plane, no spill. */
   readonly cameraBehind: boolean;
@@ -71,7 +71,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 }
 
-function useReducedMotion(override: boolean | undefined): boolean {
+export function useReducedMotion(override: boolean | undefined): boolean {
   const [reduced, setReduced] = useState(prefersReducedMotion);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return undefined;
@@ -100,7 +100,7 @@ export function Stage(props: StageProps) {
   const { tier: askedTier, cameraBehind, shot = false, stageBox = null, onReady, onFrame, onSettled, onBeat, onPress, onToken } = props;
   const reducedMotion = useReducedMotion(props.reducedMotion);
 
-  // `auto` starts as High with the canvas hidden: the first frame is timed with the shadow map on.
+  // `auto` starts as High with the canvas hidden: its frames are timed with the shadow map on.
   const [tier, setTier] = useState<Tier>(askedTier === 'auto' ? 'high' : askedTier);
   const [stepped, setStepped] = useState<number | null>(null);
   const [ready, setReady] = useState(false);

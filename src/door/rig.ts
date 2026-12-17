@@ -124,9 +124,9 @@ export function configureSun(sun: DirectionalLight, tier: Tier): void {
  * frame with the shadow map on was fast, otherwise Mid. A time that is not a number, or not
  * positive, proves nothing and gets Mid.
  */
-export function chooseTier(hiddenFirstFrameMs: number): Tier {
-  if (!Number.isFinite(hiddenFirstFrameMs) || hiddenFirstFrameMs <= 0) return 'mid';
-  return hiddenFirstFrameMs < TIER_RULES.highFirstFrameMs ? 'high' : 'mid';
+export function chooseTier(warmFrameMs: number): Tier {
+  if (!Number.isFinite(warmFrameMs) || warmFrameMs <= 0) return 'mid';
+  return warmFrameMs < TIER_RULES.highFrameMs ? 'high' : 'mid';
 }
 
 /**
@@ -160,4 +160,33 @@ export function timeHiddenFrame(renderer: WebGLRenderer, render: () => void): nu
   // Reading a pixel back makes the GPU finish the frame, so the time covers the drawing and not only the calls.
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   return performance.now() - start;
+}
+
+/**
+ * Time for one frame as a resolve will draw it: after the first hidden frame, which links every program and uploads
+ * every texture and so times the start and not the device. The fastest of `TIER_RULES.warmFrames`, and no more are
+ * drawn once one is fast enough for High.
+ */
+export function timeWarmFrame(renderer: WebGLRenderer, render: () => void): number {
+  let fastest = Number.POSITIVE_INFINITY;
+  for (let drawn = 0; drawn < TIER_RULES.warmFrames && fastest >= TIER_RULES.highFrameMs; drawn += 1) {
+    fastest = Math.min(fastest, timeHiddenFrame(renderer, render));
+  }
+  return fastest;
+}
+
+export interface StartFrames {
+  /** The first hidden frame: what the start cost, for the startup report. */
+  readonly firstFrameMs: number;
+  /** The tier the frames after it earn, or null where no tier was to be probed. */
+  readonly tier: Tier | null;
+}
+
+/**
+ * The hidden frames of startup, in their order. The first is drawn and timed whatever the stage was asked for. Its
+ * time is kept for the report and never reaches the tier rule: a tier is probed from the warm frames drawn after it.
+ */
+export function timeStartFrames(renderer: WebGLRenderer, render: () => void, probeTier: boolean): StartFrames {
+  const firstFrameMs = timeHiddenFrame(renderer, render);
+  return { firstFrameMs, tier: probeTier ? chooseTier(timeWarmFrame(renderer, render)) : null };
 }

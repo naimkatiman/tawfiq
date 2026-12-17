@@ -22,7 +22,7 @@ import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
 import { advancePress, pressStart, pressUp, pressedNow, type HeldPress } from './press';
-import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
+import { bakeEnvironment, timeHiddenFrame, timeStartFrames, type BakedEnvironment } from './rig';
 import { CLOCK_AT_START, runClock, startFrameClock, stepShare } from './spring';
 import { useHand } from './useHand';
 
@@ -49,7 +49,7 @@ export interface FrameSample {
 export interface SceneProps {
   readonly source: StageSource;
   readonly tier: Tier;
-  /** Time a hidden first frame with the shadow map on, and settle the tier from it. */
+  /** Time hidden frames with the shadow map on, and settle the tier from them. */
   readonly probeTier: boolean;
   readonly cameraBehind: boolean;
   /** Round 15: the active mode, whose roundel leads by value and relief; null when not known. */
@@ -143,15 +143,19 @@ export function Scene(props: SceneProps) {
     // r187 compiles for invisible meshes too, and gathers only visible lights: the Sun is on.
     gl.compile(scene, camera);
     const compileMs = performance.now() - compiling;
-    const firstFrameMs = timeHiddenFrame(gl, () => gl.render(scene, camera));
+    const draw = (): void => gl.render(scene, camera);
+    // The first frame links the programs and uploads the textures. It times the start; the tier is read off the frames after it.
+    const { firstFrameMs, tier: probed } = timeStartFrames(gl, draw, latest.current.probeTier);
 
-    const chosen = latest.current.probeTier ? chooseTier(firstFrameMs) : tier.current;
+    const chosen = probed ?? tier.current;
     if (chosen !== tier.current) {
       tier.current = chosen;
       setTier(rig, chosen);
       gl.shadowMap.enabled = TIERS[chosen].shadowMap;
       gl.shadowMap.needsUpdate = true;
       gl.compile(scene, camera);
+      // The new tier's programs are linked here, hidden, and not in the first frame anyone sees: the door's arrival starts on that frame.
+      timeHiddenFrame(gl, draw);
       latest.current.onTier(chosen);
     }
     latest.current.onReady({

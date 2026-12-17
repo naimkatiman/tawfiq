@@ -303,9 +303,10 @@ export function createEffectRunner(host: EffectHost, devices: Devices): EffectRu
         // The store writes the preference. The audio context has to be built inside this tap as well.
         return devices.setSoundEnabled(effect.on);
       case 'animate':
-        // The canvas draws from the screen model's door, which says the same thing. A door sent on a new move leaves
-        // the beat of its last one behind: a person who left before the answer, or a sealed repeat, is given no cue (L13).
-        // The source view only frames the door where it stands, so the door still owes its beat there (src/door/driver.ts).
+        // The canvas draws from the screen model's door, which says the same thing (`stageDoor` names where the live stage
+        // adds to it). A door sent on a new move leaves the beat of its last one behind: a person who left before the
+        // answer, or a sealed repeat, is given no cue (L13). The source view only frames the door where it stands, so the
+        // door still owes its beat there (src/door/driver.ts).
         if (effect.motion !== 'source') beats.forget();
         return undefined;
       case 'fire':

@@ -38,6 +38,15 @@ export function arrive(to: DoorSetting, from: DoorSetting | null, arrival: DoorA
 }
 
 /**
+ * The door before it has arrived: the door a screen is about to show, standing shut with nothing before it, as its
+ * outline stood on the page (index.html). The live stage draws this one while the outline lifts off it and then asks
+ * for the screen's own, so the first thing the door is seen to do is open on its hinges (`stageDoor`).
+ */
+export function standingShut(door: DoorState): DoorState {
+  return { ...door, stance: { pose: 'shut' }, from: null };
+}
+
+/**
  * L21: green and vermilion mean a ruling was applied. An entry carries one when it is a
  * published ruling that rests on nothing of the project's own, or once a reviewer has signed
  * it. An `app` entry is the app describing its instrument and never fires.

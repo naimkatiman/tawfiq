@@ -16,10 +16,76 @@
     <style>
       /* Ink behind the first paint so a slow script never flashes white. Style-src allows inline. */
       html, body { margin: 0; background: #0B0F12; }
+
+      /*
+       * The door's outline in Slate, on the page from its first paint, standing where the door will stand. The
+       * door needs its script, its light and its programs before it can draw, and until then this holds its place.
+       * It is laid out by the frame's own rule (src/screens/styles/frame.css, `.tq-root`), restated here because
+       * the app's stylesheet arrives with its script. `src/app/outline.test.ts` holds the rule, its numbers and
+       * the outline to their sources.
+       *
+       * It is shown only where the browser can tell, with no script, that the stage is ready. Anywhere else there
+       * is no outline, and the page waits for the door on plain Ink. An app that fails to start takes the outline
+       * off the page (src/main.tsx): it would stand for a door that is not coming.
+       */
+      .tq-outline { display: none; }
+
+      @supports selector(:has(*)) {
+        .tq-outline {
+          --fw: 390;
+          --fh: 844;
+          --ft: 47;
+          --fb: 34;
+          --stage-t: 180;
+          --stage-w: 390;
+          --stage-h: 524;
+          --vh: 100vh;
+          --inset-t: env(safe-area-inset-top, 0px);
+          --inset-b: env(safe-area-inset-bottom, 0px);
+          --room: calc(var(--vh) - var(--inset-t) - var(--inset-b));
+          --content: calc(var(--fh) - var(--ft) - var(--fb));
+          --u: min(calc(100vw / var(--fw)), calc(var(--room) / var(--content)));
+          --spare: calc(var(--room) - var(--content) * var(--u));
+          --ox: calc((100vw - var(--fw) * var(--u)) / 2);
+          --oy: calc(var(--inset-t) + var(--spare) * var(--ft) / (var(--ft) + var(--fb)) - var(--ft) * var(--u));
+
+          display: block;
+          position: fixed;
+          left: var(--ox);
+          top: calc(var(--oy) + var(--stage-t) * var(--u));
+          width: calc(var(--stage-w) * var(--u));
+          height: calc(var(--stage-h) * var(--u));
+          fill: #283239;
+          pointer-events: none;
+          /* It lifts off the door over the 150 ms of every cross-dissolve, so the door under it comes up as if lit. */
+          transition: opacity 150ms linear, visibility 0s linear 150ms;
+        }
+
+        html:has([data-door-stage='ready']) .tq-outline { opacity: 0; visibility: hidden; }
+
+        /*
+         * The words wait for the door. The top bar has no arrival of its own, so the frame it stands in comes up
+         * over the same 150 ms, and the words of the screen start their own arrival in the frame the door is
+         * first drawn, never over its outline. Until then nothing in the frame can be pressed.
+         */
+        .tq-frame { transition: opacity 150ms linear; }
+        html:not(:has([data-door-stage='ready'])) .tq-frame { opacity: 0; visibility: hidden; }
+        html:not(:has([data-door-stage='ready'])) .tq-layer { animation-play-state: paused; }
+
+        /* A shot is a still: nothing of the outline is left in the frame it photographs. */
+        html:has(.is-still) .tq-outline { transition: none; }
+      }
+
+      @supports (height: 100dvh) {
+        .tq-outline { --vh: 100dvh; }
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <svg class="tq-outline" viewBox="0 0 390 524" aria-hidden="true" focusable="false">
+      <path d="M193.9 28.8L177.3 32L167.8 34.8L150.1 41.8L133.2 51L118.3 61.8L111.1 68L104.3 74.8L92.5 88.8L82.2 104.5L74 121.3L68.1 138.3L65.8 147.3L63 165.5L62.5 183.5L68.2 380.3L59.8 381.3L56.7 383.8L39.4 424.8L39 427.5L41.1 485.3L43.4 487.5L46.9 488.8L76.1 489L85.1 492L304.9 492L313.9 489L343.1 488.8L346.6 487.5L348.9 485.3L351 427.5L350.6 424.8L333.3 383.8L330.2 381.3L321.8 380.3L327.5 183.5L327 165.5L324.2 147.3L321.9 138.3L316 121.3L307.8 104.5L297.5 88.8L285.7 74.8L278.9 68L271.7 61.8L256.8 51L239.9 41.8L222.2 34.8L212.7 32L196.1 28.8Z" />
+    </svg>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
