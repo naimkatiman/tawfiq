@@ -168,8 +168,11 @@ describe('a travel to the source view and back', () => {
       expect(middle - half, `travel ${travel}`).toBeLessThanOrEqual(AIR.left + 1e-9);
       expect(middle + half, `travel ${travel}`).toBeGreaterThanOrEqual(AIR.right - 1e-9);
     }
-    // Home again before the glide has landed: the wider canvas is kept until it has, and the source canvas does not come back.
-    const back = rezone(glide, travels(CANVAS, false), 0);
+    // Home again while the camera is still on its way and the picture still smaller than the standard zone draws it:
+    // the wider canvas is kept until the spring has landed, where the source canvas would again end inside the screen.
+    const early = land(stepGlide(asked, 2), 0.06);
+    const back = rezone(early, travels(CANVAS, false), 0.06);
+    expect(pictureOf(back, 0.06).scale).toBeLessThan(pictureOf(land(closing, 0.06), 0.06).scale);
     expect(canvasOf(back)).toBe(AIR);
     expect(fromEnd(run(back), 1)).toEqual(standing(CANVAS, false));
   });
