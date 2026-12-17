@@ -178,7 +178,12 @@ describe('the stylesheet turns the marks into what is seen', () => {
     const held = `.tq-root > .tq-frame > .tq-layer[data-waits='on']:not(.is-leaving) ${PIECES}`;
     const letGo = `.tq-root > .tq-frame > .tq-layer[data-waits='over']:not(.is-leaving) ${PIECES}`;
     expect(bodyOf(held).trim()).toBe('animation: none;');
-    expect(bodyOf(letGo).trim()).toBe('animation-delay: 0s;');
+    expect(bodyOf(letGo).split(';').map((line) => line.trim()).filter((line) => line !== '')).toEqual(['animation-delay: 0s', 'animation-duration: var(--in-ms)']);
+    // One length is right for every part a swap of words gives an arriving piece: each lasts the arrival, and only the time a piece is shut to a press counts the wait as well, which is over.
+    const lengths = [...motion.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((rule) => (rule[1] ?? '').includes(":not(.is-leaving)[data-seated='plain']"))
+      .flatMap((rule) => [...(rule[2] ?? '').matchAll(/tq-[\w-]+ (calc\((?:[^()]|\([^()]*\))*\)|var\([^()]*\))/g)].map((part) => part[1]));
+    expect(new Set(lengths)).toEqual(new Set(['var(--in-ms)', 'calc(var(--wait, 0ms) + var(--in-ms))']));
     // Heavier than every rule of the motion sheet that gives an arriving piece its part, which is read after this sheet.
     const parts = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.includes(':not(.is-leaving)') && /\[data-(swap|ink)/.test(selector));
     expect(parts.length).toBeGreaterThanOrEqual(6);
