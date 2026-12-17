@@ -139,6 +139,8 @@ describe('the stylesheet turns the marks into what is seen', () => {
     expect(found, selector).toHaveLength(1);
     return found[0]?.body ?? '';
   };
+  /** The motion sheet, which is read after this one: a rule of this sheet holds over one of that only by its weight. */
+  const motion = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'styles', 'motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
   it('moves each carried part by the carry, and only while it is marked', () => {
     // Every part `carryParts` marks has its rule, under the mark.
@@ -165,9 +167,21 @@ describe('the stylesheet turns the marks into what is seen', () => {
     // Let go, they rise at once: the 80 ms an arrival gives the words before it has long passed.
     expect(bodyOf(".tq-root > .tq-frame > .tq-layer[data-waits='over']").trim()).toBe('animation-delay: 0s;');
     // Three classes and an attribute: more than any `.tq-layer` rule of styles/motion.css that sets an arrival, so the arrival starts only when the mark is off.
-    const motion = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'styles', 'motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const arrivals = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.startsWith('.tq-layer') && !selector.includes('is-leaving'));
     expect(arrivals.length).toBeGreaterThanOrEqual(3);
     for (const selector of arrivals) expect(weight(selector), selector).toBeLessThan(weight(".tq-root > .tq-frame > .tq-layer[data-waits='on']"));
+  });
+
+  it('holds the pieces of a seated layer back with it, and starts each from the beginning of its part when the wait is over', () => {
+    // A swap gives every arriving piece an arrival of its own (styles/motion.css `data-swap`), which would run out unseen under a waiting layer.
+    const PIECES = ':is([data-swap], [data-ink])';
+    const held = `.tq-root > .tq-frame > .tq-layer[data-waits='on']:not(.is-leaving) ${PIECES}`;
+    const letGo = `.tq-root > .tq-frame > .tq-layer[data-waits='over']:not(.is-leaving) ${PIECES}`;
+    expect(bodyOf(held).trim()).toBe('animation: none;');
+    expect(bodyOf(letGo).trim()).toBe('animation-delay: 0s;');
+    // Heavier than every rule of the motion sheet that gives an arriving piece its part, which is read after this sheet.
+    const parts = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.includes(':not(.is-leaving)') && /\[data-(swap|ink)/.test(selector));
+    expect(parts.length).toBeGreaterThanOrEqual(6);
+    for (const selector of parts) expect(weight(selector), selector).toBeLessThan(weight(held));
   });
 });

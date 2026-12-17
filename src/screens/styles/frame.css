@@ -425,6 +425,20 @@
   animation-delay: 0s;
 }
 
+/*
+ * A swap gives each piece of the arriving layer a part of its own (styles/motion.css, `data-swap`), and a piece would
+ * play it unseen while its layer waits, so that the words stood whole in the frame the wait ended. A piece of a
+ * waiting layer has not begun either. When the wait is over it plays its part from the start, with no wait for the
+ * old piece in its place, which left while it waited.
+ */
+.tq-root > .tq-frame > .tq-layer[data-waits='on']:not(.is-leaving) :is([data-swap], [data-ink]) {
+  animation: none;
+}
+
+.tq-root > .tq-frame > .tq-layer[data-waits='over']:not(.is-leaving) :is([data-swap], [data-ink]) {
+  animation-delay: 0s;
+}
+
 .tq-top,
 .tq-labels,
 .tq-group,
