@@ -4,7 +4,9 @@
  * response of the 3D control, before the app state has changed.
  */
 import { describe, expect, it } from 'vitest';
-import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
+import { CHECKS } from '../contract';
+import { advancePress, pressDown, pressStart, pressUp, pressedNow, roundelsLive, type HeldPress, type Press } from './press';
+import { CLOCK_AT_START, runClock } from './spring';
 
 const run = (press: Press, steps: number): Press => {
   let current = press;
@@ -55,6 +57,25 @@ describe('press', () => {
     expect(pressedNow(second)).toEqual({ check: 'prayer', travel: 0 });
   });
 
+  it('is caught where it is when the same roundel is pressed again on its way back up', () => {
+    const rising = run(pressUp(run(pressDown(null, 'food'), 6)), 8);
+    const caught = pressedNow(rising)?.travel ?? 0;
+    expect(caught).toBeLessThan(-0.003);
+    expect(caught).toBeGreaterThan(-0.027);
+    const again = pressDown(rising, 'food');
+    // It starts down from there, not from its rest, and is on its socket in the same 50 ms.
+    expect(pressedNow(again)?.travel).toBe(caught);
+    expect(pressedNow(run(again, 3))?.travel).toBeCloseTo((caught - 0.03) / 2, 9);
+    expect(pressedNow(run(again, 6))).toEqual({ check: 'food', travel: -0.03 });
+  });
+
+  it('is drawn between its steps by the share of a step the frame stands past the last one', () => {
+    const down = run(pressDown(null, 'food'), 2);
+    expect(pressedNow(down, 0.5)?.travel).toBeCloseTo(-0.0125, 9);
+    // A seated roundel has no next step to be drawn toward.
+    expect(pressedNow(run(down, 4), 0.5)?.travel).toBe(-0.03);
+  });
+
   it('ignores a release when nothing is pressed, and takes no step on a count that is not positive', () => {
     const down = pressDown(null, 'food');
     expect(advancePress(down, 0)).toBe(down);
@@ -67,5 +88,48 @@ describe('press', () => {
     const down = Object.freeze(pressDown(null, 'food'));
     advancePress(down, 3);
     expect(pressedNow(down)).toEqual({ check: 'food', travel: 0 });
+  });
+});
+
+describe('the roundels as buttons', () => {
+  it('are buttons on a door that belongs to no check, and its marks on a door that does', () => {
+    expect(roundelsLive(null)).toBe(true);
+    for (const check of CHECKS) expect(roundelsLive(check), check).toBe(false);
+  });
+});
+
+describe('a pointer that goes down on a roundel', () => {
+  const atHome = { mode: null, primary: true } as const;
+
+  it('seats it at Home, on a clock that starts with the press', () => {
+    const begun = pressStart(null, 'food', atHome);
+    expect(begun?.press.held).toBe(true);
+    expect(begun?.press.check).toBe('food');
+    expect(begun?.clock).toBe(CLOCK_AT_START);
+  });
+
+  it('seats nothing on a door that belongs to a check: the same press comes back, and none where there was none', () => {
+    const seated: HeldPress = { press: run(pressDown(null, 'food'), 6), clock: CLOCK_AT_START };
+    for (const check of CHECKS) {
+      expect(pressStart(null, 'prayer', { mode: check, primary: true }), check).toBeNull();
+      expect(pressStart(seated, 'prayer', { mode: check, primary: true }), check).toBe(seated);
+    }
+  });
+
+  it('seats nothing for a second finger, whose release opens nothing', () => {
+    expect(pressStart(null, 'qibla', { mode: null, primary: false })).toBeNull();
+    const rising: HeldPress = { press: run(pressUp(run(pressDown(null, 'qibla'), 6)), 8), clock: CLOCK_AT_START };
+    expect(pressStart(rising, 'qibla', { mode: null, primary: false })).toBe(rising);
+  });
+
+  it('keeps the clock of a roundel caught on its way back up, and starts a new one for a roundel that lay still', () => {
+    const clock = runClock(runClock(CLOCK_AT_START, 100).clock, 111).clock;
+    const rising: HeldPress = { press: run(pressUp(run(pressDown(null, 'food'), 6)), 8), clock };
+    const again = pressStart(rising, 'food', atHome);
+    expect(again?.clock).toBe(clock);
+    expect(pressedNow(again?.press ?? null)?.travel).toBe(pressedNow(rising.press)?.travel);
+    const seated: HeldPress = { press: run(pressDown(null, 'food'), 6), clock };
+    expect(seated.press.settled).toBe(true);
+    expect(pressStart(seated, 'food', atHome)?.clock).toBe(CLOCK_AT_START);
   });
 });

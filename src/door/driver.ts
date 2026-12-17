@@ -4,7 +4,8 @@
  * it draws, and stops asking for frames when `tick` says the door is at rest.
  */
 import { assertNever, type DoorPose, type DoorSetting, type DoorState } from '../contract';
-import { advanceLive, frameAt, frameOf, poseOf, retarget, startLive, type Live } from './poses';
+import { advanceLive, frameAt, isSettled, liveFrame, poseOf, retarget, startLive, type Live } from './poses';
+import { FIRST_FRAME_S } from './spring';
 
 /**
  * `pose`: one finished pose, drawn as it is. `frozen`: a state at a fixed time, which is
@@ -73,8 +74,9 @@ export function drive(driver: Driver, source: StageSource, options: DriverOption
   if (key === driver.key) return driver;
   if (source.kind !== 'live' || driver.live === null) return startDriver(source, options);
   const moving = !poseOf(driver.live.sim).settled;
-  // A door in motion carries on from where it is, on the same clock. A door at rest starts its move at time zero.
-  return { source, key, live: retarget(driver.live, arriving(source.state, options), askingOf(source)), lastMs: moving ? driver.lastMs : null };
+  const live = retarget(driver.live, arriving(source.state, options), askingOf(source));
+  // A door in motion carries on from where it is, on the same clock. A door at rest starts its move on its next frame.
+  return moving ? { ...driver, source, key, live } : { source, key, live, lastMs: null };
 }
 
 export interface Ticked {
@@ -88,15 +90,24 @@ export interface Ticked {
   readonly again: boolean;
 }
 
-/** The pose to draw now. `nowMs` is any clock that counts milliseconds. */
+/**
+ * The time a frame at `nowMs` pays for. A frame of a running motion pays for the time since the frame before it. The
+ * first frame of a move pays for `FIRST_FRAME_S`: however long the canvas stood idle before it, none of that time is
+ * in it, and it is never the pose the door already stood in. A door with nowhere to go pays nothing.
+ */
+function elapsedS(driver: Driver, live: Live, nowMs: number): number {
+  if (driver.lastMs !== null) return (nowMs - driver.lastMs) / 1000;
+  return isSettled(live.sim) ? 0 : FIRST_FRAME_S;
+}
+
+/** The pose to draw now. `nowMs` is any clock that counts milliseconds: the canvas hands it the display's frame time. */
 export function tick(driver: Driver, nowMs: number): Ticked {
   const { source } = driver;
   if (source.kind === 'pose') return { driver, pose: source.pose, trailDeg: source.pose.boltDeg, proud: 0, again: false };
   if (source.kind === 'frozen') return { driver, ...frameAt(source.state, source.timeMs, askingOf(source)), again: false };
   const before = driver.live ?? startLive(source.state, askingOf(source));
-  const elapsedS = driver.lastMs === null ? 0 : (nowMs - driver.lastMs) / 1000;
-  const live = advanceLive(before, elapsedS);
-  const { pose, trailDeg, proud } = frameOf(live.sim);
+  const live = advanceLive(before, elapsedS(driver, before, nowMs));
+  const { pose, trailDeg, proud } = liveFrame(live);
   const again = !pose.settled;
   return { driver: { ...driver, live, lastMs: again ? nowMs : null }, pose, trailDeg, proud, again };
 }

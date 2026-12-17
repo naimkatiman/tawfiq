@@ -4,9 +4,9 @@
  * verdict arrives (spec section 4.2). No React in this file: the same graph is posed by the
  * canvas and measured by the pixel gate.
  */
-import { type BufferGeometry, Color, type DirectionalLight, Group, type Material, Mesh, type Object3D } from 'three';
+import { type BufferGeometry, type Camera, Color, type DirectionalLight, Group, type Material, Matrix4, Mesh, type Object3D, Raycaster, Vector2 } from 'three';
 import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
-import { ARM, ARM_REACH, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type View } from './dims';
+import { ARM, ARM_REACH, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type Arch, type View } from './dims';
 import {
   buildArm,
   buildAstragal,
@@ -40,7 +40,8 @@ import { DIAL_GROUND, DIAL_LIGHT, FLOOR_TONE, DIAL_ROUNDELS, ENV_INTENSITY, ESTI
 
 const FLOOR_COLOR = new Color(FLOOR_TONE.color);
 const DIAL_FLOOR_COLOR = new Color(PALETTE.ground).multiplyScalar(DIAL_GROUND.ground);
-import { BOLT_DOWN_DEG, MOVES } from './motion';
+import type { HandOffsets, LeafSide, Touched } from './hand';
+import { BOLT_DOWN_DEG, LEAF_MAX_DEG, MOVES } from './motion';
 
 /** Round 26: the sealed pin stands only through bars that are down on their pins, to within this. */
 const SEAL_PIN_SEATED_DEG = 0.5;
@@ -104,6 +105,30 @@ function isHitPart(value: unknown): value is HitPart {
 }
 
 const ignoreRays = (): void => undefined;
+
+/** Whether a point of the door plane, in door space, lies in the opening of an arch that stands on the plinth top. */
+function insideArch(arch: Arch, x: number, y: number): boolean {
+  if (y < 0 || Math.abs(x) > arch.halfWidth) return false;
+  return y <= arch.spring || Math.hypot(Math.abs(x) + arch.centre, y - arch.spring) <= arch.radius;
+}
+
+/**
+ * What stands under a point of the canvas, given in the camera's own -1 to 1 square. A roundel or a token that is
+ * shown is found by its mesh, as a press finds it: no other mesh takes a ray (`part`). A leaf is found on the plane
+ * the leaves hinge in, inside the doorway, wherever the door has been turned to: no ray is cast at the leaves' own
+ * triangles.
+ */
+export function touchedAt(rig: DoorRig, camera: Camera, x: number, y: number): Touched {
+  const caster = new Raycaster();
+  caster.setFromCamera(new Vector2(x, y), camera);
+  if (caster.intersectObject(rig.root, true).some((hit) => hit.object.visible)) return { kind: 'control' };
+  const ray = caster.ray.applyMatrix4(new Matrix4().copy(rig.door.matrixWorld).invert());
+  const reach = (LEAF_PIVOT.z - ray.origin.z) / ray.direction.z;
+  if (!Number.isFinite(reach) || reach <= 0) return { kind: 'door' };
+  const [atX, atY] = [ray.origin.x + ray.direction.x * reach, ray.origin.y + ray.direction.y * reach];
+  if (!insideArch(DOORWAY, atX, atY)) return { kind: 'door' };
+  return { kind: 'leaf', side: atX < 0 ? 'left' : 'right', lever: 1 - Math.abs(atX) / DOORWAY.halfWidth };
+}
 
 function part(geometry: BufferGeometry, material: Material, name: string, hit: HitPart | null = null): Mesh {
   const mesh = new Mesh(geometry, material);
@@ -294,6 +319,8 @@ export interface PoseOptions {
   readonly trailBoltDeg?: number | undefined;
   /** Round 26: the token's stand while a question is open (poses.ts `DoorFrame.proud`); 0 when absent. */
   readonly tokenProud?: number | undefined;
+  /** The door under a hand (hand.ts): its turn on the plinth and how much further each leaf is pushed open. None when absent. */
+  readonly hand?: HandOffsets | null | undefined;
 }
 
 const shareOf = (some: number, whole: number): number => (whole > 0 ? some / whole : 1);
@@ -387,8 +414,12 @@ export function shadowIntensityOf(view: View): number {
  */
 export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): void {
   rig.root.visible = pose.visible;
-  rig.leaves.left.rotation.y = pose.leafDeg * DEG_TO_RAD;
-  rig.leaves.right.rotation.y = -pose.leafDeg * DEG_TO_RAD;
+  // A hand pushes a leaf further open on its hinge, never past its stop behind the jamb, and turns the door, with all
+  // that stands on the plinth top, about its own axis. The plinth stays, and its roundels with it.
+  const pushed = (side: LeafSide): number => Math.min(LEAF_MAX_DEG, pose.leafDeg + (options.hand?.leafDeg[side] ?? 0));
+  rig.leaves.left.rotation.y = pushed('left') * DEG_TO_RAD;
+  rig.leaves.right.rotation.y = -pushed('right') * DEG_TO_RAD;
+  rig.door.rotation.y = options.hand?.yawRad ?? 0;
   // Round 19: the right bar, which laps under the left, lands first; the left follows it a beat behind.
   rig.bolts.left.rotation.z = -(options.trailBoltDeg ?? pose.boltDeg) * DEG_TO_RAD;
   rig.bolts.right.rotation.z = pose.boltDeg * DEG_TO_RAD;

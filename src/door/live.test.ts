@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DoorPose } from '../contract';
 import { ASK, DIAL, ESTIMATE, HELD, HELD_ON_INK, LOOKING, PROCEED, REST, STOP, setting, standing, travel } from './fixture';
-import { advanceLive, poseAt, poseOf, retarget, startLive, type Live } from './poses';
+import { advanceLive, liveFrame, poseAt, poseOf, retarget, startLive, type Live } from './poses';
 
 const livePose = (live: Live): DoorPose => poseOf(live.sim);
 
@@ -62,6 +62,49 @@ describe('the live door takes the same steps', () => {
     let resting = turned;
     for (let frame = 0; frame < 400; frame += 1) resting = advanceLive(resting, 1 / 60);
     expect(livePose(resting)).toEqual(poseAt(standing(REST), 0));
+  });
+
+  it('keeps the camera at speed when it is sent back in mid-flight, and turns it round in one move', () => {
+    const SOURCE = { ...PROCEED, view: 'source' } as const;
+    const speedOf = (from: DoorPose, to: DoorPose): number => Math.hypot(...to.camera.position.map((value, i) => value - (from.camera.position[i] ?? 0))) * 120;
+    let live = startLive(travel(PROCEED, SOURCE));
+    for (let frame = 0; frame < 10; frame += 1) live = advanceLive(live, 1 / 120);
+    const before = livePose(live);
+    const outward = speedOf(before, livePose(advanceLive(live, 1 / 120)));
+    // Well on its way back to the source view: tens of world units a second.
+    expect(outward).toBeGreaterThan(40);
+    const turned = retarget(live, travel(SOURCE, PROCEED));
+    expect(livePose(turned).camera).toEqual(before.camera);
+    const next = livePose(advanceLive(turned, 1 / 120));
+    // One step on it is still travelling outward at most of its speed: the spring brakes it, nothing stops it dead.
+    expect(next.camera.position[2]).toBeGreaterThan(before.camera.position[2]);
+    expect(speedOf(before, next)).toBeGreaterThan(0.65 * outward);
+    expect(speedOf(before, next)).toBeLessThan(outward);
+    // It runs on outward for a good half unit before the spring has turned it round.
+    let running = turned;
+    let furthest = before.camera.position[2];
+    for (let frame = 0; frame < 30; frame += 1) {
+      running = advanceLive(running, 1 / 120);
+      furthest = Math.max(furthest, livePose(running).camera.position[2]);
+    }
+    expect(furthest - before.camera.position[2]).toBeGreaterThan(0.5);
+    expect(livePose(running).camera.position[2]).toBeLessThan(before.camera.position[2]);
+    let resting = turned;
+    for (let frame = 0; frame < 400; frame += 1) resting = advanceLive(resting, 1 / 60);
+    expect(livePose(resting)).toEqual(poseAt(standing(PROCEED), 0));
+  });
+
+  it('keeps the part of a step it had left over when it is redirected, so what is drawn does not step back', () => {
+    let live = startLive(travel(REST, LOOKING));
+    for (let frame = 0; frame < 10; frame += 1) live = advanceLive(live, 1 / 90);
+    expect(live.remainderS).toBeGreaterThan(0.001);
+    const drawn = liveFrame(live).pose.leafDeg;
+    expect(drawn).toBeGreaterThan(livePose(live).leafDeg);
+    const turned = retarget(live, travel(LOOKING, REST));
+    expect(turned.remainderS).toBe(live.remainderS);
+    // Drawn again in the same instant, the leaves have not gone back to their last whole step.
+    expect(liveFrame(turned).pose.leafDeg).toBeGreaterThan(livePose(live).leafDeg);
+    expect(Math.abs(liveFrame(turned).pose.leafDeg - drawn)).toBeLessThan(0.5);
   });
 
   it('lets a hint finish while the leaves are redirected', () => {

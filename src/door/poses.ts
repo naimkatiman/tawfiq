@@ -12,8 +12,8 @@ import { hueOf, type DoorPose, type DoorSetting, type DoorState, type FireHue, t
 import type { View } from './dims';
 import { PHASES, REST, RUNS, SPRINGS } from './motion';
 import { planTravel, sameView, settledPose, valuesOfPose } from './plan';
-import { advanceTracks, delayPlan, emptyPlan, overlay, planOf, rampTo, springTo, tracksAt, tracksSettled, trackAt, valuesOf, type Plan, type Tracks } from './sim';
-import { msOfSteps, stepsAt, takeSteps } from './spring';
+import { advanceTracks, blendTracks, delayPlan, emptyPlan, overlay, planOf, rampTo, springTo, tracksAt, tracksSettled, trackAt, valuesOf, type Plan, type Track, type Tracks } from './sim';
+import { SPRING_STEP_S, msOfSteps, stepShare, stepsAt, takeSteps } from './spring';
 
 export { PHASES };
 
@@ -120,6 +120,24 @@ function proudPlan(now: number, to: DoorSetting, asking: boolean): Plan {
   return planOf({ proud: now === target ? [] : [springTo(0, target, SPRINGS.proud, REST.unit)] });
 }
 
+/**
+ * The `view` track of a camera sent onto a new arc, from where the camera stands. A camera at rest starts the arc at
+ * rest. One caught in mid-flight keeps the speed it has along the new arc, as every other part keeps its speed
+ * (sim.ts `overlay`): sent back the way it came, it runs on a little and turns round, and is never braked in one step.
+ */
+function viewTrackOnto(sim: Sim, from: View, to: View): Track {
+  const { view } = sim.tracks;
+  if (view.v === 0) return trackAt(0);
+  const running = arcView(sim.still.viewFrom, sim.still.viewTo, view.x + view.v * SPRING_STEP_S);
+  const along = arcView(from, to, SPRING_STEP_S);
+  // Both in world units for one step: where the camera was going, and where the first step's share of the new arc leads.
+  const velocity = running.position.map((value, i) => (value - (from.position[i] ?? 0)) / SPRING_STEP_S);
+  const tangent = along.position.map((value, i) => (value - (from.position[i] ?? 0)) / SPRING_STEP_S);
+  const reach = tangent.reduce((sum, value) => sum + value * value, 0);
+  const onto = tangent.reduce((sum, value, i) => sum + value * (velocity[i] ?? 0), 0);
+  return reach > 0 ? { ...trackAt(0), v: onto / reach } : trackAt(0);
+}
+
 /** Redirects a simulation toward a new state, from wherever its channels are now. */
 function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean): Sim {
   if (dissolves(from, to)) return dissolving(to, sim.step, asking);
@@ -128,10 +146,10 @@ function redirect(sim: Sim, from: DoorSetting, to: DoorState, asking: boolean): 
   const next = delayPlan({ ...travel, proud: proudPlan(sim.tracks.proud.x, to, asking).proud }, sim.step);
   const laid = overlay(sim.tracks, sim.plan, next);
   const cameraMoves = next.view.length > 0;
-  const tracks = cameraMoves ? { ...laid.tracks, view: trackAt(0) } : laid.tracks;
+  const viewFrom = cameraMoves ? poseOf(sim).camera : sim.still.viewFrom;
+  const tracks = cameraMoves ? { ...laid.tracks, view: viewTrackOnto(sim, viewFrom, end.camera) } : laid.tracks;
   // A front that is leaving keeps its hue until it is gone.
   const hue = end.hue ?? (sim.tracks.fire.x > 0 ? sim.still.hue : null);
-  const viewFrom = cameraMoves ? poseOf(sim).camera : sim.still.viewFrom;
   return { step: sim.step, tracks, plan: laid.plan, still: { ...stillOf(to, end, hue, viewFrom), viewTo: cameraMoves ? end.camera : sim.still.viewTo } };
 }
 
@@ -228,13 +246,27 @@ export function startLive(state: DoorState, asking = false): Live {
   return { sim: startSim(state, asking), remainderS: 0, target: state };
 }
 
-/** Sends a live door toward a new state. Its moving parts carry on from where they are. */
+/** Sends a live door toward a new state. Its moving parts carry on from where they are, on the clock they were on. */
 export function retarget(live: Live, state: DoorState, asking = false): Live {
-  return { sim: redirect(live.sim, live.target, state, asking), remainderS: 0, target: state };
+  return { sim: redirect(live.sim, live.target, state, asking), remainderS: live.remainderS, target: state };
 }
 
-/** Advances a live door by one frame of `frameS` seconds, in whole fixed steps. */
+/** Advances a live door by one frame of `frameS` seconds, in whole fixed steps. A door at rest carries no time over. */
 export function advanceLive(live: Live, frameS: number): Live {
   const taken = takeSteps(live.remainderS, frameS);
-  return { ...live, sim: run(live.sim, taken.steps), remainderS: isSettled(live.sim) ? 0 : taken.remainderS };
+  const sim = run(live.sim, taken.steps);
+  return { ...live, sim, remainderS: isSettled(sim) ? 0 : taken.remainderS };
+}
+
+/**
+ * What a live door draws. The simulation stands on a whole step and the frame on the display usually does not, so the
+ * numbers drawn are blended from that step toward the next by the part of a step left over (spring.ts `stepShare`).
+ * This sits above the simulation: the steps themselves, `poseAt` and every frozen shot are untouched by it, and a
+ * door at rest, with nothing left over, is drawn exactly as its step stands.
+ */
+export function liveFrame(live: Live): DoorFrame {
+  const share = stepShare(live.remainderS);
+  if (share === 0) return frameOf(live.sim);
+  const between = frameOf({ ...live.sim, tracks: blendTracks(live.sim.tracks, advance(live.sim).tracks, share) });
+  return { ...between, pose: { ...between.pose, settled: isSettled(live.sim) } };
 }

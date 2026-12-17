@@ -6,7 +6,7 @@
  * Everything a frame changes is a transform or a uniform, set straight on the three objects
  * with no React render in between.
  */
-import { useFrame, useThree } from '@react-three/fiber';
+import { addEffect, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { NeutralToneMapping, type PerspectiveCamera } from 'three';
 import type { Check, DoorPose } from '../contract';
@@ -16,13 +16,15 @@ import { Door } from './Door';
 import { dissolveFrame } from './dissolve';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
 import type { Framing } from './framing';
+import { handFree, handLeave, handStands, type HandOffsets } from './hand';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
 import { settledPose } from './plan';
-import { advancePress, pressDown, pressUp, pressedNow, type Press } from './press';
+import { advancePress, pressStart, pressUp, pressedNow, type HeldPress } from './press';
 import { bakeEnvironment, chooseTier, timeHiddenFrame, type BakedEnvironment } from './rig';
-import { takeSteps } from './spring';
+import { CLOCK_AT_START, runClock, startFrameClock, stepShare } from './spring';
+import { useHand } from './useHand';
 
 /** What the stage knows once it is ready to be shown: the inputs of gates G14 and G15. */
 export interface StageReport {
@@ -88,7 +90,10 @@ export function Scene(props: SceneProps) {
   const tier = useRef(props.tier);
   const asked = useRef(props.tier);
   const driver = useRef<Driver | null>(null);
-  const press = useRef<{ press: Press; remainderS: number; lastMs: number | null } | null>(null);
+  const press = useRef<HeldPress | null>(null);
+  const frameClock = useMemo(startFrameClock, []);
+  /** True when the door last drawn stands where a hand may take hold of it (hand.ts `handStands`). */
+  const standing = useRef(false);
   const shown = useRef<DoorPose | null>(null);
   const visible = useRef(true);
   /** The pose shown when the running dissolve began, or null when none runs. */
@@ -104,7 +109,7 @@ export function Scene(props: SceneProps) {
    * Puts a pose on the graph, the camera and the rig. Through a dissolve the stage holds the
    * end pose and only the door changes: the outgoing door darkens, then the end door comes up.
    */
-  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number): void => {
+  const show = (pose: DoorPose, pressed: ReturnType<typeof pressedNow>, trailDeg: number, proud: number, hand: HandOffsets | null = null): void => {
     if (pose.dissolve >= 1) dissolvingFrom.current = null;
     else if (dissolvingFrom.current === null) {
       const { source } = latest.current;
@@ -116,7 +121,7 @@ export function Scene(props: SceneProps) {
     // Round 26: the token's stand belongs to the door the sim is moving, never to an outgoing one (dissolve.ts `dissolveFrame`).
     const outgoing = pose.dissolve < DISSOLVE.swap && dissolvingFrom.current !== null && !pose.sealed;
     const tokenProud = outgoing ? 0 : proud;
-    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud });
+    applyPose(rig, frame.pose, { tier: tier.current, cameraBehind: latest.current.cameraBehind, mode: latest.current.mode, pressed, lighting: frame.lighting, chroma: frame.chroma, pulse: frame.pulse, trailBoltDeg, tokenProud, hand });
     placeCamera(camera, frame.pose.camera);
     scene.environmentIntensity = frame.lighting.stage.env;
   };
@@ -204,11 +209,12 @@ export function Scene(props: SceneProps) {
     invalidate();
   }, [props.mode, invalidate]);
 
-  // A press ends wherever the pointer is lifted, on the canvas or off it.
+  // A press ends wherever the pointer is lifted, on the canvas or off it. A roundel seated and still starts its way back from this moment.
   useEffect(() => {
     const release = (): void => {
-      if (press.current === null) return;
-      press.current = { ...press.current, press: pressUp(press.current.press) };
+      const held = press.current;
+      if (held === null) return;
+      press.current = { press: pressUp(held.press), clock: held.press.settled ? CLOCK_AT_START : held.clock };
       invalidate();
     };
     window.addEventListener('pointerup', release);
@@ -219,22 +225,34 @@ export function Scene(props: SceneProps) {
     };
   }, [invalidate]);
 
+  // The loop hands every frame the display's time for it before it calls `useFrame` (spring.ts `FrameClock`).
+  useEffect(() => addEffect((timestamp) => frameClock.hand(timestamp)), [frameClock]);
+
+  // The door answers a hand only while it is live and has no answer on it (hand.ts).
+  const handOptions = { reducedMotion: props.reducedMotion, cameraBehind: props.cameraBehind };
+  const free = props.source.kind === 'live' && handFree(props.source.state, handOptions);
+  const hand = useHand(rig, free, props.source.kind === 'live' ? handLeave(props.source.state, handOptions) : 'drop', standing);
+
   useFrame(() => {
     const now = performance.now();
+    const drawnAt = frameClock.take(now);
     const current = latest.current;
-    const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), now);
+    const ticked = tick(driver.current ?? startDriver(current.source, { reducedMotion: current.reducedMotion }), drawnAt);
     driver.current = ticked.driver;
+    standing.current = handStands(ticked, standing.current, { reducedMotion: current.reducedMotion, cameraBehind: current.cameraBehind });
     const { pose } = ticked;
 
     const held = press.current;
-    if (held !== null) {
-      const taken = takeSteps(held.remainderS, held.lastMs === null ? 0 : (now - held.lastMs) / 1000);
-      const advanced = advancePress(held.press, taken.steps);
-      press.current = pressedNow(advanced) === null ? null : { press: advanced, remainderS: taken.remainderS, lastMs: advanced.settled ? null : now };
+    if (held !== null && !held.press.settled) {
+      const ran = runClock(held.clock, drawnAt);
+      const advanced = advancePress(held.press, ran.steps);
+      press.current = pressedNow(advanced) === null ? null : { press: advanced, clock: ran.clock };
     }
     const pressing = press.current !== null && !press.current.press.settled;
+    const pressed = press.current === null ? null : pressedNow(press.current.press, stepShare(press.current.clock.remainderS));
+    const handed = hand.frame(drawnAt);
 
-    show(pose, pressedNow(press.current?.press ?? null), ticked.trailDeg, ticked.proud);
+    show(pose, pressed, ticked.trailDeg, ticked.proud, handed.offsets);
     shown.current = pose;
     if (pose.visible !== visible.current) {
       visible.current = pose.visible;
@@ -244,7 +262,7 @@ export function Scene(props: SceneProps) {
     const gliding = current.framing.current?.frame(pose.camera, now) ?? false;
 
     const frameMs = lastFrameMs.current === null ? null : now - lastFrameMs.current;
-    const again = ticked.again || pressing || gliding;
+    const again = ticked.again || pressing || handed.again || gliding;
     lastFrameMs.current = again ? now : null;
     current.onFrame?.({ frameMs, programs: gl.info.programs?.length ?? 0, settled: !again });
 
@@ -262,8 +280,10 @@ export function Scene(props: SceneProps) {
     else if (frameMs !== null) current.onSettled?.(pose);
   });
 
-  const handlePressStart = (check: Check): void => {
-    press.current = { press: pressDown(press.current?.press ?? null, check), remainderS: 0, lastMs: null };
+  const handlePressStart = (check: Check, primary: boolean): void => {
+    const begun = pressStart(press.current, check, { mode: latest.current.mode, primary });
+    if (begun === press.current) return;
+    press.current = begun;
     invalidate();
   };
 

@@ -70,14 +70,22 @@ describe('driver', () => {
     expect(tick(frozen, 0).again).toBe(false);
   });
 
-  it('starts a move on its first frame at time zero, however long the canvas was idle', () => {
+  it('starts a move one step in on its first frame, however long the canvas was idle before', () => {
     const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
+    // Asked for after a minute of rest: the first frame is one step into the move, so the door has already moved.
     const moving = drive(idle, live(travel(HELD, STOP)), options);
-    const first = tick(moving, 60_000);
-    expect(first.pose).toEqual(poseAt(travel(HELD, STOP), 0));
+    const first = tick(moving, 60_010);
+    expect(first.pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 120));
+    expect(first.pose.leafDeg).not.toBe(poseAt(travel(HELD, STOP), 0).leafDeg);
     expect(first.again).toBe(true);
-    const second = tick(first.driver, 60_000 + 1000 / 60);
-    expect(second.pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 60));
+    // From there it keeps the display's time: two whole steps for a 60 Hz frame.
+    expect(tick(first.driver, 60_010 + 1000 / 60).pose).toEqual(poseAt(travel(HELD, STOP), 3000 / 120));
+  });
+
+  it('never starts a move with a jump, whenever its first frame comes', () => {
+    const idle = tick(startDriver(live(standing(HELD)), options), 0).driver;
+    const asked = drive(idle, live(travel(HELD, STOP)), options);
+    for (const drawnAt of [0, 3, 2000, 600_000]) expect(tick(asked, drawnAt).pose).toEqual(poseAt(travel(HELD, STOP), 1000 / 120));
   });
 
   it('runs a move to rest and then stops asking for frames', () => {
@@ -113,7 +121,9 @@ describe('driver', () => {
     const idle = tick(startDriver(live(standing(HELD)), reduced), 0).driver;
     const moving = drive(idle, live(travel(HELD, STOP)), reduced);
     const first = tick(moving, 0).pose;
-    expect([first.leafDeg, first.boltDeg, first.fire, first.dissolve]).toEqual([0, 90, 1, 0]);
+    // The end pose from the first frame, which is already one step of the 18 into the dissolve.
+    expect([first.leafDeg, first.boltDeg, first.fire]).toEqual([0, 90, 1]);
+    expect(first.dissolve).toBeCloseTo(1 / 18, 9);
     expect(drain(moving).endMs).toBeLessThanOrEqual(150 + 2 * (1000 / 60));
   });
 

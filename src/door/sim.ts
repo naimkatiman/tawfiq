@@ -183,6 +183,14 @@ export function tracksSettled(tracks: Tracks, plan: Plan, step: number): boolean
 }
 
 /**
+ * Every channel a share of the way from one step to the next, for drawing between steps. Only the value drawn is
+ * blended: the tracks a simulation keeps and steps on from are always whole steps.
+ */
+export function blendTracks(from: Tracks, to: Tracks, share: number): Tracks {
+  return fromEntries((channel) => ({ ...from[channel], x: from[channel].x + (to[channel].x - from[channel].x) * share }));
+}
+
+/**
  * A new plan laid over a running one. A channel the new plan moves starts afresh from where
  * it is, keeping its speed. A channel the new plan leaves alone carries on with what it was
  * doing, which is what lets a hint finish while another part is redirected.

@@ -6,10 +6,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  CLOCK_AT_START,
+  FIRST_FRAME_S,
   MAX_FRAME_S,
   SPRING_STEP_S,
   STEPS_PER_SECOND,
+  runClock,
   springConstants,
+  startFrameClock,
+  stepShare,
   stepSpring,
   stepsAt,
   takeSteps,
@@ -178,6 +183,74 @@ describe('takeSteps', () => {
   it('treats a frame time that is not a positive number as no time at all', () => {
     expect(takeSteps(0.004, Number.NaN)).toEqual({ steps: 0, remainderS: 0.004 });
     expect(takeSteps(0.004, -1)).toEqual({ steps: 0, remainderS: 0.004 });
+  });
+});
+
+describe('the first frame after rest', () => {
+  it('draws one step of the move: never the unmoved pose, and never a jump', () => {
+    expect(FIRST_FRAME_S).toBe(SPRING_STEP_S);
+    expect(takeSteps(0, FIRST_FRAME_S)).toEqual({ steps: 1, remainderS: 0 });
+  });
+});
+
+describe('stepShare', () => {
+  it('is the part of a step a frame stands past its last whole one', () => {
+    expect(stepShare(0)).toBe(0);
+    expect(stepShare(SPRING_STEP_S / 4)).toBeCloseTo(0.25, 12);
+    expect(stepShare(takeSteps(0, 1 / 90).remainderS)).toBeCloseTo(1 / 3, 9);
+  });
+
+  it('is nothing for the rounding a whole number of steps leaves behind, and for a remainder that is not a number', () => {
+    expect(stepShare(1e-15)).toBe(0);
+    expect(stepShare(Number.NaN)).toBe(0);
+    expect(stepShare(-0.001)).toBe(0);
+  });
+});
+
+describe('a step clock', () => {
+  it('pays the first frame for one step, and each frame after for the time since the last', () => {
+    const first = runClock(CLOCK_AT_START, 510);
+    expect(first.steps).toBe(1);
+    expect(first.clock.remainderS).toBe(0);
+    // 90 Hz: a frame is a step and a third, so every third frame pays for two.
+    const second = runClock(first.clock, 510 + 1000 / 90);
+    expect(second.steps).toBe(1);
+    expect(stepShare(second.clock.remainderS)).toBeCloseTo(1 / 3, 6);
+    const third = runClock(second.clock, 510 + 2000 / 90);
+    expect(third.steps).toBe(1);
+    expect(stepShare(third.clock.remainderS)).toBeCloseTo(2 / 3, 6);
+    expect(runClock(third.clock, 510 + 3000 / 90).steps).toBe(2);
+  });
+
+  it('starts with one step however late its first frame comes', () => {
+    expect(runClock(CLOCK_AT_START, 0).steps).toBe(1);
+    expect(runClock(CLOCK_AT_START, 5000).steps).toBe(1);
+    // Only the first frame is paid that way: a later long frame is clamped as any frame is.
+    expect(runClock(runClock(CLOCK_AT_START, 0).clock, 5000).steps).toBe(4);
+  });
+});
+
+describe('the frame clock', () => {
+  it('steps a frame on the display time handed out for it, not on the moment the frame happens to run', () => {
+    const clock = startFrameClock();
+    clock.hand(1000);
+    expect(clock.take(1007.3)).toBe(1000);
+    clock.hand(1016.7);
+    expect(clock.take(1016.9)).toBe(1016.7);
+  });
+
+  it('steps a frame with no time handed out on the page clock, and never on the time of a frame before it', () => {
+    const clock = startFrameClock();
+    expect(clock.take(250)).toBe(250);
+    clock.hand(1000);
+    expect(clock.take(1001)).toBe(1000);
+    expect(clock.take(1400)).toBe(1400);
+  });
+
+  it('takes the display time of zero for what it is', () => {
+    const clock = startFrameClock();
+    clock.hand(0);
+    expect(clock.take(12)).toBe(0);
   });
 });
 
