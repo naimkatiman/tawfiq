@@ -212,11 +212,11 @@ export function lagOf(glide: Glide, travel: number): StageCarry | null {
 /**
  * How much of the travel home from the source view may be left when the page sets its words (contract `STAGE_HOMING`).
  * Until then the door is still drawn over the place of a verdict's head and well above the labels that name its
- * roundels. With a tenth left, the 80 ms the arriving words still give the leaving ones and the 120 ms they rise over
- * (src/screens/motion.ts) are the time the camera's spring takes to close the rest: filmed, a label stands under its
- * roundel to 2 px from its second visible frame on. A fifth showed it 9 px off at that frame.
+ * roundels. The words rise over 120 ms from the frame they are let go (src/screens/motion.ts), and the camera's spring
+ * closes the last of its way in that time: filmed, a label first shows with its roundel 6 px short of its place and
+ * 4 px the frame after, and from there on the two are less than 2 px apart.
  */
-const NEAR_HOME = 0.1;
+const NEAR_HOME = 0.03;
 
 /** Whether the door is on its way home from the source view and not yet near: the words of the screen it comes home to wait for it. */
 export const homing = (glide: Glide, travel: number): boolean => glide.arc !== null && !glide.source && travel > NEAR_HOME;

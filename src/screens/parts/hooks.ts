@@ -215,10 +215,12 @@ export interface StagePage {
   readonly querySelectorAll: (selector: string) => Iterable<StagePart>;
 }
 
-/** What the stage has carried and has not yet let go of, and the words that wait for the door (styles/frame.css). */
+/** What the stage has carried and has not yet let go of. */
 const CARRIED_NOW = '[data-carried]';
+/** The mark of words that wait for the door, and of words whose wait is over (styles/frame.css). */
+const WAITS = { on: 'on', over: 'over' } as const;
 const ARRIVING_WORDS = '.tq-layer:not(.is-leaving)';
-const WAITING_WORDS = '.tq-layer[data-waits]:not(.is-leaving)';
+const WAITING_WORDS = `.tq-layer[data-waits='${WAITS.on}']:not(.is-leaving)`;
 
 /**
  * Puts one frame of the door's carry on the page (contract `StageCarry`): each carried part (place.ts `CARRIED`) is
@@ -242,12 +244,13 @@ export function carryParts(page: StagePage, carry: StageCarry | null): void {
 
 /**
  * Has the arriving words wait for a door that is still on its way home from the source view (contract `STAGE_HOMING`),
- * and lets them arrive when it is near: their arrival then starts from its beginning. Words that are told to leave
- * while they wait never showed and are not shown on their way out, so they keep the mark until they are gone.
+ * and lets them arrive when it is near: their arrival then starts from its beginning, with no wait for the words
+ * before them, which left long ago. Words that are told to leave while they wait never showed and are not shown on
+ * their way out, so they keep the mark until they are gone.
  */
 export function holdWords(page: StagePage, homing: boolean): void {
-  if (homing) for (const layer of page.querySelectorAll(ARRIVING_WORDS)) layer.dataset.waits = '';
-  else for (const layer of page.querySelectorAll(WAITING_WORDS)) delete layer.dataset.waits;
+  if (homing) for (const layer of page.querySelectorAll(ARRIVING_WORDS)) layer.dataset.waits = WAITS.on;
+  else for (const layer of page.querySelectorAll(WAITING_WORDS)) layer.dataset.waits = WAITS.over;
 }
 
 /**

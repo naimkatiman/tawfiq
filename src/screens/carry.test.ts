@@ -21,12 +21,12 @@ interface Part extends StagePart {
 function part(classes: string, layer: Part | null = null, layout?: string): Part {
   const [names, props] = [new Set(classes.split(' ')), new Map<string, string>()];
   const dataset: DOMStringMap = layout === undefined ? {} : { layout };
-  /** One compound selector: `.class`, `[data-name]` and `:not(.class)`, as the hooks write them. */
+  /** One compound selector: `.class`, `[data-name]`, `[data-name='value']` and `:not(.class)`, as the hooks write them. */
   const matchesOne = (selector: string): boolean =>
-    [...selector.matchAll(/:not\(\.([\w-]+)\)|\.([\w-]+)|\[data-([\w-]+)\]/g)].every(([, without, withClass, data]) => {
+    [...selector.matchAll(/:not\(\.([\w-]+)\)|\.([\w-]+)|\[data-([\w-]+)(?:='(\w*)')?\]/g)].every(([, without, withClass, data, value]) => {
       if (without !== undefined) return !names.has(without);
       if (withClass !== undefined) return names.has(withClass);
-      return data !== undefined && data in dataset;
+      return data !== undefined && data in dataset && (value === undefined || dataset[data] === value);
     });
   return {
     classes: names,
@@ -105,15 +105,18 @@ describe('words that arrive while the door is on its way home from the source vi
   it('wait: the arriving layer is marked, the leaving one is not', () => {
     const { on, leaving, arriving } = closing();
     holdWords(on, true);
-    expect('waits' in arriving.dataset).toBe(true);
+    expect(arriving.dataset.waits).toBe('on');
     expect('waits' in leaving.dataset).toBe(false);
   });
 
-  it('arrive when the door is near: the mark is taken off', () => {
+  it('arrive when the door is near: the mark says the wait is over, and a second word that it is changes nothing', () => {
     const { on, arriving } = closing();
     holdWords(on, true);
+    holdWords(on, true);
     holdWords(on, false);
-    expect('waits' in arriving.dataset).toBe(false);
+    expect(arriving.dataset.waits).toBe('over');
+    holdWords(on, false);
+    expect(arriving.dataset.waits).toBe('over');
   });
 
   it('keep the mark when they are told to leave while they wait, so words that never showed are not flashed on their way out', () => {
@@ -123,7 +126,7 @@ describe('words that arrive while the door is on its way home from the source vi
     arriving.classes.add('is-leaving');
     const next = part('tq-layer', null, 'source');
     holdWords(page('source', [arriving, next]), false);
-    expect('waits' in arriving.dataset).toBe(true);
+    expect(arriving.dataset.waits).toBe('on');
     expect('waits' in next.dataset).toBe(false);
   });
 });
@@ -153,14 +156,18 @@ describe('the stylesheet turns the marks into what is seen', () => {
     for (const rule of rules.filter(({ body }) => /--carry-[kxy]/.test(body))) expect(rule.selector).toContain('[data-carried]');
   });
 
-  it('keeps waiting words undrawn, unpressable and not yet arriving, over every arrival the motion sheet gives a layer', () => {
-    const body = bodyOf('.tq-root > .tq-frame > .tq-layer[data-waits]');
-    expect(body).toMatch(/visibility: hidden/);
+  it('keeps waiting words undrawn and not yet arriving, over every arrival the motion sheet gives a layer, and leaves their controls to be pressed', () => {
+    const body = bodyOf(".tq-root > .tq-frame > .tq-layer[data-waits='on']");
+    expect(body).toMatch(/opacity: 0/);
     expect(body).toMatch(/animation: none/);
+    // A press lands as it did before the words waited: the chip that opens the source view again is there to be pressed.
+    expect(body).not.toMatch(/visibility|pointer-events|display/);
+    // Let go, they rise at once: the 80 ms an arrival gives the words before it has long passed.
+    expect(bodyOf(".tq-root > .tq-frame > .tq-layer[data-waits='over']").trim()).toBe('animation-delay: 0s;');
     // Three classes and an attribute: more than any `.tq-layer` rule of styles/motion.css that sets an arrival, so the arrival starts only when the mark is off.
     const motion = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'styles', 'motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const arrivals = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.startsWith('.tq-layer') && !selector.includes('is-leaving'));
     expect(arrivals.length).toBeGreaterThanOrEqual(3);
-    for (const selector of arrivals) expect(weight(selector), selector).toBeLessThan(weight('.tq-root > .tq-frame > .tq-layer[data-waits]'));
+    for (const selector of arrivals) expect(weight(selector), selector).toBeLessThan(weight(".tq-root > .tq-frame > .tq-layer[data-waits='on']"));
   });
 });

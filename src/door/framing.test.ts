@@ -241,9 +241,9 @@ describe('the source view opens and closes as one move', () => {
     const told = on.waits.length;
     expect(on.waits.slice(0, -1).every(Boolean)).toBe(true);
     expect(on.waits.at(-1)).toBe(false);
-    // One word a frame while it waits, and the last of them in the first frame the camera has a tenth of its way left or less.
-    const near = rows.findIndex((row) => row.travel <= 0.1);
-    expect(near).toBeGreaterThan(8);
+    // One word a frame while it waits, and the last of them in the first frame the camera is as good as home.
+    const near = rows.findIndex((row) => row.travel <= 0.03);
+    expect(near).toBeGreaterThan(12);
     expect(told).toBe(1 + near + 1);
     // Going there nothing waits: the door leaves the words it stood under.
     const out = stage(CANVAS, STOP);

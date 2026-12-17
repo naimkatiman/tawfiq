@@ -179,8 +179,8 @@ describe('a travel to the source view and back', () => {
 
   it('has the words of the page wait while the door is on its way home and not yet near, and at no other time', () => {
     const closing = rezone(stepGlide(opened, 2), travels(CANVAS, false), 1);
-    expect([1, 0.6, 0.3, 0.11].map((travel) => homing(closing, travel))).toEqual([true, true, true, true]);
-    expect([0.1, 0.05, 0, -0.01].map((travel) => homing(closing, travel))).toEqual([false, false, false, false]);
+    expect([1, 0.6, 0.3, 0.04].map((travel) => homing(closing, travel))).toEqual([true, true, true, true]);
+    expect([0.03, 0.01, 0, -0.01].map((travel) => homing(closing, travel))).toEqual([false, false, false, false]);
     // Not on the way there, however far the camera is, and not once the camera is home and the travel is over.
     expect([0, 0.5, 1].map((travel) => homing(opened, travel))).toEqual([false, false, false]);
     expect(homing(land(closing, 0), 0.5)).toBe(false);

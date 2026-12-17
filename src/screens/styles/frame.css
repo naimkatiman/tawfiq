@@ -411,12 +411,18 @@
 /*
  * Words that arrive while the door is still on its way home from the source view wait for it (contract `STAGE_HOMING`,
  * parts/hooks.ts `holdWords`): until then the door is drawn over the place of a verdict's head and above the labels
- * that name its roundels. Waiting words are not drawn, take no press and have not begun to arrive, so their arrival
- * runs from its start when the mark is taken off. A door that arrives by its cross-dissolve makes nothing wait.
+ * that name its roundels. Waiting words are not drawn and have not begun to arrive. They take a press as they always
+ * did in the first moment of an arrival, so the source view can be opened again at once. When the wait is over their
+ * arrival runs from its start, and no longer waits for the words before them (styles/motion.css `.is-after`), which
+ * left while they waited. A door that arrives by its cross-dissolve makes nothing wait.
  */
-.tq-root > .tq-frame > .tq-layer[data-waits] {
-  visibility: hidden;
+.tq-root > .tq-frame > .tq-layer[data-waits='on'] {
+  opacity: 0;
   animation: none;
+}
+
+.tq-root > .tq-frame > .tq-layer[data-waits='over'] {
+  animation-delay: 0s;
 }
 
 .tq-top,
