@@ -218,10 +218,12 @@ export interface StagePage {
 
 /** What the stage has carried and has not yet let go of. */
 const CARRIED_NOW = '[data-carried]';
-/** The mark of words that wait for the door, and of words whose wait is over (styles/frame.css). */
-const WAITS = { on: 'on', over: 'over' } as const;
+/** The mark of words that wait for the door, of words whose wait is over, and of words whose wait ended with the door gone ahead of them (styles/frame.css). */
+const WAITS = { on: 'on', over: 'over', missed: 'missed' } as const;
 const ARRIVING_WORDS = '.tq-layer:not(.is-leaving)';
 const WAITING_WORDS = `.tq-layer[data-waits='${WAITS.on}']:not(.is-leaving)`;
+/** Words the door has gone ahead of while the browser is asked (Screen.tsx `Layer`, styles/motion.css). */
+const WORDS_OUT = '.is-out';
 
 /**
  * Puts one frame of the door's carry on the page (contract `StageCarry`): each carried part (place.ts `CARRIED`) is
@@ -247,11 +249,12 @@ export function carryParts(page: StagePage, carry: StageCarry | null): void {
  * Has the arriving words wait for a door that is still on its way home from the source view (contract `STAGE_HOMING`),
  * and lets them arrive when it is near: their arrival then starts from its beginning, with no wait for the words
  * before them, which left long ago. Words that are told to leave while they wait never showed and are not shown on
- * their way out, so they keep the mark until they are gone.
+ * their way out, so they keep the mark until they are gone. Words the door went ahead of while they waited never
+ * showed either: their wait ends with nothing to arrive and no fade to play, and the mark says so.
  */
 export function holdWords(page: StagePage, homing: boolean): void {
   if (homing) for (const layer of page.querySelectorAll(ARRIVING_WORDS)) layer.dataset.waits = WAITS.on;
-  else for (const layer of page.querySelectorAll(WAITING_WORDS)) layer.dataset.waits = WAITS.over;
+  else for (const layer of page.querySelectorAll(WAITING_WORDS)) layer.dataset.waits = layer.matches(WORDS_OUT) ? WAITS.missed : WAITS.over;
 }
 
 /**

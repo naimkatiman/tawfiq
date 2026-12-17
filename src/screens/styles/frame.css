@@ -426,6 +426,16 @@
 }
 
 /*
+ * The door may go ahead of words that still wait for it: a check is opened in that moment and the browser is known to
+ * say yes (styles/motion.css `.is-out`). They were never on show, so when their wait ends they have no fade to play,
+ * and their pieces arrive unseen under them. Heavier than the fade of words that are out, which is read after this.
+ */
+.tq-root > .tq-frame > .tq-layer.is-out[data-waits='missed'] {
+  opacity: 0;
+  animation: none;
+}
+
+/*
  * A swap gives each piece of the arriving layer a part of its own (styles/motion.css, `data-swap`), and a piece would
  * play it unseen while its layer waits, so that the words stood whole in the frame the wait ended. A piece of a
  * waiting layer has not begun either. When the wait is over it plays its part from the start, with no wait for the

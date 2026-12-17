@@ -129,6 +129,18 @@ describe('words that arrive while the door is on its way home from the source vi
     expect(arriving.dataset.waits).toBe('on');
     expect('waits' in next.dataset).toBe(false);
   });
+
+  it('end their wait unseen when the door has gone ahead of them in the meantime, and are not let go to arrive', () => {
+    const [leaving, arriving] = [part('tq-layer is-leaving', null, 'source'), part('tq-layer is-after', null, 'home')];
+    const on = page('home', [leaving, arriving]);
+    holdWords(on, true);
+    // A check is opened while Home's words still wait, and the browser is known to say yes: the door leaves for the next screen.
+    arriving.classes.add('is-out');
+    holdWords(on, false);
+    expect(arriving.dataset.waits).toBe('missed');
+    holdWords(on, false);
+    expect(arriving.dataset.waits).toBe('missed');
+  });
 });
 
 describe('the stylesheet turns the marks into what is seen', () => {
@@ -170,6 +182,19 @@ describe('the stylesheet turns the marks into what is seen', () => {
     const arrivals = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.startsWith('.tq-layer') && !selector.includes('is-leaving'));
     expect(arrivals.length).toBeGreaterThanOrEqual(3);
     for (const selector of arrivals) expect(weight(selector), selector).toBeLessThan(weight(".tq-root > .tq-frame > .tq-layer[data-waits='on']"));
+  });
+
+  it('keeps words unseen whose wait ended with the door gone ahead of them, over the fade the motion sheet gives words that are out', () => {
+    const missed = ".tq-root > .tq-frame > .tq-layer.is-out[data-waits='missed']";
+    const body = bodyOf(missed);
+    expect(body).toMatch(/opacity: 0/);
+    expect(body).toMatch(/animation: none/);
+    // The motion sheet is read after this one, so the rule holds by its weight alone, on a layer that leaves as on one that stays.
+    const fades = [...motion.matchAll(/([^{}]+)\{[^{}]*animation:[^{}]*\}/g)].flatMap((rule) => (rule[1] ?? '').split(',').map((selector) => selector.trim())).filter((selector) => selector.includes('.is-out'));
+    expect(fades.length).toBeGreaterThanOrEqual(2);
+    for (const selector of fades) expect(weight(selector), selector).toBeLessThan(weight(missed));
+    // Without the mark of having been gone ahead of, the words are drawn by the motion sheet again.
+    for (const rule of rules.filter(({ selector }) => selector.includes("[data-waits='missed']"))) expect(rule.selector).toContain('.is-out');
   });
 
   it('holds the pieces of a seated layer back with it, and starts each from the beginning of its part when the wait is over', () => {
