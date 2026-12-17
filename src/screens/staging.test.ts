@@ -79,6 +79,15 @@ describe('Screen: which words wait for the door', () => {
       if (model.layout !== 'verdict') expect(layerTag(draw(model, WAIT)), model.screen).not.toMatch(/is-staged|--follow/);
     }
   });
+
+  it('keeps leaving words at the wait they left in, so a verdict left before the door answered is not delivered on its way out', () => {
+    // Words leave in a later render, which the suite cannot draw: the rule is `waitKept` (motion.test.ts), and the layer is held to using it.
+    const screen = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Screen.tsx'), 'utf8');
+    expect(screen).toMatch(/const owed = waitKept\(leaving, left, wait\);\s*if \(owed !== left\) setLeft\(owed\);/);
+    expect(screen).toMatch(/\.\.\.stagingOf\(arrival\.staged, owed\),/);
+    // What a staged layer holds back stays hidden on its way out as well: the rule is not for arriving words only.
+    expect(RULES).toMatch(/\.tq-layer\.is-staged:not\(\.is-landed\) :is\(/);
+  });
 });
 
 describe('motion.css: the staging of a verdict', () => {

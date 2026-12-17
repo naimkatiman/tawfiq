@@ -107,6 +107,12 @@ export function stagingOf(staged: DoorWait | null, wait: DoorWait | null): reado
 }
 
 /**
+ * The wait the words of a layer go by. On show it is the door's. Leaving, it is the one they left in: a door sent on
+ * another move owes nothing more, and a verdict that had not landed is not delivered on its way out.
+ */
+export const waitKept = (leaving: boolean, left: DoorWait | null, wait: DoorWait | null): DoorWait | null => (leaving ? left : wait);
+
+/**
  * The timing of the words that follow a verdict's key phrase, as custom properties of their layer: how long after the
  * answer the door only settles, and the step between one part and the next.
  */

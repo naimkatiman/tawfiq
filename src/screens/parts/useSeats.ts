@@ -19,10 +19,12 @@ const OWN_MOTION = '.tq-scan';
 /**
  * The one line of a wait is held back on a clock of its own (parts/Plain.tsx `WAIT_GRACE_MS`, styles/motion.css
  * `.tq-late`). Arriving, it is given no part, which would bring it in with the rest of its screen and show it for
- * the few frames a quick answer takes. Leaving, it goes as any piece does, from as much of it as is drawn. While none
- * of it is drawn it is not a piece at all: nothing leaves its place, and the heading that comes there waits for nothing.
+ * the few frames a quick answer takes. Leaving, it goes as any piece does, from as much of it as is drawn.
  */
 const HELD_BACK = '.tq-late';
+
+/** Words of a verdict the door delivers: each part under the key phrase follows the answer in its turn (styles/motion.css). */
+const STAGED = '.is-staged';
 /** What has a filled surface, or holds one: its fill must not dip while its words change. */
 const SURFACES = '.tq-pill, .tq-chip, .tq-button, .tq-socket, .tq-stair, .tq-slab';
 /** The attributes that change how a piece is drawn without changing its markup inside. */
@@ -126,14 +128,23 @@ export function writeSeating(seating: Seating, going: SeatedLayer, coming: Seate
 
 /**
  * Keeps a piece at the opacity it is drawn at. A leaving part fades from what the piece is without its arrival
- * (styles/motion.css `tq-fade-out`), which for a line still held back is whole: it would be shown for the first time as it goes.
+ * (styles/motion.css `tq-fade-out`), which is whole. A piece whose arrival is not over, the line of a wait still held
+ * back or a part of a verdict that follows the door's answer in its turn, would be shown whole for the first time as it goes.
  */
 function holdAsDrawn(piece: HTMLElement): void {
   piece.style.opacity = getComputedStyle(piece).opacity;
 }
 
-/** Whether a piece is one the leaving screen never showed: a line still held back, with none of it drawn. */
-const undrawn = (piece: HTMLElement): boolean => piece.matches(HELD_BACK) && Number(getComputedStyle(piece).opacity) === 0;
+/**
+ * Whether any of a layer or a piece is drawn. A piece is not while its arrival has not begun or while it is hidden
+ * until the door has answered, and a layer is not while its words wait for the door or the door has gone ahead of
+ * them (styles/frame.css, styles/motion.css). What is not drawn is no piece of the leaving screen: nothing leaves its
+ * place, and what comes there does not wait for words nobody saw.
+ */
+function drawn(element: HTMLElement): boolean {
+  const { opacity, visibility } = getComputedStyle(element);
+  return visibility !== 'hidden' && Number(opacity) > 0;
+}
 
 const boxOf = (part: HTMLElement): string => `${part.offsetLeft} ${part.offsetTop} ${part.offsetWidth} ${part.offsetHeight}`;
 
@@ -178,8 +189,10 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     // Before anything is measured: a piece is compared by all it draws, and a part left on it from its arrival is not that.
     going.querySelectorAll<HTMLElement>(MARKED).forEach(unmark);
     const leavingPieces = piecesOf(going);
-    leavingPieces.filter((piece) => piece.matches(HELD_BACK)).forEach(holdAsDrawn);
-    const goingPieces = leavingPieces.filter((piece) => !undrawn(piece));
+    // Only pieces whose arrival may not be over. Any other fades from what its look now makes it, an answer not picked from its dimming.
+    const arriving = going.matches(STAGED) ? leavingPieces : leavingPieces.filter((piece) => piece.matches(HELD_BACK));
+    arriving.forEach(holdAsDrawn);
+    const goingPieces = drawn(going) ? leavingPieces.filter(drawn) : [];
     const comingPieces = piecesOf(coming).filter((piece) => !piece.matches(HELD_BACK));
     const field = previous.layout === 'type' ? [...holder.querySelectorAll<HTMLElement>(DIGITS)].map((piece) => seatOf(piece, DIGITS)) : [];
     const kind = { dissolve, reducedMotion: reducedMotion(), verdict: layout === 'verdict' };

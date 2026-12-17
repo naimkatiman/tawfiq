@@ -14,7 +14,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
 import { airVars, rootVars, vars as varsOf } from './place';
-import { followVars, stagedWait, stagingOf, swapKey, type DoorWait } from './motion';
+import { followVars, stagedWait, stagingOf, swapKey, waitKept, type DoorWait } from './motion';
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
 import { Digits } from './parts/Digits';
@@ -108,6 +108,10 @@ function Layer({ model, send, leaving = false, dissolve, after, wait, ahead = fa
   const [out, setOut] = useState(ahead);
   if (!leaving && out !== ahead) setOut(ahead);
   const gone = leaving || out;
+  // Leaving words keep the wait they left in: a verdict left before the door answered does not land on its way out.
+  const [left, setLeft] = useState(wait);
+  const owed = waitKept(leaving, left, wait);
+  if (owed !== left) setLeft(owed);
   return (
     <div
       className={cx(
@@ -115,7 +119,7 @@ function Layer({ model, send, leaving = false, dissolve, after, wait, ahead = fa
         leaving && 'is-leaving',
         (leaving ? dissolve : arrival.dissolve) && 'is-dissolve',
         arrival.after && 'is-after',
-        ...stagingOf(arrival.staged, wait),
+        ...stagingOf(arrival.staged, owed),
         out && 'is-out',
         out && arrival.out && 'is-unseen',
       )}

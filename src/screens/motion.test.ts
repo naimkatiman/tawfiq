@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../contract/samples.models';
-import { MOTION, followVars, settleMs, springAt, springEasing, stagedWait, stagingOf, swapKey, type DoorWait } from './motion';
+import { MOTION, followVars, settleMs, springAt, springEasing, stagedWait, stagingOf, swapKey, waitKept, type DoorWait } from './motion';
 
 describe('springAt', () => {
   it('starts at 0 and comes to rest at 1', () => {
@@ -120,6 +120,20 @@ describe('stagingOf', () => {
   it('eases the key phrase in where the door strikes nothing', () => {
     expect(stagingOf(EASED, EASED)).toEqual(['is-staged', 'is-eased']);
     expect(stagingOf(EASED, null)).toEqual(['is-staged', 'is-landed', 'is-eased']);
+  });
+});
+
+describe('waitKept', () => {
+  it('follows the door while the words are on show: they land in the render the door owes nothing more', () => {
+    expect(waitKept(false, STRUCK, STRUCK)).toBe(STRUCK);
+    expect(waitKept(false, STRUCK, null)).toBeNull();
+  });
+
+  it('keeps the wait the words left in: a verdict left before the door answered stays staged and does not land on its way out', () => {
+    // The door was sent on another move by the leaving, so it owes nothing more in the very render the words leave in.
+    expect(stagingOf(STRUCK, waitKept(true, STRUCK, null))).toEqual(['is-staged']);
+    // Words that had landed stay landed, whatever the door is sent for next.
+    expect(stagingOf(STRUCK, waitKept(true, null, EASED))).toEqual(['is-staged', 'is-landed']);
   });
 });
 
