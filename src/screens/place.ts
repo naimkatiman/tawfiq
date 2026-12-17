@@ -27,6 +27,7 @@ import {
   type Point,
   type ScrimName,
   type Span,
+  type StageCarry,
 } from '../contract/stage';
 import { MOTION, springEasing } from './motion';
 import { DRAFT_ROW, FLOOR_SHADOW_FOOT, SCAN, SOURCE_VIEW, START, TYPE_SET, answerBox } from './targets';
@@ -142,23 +143,25 @@ export function doorwayPoints(): readonly Point[] {
 }
 
 const tidy = (value: number): number => Math.round(value * 100) / 100;
-const corner = (point: Point): string => `${atX(tidy(point.x))} ${atY(tidy(point.y))}`;
+/** How a corner of an outline is written for the stylesheet. */
+type Corner = (point: Point) => string;
+const corner: Corner = (point) => `${atX(tidy(point.x))} ${atY(tidy(point.y))}`;
 
 /** Where a point of the standard stage lands when the stage box is drawn elsewhere (`airOf`). */
 type Move = (point: Point) => Point;
 const inPlace: Move = (point) => point;
 
 /** The whole screen with the doorway cut out of it: the scrim outside the door. */
-export function doorwayWindow(move: Move = inPlace): string {
+export function doorwayWindow(move: Move = inPlace, write: Corner = corner): string {
   const points = doorwayPoints().map(move);
   const [first] = points;
   if (first === undefined) throw new Error('The doorway has no outline');
-  return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${[...points, first].map(corner).join(', ')})`;
+  return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${[...points, first].map(write).join(', ')})`;
 }
 
 /** The doorway alone: the scrim inside the door, which only a stop and the framing check use. */
-export function doorwayShape(move: Move = inPlace): string {
-  return `polygon(${doorwayPoints().map(move).map(corner).join(', ')})`;
+export function doorwayShape(move: Move = inPlace, write: Corner = corner): string {
+  return `polygon(${doorwayPoints().map(move).map(write).join(', ')})`;
 }
 
 /**
@@ -168,7 +171,8 @@ export function doorwayShape(move: Move = inPlace): string {
  * control or card moves. The stage box keeps the canvas's full width and is `AIR_SCALE` as tall: a canvas wider than
  * the reference keeps the camera's 30 degrees (src/door/layout.ts `fitFov`), so the picture is the same one drawn
  * smaller about the axis, with more of the dark room at its sides and no edge cut through the floor's light. The box
- * changes in the frame the screen changes and never moves (`reframes`, styles/frame.css).
+ * changes in the frame the screen changes and never rides a transition (styles/frame.css): the door carries its own
+ * picture from the old box to the new one (src/door/glide.ts).
  */
 const AIR_SCALE = 0.92;
 /** The door on the standard stage, from the arch's apex to the end of the plinth's floor shadow. */
@@ -193,6 +197,14 @@ export function airOf(layout: ScreenModel['layout']): Air | null {
   return { scale: AIR_SCALE, stage: { left: CANVAS.left, right: CANVAS.right, top, bottom: top + height(CANVAS) * AIR_SCALE } };
 }
 
+/** Where a layout's stage box draws a point of the standard stage. */
+function stageMove(layout: ScreenModel['layout'] | undefined): Move {
+  const air = layout === undefined ? null : airOf(layout);
+  if (air === null) return inPlace;
+  const { scale, stage } = air;
+  return (point) => ({ x: CENTRE_X + (point.x - CENTRE_X) * scale, y: stage.top + (point.y - CANVAS.top) * scale });
+}
+
 /**
  * The stage box and the doorway's window for one layout, laid over `rootVars`, or null when the door keeps its place.
  * The window is the doorway as that box draws it, so the scrim's cut-out and the drawn doorway change together.
@@ -200,19 +212,64 @@ export function airOf(layout: ScreenModel['layout']): Air | null {
 export function airVars(layout: ScreenModel['layout']): Style | null {
   const air = airOf(layout);
   if (air === null) return null;
-  const { scale, stage } = air;
-  const move: Move = (point) => ({ x: CENTRE_X + (point.x - CENTRE_X) * scale, y: stage.top + (point.y - CANVAS.top) * scale });
-  return { '--stage-t': stage.top, '--stage-h': height(stage), '--doorway-window': doorwayWindow(move), '--doorway-shape': doorwayShape(move) };
+  const move = stageMove(layout);
+  return { '--stage-t': air.stage.top, '--stage-h': height(air.stage), '--doorway-window': doorwayWindow(move), '--doorway-shape': doorwayShape(move) };
 }
 
 /**
- * Whether a move between two layouts changes the stage box by the air alone, which happens in one frame, never on the
- * slab's spring. The door's canvas takes a new size only 50 ms after its box stops changing (react-use-measure reports a
- * ResizeObserver change on its scroll debounce), so a box that moved over the spring drew the door at its old size, up to
- * 33 px off the scrim's doorway, and snapped it at the end; under a dissolve it moved the door for 600 ms (L13).
+ * The door eases its picture from one stage box to the next (src/door/glide.ts), where it used to jump, and says on
+ * every frame of that move how far the picture still is from its place (contract `StageCarry`). What the page draws in
+ * register with the door is carried with it, so no frame shows the camera image past the arch or the finder off the
+ * opening: the backdrop (the scrim's doorway, the lift's cut-out and the finder), the scan corners and home's labels.
  */
-export function reframes(from: ScreenModel['layout'], to: ScreenModel['layout']): boolean {
-  return AIR_BANDS[from] !== AIR_BANDS[to];
+export const CARRIED = '.tq-back, .tq-scan, .tq-label';
+/** The backdrop among them, which holds the doorway's two outlines. */
+const HOLDS_DOORWAY = '.tq-back';
+/**
+ * A label is drawn where its own screen's stage box puts the roundels, and stays there while its words leave under the
+ * next screen's box. The backdrop and the corners are drawn for the box the page has now (styles/frame.css).
+ */
+const DRAWN_FOR_ITS_SCREEN = '.tq-label';
+/** Every property `carriedVars` sets, to be taken off a part when the door has landed. */
+export const CARRY_VARS = ['--carry-k', '--carry-x', '--carry-y', '--doorway-window', '--doorway-shape'] as const;
+
+/** A carry's numbers as the stylesheet takes them: four decimals, a hundredth of a px over the whole frame. */
+const fine = (value: number): number => Math.round(value * 1e4) / 1e4;
+
+/** A corner of the settled page drawn where a carry puts it. */
+const carriedCorner =
+  (carry: StageCarry): Corner =>
+  (point) =>
+    `calc(${fine(carry.scale)} * (${atX(tidy(point.x))}) + ${fine(carry.x)}px) calc(${fine(carry.scale)} * (${atY(tidy(point.y))}) + ${fine(carry.y)}px)`;
+
+/** A layout by the name an element carries (`data-layout`), when it is one that gives the door air. */
+const airedBy = (name: string | undefined): ScreenModel['layout'] | undefined => (Object.keys(AIR_BANDS) as ScreenModel['layout'][]).find((layout) => layout === name);
+/** The stage as a layout draws it: its scale and the top of its box. */
+function stageOf(layout: ScreenModel['layout'] | undefined): { readonly scale: number; readonly top: number } {
+  const air = layout === undefined ? null : airOf(layout);
+  return air === null ? { scale: 1, top: CANVAS.top } : { scale: air.scale, top: air.stage.top };
+}
+
+/**
+ * What one carried part is given for a frame of the door's move: the carry, which styles/frame.css turns into a move of
+ * the finder, the corners and the labels, and for the backdrop the layout's own doorway with every corner carried, laid
+ * over the root's. The carry is told for the page's layout. A part drawn for another screen's box (a leaving label) is
+ * first taken from that box to the page's, so it too is drawn where the door is and not where the next screen will
+ * put it. `layout` is the root's `data-layout` as the page has it now, `screen` the `data-layout` of the layer the part
+ * stands in, and `part` the part's own selector match (`Element.matches`).
+ */
+export function carriedVars(layout: string | undefined, carry: StageCarry, part: (selector: string) => boolean, screen?: string): Style {
+  const page = stageOf(airedBy(layout));
+  const drawn = part(DRAWN_FOR_ITS_SCREEN) && screen !== undefined ? stageOf(airedBy(screen)) : page;
+  // From the box the part was drawn for to the page's: a scale about the axis, and the top of one box onto the other's.
+  const between = page.scale / drawn.scale;
+  const [alongX, alongY] = [(1 - between) * CENTRE_X, page.top - between * drawn.top];
+  const moved = (origin: string, along: number, rest: number): string =>
+    between === 1 && along === 0 ? `${fine(rest)}px` : `calc(${fine(carry.scale * (1 - between))} * var(${origin}) + ${fine(carry.scale * along)} * var(--u) + ${fine(rest)}px)`;
+  const own = vars({ '--carry-k': fine(carry.scale * between), '--carry-x': moved('--ox', alongX, carry.x), '--carry-y': moved('--oy', alongY, carry.y) });
+  if (!part(HOLDS_DOORWAY)) return own;
+  const [move, write] = [stageMove(airedBy(layout)), carriedCorner(carry)];
+  return { ...own, '--doorway-window': doorwayWindow(move, write), '--doorway-shape': doorwayShape(move, write) };
 }
 
 /** The type scale as the screens set it (`TYPE_SET`: section 3.2 with Small at 14 / 20). */

@@ -1,11 +1,12 @@
 /**
  * The small behaviours the parts share: a line that shrinks to stay on one line, a slab that
- * never cuts a row, a word that leaves over 80 ms, the screen that was showing a moment ago, and a canvas that takes
- * the size of its stage box in the frame the box changes.
+ * never cuts a row, a word that leaves over 80 ms and the screen that was showing a moment ago.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ScreenModel } from '../../contract';
+import { STAGE_CARRY, type StageCarry } from '../../contract/stage';
 import { MOTION, swapKey } from '../motion';
+import { CARRIED, CARRY_VARS, carriedVars } from '../place';
 
 /** A key phrase is set at 34 px. A long one in Malay may shrink this far before it is allowed to clip. */
 const SMALLEST_FIT = 0.7;
@@ -193,26 +194,44 @@ export function usePassing(text: string | null): { readonly text: string | null;
   return { text: text ?? kept, leaving: text === null && kept !== null };
 }
 
-/**
- * Has the door's canvas take its new size in the frame its stage box changes (`reframes`, src/screens/place.ts). The
- * canvas measures its box with react-use-measure, which reports a ResizeObserver change only after 50 ms without one but
- * a window resize at once. Without this the door stood 3 to 10 frames at its old size in the new box, 33 px off the
- * scrim's doorway, under reduced motion too.
- */
-export function useReframe(stage: unknown): void {
-  const drawn = useRef(stage);
-  useLayoutEffect(() => {
-    if (drawn.current === stage) return;
-    drawn.current = stage;
-    window.dispatchEvent(new Event('resize'));
-  }, [stage]);
-}
-
 /** The last value that was not null: the name a control keeps after its words have left the screen. */
 export function useLast<T>(value: T | null): T | null {
   const [last, setLast] = useState(value);
   if (value !== null && value !== last) setLast(value);
   return value ?? last;
+}
+
+/**
+ * Keeps what the page draws in register with the door on the door while its picture is on its way between two stage
+ * boxes (contract `STAGE_CARRY`, src/door/glide.ts). The stage says on every frame of that move how far its picture
+ * still is from its place, and each carried part (place.ts `CARRIED`) is given it there and then, before the frame is
+ * painted. When the door has landed nothing of it is left on the page, so a settled screen is drawn by the stylesheet
+ * alone. The ref is for the root element, whose `data-layout` the commit that moved the stage box has already set.
+ */
+export function useCarry(): RefObject<HTMLDivElement | null> {
+  const root = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const page = root.current;
+    if (page === null) return undefined;
+    const carried = (event: Event): void => {
+      const carry = (event as CustomEvent<StageCarry | null>).detail;
+      if (carry === null) {
+        for (const part of page.querySelectorAll<HTMLElement | SVGElement>('[data-carried]')) {
+          delete part.dataset.carried;
+          for (const name of CARRY_VARS) part.style.removeProperty(name);
+        }
+        return;
+      }
+      for (const part of page.querySelectorAll<HTMLElement | SVGElement>(CARRIED)) {
+        const screen = part.closest<HTMLElement>('.tq-layer')?.dataset.layout;
+        part.dataset.carried = '';
+        for (const [name, value] of Object.entries(carriedVars(page.dataset.layout, carry, (selector) => part.matches(selector), screen))) part.style.setProperty(name, String(value));
+      }
+    };
+    page.addEventListener(STAGE_CARRY, carried);
+    return () => page.removeEventListener(STAGE_CARRY, carried);
+  }, []);
+  return root;
 }
 
 export interface Swap {
