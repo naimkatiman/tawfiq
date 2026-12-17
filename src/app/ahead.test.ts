@@ -74,8 +74,19 @@ describe('the words the door went ahead of', () => {
   it('leave by the one fade a leaving layer has, so a layer that was out does not come back to leave again', () => {
     const leaving = rules.find(([selector]) => selector === '.tq-layer.is-leaving')?.[1];
     // After every arrival and every leaving of the sheet, so none of them can restart the fade.
-    expect(rules.at(-2)).toEqual(['.tq-layer.is-out, .tq-layer.is-out.is-leaving', leaving]);
+    expect(rules.at(-2)).toEqual(['.tq-frame > .tq-layer.is-out, .tq-frame > .tq-layer.is-out.is-leaving', leaving]);
     expect(leaving).toBe('animation: tq-fade-out var(--out-ms) linear both;');
+  });
+
+  it('leave a layer a swap has seated too: the fade is as heavy as the rule that stands that layer still, and after it', () => {
+    // Every Home but the first arrived by a swap, and its layer then carries no animation of its own (`data-seated`).
+    const selectors = rules.map(([selector]) => selector);
+    const seated = selectors.indexOf('.tq-frame > .tq-layer[data-seated]');
+    const out = selectors.indexOf('.tq-frame > .tq-layer.is-out, .tq-frame > .tq-layer.is-out.is-leaving');
+    expect(rules[seated]?.[1]).toBe('animation: none;');
+    expect(out).toBeGreaterThan(seated);
+    const weight = (selector: string): number => (selector.match(/\.[\w-]+|\[[^\]]+\]/g) ?? []).length;
+    expect(weight('.tq-frame > .tq-layer.is-out')).toBeGreaterThanOrEqual(weight('.tq-frame > .tq-layer[data-seated]'));
   });
 
   it('are out from their first frame, with no fade, when they are first drawn while the door is ahead', () => {
@@ -83,6 +94,6 @@ describe('the words the door went ahead of', () => {
     expect(draw(true)).toMatch(/<div class="tq-layer is-out is-unseen" data-layout="home"/);
     expect(draw(false)).not.toMatch(/is-unseen/);
     // The last rule of the sheet: it holds over the fade above, for a layer that is leaving as well.
-    expect(rules.at(-1)).toEqual(['.tq-layer.is-out.is-unseen', 'animation: none; opacity: 0;']);
+    expect(rules.at(-1)).toEqual(['.tq-frame > .tq-layer.is-out.is-unseen', 'animation: none; opacity: 0;']);
   });
 });
