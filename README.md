@@ -9,7 +9,7 @@ Tawfiq is an open-source, mobile-first web application built for Muslims dealing
 Most applications are built to bring you back. Tawfiq is designed to help you walk away.
 
 - **Public repository:** `https://github.com/naimkatiman/tawfiq`
-- **Live draft preview:** `https://tawfiq-preview--ggv0nngmfh.expo.app/`
+- **Live draft app:** `https://app.taufiq.io/` (mirrors: `https://tawfiq.m-naim.workers.dev/`, `https://tawfiq-preview.expo.app/`)
 - **Hosted Field & Review Hub (GitHub Pages):** `https://naimkatiman.github.io/tawfiq/`
   - **Ustaz 5-min review card (BM/EN):** `https://naimkatiman.github.io/tawfiq/review/ustaz-review.html` (packet: `docs/review/scholar-review-packet.md`)
   - **Muslim user study logger (with inline Gate G19 clips):** `https://naimkatiman.github.io/tawfiq/validation/field-logger.html` (protocol: `docs/validation/user-study-protocol.md`)

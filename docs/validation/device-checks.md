@@ -33,7 +33,7 @@ Camera (`getUserMedia`), orientation (`DeviceOrientationEvent`), and geolocation
    node scripts/phone-lab.mjs --iphone --port 4173
    ```
 3. On iPhone Safari (same Wi-Fi network), open the printed `https://<LAN-IP>:4173/` URL and accept the self-signed certificate warning.
-4. Record Spec **U22** (whether Safari allows camera and Service Worker on the self-signed cert). If iOS Safari blocks the Service Worker on a self-signed cert, run the live verification on the hosted HTTPS draft (`https://tawfiq-preview--ggv0nngmfh.expo.app/`).
+4. Record Spec **U22** (whether Safari allows camera and Service Worker on the self-signed cert). If iOS Safari blocks the Service Worker on a self-signed cert, run the live verification on the hosted HTTPS draft (`https://app.taufiq.io/`).
 
 ---
 

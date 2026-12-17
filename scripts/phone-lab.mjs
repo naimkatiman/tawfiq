@@ -19,7 +19,7 @@ const DIST_DIR = resolve(ROOT, 'dist');
 const CERT_DIR = resolve(ROOT, '.scratch-phone-cert');
 const LEDGER_FILE = resolve(ROOT, 'docs', 'validation', 'device-checks.json');
 const DEFAULT_PORT = 4173;
-const EXPO_DRAFT_URL = 'https://tawfiq-preview--ggv0nngmfh.expo.app/';
+const EXPO_DRAFT_URL = 'https://app.taufiq.io/';
 
 const MIME = Object.freeze({
   '.html': 'text/html; charset=utf-8',

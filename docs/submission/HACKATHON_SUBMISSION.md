@@ -9,7 +9,7 @@ Official event page: `https://theconfidentmuslim.app/events/hackathon-2026`
 Registration & "Contact the Host": `https://luma.com/5khh0pn7` (Hosts: Mohamed Azhan, Hafiz Syed Ashir Hassan, MUHAMMAD AWAIS GHAFFAR, Sunway Sudanese Society, Nebius Developer Community)
 Official WhatsApp community: `https://chat.whatsapp.com/EreRB1uFCVT70PQ9AGIyy1`
 Public GitHub repository: `https://github.com/naimkatiman/tawfiq`
-Live draft prototype: `https://tawfiq-preview--ggv0nngmfh.expo.app/`
+Live draft prototype: `https://app.taufiq.io/`
 Hosted Field & Review Hub (GitHub Pages): `https://naimkatiman.github.io/tawfiq/`
 - Ustaz 5-min review card (WhatsApp-ready): `https://naimkatiman.github.io/tawfiq/review/ustaz-review.html`
 - Muslim user study logger (with inline Gate G19 clips): `https://naimkatiman.github.io/tawfiq/validation/field-logger.html`
@@ -87,7 +87,7 @@ Chapters:
 1:23 Food barcode lookup: withholding unreviewed inferences honestly
 1:53 Fixed ruleset architecture, privacy, and draft status disclosure
 
-Live draft prototype: https://tawfiq-preview--ggv0nngmfh.expo.app/
+Live draft prototype: https://app.taufiq.io/
 GitHub repository: https://github.com/naimkatiman/tawfiq
 
 Disclaimer: Every verdict string shown is an unreviewed draft pending formal scholar review. Tawfiq is not a fatwa, not halal certification, and not clinical therapy.
@@ -149,7 +149,7 @@ Reference cue sheet: `judges/Presenter.md` and offline stage deck `judges/Tawfiq
 - [ ] **N5:** Send Section 1 message in WhatsApp (`https://chat.whatsapp.com/EreRB1uFCVT70PQ9AGIyy1`) or Luma (`https://luma.com/5khh0pn7`) to confirm Track 3 eligibility for pre-existing open-source code.
 - [ ] **Priority 1 Ustaz Review:** Open `docs/review/ustaz-review.html` (or `docs/review/scholar-review-packet.md`) with a qualified ustaz for 5-minute Prayer Hero sign-off; record name/date/edits in spec and `src/ruleset/ruleset.ts`.
 - [ ] **20-30 Muslim User Field Study:** Open `docs/validation/field-logger.html` alongside `cook/stills/g19-clips/` clips, collect real sessions, drop exported CSV into `docs/validation/sessions.csv`, and run `node scripts/validation-report.mjs --markdown`.
-- [ ] **Physical iPhone + Android Verification:** Run `node scripts/phone-lab.mjs --android` on Android Chrome and `https://tawfiq-preview--ggv0nngmfh.expo.app/` (or `--iphone`) on iPhone Safari, fill `docs/validation/device-checks.json`, and confirm `node scripts/phone-lab.mjs --check-ledger`.
+- [ ] **Physical iPhone + Android Verification:** Run `node scripts/phone-lab.mjs --android` on Android Chrome and `https://app.taufiq.io/` (or `--iphone`) on iPhone Safari, fill `docs/validation/device-checks.json`, and confirm `node scripts/phone-lab.mjs --check-ledger`.
 - [x] **N4 (Worker contact email):** Configured `naimkatiman@gmail.com` in `worker/index.ts`.
 - [x] **N10 (Public GitHub repository):** Published at `https://github.com/naimkatiman/tawfiq`.
 - [ ] **YouTube upload:** Upload `judges/Tawfiq-Judges.mp4` (2:12, 28 MB) using Section 3 title, chapters, and disclosure.
