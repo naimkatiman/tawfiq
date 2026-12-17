@@ -3,15 +3,19 @@
  * cards, by the stage box alone, and the scrim's doorway is cut where that box draws it. Every other screen keeps the
  * standard stage. Read from what the root of `Screen` carries, the way the stylesheet reads it.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ScreenModel } from '../contract';
 import { LAYOUTS } from '../contract/screen';
-import { CANVAS, CENTRE_X, DOOR, QUESTION, height, type Point } from '../contract/stage';
+import { CANVAS, CENTRE_X, DOOR, FRAME, QUESTION, height, type Box, type Point, type StageCarry } from '../contract/stage';
+import { gliding, lagOf, pictureIn, pictureOf, rezone, standing, stepGlide, type Glide } from '../door/glide';
 import { RULESET } from '../ruleset/ruleset';
 import { Screen } from './Screen';
-import { airVars, doorwayShape, doorwayWindow, reframes, rootVars, type Style } from './place';
+import { CARRIED, CARRY_VARS, airVars, carriedVars, doorwayPoints, doorwayShape, doorwayWindow, rootVars, type Style } from './place';
 import { casesOf } from './support';
 import { DRAFT_ROW, FLOOR_SHADOW_FOOT, START, answerBox } from './targets';
 
@@ -45,6 +49,32 @@ function placedIn(layout: Layout): (point: Point) => Point {
   const scale = Number(vars['--stage-h']) / height(CANVAS);
   return (point) => ({ x: CENTRE_X + (point.x - CENTRE_X) * scale, y: top + (point.y - CANVAS.top) * scale });
 }
+
+/** The stage box of a layout on a phone the frame fits exactly (`--u` 1, the frame's corner on the screen's). */
+function zoneOf(layout: Layout): Box {
+  const vars = varsOf(layout);
+  const top = Number(vars['--stage-t']);
+  return { left: 0, right: FRAME.width, top, bottom: top + Number(vars['--stage-h']) };
+}
+
+/** The corners of a carried outline on that phone, each `calc(k * (calc(var(--ox) + x * var(--u))) + m px)` worked out. */
+function cornersOf(outline: string): readonly Point[] {
+  const term = String.raw`calc\((-?[\d.]+) \* \(calc\(var\(--o[xy]\) \+ (-?[\d.]+) \* var\(--u\)\)\) \+ (-?[\d.]+)px\)`;
+  return [...outline.matchAll(new RegExp(`${term} ${term}`, 'g'))].map((corner) => ({
+    x: Number(corner[1]) * Number(corner[2]) + Number(corner[3]),
+    y: Number(corner[4]) * Number(corner[5]) + Number(corner[6]),
+  }));
+}
+
+/** A length `carriedVars` writes, on a phone whose frame stands at `corner` (one of `--ox`, `--oy`) with `u` px to the frame px. */
+function lengthOn(value: unknown, corner: number, u: number): number {
+  const moved = /^calc\((-?[\d.]+) \* var\(--o[xy]\) \+ (-?[\d.]+) \* var\(--u\) \+ (-?[\d.]+)px\)$/.exec(String(value));
+  return moved === null ? Number.parseFloat(String(value)) : Number(moved[1]) * corner + Number(moved[2]) * u + Number(moved[3]);
+}
+
+const BACKDROP = (selector: string): boolean => selector === '.tq-back';
+const LABEL = (selector: string): boolean => selector === '.tq-label';
+const ELSE = (): boolean => false;
 
 describe('the air a question gives the door (cook round 54 B)', () => {
   it('moves the stage box on a question and on the choice of S09, and on no other screen', () => {
@@ -96,11 +126,88 @@ describe('the air a question gives the door (cook round 54 B)', () => {
     expect(varsOf('question')['--doorway-window']).not.toBe(rootVars()['--doorway-window']);
   });
 
-  it('changes the box in one frame exactly when two screens draw the door in different boxes', () => {
-    const boxOf = (layout: Layout): string => `${varsOf(layout)['--stage-t']} ${varsOf(layout)['--stage-h']}`;
-    for (const from of LAYOUTS) {
-      for (const to of LAYOUTS) expect(reframes(from, to), `${from} to ${to}`).toBe(boxOf(from) !== boxOf(to));
+  it('carries the doorway with the door on every frame of its way to the new box, and leaves the settled one at its end', () => {
+    for (const [from, to] of [
+      ['home', 'question'],
+      ['question', 'verdict'],
+      ['sense', 'start'],
+    ] as const) {
+      // The door's own glide between the two boxes (src/door/glide.ts), two steps a frame.
+      let glide: Glide = rezone(standing(zoneOf(from), false), { zone: zoneOf(to), source: false, travels: true }, 0);
+      const settled = doorwayPoints().map(placedIn(to));
+      const standard = pictureIn(CANVAS);
+      for (let frame = 0; gliding(glide); frame += 1, glide = stepGlide(glide, 2)) {
+        const carry = lagOf(glide, 0);
+        if (carry === null) throw new Error('A gliding door carries the page');
+        const vars = carriedVars(to, carry, BACKDROP);
+        // Where the canvas draws each corner of the doorway in this frame: the standard stage's, through the door's picture.
+        const picture = pictureOf(glide, 0);
+        const drawnNow = doorwayPoints().map((point) => ({ x: picture.x + (point.x - standard.x) * picture.scale, y: picture.y + (point.y - standard.y) * picture.scale }));
+        for (const name of ['--doorway-window', '--doorway-shape'] as const) {
+          // The window's outline closes on its first corner again; the shape's does not.
+          const corners = cornersOf(String(vars[name])).slice(0, settled.length);
+          expect(corners, `${from} to ${to}, frame ${frame}`).toHaveLength(settled.length);
+          corners.forEach((corner, i) => {
+            expect(Math.hypot(corner.x - (drawnNow[i]?.x ?? 0), corner.y - (drawnNow[i]?.y ?? 0)), `${from} to ${to}, frame ${frame}, ${name} corner ${i}`).toBeLessThan(0.05);
+          });
+        }
+        // The first frame is the frame the box jumped in: the doorway is still where the old box drew it.
+        if (frame === 0) {
+          const before = doorwayPoints().map(placedIn(from));
+          cornersOf(String(vars['--doorway-shape'])).forEach((corner, i) => expect(Math.hypot(corner.x - (before[i]?.x ?? 0), corner.y - (before[i]?.y ?? 0))).toBeLessThan(0.05));
+        }
+      }
+      expect(lagOf(glide, 0)).toBeNull();
     }
-    expect(reframes('verdict', 'source')).toBe(false);
+  });
+
+  it('keeps a label under its roundel on every frame, the leaving labels of home too, which were drawn for the box before', () => {
+    // A phone taller and wider than the frame: the frame's corner is off the screen's and a frame px is not a px.
+    const phone = { ox: 14, oy: 31, u: 1.2 } as const;
+    const zoneOn = (layout: Layout): Box => {
+      const zone = zoneOf(layout);
+      return { left: phone.ox, right: phone.ox + FRAME.width * phone.u, top: phone.oy + zone.top * phone.u, bottom: phone.oy + zone.bottom * phone.u };
+    };
+    // The middle of the label under the food roundel, as home's stage draws it, in frame px.
+    const label: Point = { x: 98, y: 688 };
+    const standard = pictureIn({ left: phone.ox, right: phone.ox + FRAME.width * phone.u, top: phone.oy + CANVAS.top * phone.u, bottom: phone.oy + CANVAS.bottom * phone.u });
+    const settled: Point = { x: phone.ox + label.x * phone.u, y: phone.oy + label.y * phone.u };
+    for (const [from, to] of [
+      ['home', 'question'],
+      ['question', 'home'],
+    ] as const) {
+      let glide: Glide = rezone(standing(zoneOn(from), false), { zone: zoneOn(to), source: false, travels: true }, 0);
+      for (let frame = 0; gliding(glide); frame += 1, glide = stepGlide(glide, 2)) {
+        const carry = lagOf(glide, 0);
+        if (carry === null) throw new Error('A gliding door carries the page');
+        // The label stands in home's layer whichever way the door is going: leaving under a question, arriving under home.
+        const vars = carriedVars(to, carry, LABEL, 'home');
+        const k = Number(vars['--carry-k']);
+        const carried = { x: k * settled.x + lengthOn(vars['--carry-x'], phone.ox, phone.u), y: k * settled.y + lengthOn(vars['--carry-y'], phone.oy, phone.u) };
+        // Where the canvas draws that point of home's stage in this frame.
+        const picture = pictureOf(glide, 0);
+        const drawnNow = { x: picture.x + (settled.x - standard.x) * (picture.scale / standard.scale), y: picture.y + (settled.y - standard.y) * (picture.scale / standard.scale) };
+        expect(Math.hypot(carried.x - drawnNow.x, carried.y - drawnNow.y), `${from} to ${to}, frame ${frame}`).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it('gives a carried part the carry and only the backdrop the doorway, under the names the page takes off again', () => {
+    const carry: StageCarry = { scale: 1.05, x: -9.75, y: -22.1 };
+    expect(carriedVars('question', carry, ELSE)).toEqual({ '--carry-k': 1.05, '--carry-x': '-9.75px', '--carry-y': '-22.1px' });
+    const backdrop = carriedVars('question', carry, BACKDROP);
+    expect(Object.keys(backdrop).toSorted()).toEqual([...CARRY_VARS].toSorted());
+    expect(CARRIED.split(', ')).toContain('.tq-back');
+    // A layout the page does not know keeps the standard doorway: the carry is still applied to it.
+    expect(carriedVars(undefined, carry, BACKDROP)['--doorway-shape']).toBe(carriedVars('verdict', carry, BACKDROP)['--doorway-shape']);
+  });
+
+  it('changes the box in one frame on every screen: no rule gives the stage box a transition or an animation', () => {
+    // A box on a transition left the canvas behind at its old size until the box stopped, then the door jumped. The door carries its own picture from the old box to the new one (src/door/glide.ts).
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'styles', 'frame.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({ selector: (rule[1] ?? '').trim(), body: rule[2] ?? '' })).filter(({ selector }) => /\.tq-stage(?![\w-])/.test(selector));
+    expect(rules.map(({ selector }) => selector)).toEqual(expect.arrayContaining(['.tq-stage', ".tq-root[data-layout='source'] > .tq-stage"]));
+    for (const { selector, body } of rules) expect(body, selector).not.toMatch(/transition|animation/);
+    for (const model of ONE_OF_EACH.values()) expect(drawn(model), model.screen).not.toContain('data-reframe');
   });
 });

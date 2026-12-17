@@ -274,6 +274,31 @@
   mask-image: var(--lift-mask);
 }
 
+/*
+ * A door on its way between two stage boxes carries with it what the page draws in register with it
+ * (parts/hooks.ts `useCarry`, place.ts `carriedVars`). A point the settled page draws at p on the screen belongs at
+ * `--carry-k` * p + (`--carry-x`, `--carry-y`) until the door lands: the finder and the corners take that as a move and
+ * a scale about their own corner, over whatever move their layout already gives them, and a label keeps its size and
+ * goes with its centre. The doorway's two outlines are carried corner by corner (`--doorway-window`, `--doorway-shape`).
+ */
+.tq-back[data-carried] > .tq-finder {
+  transform-origin: 0 0;
+  translate: calc((var(--carry-k) - 1) * var(--ox) + var(--carry-x)) calc((var(--carry-k) - 1) * var(--oy) + var(--carry-y));
+  scale: var(--carry-k);
+}
+
+.tq-scan[data-carried] {
+  transform-origin: 0 0;
+  translate: calc((var(--carry-k) - 1) * (var(--ox) + var(--l) * var(--u)) + var(--carry-x))
+    calc((var(--carry-k) - 1) * (var(--oy) + var(--t) * var(--u)) + var(--carry-y));
+  scale: var(--carry-k);
+}
+
+.tq-label[data-carried] {
+  translate: calc((var(--carry-k) - 1) * (var(--ox) + (var(--l) + var(--w) / 2) * var(--u)) + var(--carry-x))
+    calc((var(--carry-k) - 1) * (var(--oy) + (var(--t) + var(--h) / 2) * var(--u)) + var(--carry-y));
+}
+
 /* Over a still (cook round 37) the lift stops at the doorway, so it covers the dimmed room and leaves the camera image in the doorway as it was. */
 .tq-falloff[data-over='true'] {
   clip-path: var(--doorway-window);
@@ -354,37 +379,18 @@
 }
 
 /*
- * The source view grows the stage by 1.55 about a point on the axis (`SOURCE_VIEW`), on the
- * slab's own spring, so the door it stands back to is drawn large and sharp over the slab. The
- * box itself grows, never a transform: the canvas renders at its new size and a press on it
- * still lands where it is drawn.
+ * The source view grows the stage about a point on the axis (`SOURCE_VIEW`), so the door it stands back to is drawn
+ * large and sharp over the slab. This box, like the smaller one of a question (`airVars`, src/screens/place.ts), is set
+ * in the frame the screen changes and never rides a transition: a canvas cannot take a new size on every frame of a
+ * move: on a transition it slid away with the box at its old size and jumped into place when the box stopped. The
+ * door carries its own picture from the old box to the new one, on the camera's travel and the door's clock
+ * (src/door/glide.ts), under reduced motion in the one frame its cross-dissolve begins.
  */
-.tq-stage {
-  transition-property: left, top, width, height;
-  transition-duration: var(--source-ms);
-  transition-timing-function: var(--source-ease);
-}
-
 .tq-root[data-layout='source'] > .tq-stage {
   left: calc(var(--ox) + var(--source-l) * var(--u));
   top: calc(var(--oy) + var(--source-t) * var(--u));
   width: calc(var(--source-w) * var(--u));
   height: calc(var(--source-h) * var(--u));
-}
-
-/*
- * Cook round 54: the smaller stage box of a question and of S09's choice is set in the frame the screen changes, and
- * the scrim's doorway with it (`reframes`, src/screens/place.ts). A canvas cannot follow a box on a spring: it takes a
- * new size only once the box has stopped.
- */
-.tq-root[data-reframe] > .tq-stage {
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tq-stage {
-    transition: none;
-  }
 }
 
 /* The frame lets a press through to the canvas under it. Only a control takes one. */
@@ -400,6 +406,23 @@
 .tq-layer {
   position: absolute;
   inset: 0;
+}
+
+/*
+ * Words that arrive while the door is still on its way home from the source view wait for it (contract `STAGE_HOMING`,
+ * parts/hooks.ts `holdWords`): until then the door is drawn over the place of a verdict's head and above the labels
+ * that name its roundels. Waiting words are not drawn and have not begun to arrive. They take a press as they always
+ * did in the first moment of an arrival, so the source view can be opened again at once. When the wait is over their
+ * arrival runs from its start, and no longer waits for the words before them (styles/motion.css `.is-after`), which
+ * left while they waited. A door that arrives by its cross-dissolve makes nothing wait.
+ */
+.tq-root > .tq-frame > .tq-layer[data-waits='on'] {
+  opacity: 0;
+  animation: none;
+}
+
+.tq-root > .tq-frame > .tq-layer[data-waits='over'] {
+  animation-delay: 0s;
 }
 
 .tq-top,

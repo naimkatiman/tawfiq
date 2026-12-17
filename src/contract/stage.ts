@@ -63,6 +63,29 @@ export const toCanvas = (box: Box): Box => ({
   bottom: box.bottom - CANVAS.top,
 });
 
+/**
+ * The door's picture on its way between two stage zones (src/door/glide.ts). The zone changes in one frame and the
+ * door eases its picture across, so until it lands, what the page draws in register with the door (the scrim's doorway,
+ * the finder, the scan corners, the labels under the roundels) is carried with it: a point the settled page draws at
+ * `p`, in px from the viewport's corner, belongs at `scale * p + (x, y)`. The stage sends one from its own element, as a
+ * bubbling event named `STAGE_CARRY`, on every frame of the move before that frame is painted, and null when it has landed.
+ */
+export interface StageCarry {
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+}
+export const STAGE_CARRY = 'tawfiq-stage-carry';
+
+/**
+ * The door on its way home from the source view. For the first part of that travel it is still drawn where the screen
+ * it comes home to sets its words (a verdict's head) and off the places its labels name (home's roundels), so the
+ * arriving words wait for it. The stage sends a bubbling event of this name from its own element, with true on every
+ * frame the door is still far from home, before that frame is painted, and with false once when it has come near. A
+ * door that arrives by its cross-dissolve is home in one frame and makes nothing wait (L13, reduced motion).
+ */
+export const STAGE_HOMING = 'tawfiq-stage-homing';
+
 /** Smallest sizes the gates accept (section 5 hit areas, G16). */
 export const LIMITS = {
   minTouch: 44,
