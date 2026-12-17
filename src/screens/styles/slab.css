@@ -106,7 +106,7 @@
  * tall (a 28 px box, cook round 19). Cook round 20 (lead decision): it is drawn as the row
  * beside it is, the same 1 px Line edge round the same well a step under the Slate, so the
  * pair reads as one style (round 19 filled it with the Line beside the outlined row). On, its
- * edge is Porcelain and the glyph shows its wave.
+ * edge is Porcelain and the speaker's cone is solid.
  */
 .tq-icon.tq-slab-sound {
   flex: none;

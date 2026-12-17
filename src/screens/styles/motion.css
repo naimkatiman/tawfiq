@@ -168,6 +168,20 @@
   opacity: 0;
 }
 
+/*
+ * The one line of a wait (S23, S24) is held back for `--late-ms`, then arrives as words do. The fill is backwards
+ * only: at rest, and in a still, the line is simply drawn.
+ */
+.tq-late {
+  animation: tq-in var(--in-ms) cubic-bezier(0.2, 0, 0, 1) var(--late-ms) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tq-late {
+    animation: tq-fade-in var(--dissolve-ms) linear var(--late-ms) backwards;
+  }
+}
+
 /* The slab rises as the camera travels back, on the same spring. */
 .tq-slab {
   animation: tq-rise var(--source-ms) var(--source-curve) both;

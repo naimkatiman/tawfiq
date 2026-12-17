@@ -9,7 +9,7 @@ import { at, centredAt, reach, scanShowVars, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SCAN, SENSE, START, WATCH } from '../targets';
 import { Pill, type Send } from './controls';
 import { ChevronGlyph, LensGlyph } from './glyphs';
-import { FitHeading, FitLine, Passing } from './text';
+import { FitHeading, FitLine, Passing, cx } from './text';
 
 const SOURCES_ROOM = vars({ '--max': LINE_WIDTH });
 
@@ -82,15 +82,26 @@ function ScanCorners({ show }: { readonly show: boolean }) {
   );
 }
 
+/**
+ * How long the one line of a wait is held back (S23 "Getting ready", S24 "Looking it up"). The line is there so a slow
+ * answer does not read as a hang, and an answer inside about 400 ms reads as the tap's own result and needs no words:
+ * drawn from the start, they were half seen for four or five frames as the answer took their place. A lookup may take
+ * 1500 ms and a first load far longer, so a real wait always gets its line.
+ */
+export const WAIT_GRACE_MS = 400;
+const LATE = vars({ '--late-ms': `${WAIT_GRACE_MS}ms` });
+
 export function Sense({ model, send }: { readonly model: ModelOf<'sense'>; readonly send: Send }) {
   // The dial turns the plinth, so its dock starts lower (S14).
   const dial = model.screen === 'S14';
   const dock = dial ? SENSE.dial : SENSE.flat;
+  // A screen that is only a wait: nothing to do on it, and it leaves by itself.
+  const wait = model.screen === 'S23' || model.screen === 'S24';
   return (
     <>
       {model.screen === 'S02' ? <ScanCorners show={model.door.stance.pose === 'looking' && model.door.stance.read === 'none'} /> : null}
-      {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. */}
-      <FitHeading text={model.instruction} className="tq-question tq-centre" style={at(SENSE.instruction)} />
+      {/* The title of a step is set in the question's class (cook round 18), as frame Q's question is. The line of a wait arrives late (`WAIT_GRACE_MS`, styles/motion.css); a screen reader has it from the start. */}
+      <FitHeading text={model.instruction} className={cx('tq-question tq-centre', wait && 'tq-late')} style={wait ? { ...at(SENSE.instruction), ...LATE } : at(SENSE.instruction)} />
       {/*
        * The hint says how to do what the instruction asks ("Move like this"): Lead under the headline, one group with it, in Mist so the headline leads (cook round 14; Porcelain in round 13 read as a second headline).
        * On the dial (S14, S14b) it is a step clearer, Porcelain at 90%, and the privacy words under the dial Porcelain at the Small size (cook round 19, lead decision): both read as small grey over the dial's floor. Size and weight keep them under the headline.
