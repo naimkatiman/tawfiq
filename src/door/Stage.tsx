@@ -13,10 +13,10 @@ import { Canvas, type RootState } from '@react-three/fiber';
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap, type PerspectiveCamera } from 'three';
 import type { Check, DoorPose, DoorState } from '../contract';
-import { STAGE_CARRY, type Box, type StageCarry } from '../contract/stage';
+import { STAGE_CARRY, STAGE_HOMING, type Box, type StageCarry } from '../contract/stage';
 import { CAMERA, VIEWS } from './dims';
 import type { StageSource } from './driver';
-import { startFraming, type Framing, type FramingAsk } from './framing';
+import { askOf, startFraming, watchViewport, type Framing } from './framing';
 import { frameCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { shotDpr, startDpr, steppedDpr } from './rig';
@@ -122,14 +122,13 @@ export function Stage(props: StageProps) {
   // The parent has committed a screen, and with it the zone: the picture is carried from where it stood, before the browser paints.
   const frame = useRef<HTMLDivElement | null>(null);
   const framing = useRef<Framing | null>(null);
-  const toSource = state?.view === 'source';
-  const travels = timeMs === undefined && state?.arrival === 'travel' && !reducedMotion;
-  const asked = useRef<FramingAsk>({ source: toSource, travels });
+  const ask = askOf(state, timeMs, reducedMotion);
+  const asked = useRef(ask);
   const boxed = useRef(stageBox);
   useLayoutEffect(() => {
-    asked.current = { source: toSource, travels };
+    asked.current = ask;
     boxed.current = stageBox;
-    framing.current?.rezone(asked.current);
+    framing.current?.rezone(ask);
   });
 
   // The canvas exists: from here on it keeps one size through a change of its zone (framing.ts).
@@ -145,16 +144,16 @@ export function Stage(props: StageProps) {
         frameCamera(three.get().camera as PerspectiveCamera, viewport, boxed.current);
       },
       follow: (carry) => frame.current?.dispatchEvent(new CustomEvent<StageCarry | null>(STAGE_CARRY, { bubbles: true, detail: carry })),
+      wait: (homing) => frame.current?.dispatchEvent(new CustomEvent<boolean>(STAGE_HOMING, { bubbles: true, detail: homing })),
       invalidate: () => three.invalidate(),
     });
   }, []);
 
-  // Ahead of the canvas's own measuring, so a canvas held at another box is back in its zone before it is measured.
+  // The viewport changes size: a canvas held at another box is back in its zone before the canvas's own measure of it counts.
   useEffect(() => {
-    const resized = (): void => framing.current?.resize();
-    window.addEventListener('resize', resized, { capture: true });
+    const stop = watchViewport(window, () => framing.current);
     return () => {
-      window.removeEventListener('resize', resized, { capture: true });
+      stop();
       framing.current = null;
     };
   }, []);
