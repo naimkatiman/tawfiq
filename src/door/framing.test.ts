@@ -274,6 +274,17 @@ describe('the source view opens and closes as one move', () => {
     expect(on.waits).toHaveLength(told);
   });
 
+  it('moves the picture in the first frame after the zone changes, as the door moves in its own first frame', () => {
+    const on = stage(CANVAS, REST);
+    play(on);
+    on.commit(AIR, travelTo(REST, HELD), TRAVELS);
+    const before = on.drawn();
+    on.frame();
+    // One step of the spring from rest: a start, and far from a jump.
+    expect(apart(on.drawn(), before)).toBeGreaterThan(0.1);
+    expect(apart(on.drawn(), before)).toBeLessThan(1);
+  });
+
   it('takes the question canvas at once when a question is asked for on the way home, so no edge of the canvas comes inside the screen', () => {
     const on = stage(SOURCE, setting(STANCES.rest, { view: 'source' }));
     play(on);

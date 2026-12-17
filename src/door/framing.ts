@@ -13,9 +13,9 @@
 import type { DoorState } from '../contract';
 import { height, width, type Box, type StageCarry } from '../contract/stage';
 import type { View } from './dims';
-import { canvasOf, carryOf, gliding, homing, lagOf, land, pictureOf, rezone, sameBox, standing, stepGlide, stray, type Glide } from './glide';
+import { canvasOf, carryOf, glideBetween, gliding, homing, lagOf, land, pictureOf, rezone, sameBox, standing, stepGlide, stray, type Glide } from './glide';
 import { dialShare, sourceTravel, type Viewport } from './layout';
-import { takeSteps } from './spring';
+import { CLOCK_AT_START, runClock, stepShare, type StepClock } from './spring';
 
 /** What the stage knows about the screen its parent has committed. */
 export interface FramingAsk {
@@ -39,7 +39,10 @@ export interface Framing {
   readonly rezone: (ask: FramingAsk) => void;
   /** The viewport has changed size: the picture stands in the zone as it now is. */
   readonly resize: () => void;
-  /** One drawn frame, with the camera's view in it. True while the picture is still on its way by its own spring. */
+  /**
+   * One drawn frame, with the camera's view in it, at the time the door's own frame is stepped on (spring.ts
+   * `FrameClock`). True while the picture is still on its way by its own spring.
+   */
   readonly frame: (view: View, nowMs: number) => boolean;
 }
 
@@ -78,14 +81,19 @@ export function startFraming({ wrapper, canvas, source, fit, follow, wait, inval
   let glide: Glide = standing(zoneNow(), source);
   let travel = source ? 1 : 0;
   let fitted: Viewport = { width: width(glide.zone), height: height(glide.zone) };
-  let clock: { readonly lastMs: number; readonly remainderS: number } | null = null;
+  /** The clock of the spring, started with each glide: its first frame draws one step of it, as the door's first frame does. */
+  let clock: StepClock = CLOCK_AT_START;
   let followed = false;
   /** Whether the door travels to where it was last asked to stand, and whether the page's words were told to wait for it. */
   let travels = true;
   let waited = false;
 
-  /** Puts the glide on the page: the wrapper's box, the renderer's size when the box has a new one, the canvas's transform, and what the page carries. */
-  const show = (): void => {
+  /**
+   * Puts the glide on the page: the wrapper's box, the renderer's size when the box has a new one, the canvas's
+   * transform, and what the page carries. `share` is how far the frame stands past the spring's last whole step.
+   */
+  const show = (share = 0): void => {
+    const drawn = glideBetween(glide, share);
     const box = canvasOf(glide);
     const held = sameBox(box, glide.zone) ? null : box;
     wrapper.style.left = held === null ? '' : px(held.left - glide.zone.left);
@@ -98,9 +106,9 @@ export function startFraming({ wrapper, canvas, source, fit, follow, wait, inval
       const around = (canvas.parentElement ?? wrapper).getBoundingClientRect();
       fit({ width: around.width, height: around.height });
     }
-    const carry = carryOf(pictureOf(glide, travel), box);
+    const carry = carryOf(pictureOf(drawn, travel), box);
     canvas.style.transform = carry === null ? '' : `translate(${px(carry.x)}, ${px(carry.y)}) scale(${carry.scale})`;
-    const lag = lagOf(glide, travel);
+    const lag = lagOf(drawn, travel);
     if (lag !== null || followed) follow(lag);
     followed = lag !== null;
     const away = travels && homing(glide, travel);
@@ -121,18 +129,18 @@ export function startFraming({ wrapper, canvas, source, fit, follow, wait, inval
     },
     resize: () => {
       glide = standing(zoneNow(), glide.source);
-      clock = null;
+      clock = CLOCK_AT_START;
       show();
       invalidate();
     },
     frame: (view, nowMs) => {
       travel = sourceTravel(view);
-      const taken = takeSteps(clock?.remainderS ?? 0, clock === null ? 0 : (nowMs - clock.lastMs) / 1000);
-      const stepped = stepGlide(glide, taken.steps);
+      const ran = runClock(clock, nowMs);
+      const stepped = stepGlide(glide, ran.steps);
       glide = land(dialShare(view) > OFF_THE_ARC ? stray(stepped, travel) : stepped, travel);
-      show();
       const again = gliding(glide);
-      clock = again ? { lastMs: nowMs, remainderS: taken.remainderS } : null;
+      clock = again ? ran.clock : CLOCK_AT_START;
+      show(stepShare(clock.remainderS));
       return again;
     },
   };

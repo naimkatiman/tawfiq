@@ -184,6 +184,19 @@ export function stepGlide(glide: Glide, steps: number): Glide {
 }
 
 /**
+ * The glide as a frame draws it, `share` of a step past its last whole one (spring.ts `stepShare`). The spring only
+ * ever takes whole steps; what is drawn stands that far on toward the next, as the door's own numbers do (poses.ts
+ * `liveFrame`), so the picture and the door inside it travel evenly on a display that is not a whole number of steps
+ * to a frame. A landed glide is drawn as it stands.
+ */
+export function glideBetween(glide: Glide, share: number): Glide {
+  if (share <= 0 || !gliding(glide)) return glide;
+  const ahead = stepGlide(glide, 1).offset;
+  const between = (from: SpringState, to: SpringState): SpringState => ({ ...from, x: from.x + (to.x - from.x) * share });
+  return { ...glide, offset: { x: between(glide.offset.x, ahead.x), y: between(glide.offset.y, ahead.y), scale: between(glide.offset.scale, ahead.scale) } };
+}
+
+/**
  * Lets go of what a finished move kept: the held canvas once the picture has landed, and the source view's canvas once
  * the camera stands in the standard view again, the one view a travel to the source view starts from and ends in
  * (plan.ts `viewOf`). The camera is exactly there only at rest (poses.ts `arcView` hands back the view itself), so a

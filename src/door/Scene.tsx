@@ -259,7 +259,7 @@ export function Scene(props: SceneProps) {
       current.onShown(pose.visible);
     }
 
-    const gliding = current.framing.current?.frame(pose.camera, now) ?? false;
+    const gliding = current.framing.current?.frame(pose.camera, drawnAt) ?? false;
 
     const frameMs = lastFrameMs.current === null ? null : now - lastFrameMs.current;
     const again = ticked.again || pressing || handed.again || gliding;

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CANVAS, height, width, type Box } from '../contract/stage';
-import { canvasOf, carryOf, covers, gliding, homing, land, pictureIn, pictureOf, rezone, standing, stepGlide, stray, type Glide, type Picture } from './glide';
+import { canvasOf, carryOf, covers, glideBetween, gliding, homing, land, pictureIn, pictureOf, rezone, standing, stepGlide, stray, type Glide, type Picture } from './glide';
 import { REFERENCE_VIEWPORT } from './layout';
 
 /** The stage zone of a question: the canvas's full width, 0.92 as tall (src/screens/place.ts `airOf`). */
@@ -127,6 +127,28 @@ describe('a question comes and goes', () => {
     expect(rezone(still, travels({ ...CANVAS }), 0)).toBe(still);
     expect(stepGlide(still, 2)).toBe(still);
     expect(land(still, 0)).toBe(still);
+  });
+
+  it('is drawn between two steps as far as the frame stands past the first, so a 90 Hz screen sees even travel', () => {
+    const start = stepGlide(rezone(standing(CANVAS, false), travels(AIR), 0), 12);
+    /** The picture's height on the reference canvas, in px: what a question's smaller zone takes from it. */
+    const tall = (glide: Glide): number => pictureOf(glide, 0).scale * REFERENCE_VIEWPORT.height;
+    const [here, ahead] = [tall(start), tall(stepGlide(start, 1))];
+    expect(glideBetween(start, 0)).toBe(start);
+    expect(tall(glideBetween(start, 0.25))).toBeCloseTo(here + (ahead - here) * 0.25, 9);
+    expect(tall(glideBetween(start, 1))).toBeCloseTo(ahead, 9);
+    // Three frames of a 90 Hz screen pay for one step, one step and two. Drawn on whole steps the last frame travels twice what the others do; drawn between them the three travel alike.
+    const drawnAt = (steps: number): number => tall(glideBetween(stepGlide(start, Math.floor(steps + 1e-9)), steps - Math.floor(steps + 1e-9)));
+    const travelOf = (frames: readonly number[]): readonly number[] => frames.slice(1).map((at, i) => Math.abs(at - (frames[i] ?? at)));
+    const onSteps = travelOf([0, 1, 2, 4].map((steps) => tall(stepGlide(start, steps))));
+    const between = travelOf([0, 4 / 3, 8 / 3, 4].map(drawnAt));
+    expect(Math.max(...onSteps) / Math.min(...onSteps)).toBeGreaterThan(1.8);
+    expect(Math.min(...between)).toBeGreaterThan(0.5);
+    expect(Math.max(...between) / Math.min(...between)).toBeLessThan(1.2);
+    // A landed picture is drawn as it stands, and what is drawn never counts as landed while the spring has steps to take.
+    const still = standing(AIR, false);
+    expect(glideBetween(still, 0.5)).toBe(still);
+    expect(gliding(glideBetween(start, 0.5))).toBe(true);
   });
 });
 
