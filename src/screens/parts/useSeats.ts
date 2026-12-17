@@ -19,7 +19,8 @@ const OWN_MOTION = '.tq-scan';
 /**
  * The one line of a wait is held back on a clock of its own (parts/Plain.tsx `WAIT_GRACE_MS`, styles/motion.css
  * `.tq-late`). Arriving, it is given no part, which would bring it in with the rest of its screen and show it for
- * the few frames a quick answer takes. Leaving, it goes as any piece does, from as much of it as is drawn.
+ * the few frames a quick answer takes. Leaving, it goes as any piece does, from as much of it as is drawn. While none
+ * of it is drawn it is not a piece at all: nothing leaves its place, and the heading that comes there waits for nothing.
  */
 const HELD_BACK = '.tq-late';
 /** What has a filled surface, or holds one: its fill must not dip while its words change. */
@@ -131,6 +132,9 @@ function holdAsDrawn(piece: HTMLElement): void {
   piece.style.opacity = getComputedStyle(piece).opacity;
 }
 
+/** Whether a piece is one the leaving screen never showed: a line still held back, with none of it drawn. */
+const undrawn = (piece: HTMLElement): boolean => piece.matches(HELD_BACK) && Number(getComputedStyle(piece).opacity) === 0;
+
 const boxOf = (part: HTMLElement): string => `${part.offsetLeft} ${part.offsetTop} ${part.offsetWidth} ${part.offsetHeight}`;
 
 /**
@@ -173,8 +177,9 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     if (going === null || coming === null) return;
     // Before anything is measured: a piece is compared by all it draws, and a part left on it from its arrival is not that.
     going.querySelectorAll<HTMLElement>(MARKED).forEach(unmark);
-    const goingPieces = piecesOf(going);
-    goingPieces.filter((piece) => piece.matches(HELD_BACK)).forEach(holdAsDrawn);
+    const leavingPieces = piecesOf(going);
+    leavingPieces.filter((piece) => piece.matches(HELD_BACK)).forEach(holdAsDrawn);
+    const goingPieces = leavingPieces.filter((piece) => !undrawn(piece));
     const comingPieces = piecesOf(coming).filter((piece) => !piece.matches(HELD_BACK));
     const field = previous.layout === 'type' ? [...holder.querySelectorAll<HTMLElement>(DIGITS)].map((piece) => seatOf(piece, DIGITS)) : [];
     const kind = { dissolve, reducedMotion: reducedMotion(), verdict: layout === 'verdict' };

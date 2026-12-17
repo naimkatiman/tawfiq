@@ -69,8 +69,11 @@ describe('the line of a wait', () => {
     expect(seats).toMatch(/const HELD_BACK = '\.tq-late';/);
     expect(seats).toMatch(/const comingPieces = piecesOf\(coming\)\.filter\(\(piece\) => !piece\.matches\(HELD_BACK\)\);/);
     // Leaving, it goes as any piece does, from the opacity it is drawn at: a line still held back is not shown as it goes.
-    expect(seats).toMatch(/const goingPieces = piecesOf\(going\);\s*goingPieces\.filter\(\(piece\) => piece\.matches\(HELD_BACK\)\)\.forEach\(holdAsDrawn\);/);
+    expect(seats).toMatch(/const leavingPieces = piecesOf\(going\);\s*leavingPieces\.filter\(\(piece\) => piece\.matches\(HELD_BACK\)\)\.forEach\(holdAsDrawn\);/);
     expect(seats).toMatch(/piece\.style\.opacity = getComputedStyle\(piece\)\.opacity;/);
+    // With none of it drawn it is no piece of the leaving screen: the heading that comes to its place does not wait for words nobody saw.
+    expect(seats).toMatch(/const undrawn = \(piece: HTMLElement\): boolean => piece\.matches\(HELD_BACK\) && Number\(getComputedStyle\(piece\)\.opacity\) === 0;/);
+    expect(seats).toMatch(/const goingPieces = leavingPieces\.filter\(\(piece\) => !undrawn\(piece\)\);/);
     expect(MOTION_CSS).toMatch(/@keyframes tq-fade-out \{\s*to \{\s*opacity: 0;\s*\}\s*\}/);
   });
 
