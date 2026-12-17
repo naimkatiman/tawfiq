@@ -27,6 +27,12 @@ function fromEnd<T>(list: readonly T[], back: number): T {
   return item;
 }
 
+/** The picture's height on the reference canvas, in px: what a question's smaller zone takes from it. */
+const tall = (glide: Glide): number => pictureOf(glide, 0).scale * REFERENCE_VIEWPORT.height;
+
+/** How far a value travelled from each frame to the next. */
+const travelOf = (frames: readonly number[]): readonly number[] => frames.slice(1).map((at, i) => Math.abs(at - (frames[i] ?? at)));
+
 /** Steps a glide two steps a frame, as a 60 Hz screen does, until it has landed. */
 function run(start: Glide, travel = 0): readonly Glide[] {
   const frames = [start];
@@ -131,15 +137,12 @@ describe('a question comes and goes', () => {
 
   it('is drawn between two steps as far as the frame stands past the first, so a 90 Hz screen sees even travel', () => {
     const start = stepGlide(rezone(standing(CANVAS, false), travels(AIR), 0), 12);
-    /** The picture's height on the reference canvas, in px: what a question's smaller zone takes from it. */
-    const tall = (glide: Glide): number => pictureOf(glide, 0).scale * REFERENCE_VIEWPORT.height;
     const [here, ahead] = [tall(start), tall(stepGlide(start, 1))];
     expect(glideBetween(start, 0)).toBe(start);
     expect(tall(glideBetween(start, 0.25))).toBeCloseTo(here + (ahead - here) * 0.25, 9);
     expect(tall(glideBetween(start, 1))).toBeCloseTo(ahead, 9);
     // Three frames of a 90 Hz screen pay for one step, one step and two. Drawn on whole steps the last frame travels twice what the others do; drawn between them the three travel alike.
     const drawnAt = (steps: number): number => tall(glideBetween(stepGlide(start, Math.floor(steps + 1e-9)), steps - Math.floor(steps + 1e-9)));
-    const travelOf = (frames: readonly number[]): readonly number[] => frames.slice(1).map((at, i) => Math.abs(at - (frames[i] ?? at)));
     const onSteps = travelOf([0, 1, 2, 4].map((steps) => tall(stepGlide(start, steps))));
     const between = travelOf([0, 4 / 3, 8 / 3, 4].map(drawnAt));
     expect(Math.max(...onSteps) / Math.min(...onSteps)).toBeGreaterThan(1.8);
