@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CANVAS, height, width, type Box } from '../contract/stage';
-import { canvasOf, carryOf, covers, gliding, land, pictureIn, pictureOf, rezone, standing, stepGlide, type Glide, type Picture } from './glide';
+import { canvasOf, carryOf, covers, gliding, homing, land, pictureIn, pictureOf, rezone, standing, stepGlide, type Glide, type Picture } from './glide';
 import { REFERENCE_VIEWPORT } from './layout';
 
 /** The stage zone of a question: the canvas's full width, 0.92 as tall (src/screens/place.ts `airOf`). */
@@ -107,6 +107,21 @@ describe('a question comes and goes', () => {
     expect(rezone(mid, dissolves(CANVAS), 0)).toEqual(standing(CANVAS, false));
   });
 
+  it('ends a glide still in flight when a dissolve comes onto the zone it is gliding to (L13: a sealed repeat pressed as home comes back)', () => {
+    // Out of a question: the wider canvas is held and the picture is a third of the way home.
+    const mid = fromEnd(run(rezone(standing(AIR, false), travels(CANVAS), 0)).slice(0, 7), 1);
+    expect(gliding(mid)).toBe(true);
+    expect(canvasOf(mid)).toBe(AIR);
+    expect(apart(pictureOf(mid, 0), pictureIn(CANVAS))).toBeGreaterThan(5);
+    // The same zone again, by a dissolve: the picture stands on it at once, on the zone's own canvas, and no frame more is asked for.
+    expect(rezone(mid, dissolves({ ...CANVAS }), 0)).toEqual(standing(CANVAS, false));
+    // A travel onto the same zone changes nothing: the glide carries on.
+    expect(rezone(mid, travels({ ...CANVAS }), 0)).toBe(mid);
+    // A picture at rest is left alone by a dissolve.
+    const still = standing(CANVAS, false);
+    expect(rezone(still, dissolves({ ...CANVAS }), 0)).toBe(still);
+  });
+
   it('does nothing when the zone is the one it has', () => {
     const still = standing(CANVAS, false);
     expect(rezone(still, travels({ ...CANVAS }), 0)).toBe(still);
@@ -121,6 +136,52 @@ describe('a travel to the source view and back', () => {
   it('takes the source view canvas in the frame it is asked for, with the picture where it stood', () => {
     expect(canvasOf(opened)).toBe(SOURCE);
     expect(apart(pictureOf(opened, 0), pictureIn(CANVAS))).toBeLessThan(1e-9);
+    // The camera alone carries it: nothing is left for the spring, so nothing of the page is carried for a frame.
+    expect(gliding(opened)).toBe(false);
+    expect(gliding(rezone(opened, travels(CANVAS, false), 1))).toBe(false);
+  });
+
+  it('keeps the source canvas on the way home on a real phone, whose boxes are measured to a sixty-fourth of a px', () => {
+    // A 360 px phone: the standard zone and the source view's, as the page measures them.
+    const zone: Box = { left: 0, top: 166.6875, right: 360, bottom: 166.6875 + 483.703125 };
+    const source: Box = { left: -140.359375, top: 97.265625, right: -140.359375 + 640.6875, bottom: 97.265625 + 860.90625 };
+    expect(covers(source, zone)).toBe(true);
+    expect(covers(zone, source)).toBe(true);
+    const closing = rezone(standing(source, true), travels(zone, false), 1);
+    expect(canvasOf(closing)).toBe(source);
+    expect(canvasOf(land(closing, 0.4))).toBe(source);
+  });
+
+  it('gives a question asked for on the way home the question canvas at once, which shows the room at its sides', () => {
+    const closing = rezone(stepGlide(opened, 2), travels(CANVAS, false), 1);
+    const asked = rezone(closing, travels(AIR, false), 0.1);
+    expect(apart(pictureOf(asked, 0.1), pictureOf(closing, 0.1))).toBeLessThan(1e-9);
+    // The source canvas shows the standard zone's room and no more: carried down to a question's size it would end inside the screen.
+    expect(covers(SOURCE, AIR)).toBe(false);
+    expect(canvasOf(asked)).toBe(AIR);
+    // On every frame from there the canvas, carried onto the picture, reaches both edges of the zone.
+    let glide = asked;
+    for (const travel of [0.1, 0.06, 0.03, 0.01, 0, 0, 0, 0]) {
+      glide = land(stepGlide(glide, 2), travel);
+      const carry = carryOf(pictureOf(glide, travel), canvasOf(glide));
+      const [middle, half] = [(canvasOf(glide).left + canvasOf(glide).right) / 2 + (carry?.x ?? 0), (width(canvasOf(glide)) * (carry?.scale ?? 1)) / 2];
+      expect(middle - half, `travel ${travel}`).toBeLessThanOrEqual(AIR.left + 1e-9);
+      expect(middle + half, `travel ${travel}`).toBeGreaterThanOrEqual(AIR.right - 1e-9);
+    }
+    // Home again before the glide has landed: the wider canvas is kept until it has, and the source canvas does not come back.
+    const back = rezone(glide, travels(CANVAS, false), 0);
+    expect(canvasOf(back)).toBe(AIR);
+    expect(fromEnd(run(back), 1)).toEqual(standing(CANVAS, false));
+  });
+
+  it('has the words of the page wait while the door is on its way home and not yet near, and at no other time', () => {
+    const closing = rezone(stepGlide(opened, 2), travels(CANVAS, false), 1);
+    expect([1, 0.6, 0.3, 0.11].map((travel) => homing(closing, travel))).toEqual([true, true, true, true]);
+    expect([0.1, 0.05, 0, -0.01].map((travel) => homing(closing, travel))).toEqual([false, false, false, false]);
+    // Not on the way there, however far the camera is, and not once the camera is home and the travel is over.
+    expect([0, 0.5, 1].map((travel) => homing(opened, travel))).toEqual([false, false, false]);
+    expect(homing(land(closing, 0), 0.5)).toBe(false);
+    expect(homing(standing(CANVAS, false), 0.5)).toBe(false);
   });
 
   it('stands the picture between the two zones as far as the camera stands between its two views', () => {

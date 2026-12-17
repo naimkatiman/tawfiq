@@ -77,6 +77,15 @@ export interface StageCarry {
 }
 export const STAGE_CARRY = 'tawfiq-stage-carry';
 
+/**
+ * The door on its way home from the source view. For the first part of that travel it is still drawn where the screen
+ * it comes home to sets its words (a verdict's head) and off the places its labels name (home's roundels), so the
+ * arriving words wait for it. The stage sends a bubbling event of this name from its own element, with true on every
+ * frame the door is still far from home, before that frame is painted, and with false once when it has come near. A
+ * door that arrives by its cross-dissolve is home in one frame and makes nothing wait (L13, reduced motion).
+ */
+export const STAGE_HOMING = 'tawfiq-stage-homing';
+
 /** Smallest sizes the gates accept (section 5 hit areas, G16). */
 export const LIMITS = {
   minTouch: 44,

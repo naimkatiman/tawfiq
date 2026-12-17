@@ -42,8 +42,12 @@ export function pictureIn(box: Box): Picture {
 
 export const sameBox = (a: Box, b: Box): boolean => a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 
-/** Two boxes measured on one screen show the same room when their sizes over their scales agree to this, in reference px. */
-const FIELD_SLACK = 1e-6;
+/**
+ * Two boxes show the same room when their sizes over their scales agree to this, in reference px. A page measures its
+ * boxes to a sixty-fourth of a px, which leaves two boxes of one shape a few hundredths apart; a box that shows more
+ * room, a question's, shows 34 px more.
+ */
+const FIELD_SLACK = 0.5;
 
 /** Whether a canvas of box `a` shows all the room a canvas of box `b` shows, to the sides and above and below. */
 export function covers(a: Box, b: Box): boolean {
@@ -77,6 +81,10 @@ const REST = {
   scale: { x: 0.0004, v: 0.012 },
 } as const;
 
+const within = (state: SpringState, band: { readonly x: number; readonly v: number }): boolean => Math.abs(state.x) <= band.x && Math.abs(state.v) <= band.v;
+/** An offset as it is, or the landed one when all of it is within `REST`. */
+const rested = (offset: Offset): Offset => (within(offset.x, REST.px) && within(offset.y, REST.px) && within(offset.scale, REST.scale) ? LANDED : offset);
+
 export interface Glide {
   /** The zone the parent gives the stage now. */
   readonly zone: Box;
@@ -84,7 +92,7 @@ export interface Glide {
   readonly source: boolean;
   /** The zones the camera's travel to the source view and back runs between, from the frame it is asked for until the camera is home. */
   readonly arc: Arc | null;
-  /** The box the canvas keeps until the picture has landed, when the canvas it had shows all the new zone does. */
+  /** The box the canvas keeps until the picture has landed, when the canvas it had shows more room than the new zone's own would. */
   readonly held: Box | null;
   readonly offset: Offset;
 }
@@ -102,6 +110,9 @@ export function standing(zone: Box, source: boolean): Glide {
   return { zone, source, arc: null, held: null, offset: LANDED };
 }
 
+/** Whether the spring still has the picture on its way. A travel with the camera needs no frames of its own: the door asks for them. */
+export const gliding = (glide: Glide): boolean => glide.offset !== LANDED;
+
 /** Exact at both ends, so a camera at rest in a view puts the picture exactly on that view's zone. */
 const mix = (a: number, b: number, t: number): number => a * (1 - t) + b * t;
 
@@ -118,8 +129,16 @@ export function pictureOf(glide: Glide, travel: number): Picture {
   return { x: place.x + glide.offset.x.x, y: place.y + glide.offset.y.x, scale: place.scale + glide.offset.scale.x };
 }
 
-/** The box the canvas has now: the source view's for the whole of a travel there and back, else the one it holds, else the zone. */
-export const canvasOf = (glide: Glide): Box => glide.arc?.source ?? glide.held ?? glide.zone;
+/**
+ * The box the canvas has now. A canvas it holds for its wider view comes first. Then the source view's, for the whole
+ * of a travel there and back, unless the door is on its way home to a zone that shows more room than that canvas does
+ * (a question asked for before the camera is home): the zone's own canvas then, at once. Else the zone.
+ */
+export function canvasOf(glide: Glide): Box {
+  if (glide.held !== null) return glide.held;
+  if (glide.arc !== null && (glide.source || covers(glide.arc.source, glide.zone))) return glide.arc.source;
+  return glide.zone;
+}
 
 function arcOf(glide: Glide, ask: ZoneAsk): Arc | null {
   if (ask.source) return { plain: glide.arc?.plain ?? glide.zone, source: ask.zone };
@@ -134,37 +153,33 @@ function arcOf(glide: Glide, ask: ZoneAsk): Arc | null {
  * it, and the camera of a dissolve stands in its new view from the dissolve's first frame.
  */
 export function rezone(glide: Glide, ask: ZoneAsk, travel: number): Glide {
-  if (sameBox(glide.zone, ask.zone) && glide.source === ask.source) return glide;
+  if (sameBox(glide.zone, ask.zone) && glide.source === ask.source) {
+    // A dissolve onto the zone the picture is still gliding to (a sealed repeat pressed while home comes back from a question) ends the glide there and then: nothing of it may move under the dissolve (L13).
+    return ask.travels || (glide.held === null && !gliding(glide)) ? glide : { ...glide, held: null, offset: LANDED };
+  }
   const before = pictureOf(glide, travel);
   const canvas = canvasOf(glide);
   const arc = arcOf(glide, ask);
-  const keeps = arc === null && ask.travels && !sameBox(canvas, ask.zone) && covers(canvas, ask.zone);
+  // Kept for the glide: a canvas that shows more room than the new zone's own would (the source canvas shows the same room as its plain zone, and the arc keeps that one).
+  const keeps = ask.travels && !ask.source && covers(canvas, ask.zone) && !covers(ask.zone, canvas);
   const next: Glide = { zone: ask.zone, source: ask.source, arc, held: keeps ? canvas : null, offset: LANDED };
   if (!ask.travels) return next;
   const place = placeOf(next, travel);
-  return {
-    ...next,
-    offset: {
-      x: { x: before.x - place.x, v: glide.offset.x.v },
-      y: { x: before.y - place.y, v: glide.offset.y.v },
-      scale: { x: before.scale - place.scale, v: glide.offset.scale.v },
-    },
-  };
+  // A travel with the camera alone leaves nothing for the spring: the picture is already where the camera puts it.
+  const offset = rested({
+    x: { x: before.x - place.x, v: glide.offset.x.v },
+    y: { x: before.y - place.y, v: glide.offset.y.v },
+    scale: { x: before.scale - place.scale, v: glide.offset.scale.v },
+  });
+  return { ...next, held: offset === LANDED ? null : next.held, offset };
 }
 
-const within = (state: SpringState, band: { readonly x: number; readonly v: number }): boolean => Math.abs(state.x) <= band.x && Math.abs(state.v) <= band.v;
 const closer = (state: SpringState): SpringState => stepSpring(state, 0, SPRINGS.estimate.response, SPRINGS.estimate.zeta, SPRING_STEP_S);
-
-/** Whether the spring still has the picture on its way. A travel with the camera needs no frames of its own: the door asks for them. */
-export const gliding = (glide: Glide): boolean => glide.offset !== LANDED;
 
 /** Advances the glide by whole steps of 1/120 s, the door's own (spring.ts). */
 export function stepGlide(glide: Glide, steps: number): Glide {
   let { offset } = glide;
-  for (let i = 0; i < steps && offset !== LANDED; i += 1) {
-    const next: Offset = { x: closer(offset.x), y: closer(offset.y), scale: closer(offset.scale) };
-    offset = within(next.x, REST.px) && within(next.y, REST.px) && within(next.scale, REST.scale) ? LANDED : next;
-  }
+  for (let i = 0; i < steps && offset !== LANDED; i += 1) offset = rested({ x: closer(offset.x), y: closer(offset.y), scale: closer(offset.scale) });
   return offset === glide.offset ? glide : { ...glide, offset };
 }
 
@@ -193,6 +208,18 @@ export function lagOf(glide: Glide, travel: number): StageCarry | null {
   const scale = (place.scale + glide.offset.scale.x) / place.scale;
   return { scale, x: place.x * (1 - scale) + glide.offset.x.x, y: place.y * (1 - scale) + glide.offset.y.x };
 }
+
+/**
+ * How much of the travel home from the source view may be left when the page sets its words (contract `STAGE_HOMING`).
+ * Until then the door is still drawn over the place of a verdict's head and well above the labels that name its
+ * roundels. With a tenth left, the 80 ms the arriving words still give the leaving ones and the 120 ms they rise over
+ * (src/screens/motion.ts) are the time the camera's spring takes to close the rest: filmed, a label stands under its
+ * roundel to 2 px from its second visible frame on. A fifth showed it 9 px off at that frame.
+ */
+const NEAR_HOME = 0.1;
+
+/** Whether the door is on its way home from the source view and not yet near: the words of the screen it comes home to wait for it. */
+export const homing = (glide: Glide, travel: number): boolean => glide.arc !== null && !glide.source && travel > NEAR_HOME;
 
 /** A move and a scale about a box's centre. */
 export interface Carry {
