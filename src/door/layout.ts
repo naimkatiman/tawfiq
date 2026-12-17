@@ -36,13 +36,23 @@ const radiusOf = (view: View): number =>
   Math.hypot(view.position[0] - view.lookAt[0], view.position[1] - view.lookAt[1], view.position[2] - view.lookAt[2]);
 
 /**
+ * How far a view stands back from the standard view toward the source view, by its distance from what it looks at:
+ * 0 at the standard view and 1 at the source view. The camera's distance runs evenly with its travel (poses.ts
+ * `arcView`), so this is the travel itself, in step with it on every frame, turned round with it when it is turned
+ * round, and a little past either end where its spring carries it past.
+ */
+export function sourceTravel(view: View): number {
+  const standard = radiusOf(VIEWS.standard);
+  return (radiusOf(view) - standard) / (radiusOf(VIEWS.source) - standard);
+}
+
+/**
  * How far a view has travelled back from the standard view toward the source view, 0 to 1,
  * eased: by its distance from what it looks at, the one thing that tells the source view apart
  * (the dial view stands at nearly the standard distance).
  */
 export function sourceShare(view: View): number {
-  const standard = radiusOf(VIEWS.standard);
-  const t = Math.min(1, Math.max(0, (radiusOf(view) - standard) / (radiusOf(VIEWS.source) - standard)));
+  const t = Math.min(1, Math.max(0, sourceTravel(view)));
   return t * t * (3 - 2 * t);
 }
 

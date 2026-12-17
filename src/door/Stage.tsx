@@ -9,13 +9,15 @@
  * px on the reference frame. Whatever is behind the door, the Ink backdrop or the camera
  * image, is the parent's too. This component only has to know which of the two it is.
  */
-import { Canvas } from '@react-three/fiber';
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
-import { NeutralToneMapping, PCFShadowMap } from 'three';
+import { Canvas, type RootState } from '@react-three/fiber';
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { NeutralToneMapping, PCFShadowMap, type PerspectiveCamera } from 'three';
 import type { Check, DoorPose, DoorState } from '../contract';
-import type { Box } from '../contract/stage';
+import { STAGE_CARRY, type Box, type StageCarry } from '../contract/stage';
 import { CAMERA, VIEWS } from './dims';
 import type { StageSource } from './driver';
+import { startFraming, type Framing, type FramingAsk } from './framing';
+import { frameCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { shotDpr, startDpr, steppedDpr } from './rig';
 import { modeOf } from './plan';
@@ -82,6 +84,12 @@ function useReducedMotion(override: boolean | undefined): boolean {
 const devicePixelRatio = (): number => (typeof window === 'undefined' ? 1 : window.devicePixelRatio);
 
 const FILL: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
+/**
+ * The canvas may stand outside its box while its picture travels to a new zone (glide.ts): the screen's own edge is
+ * what cuts it, and only the canvas element takes a press (`handleCreated`), so a touch beside the picture, inside a box
+ * that is for the moment larger than it, is never read as a touch on the door.
+ */
+const CANVAS_STYLE: CSSProperties = { ...FILL, overflow: 'visible', pointerEvents: 'none', touchAction: 'none' };
 const GL_OPTIONS = { alpha: true, antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping } as const;
 /** The camera is placed by every pose. `manual` keeps fiber from resetting the lens the stage sets. */
 const CAMERA_OPTIONS = { manual: true, fov: CAMERA.fovDeg, near: CAMERA.near, far: CAMERA.far, position: [...VIEWS.standard.position] as [number, number, number] };
@@ -110,6 +118,46 @@ export function Stage(props: StageProps) {
     if (state === undefined) return null;
     return timeMs === undefined ? { kind: 'live', state, asking } : { kind: 'frozen', state, timeMs, asking };
   }, [pose, state, timeMs, asking]);
+
+  // The parent has committed a screen, and with it the zone: the picture is carried from where it stood, before the browser paints.
+  const frame = useRef<HTMLDivElement | null>(null);
+  const framing = useRef<Framing | null>(null);
+  const toSource = state?.view === 'source';
+  const travels = timeMs === undefined && state?.arrival === 'travel' && !reducedMotion;
+  const asked = useRef<FramingAsk>({ source: toSource, travels });
+  const boxed = useRef(stageBox);
+  useLayoutEffect(() => {
+    asked.current = { source: toSource, travels };
+    boxed.current = stageBox;
+    framing.current?.rezone(asked.current);
+  });
+
+  // The canvas exists: from here on it keeps one size through a change of its zone (framing.ts).
+  const handleCreated = useCallback((three: RootState): void => {
+    if (frame.current === null) return;
+    three.gl.domElement.style.pointerEvents = 'auto';
+    framing.current = startFraming({
+      wrapper: frame.current,
+      canvas: three.gl.domElement,
+      source: asked.current.source,
+      fit: (viewport) => {
+        three.setSize(viewport.width, viewport.height);
+        frameCamera(three.get().camera as PerspectiveCamera, viewport, boxed.current);
+      },
+      follow: (carry) => frame.current?.dispatchEvent(new CustomEvent<StageCarry | null>(STAGE_CARRY, { bubbles: true, detail: carry })),
+      invalidate: () => three.invalidate(),
+    });
+  }, []);
+
+  // Ahead of the canvas's own measuring, so a canvas held at another box is back in its zone before it is measured.
+  useEffect(() => {
+    const resized = (): void => framing.current?.resize();
+    window.addEventListener('resize', resized, { capture: true });
+    return () => {
+      window.removeEventListener('resize', resized, { capture: true });
+      framing.current = null;
+    };
+  }, []);
 
   const handleReady = useCallback(
     (report: StageReport): void => {
@@ -146,8 +194,8 @@ export function Stage(props: StageProps) {
   };
 
   return (
-    <div style={wrapper} data-door-stage={ready ? 'ready' : 'starting'} data-door-tier={tier}>
-      <Canvas frameloop="demand" dpr={dpr} shadows={shadows} gl={GL_OPTIONS} camera={CAMERA_OPTIONS} style={{ ...FILL, touchAction: 'none' }}>
+    <div ref={frame} style={wrapper} data-door-stage={ready ? 'ready' : 'starting'} data-door-tier={tier}>
+      <Canvas frameloop="demand" dpr={dpr} shadows={shadows} gl={GL_OPTIONS} camera={CAMERA_OPTIONS} style={CANVAS_STYLE} onCreated={handleCreated}>
         <Scene
           source={source}
           tier={tier}
@@ -156,6 +204,7 @@ export function Stage(props: StageProps) {
           mode={mode}
           reducedMotion={reducedMotion}
           stageBox={stageBox}
+          framing={framing}
           onTier={setTier}
           onReady={handleReady}
           onShown={setShown}

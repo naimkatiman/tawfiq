@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../contract';
 import { CANVAS, height, width } from '../contract/stage';
 import { VIEW_DROP, VIEWS } from './dims';
-import { fitFov, frameCamera, lensDropOf, makeCamera, placeCamera, projectBounds, projectPoint } from './layout';
+import { fitFov, frameCamera, lensDropOf, makeCamera, placeCamera, projectBounds, projectPoint, sourceTravel } from './layout';
 import { arcView } from './poses';
 
 const VIEWPORT = { width: width(CANVAS), height: height(CANVAS) };
@@ -25,6 +25,19 @@ describe('projectBounds and the camera', () => {
     expect(centre.x).toBeCloseTo(195, 6);
     expect(centre.y).toBeCloseTo(262 + VIEW_DROP.standard, 6);
     for (const view of [VIEWS.dial, VIEWS.source]) expect(projectPoint(makeCamera(view, VIEWPORT), view.lookAt, VIEWPORT).y).toBeCloseTo(262, 6);
+  });
+
+  it('reads the travel to the source view off the camera: exactly 0 and 1 at its two ends, and even with the arc between', () => {
+    // The stage carries its picture between the two zones by this number (glide.ts), so it has to be the camera's own.
+    expect(sourceTravel(VIEWS.standard)).toBe(0);
+    expect(sourceTravel(VIEWS.source)).toBe(1);
+    for (const t of [0.1, 0.25, 0.5, 0.75, 0.9, 1.02]) {
+      expect(sourceTravel(arcView(VIEWS.standard, VIEWS.source, t))).toBeCloseTo(t, 9);
+      expect(sourceTravel(arcView(VIEWS.source, VIEWS.standard, t))).toBeCloseTo(1 - t, 9);
+    }
+    // Turned round part of the way, the arc home runs from where the camera stood, and the travel with it.
+    const turned = arcView(VIEWS.standard, VIEWS.source, 0.4);
+    expect(sourceTravel(arcView(turned, VIEWS.standard, 0.5))).toBeCloseTo(0.2, 9);
   });
 
   it('moves the lens drop with the camera on every arc between the views, and never scales the picture', () => {

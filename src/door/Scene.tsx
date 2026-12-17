@@ -15,6 +15,7 @@ import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from 
 import { Door } from './Door';
 import { dissolveFrame } from './dissolve';
 import { drive, startDriver, tick, type Driver, type StageSource } from './driver';
+import type { Framing } from './framing';
 import { frameCamera, placeCamera } from './layout';
 import { TIERS, type Tier } from './look';
 import { DISSOLVE, VERDICT_POSES } from './motion';
@@ -54,6 +55,8 @@ export interface SceneProps {
   readonly reducedMotion: boolean;
   /** Where the stage zone sits inside a canvas larger than it, or null when the canvas is the stage zone. */
   readonly stageBox: Box | null;
+  /** Where this canvas's picture is drawn while its zone changes (framing.ts), once the stage has started it. */
+  readonly framing: { readonly current: Framing | null };
   readonly onTier: (tier: Tier) => void;
   readonly onReady: (report: StageReport) => void;
   /** The pose says the canvas is to show nothing (S11), or to show again. */
@@ -238,8 +241,10 @@ export function Scene(props: SceneProps) {
       current.onShown(pose.visible);
     }
 
+    const gliding = current.framing.current?.frame(pose.camera, now) ?? false;
+
     const frameMs = lastFrameMs.current === null ? null : now - lastFrameMs.current;
-    const again = ticked.again || pressing;
+    const again = ticked.again || pressing || gliding;
     lastFrameMs.current = again ? now : null;
     current.onFrame?.({ frameMs, programs: gl.info.programs?.length ?? 0, settled: !again });
 
