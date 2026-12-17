@@ -1,0 +1,153 @@
+{
+  "$comment": "Scenario list of scripts/flow.mjs: the live app of a review build, filmed frame by frame on a paused clock (1/60 s a frame). A scenario begins at its start (starts; a start builds on the one it names in from), walks setup, both with no picture taken, then films every frame of film. A step is one of: tap (down, hold frames, up on the same point, so the browser clicks), press (down, hold, slide off by [dx, dy] over slideFrames, up outside: must send nothing, L16), drag (down, hold, one move a frame, hold, up), run (frames), settle (frames until 12 in a row draw nothing and move no word, and no timer set before them is due within a second; the number is the limit), until (frames until the target is on the page, at most max), type (text into a field), pack (the stand-in reader sees this pack from now on, or null), compass (the phone's top turns from and to so many degrees off the qibla over frames, then holds). A target is a control by role and accessible name (name exact, or matching as a pattern), a door part (roundel-food, roundel-prayer, roundel-qibla, token, token-offered, leaves: the points of src/contract/stage.ts, carried by the stage canvas), a point of the stage canvas as shares of its box, or at [x, y] in CSS px. Taps hold 6 frames (100 ms) unless the scenario is about the hold; a film opens with 6 still frames and closes with 12. Stand-ins (STANDINS in scripts/flow.mjs): the camera image, the barcode reader, the food record, the typed number, the compass and the pressed state (:active, kept in film time by the rules of Chrome on Android) are the harness's; cameraMs, lookupMs and locationMs are the film time a stand-in takes to answer, chosen as plausible phone figures and not measured on one. Prayer has no stop verdict in the ruleset, so stop is filmed for food only. The food proceed is withheld from users while its entry is unsigned, so food-proceed runs in reviewer mode (url /?review=1), which the review build offers. The clock starts at noon in Kuala Lumpur on demo day, inside the Zuhr window, so a second prayer doubt is a sealed repeat.",
+  "viewport": { "width": 390, "height": 844 },
+  "deviceScaleFactor": 2,
+  "clock": "2026-12-19T04:00:00Z",
+  "locale": "en-US",
+  "timezone": "Asia/Kuala_Lumpur",
+  "geolocation": { "latitude": 3.0661, "longitude": 101.602 },
+  "standins": {
+    "cameraMs": 250,
+    "lookupMs": 300,
+    "locationMs": 200,
+    "packs": {
+      "lard": { "digits": "9557318042167", "answer": { "found": true, "record": { "code": "9557318042167", "name": "Kaya spread", "brands": "Stand-in", "ingredients": ["sugar, coconut milk, egg, lard (pork fat), pandan"], "labels": [], "states": ["en:ingredients-completed", "en:complete"] } } },
+      "halal": { "digits": "9556001234568", "answer": { "found": true, "record": { "code": "9556001234568", "name": "Coconut biscuits", "brands": "Stand-in", "ingredients": ["wheat flour, sugar, coconut, palm oil, salt"], "labels": ["en:halal"], "states": ["en:ingredients-completed", "en:complete"] } } },
+      "unknown": { "digits": "9556001234575", "answer": { "found": false } }
+    }
+  },
+  "starts": {
+    "home": { "steps": [{ "until": { "role": "button", "name": "Prayer" }, "max": 120 }, { "settle": 300 }] },
+    "prayer-question": { "from": "home", "steps": [{ "tap": { "door": "roundel-prayer" }, "hold": 6 }, { "settle": 300 }] },
+    "prayer-second-question": { "from": "prayer-question", "steps": [{ "tap": { "role": "button", "name": "After salam" }, "hold": 6 }, { "settle": 300 }] },
+    "prayer-ask": { "from": "prayer-question", "steps": [{ "tap": { "role": "button", "name": "Still praying" }, "hold": 6 }, { "settle": 300 }] },
+    "prayer-ask-source": { "from": "prayer-ask", "steps": [{ "tap": { "role": "button", "matching": "· draft$" }, "hold": 6 }, { "settle": 300 }] },
+    "food-look": { "from": "home", "steps": [{ "tap": { "door": "roundel-food" }, "hold": 6 }, { "settle": 300 }, { "tap": { "role": "button", "name": "Start camera" }, "hold": 6 }, { "until": { "role": "button", "name": "Type the number" }, "max": 240 }, { "settle": 400 }] },
+    "food-type": { "from": "food-look", "steps": [{ "tap": { "role": "button", "name": "Type the number" }, "hold": 6 }, { "settle": 300 }] },
+    "food-question": { "from": "food-look", "steps": [{ "tap": { "role": "button", "name": "Type the number" }, "hold": 6 }, { "settle": 300 }, { "type": "9557318042167", "into": { "role": "textbox", "name": "Type the barcode number" } }, { "tap": { "role": "button", "name": "Look up" }, "hold": 6 }, { "until": { "role": "button", "name": "I see it" }, "max": 300 }, { "settle": 300 }] },
+    "food-marked-question": { "from": "food-look", "steps": [{ "tap": { "role": "button", "name": "Type the number" }, "hold": 6 }, { "settle": 300 }, { "type": "9556001234568", "into": { "role": "textbox", "name": "Type the barcode number" } }, { "tap": { "role": "button", "name": "Look up" }, "hold": 6 }, { "until": { "role": "button", "name": "I see it" }, "max": 300 }, { "settle": 300 }] },
+    "qibla-find": { "from": "home", "steps": [{ "tap": { "door": "roundel-qibla" }, "hold": 6 }, { "settle": 300 }, { "compass": { "from": 80, "to": 80, "frames": 1 } }, { "tap": { "role": "button", "name": "Find qibla" }, "hold": 6 }, { "until": { "role": "heading", "name": "Hold flat. Turn slowly." }, "max": 240 }, { "run": 90 }] }
+  },
+  "scenarios": [
+    {
+      "name": "cold-start", "title": "Cold start to settled Home", "motions": ["full", "reduced"], "start": null, "setup": [],
+      "film": [{ "until": { "role": "button", "name": "Prayer" }, "max": 120 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "home-to-prayer-question", "title": "Home, a tap on the Prayer roundel of the door, the first question", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "door": "roundel-prayer" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "question-to-question", "title": "Prayer question, answer After salam, the second question", "motions": ["full", "reduced"], "start": "prayer-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "After salam" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "prayer-ask", "title": "Prayer question, answer Still praying, the ask verdict", "motions": ["full", "reduced"], "start": "prayer-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Still praying" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "prayer-proceed", "title": "Prayer second question, answer Not sure, the proceed verdict", "motions": ["full", "reduced"], "start": "prayer-second-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Not sure" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "food-stop", "title": "Food question (typed number, stand-in record), answer I see it, the stop verdict", "motions": ["full", "reduced"], "start": "food-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "I see it" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "food-ask", "title": "Food question (typed number, stand-in record), answer Not there, the ask verdict", "motions": ["full", "reduced"], "start": "food-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Not there" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "food-proceed", "title": "Food question in reviewer mode (typed number, stand-in record), answer I see it, the proceed verdict", "motions": ["full", "reduced"], "url": "/?review=1", "start": "food-marked-question", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "I see it" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "food-typed-to-ask", "title": "Number screen, a number with no record (stand-in), lookup, the ask verdict with no question", "motions": ["full", "reduced"], "setup": [{ "type": "9556001234575", "into": { "role": "textbox", "name": "Type the barcode number" } }], "start": "food-type",
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Look up" }, "hold": 6 }, { "until": { "role": "button", "name": "Done" }, "max": 300 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "verdict-to-source", "title": "Ask verdict, a tap on the citation chip, the source view opens", "motions": ["full", "reduced"], "start": "prayer-ask", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "matching": "· draft$" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "source-close", "title": "Source view over a verdict, a tap on Close, back on the verdict", "motions": ["full", "reduced"], "start": "prayer-ask-source", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Close" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "source-navigate", "title": "Inside the source sheet: Read the ruleset, then one entry", "motions": ["full", "reduced"], "start": "prayer-ask-source", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Read the ruleset" }, "hold": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Leave it." }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "source-interrupted", "title": "Source view opening, Close tapped 200 ms after it is on the page", "motions": ["full", "reduced"], "start": "prayer-ask", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "matching": "· draft$" }, "hold": 6 }, { "until": { "role": "button", "name": "Close" }, "max": 120 }, { "run": 12 }, { "tap": { "role": "button", "name": "Close" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "verdict-to-home", "title": "Ask verdict, a tap on Done, back to Home", "motions": ["full", "reduced"], "start": "prayer-ask", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "role": "button", "name": "Done" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "sealed-repeat", "title": "The same prayer doubt again inside its window: the sealed screen", "motions": ["full", "reduced"], "setup": [{ "tap": { "role": "button", "name": "Done" }, "hold": 6 }, { "settle": 300 }], "start": "prayer-ask",
+      "film": [{ "run": 6 }, { "tap": { "door": "roundel-prayer" }, "hold": 6 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "home-to-food-look", "title": "Home, the Food roundel, consent, Start camera, the look screen (stand-in camera)", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "door": "roundel-food" }, "hold": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Start camera" }, "hold": 6 }, { "until": { "role": "button", "name": "Type the number" }, "max": 240 }, { "settle": 400 }, { "run": 12 }]
+    },
+    {
+      "name": "food-lock-lookup", "title": "Look screen, a pack comes into view (stand-in reader), lock, lookup, the question", "motions": ["full", "reduced"], "start": "food-look", "setup": [],
+      "film": [{ "run": 6 }, { "pack": "lard" }, { "until": { "role": "button", "name": "I see it" }, "max": 300 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "home-to-qibla-find", "title": "Home, the Qibla roundel, consent, Find qibla, the dial (stand-in compass held 80 degrees off)", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "tap": { "door": "roundel-qibla" }, "hold": 6 }, { "settle": 300 }, { "compass": { "from": 80, "to": 80, "frames": 1 } }, { "run": 6 }, { "tap": { "role": "button", "name": "Find qibla" }, "hold": 6 }, { "until": { "role": "heading", "name": "Hold flat. Turn slowly." }, "max": 240 }, { "run": 90 }]
+    },
+    {
+      "name": "qibla-sweep", "title": "Dial, the phone turns 80 degrees onto the qibla in 2.5 s and holds (stand-in compass), the estimate verdict", "motions": ["full", "reduced"], "start": "qibla-find", "setup": [],
+      "film": [{ "run": 6 }, { "compass": { "from": 80, "to": 0, "frames": 150 } }, { "until": { "role": "button", "name": "Done" }, "max": 400 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "door-drag-home", "title": "Home, a slow drag across the door leaves (0.75 s)", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "drag": { "from": { "stage": [0.3, 0.55] }, "to": { "stage": [0.7, 0.55] }, "frames": 45, "hold": 3 } }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "door-flick-home", "title": "Home, a fast flick across the door (83 ms)", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "drag": { "from": { "stage": [0.3, 0.52] }, "to": { "stage": [0.76, 0.46] }, "frames": 5, "hold": 1 } }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "door-drag-verdict", "title": "Ask verdict, the same slow drag across the door", "motions": ["full", "reduced"], "start": "prayer-ask", "setup": [],
+      "film": [{ "run": 6 }, { "drag": { "from": { "stage": [0.3, 0.55] }, "to": { "stage": [0.7, 0.55] }, "frames": 45, "hold": 3 } }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-roundel", "title": "Door roundel: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "door": "roundel-qibla" }, "hold": 18, "slide": [0, -110], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "door": "roundel-qibla" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-label", "title": "Home label: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Food" }, "hold": 18, "slide": [0, 60], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Food" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-chip", "title": "Sources chip: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Draft · sources" }, "hold": 18, "slide": [130, 0], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Draft · sources" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-tile", "title": "Answer tile: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "prayer-question", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "After salam" }, "hold": 18, "slide": [0, -160], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "After salam" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-pill", "title": "Done pill on a verdict: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "prayer-ask", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Done" }, "hold": 18, "slide": [0, -120], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Done" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-icon", "title": "Close control on a question: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "prayer-question", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Close" }, "hold": 18, "slide": [70, 60], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Close" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-row", "title": "Row of the source sheet: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "prayer-ask-source", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Read the ruleset" }, "hold": 18, "slide": [0, -140], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Read the ruleset" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    },
+    {
+      "name": "press-toggle", "title": "Language toggle: a 300 ms hold slid off, then a 33 ms tap", "motions": ["full", "reduced"], "start": "home", "setup": [],
+      "film": [{ "run": 6 }, { "press": { "role": "button", "name": "Melayu" }, "hold": 18, "slide": [-80, 60], "slideFrames": 6 }, { "settle": 300 }, { "run": 6 }, { "tap": { "role": "button", "name": "Melayu" }, "hold": 2 }, { "settle": 300 }, { "run": 12 }]
+    }
+  ]
+}
