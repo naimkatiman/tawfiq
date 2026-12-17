@@ -63,6 +63,17 @@ const LATE_RULES = (() => {
 })();
 
 describe('the line of a wait', () => {
+  it('is given no part when a swap seats the screen it arrives on, so no seat brings it in before its wait is over (parts/useSeats.ts)', () => {
+    // The seats are measured on the page, which the suite has not got, so the hook is held to this by what it is written to do.
+    const seats = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'parts', 'useSeats.ts'), 'utf8');
+    expect(seats).toMatch(/const HELD_BACK = '\.tq-late';/);
+    expect(seats).toMatch(/const comingPieces = piecesOf\(coming\)\.filter\(\(piece\) => !piece\.matches\(HELD_BACK\)\);/);
+    // Leaving, it goes as any piece does, from the opacity it is drawn at: a line still held back is not shown as it goes.
+    expect(seats).toMatch(/const goingPieces = piecesOf\(going\);\s*goingPieces\.filter\(\(piece\) => piece\.matches\(HELD_BACK\)\)\.forEach\(holdAsDrawn\);/);
+    expect(seats).toMatch(/piece\.style\.opacity = getComputedStyle\(piece\)\.opacity;/);
+    expect(MOTION_CSS).toMatch(/@keyframes tq-fade-out \{\s*to \{\s*opacity: 0;\s*\}\s*\}/);
+  });
+
   it('is held back on S23 and S24 in both languages, and on no other screen', () => {
     const late = DRAWN.filter(({ markup }) => lateTags(markup).length > 0).map(({ model }) => `${model.screen} ${model.lang}`);
     expect(new Set(late)).toEqual(new Set(WAITS.flatMap((screen) => BOTH.map((lang) => `${screen} ${lang}`))));

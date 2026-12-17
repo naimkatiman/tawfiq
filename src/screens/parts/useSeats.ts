@@ -16,6 +16,12 @@ import { PRESSED_ATTRIBUTE } from './usePress';
 const PLACED = '.tq-at, .tq-slab';
 /** S02's corners keep their own coming and going behind the leaves (styles/frame.css), so they take no part. */
 const OWN_MOTION = '.tq-scan';
+/**
+ * The one line of a wait is held back on a clock of its own (parts/Plain.tsx `WAIT_GRACE_MS`, styles/motion.css
+ * `.tq-late`). Arriving, it is given no part, which would bring it in with the rest of its screen and show it for
+ * the few frames a quick answer takes. Leaving, it goes as any piece does, from as much of it as is drawn.
+ */
+const HELD_BACK = '.tq-late';
 /** What has a filled surface, or holds one: its fill must not dip while its words change. */
 const SURFACES = '.tq-pill, .tq-chip, .tq-button, .tq-socket, .tq-stair, .tq-slab';
 /** The attributes that change how a piece is drawn without changing its markup inside. */
@@ -117,6 +123,14 @@ export function writeSeating(seating: Seating, going: SeatedLayer, coming: Seate
   });
 }
 
+/**
+ * Keeps a piece at the opacity it is drawn at. A leaving part fades from what the piece is without its arrival
+ * (styles/motion.css `tq-fade-out`), which for a line still held back is whole: it would be shown for the first time as it goes.
+ */
+function holdAsDrawn(piece: HTMLElement): void {
+  piece.style.opacity = getComputedStyle(piece).opacity;
+}
+
 const boxOf = (part: HTMLElement): string => `${part.offsetLeft} ${part.offsetTop} ${part.offsetWidth} ${part.offsetHeight}`;
 
 /**
@@ -160,7 +174,8 @@ export function useSeats<T extends HTMLElement>(swap: Swap, model: ScreenModel):
     // Before anything is measured: a piece is compared by all it draws, and a part left on it from its arrival is not that.
     going.querySelectorAll<HTMLElement>(MARKED).forEach(unmark);
     const goingPieces = piecesOf(going);
-    const comingPieces = piecesOf(coming);
+    goingPieces.filter((piece) => piece.matches(HELD_BACK)).forEach(holdAsDrawn);
+    const comingPieces = piecesOf(coming).filter((piece) => !piece.matches(HELD_BACK));
     const field = previous.layout === 'type' ? [...holder.querySelectorAll<HTMLElement>(DIGITS)].map((piece) => seatOf(piece, DIGITS)) : [];
     const kind = { dissolve, reducedMotion: reducedMotion(), verdict: layout === 'verdict' };
     const seating = seatSwap([...goingPieces.map((piece) => seatOf(piece)), ...field], comingPieces.map((piece) => seatOf(piece)), kind);
