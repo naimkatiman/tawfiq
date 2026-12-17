@@ -259,7 +259,7 @@ export function Watch({ model }: { readonly model: ModelOf<'watch'> }) {
   return (
     <>
       <Passing text={model.note} className="tq-body is-mist tq-centre tq-one" style={at(WATCH.note)} />
-      <span className="tq-at tq-privacy" style={{ ...at(WATCH.privacy), opacity: WATCH.privacyOpacity }} data-privacy="live" aria-hidden="true">
+      <span className="tq-at tq-privacy" style={vars({ ...at(WATCH.privacy), '--rest': WATCH.privacyOpacity })} data-privacy="live" aria-hidden="true">
         <LensGlyph live />
       </span>
     </>

@@ -86,6 +86,7 @@ describe('MOTION', () => {
     expect(MOTION.stageMs).toBe(240);
     expect(MOTION.pressScale).toBe(0.96);
     expect(MOTION.press).toEqual({ response: 0.2, zeta: 1 });
+    expect(MOTION.pressHoldMs).toBe(80);
     expect(MOTION.source).toEqual({ response: 0.45, zeta: 0.8 });
     expect(MOTION.followStepMs).toBe(50);
   });
@@ -126,6 +127,16 @@ describe('followVars', () => {
   it('hands the wait it was told to the stylesheet, with the one step between the parts that follow', () => {
     expect(followVars(STRUCK)).toEqual({ '--follow-ms': '75ms', '--follow-step-ms': `${MOTION.followStepMs}ms` });
     expect(followVars(EASED)['--follow-ms']).toBe('0ms');
+  });
+});
+
+describe('the press hold', () => {
+  it('outlasts a lift by at least four frames at 60 Hz, and lasts no longer than the words take to leave', () => {
+    expect(MOTION.pressHoldMs).toBeGreaterThanOrEqual((4 * 1000) / 60);
+    // The pressed control leaves after the rest of its screen: a longer hold would keep the next screen waiting on it.
+    expect(MOTION.pressHoldMs).toBeLessThanOrEqual(MOTION.textOutMs);
+    // Under the 150 ms of the quiet dissolve, where nothing is held at all (L13).
+    expect(MOTION.pressHoldMs).toBeLessThan(MOTION.dissolveMs);
   });
 });
 

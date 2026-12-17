@@ -7,6 +7,7 @@ import type { ScreenModel } from '../../contract';
 import { STAGE_CARRY, STAGE_HOMING, type StageCarry } from '../../contract/stage';
 import { MOTION, swapKey } from '../motion';
 import { CARRIED, CARRY_VARS, carriedVars } from '../place';
+import { heldAfter, leavingMs, type Held } from '../swap';
 
 /** A key phrase is set at 34 px. A long one in Malay may shrink this far before it is allowed to clip. */
 const SMALLEST_FIT = 0.7;
@@ -257,10 +258,9 @@ export function holdWords(page: StagePage, homing: boolean): void {
  * Keeps the page in step with a door whose picture is on its way: between two stage boxes, when what the page draws in
  * register with the door is carried with it (`carryParts`), and home from the source view, when the words wait for it
  * (`holdWords`). The stage says which on every frame of the move, before the frame is painted (src/door/framing.ts).
- * The ref is for the root element, whose `data-layout` the commit that moved the stage box has already set.
+ * `root` is the root element of the screen, whose `data-layout` the commit that moved the stage box has already set.
  */
-export function useCarry(): RefObject<HTMLDivElement | null> {
-  const root = useRef<HTMLDivElement | null>(null);
+export function useCarry(root: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const page = root.current;
     if (page === null) return undefined;
@@ -272,8 +272,7 @@ export function useCarry(): RefObject<HTMLDivElement | null> {
       page.removeEventListener(STAGE_CARRY, carried);
       page.removeEventListener(STAGE_HOMING, homing);
     };
-  }, []);
-  return root;
+  }, [root]);
 }
 
 export interface Swap {
@@ -281,6 +280,8 @@ export interface Swap {
   readonly previous: ScreenModel | null;
   /** The words cross-dissolve in 150 ms with nothing rising: a sealed repeat, a quiet verdict (L13). */
   readonly dissolve: boolean;
+  /** How many swaps there have been: a layer is keyed by the swap it arrived in (`layerKey`, src/screens/swap.ts). */
+  readonly turn: number;
 }
 
 /**
@@ -290,8 +291,8 @@ export interface Swap {
 export function useSwap(model: ScreenModel, still: boolean): Swap {
   const key = swapKey(model);
   const committed = useRef(model);
-  const [held, setHeld] = useState<{ readonly key: string; readonly previous: ScreenModel | null }>({ key, previous: null });
-  if (held.key !== key) setHeld({ key, previous: still ? null : committed.current });
+  const [held, setHeld] = useState<Held<ScreenModel>>({ key, previous: null, turn: 0 });
+  if (held.key !== key) setHeld(heldAfter(held, key, committed.current, still));
   useEffect(() => {
     committed.current = model;
   }, [model]);
@@ -299,8 +300,8 @@ export function useSwap(model: ScreenModel, still: boolean): Swap {
   const waiting = held.previous !== null;
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), dissolve ? MOTION.dissolveMs : MOTION.textOutMs);
+    const timer = setTimeout(() => setHeld((now) => ({ ...now, previous: null })), leavingMs(dissolve));
     return () => clearTimeout(timer);
   }, [waiting, dissolve, key]);
-  return { previous: held.key === key ? held.previous : null, dissolve };
+  return { previous: held.key === key ? held.previous : null, dissolve, turn: held.turn };
 }

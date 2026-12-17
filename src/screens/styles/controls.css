@@ -98,14 +98,30 @@
   color: var(--porcelain);
 }
 
-/* S11's lens (round 11's drawing): Porcelain while live, Mist when off. */
+/*
+ * S11's lens (round 11's drawing): Porcelain while live, Mist when off. Its colour is its state. It rests at `--rest`
+ * of its value (parts/Plain.tsx), so it does not light a dark room during a prayer.
+ */
 .tq-privacy {
   display: block;
   color: var(--mist);
+  opacity: var(--rest, 1);
+  transition: opacity var(--press-ms) var(--press-curve);
 }
 
 .tq-privacy[data-privacy='live'] {
   color: var(--porcelain);
+}
+
+/*
+ * S11's one control is the whole black screen. Touched, its lens stands at its full value, in the frame the finger
+ * lands. The camera films until the finger lifts, so the lens keeps the colour of live and only says it more plainly:
+ * a lens drawn as off under a finger would say the filming had stopped while it had not. A finger that slides away
+ * lets it rest again.
+ */
+.tq-touch[data-pressed] ~ .tq-frame .tq-privacy[data-privacy='live'] {
+  opacity: 1;
+  transition: none;
 }
 
 .tq-lens {
@@ -361,7 +377,11 @@
   border-radius: calc(24 * var(--u));
   background: var(--slate);
   color: var(--porcelain);
-  transition: opacity var(--out-ms) linear;
+  /* The other answer steps back over the 80 ms. A released tile comes back to size on the door's own press spring, and its raised edge and shadow with it. */
+  transition:
+    opacity var(--out-ms) linear,
+    transform var(--press-ms) var(--press-curve),
+    box-shadow var(--press-ms) var(--press-curve);
 }
 
 /* The picture's seat inside the tile. Both answers' pictures sit in the same footprint. */
@@ -387,8 +407,6 @@
 .tq-well > .tq-answer {
   width: calc(var(--glyph) * var(--u));
   height: calc(var(--glyph) * var(--u));
-  /* Released: back to size on the door's own press spring. */
-  transition: transform var(--press-ms) var(--press-ease);
 }
 
 /* The two poses of S12 at `ANSWER_POSE` (cook rounds 18 and 20). */
@@ -428,13 +446,24 @@
 
 /* ---- The number field ---- */
 
+/*
+ * The field and its button stand outside the swapped words (parts/Digits.tsx), so they keep the words' own times: in
+ * over 120 ms once the 80 ms of the leaving words are over, out over those 80 ms. Without the wait they would start with
+ * the leaving words still under them. The button names its fade beside its press return, because a second `transition`
+ * would replace the first and it would come with no fade at all.
+ */
 .tq-digits[data-open='false'] > * {
   opacity: 0;
   pointer-events: none;
+  transition:
+    opacity var(--out-ms) linear,
+    transform var(--press-ms) var(--press-curve);
 }
 
-.tq-digits > * {
-  transition: opacity var(--in-ms) linear;
+.tq-digits[data-open='true'] > * {
+  transition:
+    opacity var(--in-ms) linear var(--out-ms),
+    transform var(--press-ms) var(--press-curve);
 }
 
 .tq-field {
@@ -506,8 +535,6 @@
   width: calc(var(--stack) * var(--u));
   height: calc(var(--stack-h) * var(--u));
   color: var(--porcelain);
-  /* Released: back to size on the door's own press spring. */
-  transition: transform var(--press-ms) var(--press-ease);
 }
 
 /*
@@ -526,6 +553,9 @@
 
 .tq-stair {
   position: relative;
+  transition:
+    transform var(--press-ms) var(--press-curve),
+    box-shadow var(--press-ms) var(--press-curve);
 }
 
 .tq-socket::before,
@@ -536,6 +566,30 @@
   border-radius: inherit;
   box-shadow: inset 0 1px 0 var(--tile-lit);
   pointer-events: none;
+  transition: box-shadow var(--press-ms) var(--press-curve);
+}
+
+/*
+ * Touched, the tile goes down whole, in the frame the finger lands (`data-pressed`, src/screens/press.ts): to the press
+ * scale, its lit edge and its shadow gone, as the picked tile stands (below), but still in its own Slate and Line edge,
+ * which change only when the finger lifts on it. The picture alone at the press scale is too little to be seen under a
+ * finger. The sunk shadow is written as the raised pair at nothing with the shade after them, so a finger that slides
+ * off sees the tile ease back up and not jump.
+ */
+.tq-socket[data-pressed],
+.tq-stair[data-pressed] {
+  transform: scale(var(--press-scale));
+  box-shadow:
+    0 0 0 rgb(0 0 0 / 0),
+    0 0 0 0 rgb(0 0 0 / 0),
+    inset 0 1px 0 var(--slate);
+  transition: none;
+}
+
+.tq-socket[data-pressed]::before,
+.tq-stair[data-pressed]::before {
+  box-shadow: inset 0 1px 0 transparent;
+  transition: none;
 }
 
 /* Pressed, the tile sinks: its lit edge and its shadow go, and a 1 px shade of Slate stands inside its top edge. */

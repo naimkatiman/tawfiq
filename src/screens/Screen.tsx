@@ -11,7 +11,7 @@
  * The app supplies the two things this folder may not know about: `stage`, the 3D door (give
  * it `model.door`), and `feed`, the `<video>` or the still `<canvas>`.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { assertNever, type AppEvent, type ScreenModel, type Witness } from '../contract';
 import { airVars, rootVars, vars as varsOf } from './place';
 import { followVars, stagedWait, stagingOf, swapKey, type DoorWait } from './motion';
@@ -23,6 +23,9 @@ import { Handover, Source } from './parts/Slab';
 import { TopBar } from './parts/TopBar';
 import type { Send } from './parts/controls';
 import { useCarry, useLast, useSwap } from './parts/hooks';
+import { usePress } from './parts/usePress';
+import { useSeats } from './parts/useSeats';
+import { layerKey } from './swap';
 import { cx } from './parts/text';
 import './styles.css';
 
@@ -115,7 +118,13 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
   // Cook round 54: a question and S09's choice draw the door in a smaller stage box, set in one frame; the door carries its picture there (src/door/glide.ts).
   const air = useMemo(() => airVars(model.layout), [model.layout]);
   const swap = useSwap(model, still);
-  const root = useCarry();
+  // Each placed piece of the two screens takes its own part in the swap (src/screens/swap.ts).
+  const frame = useSeats<HTMLElement>(swap, model);
+  const root = useRef<HTMLDivElement | null>(null);
+  // What the page draws in register with the door is carried with its picture, and words wait for a door on its way home (parts/hooks.ts).
+  useCarry(root);
+  // Every control shows its press from the frame the finger lands (src/screens/press.ts).
+  usePress(root);
   const { top } = model;
   // The note of S11 leaves after a few seconds. The control keeps it as its name.
   const touchName = useLast(model.layout === 'watch' ? model.note : null);
@@ -136,11 +145,11 @@ export function Screen({ model, dispatch, stage = null, feed = null, still = fal
         // S11: any touch ends the session. The whole screen is the control, and it says so once.
         <button type="button" className="tq-touch" aria-label={touchName ?? undefined} onClick={() => dispatch({ type: 'endSession', witness: readWitness?.() ?? 'none' })} />
       ) : null}
-      <main className="tq-frame">
-        {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} />}
+      <main ref={frame} className="tq-frame">
+        {top === null ? null : <TopBar top={top} send={dispatch} closing={model.layout === 'source' ? CLOSE_SOURCE : LEAVE} dissolve={swap.dissolve} />}
         {/* The leaving words keep the key they had, so they fade as they were: an answered question still shows its answer. */}
-        {swap.previous === null ? null : <Layer key={swapKey(swap.previous)} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} wait={wait} />}
-        <Layer key={swapKey(model)} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} wait={wait} />
+        {swap.previous === null ? null : <Layer key={layerKey(swap.turn - 1, swapKey(swap.previous))} model={swap.previous} send={IDLE} leaving dissolve={swap.dissolve} after={false} wait={wait} />}
+        <Layer key={layerKey(swap.turn, swapKey(model))} model={model} send={dispatch} dissolve={swap.dissolve} after={swap.previous !== null} wait={wait} />
         <Digits model={model.layout === 'type' ? model : null} send={dispatch} />
       </main>
       <p className="tq-hidden" role="status" aria-live="polite">

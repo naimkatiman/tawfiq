@@ -4,13 +4,15 @@
  *
  * Nothing is decided here. A press sends an event, `step` answers, and the model of the new
  * state is drawn. What this component adds is the page itself: the video and its still, the
- * idle timer, the tab going out of sight, and the list of voices arriving late.
+ * idle timer, the tab going out of sight, the list of voices arriving late, and the browser's
+ * way back.
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { AppEvent, AppState, Check, Ruleset } from '../contract';
 import { Stage, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { Screen } from '../screens/Screen';
 import { MOTION } from '../screens/motion';
+import { BACK_ENTRY, backListeners, createBack, isBackEntry } from './back';
 import { tokenOpens, waitOf } from './beatWatch';
 import { modelOf } from './doorEffects';
 import type { Probe } from './ports';
@@ -109,6 +111,32 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     document.addEventListener('visibilitychange', changed);
     return () => document.removeEventListener('visibilitychange', changed);
   }, [store, runner]);
+
+  // The browser's back, the phone's back gesture and Escape press the way back drawn on the screen (src/app/back.ts).
+  const [back] = useState(() =>
+    createBack({
+      at: () => store.getState().phase.at,
+      send: store.dispatch,
+      readWitness: runner.readWitness,
+      // No address is given, so the entry is this page as it was opened (L19).
+      push: () => window.history.pushState(BACK_ENTRY, ''),
+      drop: () => window.history.back(),
+      standing: isBackEntry(window.history.state),
+    }),
+  );
+  const phase = state.phase.at;
+  useEffect(() => {
+    back.moved();
+  }, [back, phase]);
+  useEffect(() => {
+    const { popstate, keydown } = backListeners(back);
+    window.addEventListener('popstate', popstate);
+    window.addEventListener('keydown', keydown);
+    return () => {
+      window.removeEventListener('popstate', popstate);
+      window.removeEventListener('keydown', keydown);
+    };
+  }, [back]);
 
   // Browsers fill the voice list late, and a verdict takes no event but its four (L14): so the
   // list is read when it changes and again on every return to Home.

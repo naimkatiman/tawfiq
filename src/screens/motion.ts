@@ -26,6 +26,11 @@ export const MOTION = {
   /** A ring or a disc goes to this scale in one frame and springs back on release. */
   pressScale: 0.96,
   press: { response: 0.2, zeta: 1 },
+  /**
+   * A released control keeps its pressed look this long after the lift, nearly five frames at 60 Hz, so a tap of
+   * two frames is still seen. The control that sent its screen away stands that long while the rest leaves, then goes itself.
+   */
+  pressHoldMs: 80,
   /** The slab of the source view rises with the camera's travel. */
   source: { response: 0.45, zeta: 0.8 },
 } as const;
