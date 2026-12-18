@@ -30,8 +30,39 @@ export function homeModel(frame: Frame): ModelOf<'home'> {
     ...shared(lang, arrive(rest(tokenFor(frame)), null), { top: topBar(lang, 'off', 'wordmark') }),
     layout: 'home',
     screen: 'S01',
-    labels: { food: appText('home.food', lang), prayer: appText('home.prayer', lang), qibla: appText('home.qibla', lang) },
+    labels: {
+      food: appText('home.food', lang),
+      prayer: appText('home.prayer', lang),
+      qibla: appText('home.qibla', lang),
+      daily: appText('home.daily', lang),
+    },
     sources: appText('home.sources', lang),
+  };
+}
+
+export function companionModel(phase: PhaseOf<'companion'>, frame: Frame): ModelOf<'companion'> {
+  const { lang, ruleset } = frame;
+  const draft = isDraftRuleset(ruleset, lang);
+  const token = tokenOf(draft);
+  // L21: color means a fired, reviewed ruling. Companion draft checks pose the ceramic door cleanly without firing color.
+  const stance: DoorSetting['stance'] =
+    phase.outcome === 'proceed'
+      ? { pose: 'proceed', fired: false, light: false }
+      : phase.outcome === 'stop'
+        ? { pose: 'stop', fired: false }
+        : phase.outcome === 'ask'
+          ? { pose: 'ask', fired: false }
+          : { pose: 'rest' };
+  const door = arrive(setting(stance, token, { view: 'source', roundel: 'daily' }), rest(token));
+  return {
+    ...shared(lang, door),
+    layout: 'companion',
+    screen: 'S27',
+    tab: phase.tab,
+    outcome: phase.outcome,
+    title: appText('companion.title', lang),
+    draft: draft ? appText('draft.line', lang) : null,
+    close: appText('action.close', lang),
   };
 }
 

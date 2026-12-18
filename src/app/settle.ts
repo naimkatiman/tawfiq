@@ -102,6 +102,7 @@ export function openSourceOver(state: AppState, under: SourceHost, event: Extrac
   const over = (topic: PhaseOf<'source'>['topic']): Transition => go(state, { at: 'source', topic, under });
   switch (under.at) {
     case 'home':
+    case 'companion':
       return over({ kind: 'about' });
     case 'handover':
       return over({ kind: 'entry', id: 'notice.handover', focus: event.focus });

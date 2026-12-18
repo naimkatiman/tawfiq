@@ -28,6 +28,7 @@ export const CHANNELS = [
   'food',
   'prayer',
   'qibla',
+  'daily',
   'dissolve',
   /** Round 26: the token standing proud of its seat while a question is open, 0 seated to 1 (poses.ts `DoorFrame.proud`). */
   'proud',

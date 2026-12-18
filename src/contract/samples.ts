@@ -103,6 +103,7 @@ export const PHASES: { readonly [A in Phase['at']]: PhaseOf<A> } = {
   sealed: { at: 'sealed', doubt: STOP_DOUBT, decision: STOP_VERDICT, time: { hour: 16, minute: 41 } },
   handover: { at: 'handover', check: 'food' },
   source: { at: 'source', topic: { kind: 'entry', id: 'food.listed-prohibited', focus: 'top' }, under: STOP_PHASE },
+  companion: { at: 'companion', tab: 'times', outcome: null },
 };
 
 const at = (phase: Phase): AppState => ({ ...initialState('en'), phase });
@@ -135,6 +136,7 @@ export const STATES: Readonly<Record<ScreenId, AppState>> = {
   S24: at(PHASES.foodLookup),
   S25: at(PHASES.waiting),
   S26: at(PHASES.foodType),
+  S27: at(PHASES.companion),
 };
 
 /** One stance of every pose (section 4.3 and the leaf moves of 3.4). */
@@ -154,6 +156,8 @@ export const STANCES: { readonly [P in DoorPoseName]: StanceOf<P> } = {
 /** One event of every type. */
 export const EVENTS: { readonly [T in EventType]: EventOf<T> } = {
   openCheck: { type: 'openCheck', check: 'food' },
+  companionTab: { type: 'companionTab', tab: 'times' },
+  companionOutcome: { type: 'companionOutcome', outcome: 'proceed' },
   consent: { type: 'consent' },
   back: { type: 'back' },
   leave: { type: 'leave' },

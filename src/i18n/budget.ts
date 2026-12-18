@@ -32,6 +32,7 @@ export const BUDGET: Readonly<Record<ScreenId, number>> = {
   S24: 4,
   S25: 6,
   S26: 12,
+  S27: 90,
 };
 
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;

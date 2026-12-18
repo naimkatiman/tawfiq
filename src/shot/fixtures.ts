@@ -185,6 +185,7 @@ const BUILDERS: { readonly [S in ShotSlug]: Builder } = {
   waiting: () => ({ phase: { at: 'waiting', opening: { check: 'qibla' } } }),
   // A failed check digit shows the second line too: the worst case for the layout pass.
   'food-type': () => ({ phase: { at: 'foodType', invalid: true } }),
+  'daily-companion': () => ({ phase: { at: 'companion', tab: 'times', outcome: null } }),
 
   // S06b: a record that lists the item, doubted, and the second question is not shipped (L20).
   'food-ask-pending': (food) => ({

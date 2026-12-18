@@ -103,7 +103,7 @@ describe('settled poses: the state table', () => {
   });
 
   it('carries the roundel that was tapped flush on its socket, 0.03 down, and the others proud', () => {
-    expect(poseAt(standing(setting(STANCES.rest, { roundel: 'prayer' })), 0).roundels).toEqual({ food: 0, prayer: -0.03, qibla: 0 });
+    expect(poseAt(standing(setting(STANCES.rest, { roundel: 'prayer' })), 0).roundels).toEqual({ food: 0, prayer: -0.03, qibla: 0, daily: 0 });
   });
 
   it('passes the token, the steps, the ground and the visibility straight through', () => {

@@ -22,12 +22,12 @@ import {
   stateForSlug,
 } from './fixtures';
 
-/** The 26 screen slugs of section 5, written out so the test does not read them from the code it checks. */
+/** The 27 screen slugs (26 v1 screens + S27 daily-companion), written out so the test does not read them from the code it checks. */
 const SCREEN_SLUGS = [
   'home', 'food-look', 'food-question', 'food-proceed', 'food-stop', 'food-ask', 'sealed', 'source',
   'prayer-start', 'prayer-framing', 'prayer-watch', 'prayer-doubt', 'prayer-result', 'qibla-find',
   'qibla-estimate', 'handover', 'denied', 'consent', 'qibla-question', 'prayer-ask', 'qibla-best',
-  'qibla-ask', 'prayer-loading', 'food-lookup', 'waiting', 'food-type',
+  'qibla-ask', 'prayer-loading', 'food-lookup', 'waiting', 'food-type', 'daily-companion',
 ] as const;
 
 const phaseOf = <A extends Phase['at']>(state: AppState, at: A): PhaseOf<A> => {
@@ -36,10 +36,10 @@ const phaseOf = <A extends Phase['at']>(state: AppState, at: A): PhaseOf<A> => {
 };
 
 describe('the slug list', () => {
-  it('holds the 26 screens, then the five variants of section 5', () => {
-    expect(SHOT_SLUGS).toHaveLength(31);
+  it('holds the 27 screens, then the five variants of section 5', () => {
+    expect(SHOT_SLUGS).toHaveLength(32);
     expect([...SHOT_SLUGS].sort()).toEqual([...SCREEN_SLUGS, ...VARIANT_SLUGS].sort());
-    expect(new Set(SHOT_SLUGS).size).toBe(31);
+    expect(new Set(SHOT_SLUGS).size).toBe(32);
     expect([...VARIANT_SLUGS].sort()).toEqual(
       ['food-ask-pending', 'food-question-ms', 'food-stop-ms', 'prayer-sure', 'qibla-aligned'].sort(),
     );

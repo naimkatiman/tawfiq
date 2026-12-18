@@ -7,10 +7,10 @@
  * Round 26: and whether a question is open. A question holds the door as a lookup does, so only
  * the screen knows; while one is open the token stands proud of its seat (door poses.ts).
  */
-import { assertNever, type Check, type Phase } from '../contract';
+import { assertNever, type Phase, type PlinthDoor } from '../contract';
 import type { StageMode } from '../door/Stage';
 
-export function checkOfPhase(phase: Phase): Check | null {
+export function checkOfPhase(phase: Phase): PlinthDoor | null {
   switch (phase.at) {
     case 'home':
       return null;
@@ -37,6 +37,8 @@ export function checkOfPhase(phase: Phase): Check | null {
       return phase.check;
     case 'source':
       return checkOfPhase(phase.under);
+    case 'companion':
+      return 'daily';
     default:
       return assertNever(phase);
   }

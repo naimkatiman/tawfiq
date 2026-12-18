@@ -376,7 +376,7 @@ export const alphaFor = (qiblaDeg, offDeg) => (((360 - (qiblaDeg + offDeg)) % 36
 /** Where a door part stands on the stage canvas, as shares of its width and height (src/contract/stage.ts). */
 export function doorShare(part) {
   const leaves = { x: (DOOR.doorway.left + DOOR.doorway.right) / 2, y: (DOOR.doorway.top + DOOR.doorway.bottom) / 2 };
-  const points = { 'roundel-food': DOOR.roundels[0], 'roundel-prayer': DOOR.roundels[1], 'roundel-qibla': DOOR.roundels[2], token: DOOR.tokenSeat, 'token-offered': DOOR.tokenOffered, leaves };
+  const points = { 'roundel-food': DOOR.roundels[0], 'roundel-prayer': DOOR.roundels[1], 'roundel-qibla': DOOR.roundels[2], 'roundel-daily': DOOR.roundels[3], token: DOOR.tokenSeat, 'token-offered': DOOR.tokenOffered, leaves };
   const point = points[part];
   if (point === undefined) throw new Error(`No door part named ${part}`);
   return [(point.x - CANVAS.left) / width(CANVAS), (point.y - CANVAS.top) / height(CANVAS)];

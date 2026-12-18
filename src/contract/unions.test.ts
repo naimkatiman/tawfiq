@@ -47,7 +47,7 @@ const keysOf = (table: object): readonly string[] => sorted(Object.keys(table));
 /** What a leaf's own switch looks like. Each returns the discriminant it matched. */
 function eventName(event: Event): string {
   switch (event.type) {
-    case 'openCheck': case 'consent': case 'back': case 'leave': case 'answer': case 'openSource':
+    case 'openCheck': case 'companionTab': case 'companionOutcome': case 'consent': case 'back': case 'leave': case 'answer': case 'openSource':
     case 'showTopic': case 'closeSource': case 'setLang': case 'setSound': case 'speak': case 'typeNumber':
     case 'submitDigits': case 'chooseCount': case 'alreadyPrayed': case 'endSession': case 'cameraStarted':
     case 'cameraFailed': case 'barcodeRead': case 'barcodeLocked': case 'barcodeLost': case 'lookupDone':
@@ -76,7 +76,7 @@ function phaseName(phase: Phase): string {
   switch (phase.at) {
     case 'home': case 'consent': case 'waiting': case 'denied': case 'foodLook': case 'foodType':
     case 'foodLookup': case 'prayerStart': case 'prayerLoading': case 'prayerFraming': case 'prayerWatch':
-    case 'qiblaFind': case 'question': case 'verdict': case 'sealed': case 'handover': case 'source':
+    case 'qiblaFind': case 'question': case 'verdict': case 'sealed': case 'handover': case 'source': case 'companion':
       return phase.at;
     default:
       return assertNever(phase);

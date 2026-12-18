@@ -23,8 +23,8 @@ const ascending = (values: readonly string[]): readonly string[] => [...values].
 
 describe('the enumeration', () => {
   it('reaches every layout and every screen state', () => {
-    expect(new Set(SHIPPED.map(({ model }) => model.screen)).size).toBe(26);
-    expect(new Set(SHIPPED.map(({ model }) => model.layout)).size).toBe(11);
+    expect(new Set(SHIPPED.map(({ model }) => model.screen)).size).toBe(27);
+    expect(new Set(SHIPPED.map(({ model }) => model.layout)).size).toBe(12);
   });
 
   it('shows every entry and every question of the ruleset on some screen', () => {

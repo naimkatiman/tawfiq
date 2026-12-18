@@ -11,6 +11,18 @@ import { memberOf } from './member';
 export const CHECKS = ['food', 'prayer', 'qibla'] as const;
 export type Check = (typeof CHECKS)[number];
 
+/** The four engraved ceramic roundels on the plinth of the Home door. */
+export const PLINTH_DOORS = ['food', 'prayer', 'qibla', 'daily'] as const;
+export type PlinthDoor = (typeof PLINTH_DOORS)[number];
+
+/** Sections of the daily Muslim companion hub opened from the fourth plinth roundel. */
+export const COMPANION_TABS = ['times', 'purity', 'prayer', 'adhkar', 'fasting', 'zakat'] as const;
+export type CompanionTab = (typeof COMPANION_TABS)[number];
+
+/** Door stance shown above the companion slab when a verified daily ruling is active. */
+export const COMPANION_OUTCOMES = ['proceed', 'stop', 'ask'] as const;
+export type CompanionOutcome = (typeof COMPANION_OUTCOMES)[number];
+
 /** `redo` is reserved: no v1 entry may use it and `decide` never returns one (L7). */
 export const VERDICT_KINDS = ['proceed', 'stop', 'ask', 'redo'] as const;
 export type VerdictKind = (typeof VERDICT_KINDS)[number];
@@ -107,6 +119,8 @@ export const CANNOT_ENTRY: CannotTable = {
 };
 
 export const isCheck = memberOf(CHECKS);
+export const isPlinthDoor = memberOf(PLINTH_DOORS);
+export const isCompanionTab = memberOf(COMPANION_TABS);
 export const isVerdictKind = memberOf(VERDICT_KINDS);
 export const isReason = memberOf(REASONS);
 export const isEntryId = memberOf(ENTRY_IDS);

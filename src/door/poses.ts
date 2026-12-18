@@ -186,7 +186,7 @@ export function poseOf(sim: Sim): DoorPose {
     yawRad: tracks.yaw.x,
     tipRad: [tracks.tipX.x, tracks.tipZ.x],
     camera: arcView(still.viewFrom, still.viewTo, tracks.view.x),
-    roundels: { food: tracks.food.x, prayer: tracks.prayer.x, qibla: tracks.qibla.x },
+    roundels: { food: tracks.food.x, prayer: tracks.prayer.x, qibla: tracks.qibla.x, daily: tracks.daily.x },
     steps: still.steps,
     token: still.token,
     ground: still.ground,

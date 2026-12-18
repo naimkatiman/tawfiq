@@ -17,10 +17,10 @@ import {
   assertNever,
   type AppEvent,
   type AppState,
-  type Check,
   type Effect,
   type Lang,
   type PhaseOf,
+  type PlinthDoor,
   type Step,
   type Transition,
 } from '../contract';
@@ -45,7 +45,7 @@ const startLooking = (state: AppState): Transition =>
   go(state, { at: 'waiting', opening: { check: 'food' } }, [{ type: 'startCamera', facing: 'rear' }]);
 
 /** A roundel on Home. The first use of a camera or a sensor goes through the one sentence of S18. */
-function openCheck(state: AppState, check: Check, ctx: StepCtx): Transition {
+function openCheck(state: AppState, check: PlinthDoor, ctx: StepCtx): Transition {
   switch (check) {
     case 'food':
       return hasConsent(ctx.store, 'food') ? startLooking(state) : go(state, { at: 'consent', opening: { check } });
@@ -53,8 +53,30 @@ function openCheck(state: AppState, check: Check, ctx: StepCtx): Transition {
       return openPrayer(state, ctx);
     case 'qibla':
       return hasConsent(ctx.store, 'qibla') ? startQibla(state, ctx) : go(state, { at: 'consent', opening: { check } });
+    case 'daily':
+      return go(state, { at: 'companion', tab: 'times', outcome: null });
     default:
       return assertNever(check);
+  }
+}
+
+function atCompanion(state: AppState, phase: PhaseOf<'companion'>, event: AppEvent, ctx: StepCtx): Transition {
+  switch (event.type) {
+    case 'companionTab':
+      return phase.tab === event.tab && phase.outcome === null
+        ? stay(state)
+        : go(state, { at: 'companion', tab: event.tab, outcome: null });
+    case 'companionOutcome':
+      return phase.outcome === event.outcome ? stay(state) : go(state, { ...phase, outcome: event.outcome });
+    case 'openCheck':
+      return openCheck(state, event.check, ctx);
+    case 'openSource':
+      return openSourceOver(state, phase, event, ctx);
+    case 'back':
+    case 'leave':
+      return goHome(state);
+    default:
+      return stay(state);
   }
 }
 
@@ -224,6 +246,8 @@ function route(state: AppState, event: AppEvent, ctx: StepCtx): Transition {
       return atHandover(state, phase, event, ctx);
     case 'source':
       return atSource(state, phase, event, ctx);
+    case 'companion':
+      return atCompanion(state, phase, event, ctx);
     default:
       return assertNever(phase);
   }

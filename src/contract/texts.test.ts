@@ -14,7 +14,7 @@ import { TEXT_ROLES, isCounted, textsOf, type ScreenText } from './texts';
 /** Fields of a model that hold an id, an enum value or an address, never words on screen. */
 const NOT_TEXT = new Set([
   'layout', 'screen', 'lang', 'door', 'backdrop', 'questionId', 'entryId', 'topic', 'focus',
-  'opens', 'script', 'url', 'act', 'id', 'kind', 'privacy', 'to',
+  'opens', 'script', 'url', 'act', 'id', 'kind', 'privacy', 'to', 'tab', 'outcome',
 ]);
 
 function stringsIn(value: unknown): readonly string[] {
@@ -37,8 +37,9 @@ function words(model: ScreenModel): number {
 
 /** "Total n of m" as printed under each screen in section 5, English, with the draft line. */
 const STATED_TOTALS: Readonly<Partial<Record<ScreenId, number>>> = {
-  S01: 5, S02: 12, S03: 16, S04: 21, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
+  S01: 6, S02: 12, S03: 16, S04: 21, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
   S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
+  S27: 9,
 };
 const SOURCE_BUDGET = 90;
 
@@ -179,7 +180,7 @@ describe('textsOf', () => {
     const seen = (model: ScreenModel): number => {
       switch (model.layout) {
         case 'home': case 'sense': case 'question': case 'verdict': case 'sealed': case 'source':
-        case 'start': case 'watch': case 'handover': case 'gate': case 'type':
+        case 'start': case 'watch': case 'handover': case 'gate': case 'type': case 'companion':
           return textsOf(model).length;
         default:
           return assertNever(model);

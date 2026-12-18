@@ -145,6 +145,7 @@ export function swapKey(model: ScreenModel): string {
     case 'watch':
     case 'handover':
     case 'type':
+    case 'companion':
       return scope;
     default:
       return assertNever(model);

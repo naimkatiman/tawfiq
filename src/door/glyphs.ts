@@ -3,7 +3,7 @@
  * roundel face, centred on it. Each is cut 0.03 into the face and filled with Inlay. No
  * stroke is thinner than `ROUNDEL.inlay.minStroke`, which is 4 px on screen.
  */
-import type { Check } from '../contract';
+import type { PlinthDoor } from '../contract';
 import type { Vec2 } from './mesh';
 import { rectOutline } from './shapes';
 
@@ -26,6 +26,8 @@ export const GLYPH = {
   /** Qibla: a wedge that points up the face, cut off at its tip so the tip is a stroke and not a point. */
   /* Round 21: 0.16 by 0.2, from 0.17 by 0.23, about the height of the stair and the ribs, so the three stand one size. */
   wedge: { base: 0.16, tip: 0.035, height: 0.2 },
+  /** Daily: an eight-point geometric star cut into the ceramic face at the same visual weight. */
+  star: { points: 8, outer: 0.105, inner: 0.068 },
 } as const;
 
 function ribs(): readonly (readonly Vec2[])[] {
@@ -64,8 +66,20 @@ function wedge(): readonly (readonly Vec2[])[] {
   ];
 }
 
+function star(): readonly (readonly Vec2[])[] {
+  const { points, outer, inner } = GLYPH.star;
+  const total = points * 2;
+  const ring: Vec2[] = [];
+  for (let i = 0; i < total; i += 1) {
+    const angle = (i * Math.PI) / points + Math.PI / 2;
+    const radius = i % 2 === 0 ? outer : inner;
+    ring.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+  }
+  return [ring];
+}
+
 /** The outlines to cut into a roundel face, one polygon per inlay. */
-export function glyphOutlines(check: Check): readonly (readonly Vec2[])[] {
+export function glyphOutlines(check: PlinthDoor): readonly (readonly Vec2[])[] {
   switch (check) {
     case 'food':
       return ribs();
@@ -73,6 +87,8 @@ export function glyphOutlines(check: Check): readonly (readonly Vec2[])[] {
       return stair();
     case 'qibla':
       return wedge();
+    case 'daily':
+      return star();
     default:
       throw new RangeError(`No glyph for check ${String(check)}`);
   }

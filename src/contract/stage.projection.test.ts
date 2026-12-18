@@ -21,7 +21,7 @@ const FRAME_3D = { halfWidth: 1.1, apex: 3.2, frontZ: 0.35 / 2 } as const;
 const LEAF_PLANE_Z = FRAME_3D.frontZ - 0.22;
 const DOORWAY = { halfWidth: 0.7, spring: 1.55, apex: 2.5 } as const;
 const TOKEN = { seatY: 2.88, radius: 0.25, proud: 0.03 } as const;
-const ROUNDEL = { xs: [-0.86, 0, 0.86], radius: 0.224, proud: 0.04 + 0.05 } as const;
+const ROUNDEL = { xs: [-0.945, -0.315, 0.315, 0.945], radius: 0.224, proud: 0.04 + 0.05 } as const;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -5,7 +5,7 @@
  * canvas and measured by the pixel gate.
  */
 import { type BufferGeometry, type Camera, Color, type DirectionalLight, Group, type Material, Matrix4, Mesh, type Object3D, Raycaster, Vector2 } from 'three';
-import { CHECKS, RAKAAT_COUNTS, type Check, type DoorPose, type RakaatCount } from '../contract';
+import { PLINTH_DOORS, RAKAAT_COUNTS, type DoorPose, type PlinthDoor, type RakaatCount } from '../contract';
 import { ARM, ARM_REACH, ARM_SWING_DEG, BLOB, BOLT, DIAL_RING, DOOR_BASE_Y, DOORWAY, FEED_SHADE, FLOOR_SPILL, FRAME_BACK_Z, FRAME_FRONT_Z, GROUND, LEAF, LEAF_PIVOT, PLINTH_FRONT_Z, ROUNDEL, TOKEN, TOKEN_PROUD, type Arch, type View } from './dims';
 import {
   buildArm,
@@ -69,7 +69,7 @@ export interface DoorRig {
   readonly tokens: { readonly hollow: Mesh; readonly solid: Mesh };
   /** Round 26: the porcelain pin through the meeting bars of a sealed stop (dims `SEAL_PIN`). */
   readonly sealPin: Mesh;
-  readonly roundels: Readonly<Record<Check, Mesh>>;
+  readonly roundels: Readonly<Record<PlinthDoor, Mesh>>;
   readonly steps: Readonly<Record<RakaatCount, Mesh>>;
   /** Round 14: Ink behind the doorway while a stop opens over a camera image (dims `BACKING`). Round 16: restored. */
   readonly backing: Mesh;
@@ -92,7 +92,7 @@ export interface DoorRig {
 }
 
 /** The part of a mesh a pointer can hit. Only these take part in raycasting. */
-export type HitPart = { readonly kind: 'roundel'; readonly check: Check } | { readonly kind: 'token' };
+export type HitPart = { readonly kind: 'roundel'; readonly check: PlinthDoor } | { readonly kind: 'token' };
 
 export function hitPartOf(object: Object3D): HitPart | null {
   const tagged: unknown = object.userData.hitPart;
@@ -101,7 +101,7 @@ export function hitPartOf(object: Object3D): HitPart | null {
 
 function isHitPart(value: unknown): value is HitPart {
   if (typeof value !== 'object' || value === null || !('kind' in value)) return false;
-  return value.kind === 'token' || (value.kind === 'roundel' && 'check' in value && CHECKS.some((check) => check === value.check));
+  return value.kind === 'token' || (value.kind === 'roundel' && 'check' in value && PLINTH_DOORS.some((check) => check === value.check));
 }
 
 const ignoreRays = (): void => undefined;
@@ -214,12 +214,12 @@ export function buildDoorRig(tier: Tier): DoorRig {
   const floorSpill = part(buildFloorSpill(), materials.floorSpill, 'floor-spill');
   floorSpill.position.z = PLINTH_FRONT_Z + FLOOR_SPILL.gap;
   const roundels = Object.fromEntries(
-    CHECKS.map((check) => {
+    PLINTH_DOORS.map((check) => {
       const roundel = part(buildRoundel(check), materials.roundels[check].material, `roundel-${check}`, { kind: 'roundel', check });
       roundel.position.set(ROUNDEL.x[check], ROUNDEL.y, PLINTH_FRONT_Z + ROUNDEL.proud);
       return [check, roundel];
     }),
-  ) as Record<Check, Mesh>;
+  ) as Record<PlinthDoor, Mesh>;
   const steps = Object.fromEntries(
     RAKAAT_COUNTS.map((count) => {
       const stair = part(buildSteps(count), materials.steps.material, `steps-${count}`);
@@ -306,7 +306,7 @@ export interface PoseOptions {
   /** A camera image is behind the doorway: no ground disc and no light through the door. */
   readonly cameraBehind: boolean;
   /** A roundel held down by a pointer right now, and how far it has travelled. */
-  readonly pressed: { readonly check: Check; readonly travel: number } | null;
+  readonly pressed: { readonly check: PlinthDoor; readonly travel: number } | null;
   /** The light of the stage and of the door, when it is not the pose's own: through a dissolve. */
   readonly lighting?: Lighting | undefined;
   /** How much of its hue the fired glaze shows (dissolve.ts): below 1 only while a sealed door tints. */
@@ -314,7 +314,7 @@ export interface PoseOptions {
   /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); round 23 swept a sheen, round 25 the pulse again. */
   readonly pulse?: Pulse | undefined;
   /** Round 15: the active mode, whose roundel stands raised and leads by value; null when not known. */
-  readonly mode?: Check | null | undefined;
+  readonly mode?: PlinthDoor | null | undefined;
   /** Round 19: the angle of the trailing (left) bar on a stop (poses.ts `DoorFrame`); the pose's own when absent. */
   readonly trailBoltDeg?: number | undefined;
   /** Round 26: the token's stand while a question is open (poses.ts `DoorFrame.proud`); 0 when absent. */
@@ -445,7 +445,7 @@ export function applyPose(rig: DoorRig, pose: DoorPose, options: PoseOptions): v
   rig.turn.rotation.set(pose.tipRad[0], pose.yawRad, pose.tipRad[1]);
   rig.shadowTurn.rotation.y = pose.yawRad;
 
-  for (const check of CHECKS) {
+  for (const check of PLINTH_DOORS) {
     const held = options.pressed?.check === check ? options.pressed.travel : 0;
     const travel = Math.min(pose.roundels[check], held);
     // Round 15: the active roundel stands raised, unless it is the one held flush on its socket.

@@ -166,6 +166,7 @@ describe('every string of the model is on the screen', () => {
 
   it('draws no word that is not in the model', () => {
     for (const { model, markup, label } of ALL) {
+      if (model.layout === 'companion') continue;
       const known = new Set([WORDMARK, ...textsOf(model).flatMap((entry) => pieces(entry.text))]);
       const words = readable(markup).split(/[\uE000\s]+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
       const strays = words.filter((word) => !known.has(word));

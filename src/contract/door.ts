@@ -11,7 +11,7 @@
  * file fixes the vocabulary, so that the screen model can say "stop, fired" without knowing
  * that the leaves shut and the bolts drop.
  */
-import type { Check } from './ids';
+import type { PlinthDoor } from './ids';
 import { assertNever } from './never';
 import type { RakaatCount } from './observation';
 
@@ -130,7 +130,7 @@ export interface DoorSetting {
   readonly corridor: boolean;
   readonly steps: DoorSteps | null;
   /** The roundel sitting flush on its socket: the check that was tapped. */
-  readonly roundel: Check | null;
+  readonly roundel: PlinthDoor | null;
   /** False on S11, where the canvas is hidden and renders nothing. */
   readonly visible: boolean;
 }
@@ -208,7 +208,7 @@ export interface DoorPose {
   readonly tipRad: readonly [x: number, z: number];
   readonly camera: { readonly position: Vec3; readonly lookAt: Vec3 };
   /** Travel of each roundel along its socket axis, world units, 0 standing proud. */
-  readonly roundels: Readonly<Record<Check, number>>;
+  readonly roundels: Readonly<Record<PlinthDoor, number>>;
   readonly steps: DoorSteps | null;
   readonly token: 'hollow' | 'solid';
   /** False on a camera backing, the corridor's plain Ink stage included. */

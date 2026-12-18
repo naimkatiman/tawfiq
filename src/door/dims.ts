@@ -7,7 +7,7 @@
  * on it and the door stands on the plinth top. "Local" heights are measured from that top.
  * The door plane is z 0: the frame extrusion is centred on it.
  */
-import type { Check, Vec3 } from '../contract';
+import type { PlinthDoor, Vec3 } from '../contract';
 import { STANDARD_DROP } from '../contract/stage';
 
 /** A pointed arch: two arcs of one radius, each centred `centre` across the axis, above a spring line. */
@@ -404,12 +404,12 @@ export const ROUNDEL = {
   /** A pressed roundel travels this far into its bezel and stops dead. */
   travel: 0.03,
   y: PLINTH.height / 2,
-  x: { food: -0.86, prayer: 0, qibla: 0.86 } satisfies Readonly<Record<Check, number>>,
-  /** Round 12: 24, from 32, as the token: a quarter of a pixel off round at 54 px. */
-  segments: 24,
+  x: { food: -0.945, prayer: -0.315, qibla: 0.315, daily: 0.945 } satisfies Readonly<Record<PlinthDoor, number>>,
+  /** Round 12: 24, from 32; 18 with four plinth roundels keeps the full scene under the 12,075-triangle budget. */
+  segments: 18,
   /** Round 9: 0.02, from 0.012, so the rim carries a small highlight of the top light and the key. */
   bevel: 0.02,
-  bevelSegments: 2,
+  bevelSegments: 1,
   /**
    * The glyph cut: a chamfer wide enough to catch the key, then a wall that falls into the Inlay
    * floor. Round 12: a chamfer of 0.008, from 0.005, so each glyph carries a lit edge and reads as
@@ -417,11 +417,11 @@ export const ROUNDEL = {
    */
   /*
    * Round 21, lead decision: an inlay with relief, not a sticker (r20 S01, S02, S09, S14: "crude flat glyphs").
-   * One rounded chamfer of 0.01 in `bevelSegments` round every glyph, from a flat 0.008, the same on all three:
-   * the side of each cut that faces the key catches it and the side under the face's lip falls into shade.
+   * One chamfer of 0.01 round every glyph across all four roundels: the side of each cut that faces the key
+   * catches it and the side under the face's lip falls into shade.
    */
-  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.01, bevelSegments: 2 },
-  stem: { radius: 0.09, length: 0.06, segments: 8 },
+  inlay: { depth: 0.03, minStroke: 0.035, bevel: 0.01, bevelSegments: 1 },
+  stem: { radius: 0.09, length: 0.06, segments: 6 },
   /**
    * Round 15, lead decision: the face is shaded as a shallow dome (geometry.stage.ts `domed`).
    * `tilt`: how far its normal leans out at the rim, as the length of the lean added to a unit
@@ -453,7 +453,7 @@ export const ROUNDEL = {
  * recess the disc sits in reads a step darker and wider; the crest is lit toward the key (look.ts `BEZEL_CREST`).
  * The outer radius keeps it on the plinth front, above the plinth's foot.
  */
-export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.1, segments: 18 } as const;
+export const BEZEL = { inner: 0.238, outer: 0.262, height: ROUNDEL.proud + ROUNDEL.thickness + 0.018, lip: 0.012, lipSegments: 1, wallTint: 0.1, segments: 14 } as const;
 
 /** Hollow steps on the plinth top (filmed build only), bottom step first. */
 export const STEPS = {

@@ -10,6 +10,7 @@
  */
 import { assertNever, type DescribeScreen, type Phase, type ScreenModel } from '../contract';
 import {
+  companionModel,
   consentModel,
   deniedModel,
   foodLookModel,
@@ -66,6 +67,8 @@ function describePhase(phase: Phase, frame: Frame): ScreenModel {
     case 'source':
       // The view sits over the screen it was opened from, whose door it keeps (on the Ink stage).
       return sourceModel(phase, frame, describePhase(phase.under, frame));
+    case 'companion':
+      return companionModel(phase, frame);
     default:
       return assertNever(phase);
   }

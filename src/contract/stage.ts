@@ -175,11 +175,12 @@ export const DOOR = {
   boltsDown: { left: 98, right: 292, top: down(441), bottom: down(464) },
   plinthTop: { top: down(580), bottom: down(598) },
   plinthFront: { left: 37, right: 353, top: down(598), bottom: down(662) },
-  /** Food, prayer, qibla, left to right. */
+  /** Food, prayer, qibla, daily, left to right. */
   roundels: [
-    { x: 92, y: down(630), diameter: 54 },
-    { x: 195, y: down(630), diameter: 54 },
-    { x: 298, y: down(630), diameter: 54 },
+    { x: 82, y: down(630), diameter: 54 },
+    { x: 157, y: down(630), diameter: 54 },
+    { x: 233, y: down(630), diameter: 54 },
+    { x: 308, y: down(630), diameter: 54 },
   ],
   /**
    * Cook round 28: section 5's 640 to 700 moved down with the picture, its foot held at 702, the top of frame Q's
