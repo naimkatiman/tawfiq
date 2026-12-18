@@ -7,7 +7,7 @@ import { memberOf } from './member';
 
 export const SCREEN_IDS = [
   'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10', 'S11', 'S12', 'S13',
-  'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26',
+  'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26', 'S27',
 ] as const;
 export type ScreenId = (typeof SCREEN_IDS)[number];
 
@@ -45,6 +45,7 @@ export const SLUGS = {
   S24: 'food-lookup',
   S25: 'waiting',
   S26: 'food-type',
+  S27: 'daily-companion',
 } as const satisfies Readonly<Record<ScreenId, string>>;
 export type ScreenSlug = (typeof SLUGS)[ScreenId];
 
@@ -84,6 +85,7 @@ export const LAYOUT = {
   S24: 'sense',
   S25: 'gate',
   S26: 'type',
+  S27: 'companion',
 } as const satisfies Readonly<Record<ScreenId, string>>;
 export type Layout = (typeof LAYOUT)[ScreenId];
 
@@ -99,6 +101,7 @@ export const LAYOUTS = [
   'handover',
   'gate',
   'type',
+  'companion',
 ] as const satisfies readonly Layout[];
 
 /** The screens that use a layout, read off `LAYOUT` so the two cannot disagree. */

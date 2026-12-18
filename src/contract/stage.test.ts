@@ -108,9 +108,10 @@ describe('door targets', () => {
     for (const box of symmetric) expect(midX(box)).toBe(CENTRE_X);
     expect(DOOR.tokenSeat.x).toBe(CENTRE_X);
     expect(DOOR.tokenOffered.x).toBe(CENTRE_X);
-    const [left, centre, right] = DOOR.roundels;
-    expect(centre.x).toBe(CENTRE_X);
-    expect(centre.x - left.x).toBe(right.x - centre.x);
+    const [r0, r1, r2, r3] = DOOR.roundels;
+    expect((r0.x + r3.x) / 2).toBe(CENTRE_X);
+    expect((r1.x + r2.x) / 2).toBe(CENTRE_X);
+    expect(r1.x - r0.x).toBe(r3.x - r2.x);
     expect(new Set(DOOR.roundels.map((r) => r.y)).size).toBe(1);
     expect(new Set(DOOR.roundels.map((r) => r.diameter)).size).toBe(1);
   });

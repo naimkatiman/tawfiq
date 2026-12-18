@@ -12,7 +12,7 @@
 import { Canvas, type RootState } from '@react-three/fiber';
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap, type PerspectiveCamera } from 'three';
-import type { Check, DoorBeat, DoorPose, DoorState } from '../contract';
+import type { DoorBeat, DoorPose, DoorState, PlinthDoor } from '../contract';
 import { STAGE_CARRY, STAGE_HOMING, type Box, type StageCarry } from '../contract/stage';
 import { CAMERA, VIEWS } from './dims';
 import type { StageSource } from './driver';
@@ -31,7 +31,7 @@ export type { FrameSample, StageReport } from './Scene';
  * proud of its seat, as if ready to be held out (poses.ts `proudOf`).
  */
 export interface StageMode {
-  readonly check: Check | null;
+  readonly check: PlinthDoor | null;
   readonly asking: boolean;
 }
 
@@ -56,7 +56,7 @@ export type StageProps = StageWhat & {
   readonly mode?: StageMode | null | undefined;
   /** Perf mode only: where the stage zone sits inside a full-bleed canvas. */
   readonly stageBox?: Box | undefined;
-  readonly onPress?: ((check: Check) => void) | undefined;
+  readonly onPress?: ((check: PlinthDoor) => void) | undefined;
   readonly onToken?: (() => void) | undefined;
   readonly onReady?: ((report: StageReport) => void) | undefined;
   readonly onFrame?: ((sample: FrameSample) => void) | undefined;

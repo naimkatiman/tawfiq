@@ -9,7 +9,7 @@
 import { addEffect, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { NeutralToneMapping, type PerspectiveCamera } from 'three';
-import type { Check, DoorBeat, DoorPose } from '../contract';
+import type { DoorBeat, DoorPose, PlinthDoor } from '../contract';
 import type { Box } from '../contract/stage';
 import { applyPose, buildDoorRig, setTier, trianglesDrawn, visibleMeshes } from './assembly';
 import { Door } from './Door';
@@ -53,7 +53,7 @@ export interface SceneProps {
   readonly probeTier: boolean;
   readonly cameraBehind: boolean;
   /** Round 15: the active mode, whose roundel leads by value and relief; null when not known. */
-  readonly mode: Check | null;
+  readonly mode: PlinthDoor | null;
   readonly reducedMotion: boolean;
   /** Where the stage zone sits inside a canvas larger than it, or null when the canvas is the stage zone. */
   readonly stageBox: Box | null;
@@ -69,7 +69,7 @@ export interface SceneProps {
   readonly onSettled?: ((pose: DoorPose) => void) | undefined;
   /** The door has delivered its answer: called once per travel to a verdict, in the frame that draws the event (beat.ts). */
   readonly onBeat?: ((beat: DoorBeat) => void) | undefined;
-  readonly onPress?: ((check: Check) => void) | undefined;
+  readonly onPress?: ((check: PlinthDoor) => void) | undefined;
   readonly onToken?: (() => void) | undefined;
 }
 
@@ -289,7 +289,7 @@ export function Scene(props: SceneProps) {
     else if (frameMs !== null) current.onSettled?.(pose);
   });
 
-  const handlePressStart = (check: Check, primary: boolean): void => {
+  const handlePressStart = (check: PlinthDoor, primary: boolean): void => {
     const begun = pressStart(press.current, check, { mode: latest.current.mode, primary });
     if (begun === press.current) return;
     press.current = begun;

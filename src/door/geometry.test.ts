@@ -503,6 +503,7 @@ describe('plinth, roundels and steps', () => {
     ['food', 5],
     ['prayer', 1],
     ['qibla', 1],
+    ['daily', 1],
   ] as const)('gives the %s roundel a radius of 0.224, a face 0.05 thick and %i inlays', (check, inlays) => {
     const roundel = buildRoundel(check);
     const extent = extentOf(roundel);
@@ -541,6 +542,7 @@ describe('budget', () => {
       buildRoundel('food'),
       buildRoundel('prayer'),
       buildRoundel('qibla'),
+      buildRoundel('daily'),
       buildGround(),
       buildBlobQuad(),
       buildBeyond(),

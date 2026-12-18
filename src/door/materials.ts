@@ -12,7 +12,7 @@ import {
   MeshStandardMaterial,
   Vector2,
 } from 'three';
-import { CHECKS, type Check, type DoorPose, type FireHue } from '../contract';
+import { PLINTH_DOORS, type DoorPose, type FireHue, type PlinthDoor } from '../contract';
 import { BLOB, BOLT, DOORWAY, FRAME, FRAME_FRONT_Z, INNER_FRONT_Z, LEAF, REVEAL, ROUNDEL, TOKEN_LANDED, TOKEN_SEAT } from './dims';
 import { FIRE_PROGRAM_KEY, createFireUniforms, patchFragment, patchVertex, type FireUniforms } from './fire';
 import { finishAt, glazeAt, withChroma, withLightness, type Rgb } from './glaze';
@@ -64,7 +64,7 @@ export interface DoorMaterials {
   readonly token: FiredMaterial;
   readonly bolts: FiredMaterial;
   /** One each, so a pressed roundel can take its own finish. They never fire. */
-  readonly roundels: Readonly<Record<Check, FiredMaterial>>;
+  readonly roundels: Readonly<Record<PlinthDoor, FiredMaterial>>;
   readonly steps: FiredMaterial;
   /** Round 26: the porcelain pin of a sealed stop (dims `SEAL_PIN`): a neutral porcelain, the fired program of the roundels. */
   readonly pin: FiredMaterial;
@@ -210,7 +210,7 @@ export function createMaterials(): DoorMaterials {
     stars: doorPart(grain, PALETTE.star, false),
     token: firedMaterial(grain, PALETTE.glaze),
     bolts: firedMaterial(grain, PALETTE.glaze),
-    roundels: { food: bisque(), prayer: bisque(), qibla: bisque() },
+    roundels: { food: bisque(), prayer: bisque(), qibla: bisque(), daily: bisque() },
     steps: bisque(),
     pin: firedMaterial(grain, PALETTE.pin),
     // Round 9: vertex tints, for the dark inner wall of each roundel's bezel.
@@ -302,7 +302,7 @@ function setFire(target: FiredMaterial, part: FiredPart, hue: FireHue | null, fi
 export interface FinishOptions {
   readonly tier: Tier;
   /** A roundel under the thumb right now, before the state says so. */
-  readonly pressed: Check | null;
+  readonly pressed: PlinthDoor | null;
   /**
    * The light the door takes as a share of the scene's: the room and the Sun. Below 1 on a
    * sealed door and through a dissolve. The plinth, the roundels and the steps never take it.
@@ -317,7 +317,7 @@ export interface FinishOptions {
   /** Round 16: how much more room light the roundels take than the stage, so a darkened stop stage does not dim their glyphs below 7:1. */
   readonly roundelRoom?: number | undefined;
   /** Round 15: the active mode, whose roundel leads by value (look.ts `ROUNDEL_LIGHT`); null when the stage does not know it. */
-  readonly mode?: Check | null | undefined;
+  readonly mode?: PlinthDoor | null | undefined;
   /** Round 17: the in-place pulse of the bars of a sealed repeat (dissolve.ts `pulseAt`); none when absent. */
   readonly pulse?: Pulse | undefined;
   /** Round 20: the offered token's centre height in door space (assembly.ts), so its contact shade stays under it; its landed height when absent. */
@@ -446,7 +446,7 @@ export function applyFinish(materials: DoorMaterials, pose: DoorPose, options: F
   // Cook round 66: the boss's rim catches the key in light, and more of it on the bars' pulse, on the pulse's own curve.
   materials.pin.uniforms.uEdgeKey.value.set(SEAL_PIN_LOOK.catch * (1 + SEAL_PIN_LOOK.pulse * pulse), SEAL_PIN_LOOK.away, 0, 0);
 
-  for (const check of CHECKS) {
+  for (const check of PLINTH_DOORS) {
     const roundel = materials.roundels[check];
     const travelled = Math.min(1, Math.max(0, -pose.roundels[check] / ROUNDEL.travel));
     const press = options.pressed === check ? 1 : travelled;

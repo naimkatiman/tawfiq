@@ -161,7 +161,7 @@ describe('G16: the standard view', () => {
   });
 
   it('spaces the roundels on their sockets, each at least 44 px across', () => {
-    (['food', 'prayer', 'qibla'] as const).forEach((check, i) => {
+    (['food', 'prayer', 'qibla', 'daily'] as const).forEach((check, i) => {
       const target = DOOR.roundels[i];
       expect(target).toBeDefined();
       if (target === undefined) return;

@@ -217,9 +217,11 @@ describe('the touches of a gesture', () => {
 
   it('puts a finger on a door part where the stage contract seats it', () => {
     const [x = 0, y = 0] = doorShare('roundel-prayer');
-    expect(x).toBeCloseTo(0.5, 5);
+    expect(x).toBeCloseTo(DOOR.roundels[1].x / (CANVAS.right - CANVAS.left), 5);
     expect(CANVAS.top + y * (CANVAS.bottom - CANVAS.top)).toBeCloseTo(DOOR.roundels[1].y, 5);
-    expect(doorShare('roundel-food')[0] ?? 1).toBeLessThan(doorShare('roundel-qibla')[0] ?? 0);
+    expect(doorShare('roundel-food')[0] ?? 1).toBeLessThan(doorShare('roundel-prayer')[0] ?? 0);
+    expect(doorShare('roundel-prayer')[0] ?? 1).toBeLessThan(doorShare('roundel-qibla')[0] ?? 0);
+    expect(doorShare('roundel-qibla')[0] ?? 1).toBeLessThan(doorShare('roundel-daily')[0] ?? 0);
     expect(() => doorShare('handle')).toThrow(/No door part/);
   });
 });

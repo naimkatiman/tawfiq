@@ -9,7 +9,7 @@
 import type { VerdictDecision } from './decision';
 import type { CameraFault, FramingCount, FramingHint } from './device';
 import type { CameraOpening, DigitsVia, Doubt, Opening, SealableDoubt, WallTime } from './doubt';
-import type { Check, QuestionId, RulesetEntryId } from './ids';
+import type { Check, CompanionOutcome, CompanionTab, QuestionId, RulesetEntryId } from './ids';
 import type { Lang } from './lang';
 import type { SourceFocus } from './model';
 import { assertNever } from './never';
@@ -98,12 +98,14 @@ export type Phase =
   /** S16. */
   | { readonly at: 'handover'; readonly check: Check }
   /** S08, over the screen it was opened from. Closing it returns there. */
-  | { readonly at: 'source'; readonly topic: SourceTopic; readonly under: SourceHost };
+  | { readonly at: 'source'; readonly topic: SourceTopic; readonly under: SourceHost }
+  /** S27: Daily Muslim companion slab opened from the fourth plinth roundel. */
+  | { readonly at: 'companion'; readonly tab: CompanionTab; readonly outcome: CompanionOutcome | null };
 
 export type PhaseOf<A extends Phase['at']> = Extract<Phase, { readonly at: A }>;
 
 /** The phases a source view can be opened from. */
-export type SourceHost = PhaseOf<'home' | 'verdict' | 'sealed' | 'handover'>;
+export type SourceHost = PhaseOf<'home' | 'verdict' | 'sealed' | 'handover' | 'companion'>;
 
 export interface AppState {
   readonly lang: Lang;
@@ -169,6 +171,8 @@ export function screenOf(phase: Phase): ScreenId {
       return 'S25';
     case 'foodType':
       return 'S26';
+    case 'companion':
+      return 'S27';
     default:
       return assertNever(phase);
   }

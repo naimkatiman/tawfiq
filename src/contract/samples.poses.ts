@@ -33,7 +33,7 @@ const REST: DoorPose = {
   yawRad: 0,
   tipRad: [0, 0],
   camera: STANDARD_VIEW,
-  roundels: { food: 0, prayer: 0, qibla: 0 },
+  roundels: { food: 0, prayer: 0, qibla: 0, daily: 0 },
   steps: null,
   token: 'hollow',
   ground: true,

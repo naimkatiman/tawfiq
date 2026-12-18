@@ -475,7 +475,7 @@ describe('applyFinish', () => {
 
   it('gives a pressed roundel its bright glaze, and only that roundel', () => {
     const materials = createMaterials();
-    applyFinish(materials, { ...POSES.rest, roundels: { food: -0.03, prayer: 0, qibla: 0 } }, mid);
+    applyFinish(materials, { ...POSES.rest, roundels: { food: -0.03, prayer: 0, qibla: 0, daily: 0 } }, mid);
     const { food, prayer } = materials.roundels;
     expect(hex(food.material.color)).toBe('eef1f1');
     expect(food.material.clearcoat).toBe(1);

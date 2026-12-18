@@ -68,6 +68,7 @@ function bodyTexts(model: ScreenModel): readonly ScreenText[] {
         ...one('labels.food', 'app', model.labels.food),
         ...one('labels.prayer', 'app', model.labels.prayer),
         ...one('labels.qibla', 'app', model.labels.qibla),
+        ...one('labels.daily', 'app', model.labels.daily),
         ...one('sources', 'app', model.sources),
       ];
     case 'sense':
@@ -152,6 +153,12 @@ function bodyTexts(model: ScreenModel): readonly ScreenText[] {
         ...one('error', 'app', model.error),
         ...one('submit', 'app', model.submit),
         ...one('back', 'app', model.back),
+      ];
+    case 'companion':
+      return [
+        ...one('title', 'app', model.title),
+        ...one('draft', 'app', model.draft),
+        ...one('close', 'app', model.close),
       ];
     default:
       return assertNever(model);

@@ -7,7 +7,7 @@
  * `textsOf` in `texts.ts` lists the strings of a model with the role of each.
  */
 import type { DoorState } from './door';
-import type { Check, EntryId, QuestionId, RulesetEntryId } from './ids';
+import type { CompanionOutcome, CompanionTab, EntryId, PlinthDoor, QuestionId, RulesetEntryId } from './ids';
 import type { Lang } from './lang';
 import type { ScreenIn } from './screen';
 import type { ScrimName } from './stage';
@@ -139,7 +139,7 @@ interface ModelBase {
 export interface HomeModel extends ModelBase {
   readonly layout: 'home';
   readonly screen: ScreenIn<'home'>;
-  readonly labels: Readonly<Record<Check, string>>;
+  readonly labels: Readonly<Record<PlinthDoor, string>>;
   /** The pill that opens the source view in its about form. */
   readonly sources: string;
 }
@@ -282,6 +282,16 @@ export interface TypeModel extends ModelBase {
   readonly back: string;
 }
 
+export interface CompanionModel extends ModelBase {
+  readonly layout: 'companion';
+  readonly screen: ScreenIn<'companion'>;
+  readonly tab: CompanionTab;
+  readonly outcome: CompanionOutcome | null;
+  readonly title: string;
+  readonly draft: string | null;
+  readonly close: string;
+}
+
 export type ScreenModel =
   | HomeModel
   | SenseModel
@@ -293,6 +303,7 @@ export type ScreenModel =
   | WatchModel
   | HandoverModel
   | GateModel
-  | TypeModel;
+  | TypeModel
+  | CompanionModel;
 
 export type ModelOf<L extends ScreenModel['layout']> = Extract<ScreenModel, { readonly layout: L }>;

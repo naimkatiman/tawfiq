@@ -3,7 +3,7 @@
  * This is the motion table of spec section 3.4 written as rules. `settledPose` is the other
  * half: where every channel rests in a setting, the state table of section 4.3.
  */
-import { CHECKS, hueOf, type Check, type DoorPose, type DoorSetting, type DoorStance, type FireHue } from '../contract';
+import { PLINTH_DOORS, hueOf, type DoorPose, type DoorSetting, type DoorStance, type FireHue, type PlinthDoor } from '../contract';
 import { DIAL_CLAMP_DEG, ROUNDEL, VIEWS, type View } from './dims';
 import { ENV_INTENSITY, SEALED_LIGHT, SUN, dialLeavesOf, dialLightOf } from './look';
 import { ARM_LANDED, BOLT_DOWN_DEG, FALLS, HINTS, LEAF_DEG, LEAF_MAX_DEG, MOVES, PHASES, PROCEED_STOP_DEG, REST, RUNS, SPRINGS, type Spring } from './motion';
@@ -63,7 +63,7 @@ function lightOf(stance: DoorStance): number {
  * otherwise: a held, proceed, stop or ask door is the same for food and for prayer, and only the
  * screen knows which (Stage `mode`).
  */
-export function modeOf(setting: DoorSetting): Check | null {
+export function modeOf(setting: DoorSetting): PlinthDoor | null {
   if (setting.roundel !== null) return setting.roundel;
   switch (setting.stance.pose) {
     case 'dial':
@@ -104,7 +104,12 @@ export function settledPose(setting: DoorSetting): DoorPose {
     yawRad: yawOf(stance),
     tipRad: [0, 0],
     camera: viewOf(setting),
-    roundels: { food: travel(setting.roundel === 'food'), prayer: travel(setting.roundel === 'prayer'), qibla: travel(setting.roundel === 'qibla') },
+    roundels: {
+      food: travel(setting.roundel === 'food'),
+      prayer: travel(setting.roundel === 'prayer'),
+      qibla: travel(setting.roundel === 'qibla'),
+      daily: travel(setting.roundel === 'daily'),
+    },
     steps: setting.steps,
     token: setting.token,
     ground: setting.backing === 'ink',
@@ -135,6 +140,7 @@ export function valuesOfPose(pose: DoorPose): Values {
     food: pose.roundels.food,
     prayer: pose.roundels.prayer,
     qibla: pose.roundels.qibla,
+    daily: pose.roundels.daily,
     dissolve: pose.dissolve,
     // Round 26: the contract's pose has no question; the token stands seated unless poses.ts says a question is open.
     proud: 0,
@@ -300,7 +306,7 @@ export function planTravel(now: Values, from: DoorSetting, to: DoorSetting): Pla
       ? []
       : [springTo(0, 1, from.view === 'source' || to.view === 'source' ? SPRINGS.source : SPRINGS.estimate, REST.unit)],
   };
-  for (const check of CHECKS) {
+  for (const check of PLINTH_DOORS) {
     const was = before.roundels[check];
     const will = after.roundels[check];
     // Down: a straight run that stops dead on the socket. Up: a spring.

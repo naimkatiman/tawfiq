@@ -8,7 +8,7 @@
  */
 import type { Answer } from './decision';
 import type { CameraErrorName, CompassAccuracy, FramingCount, FramingHint } from './device';
-import type { Check, QuestionId } from './ids';
+import type { CompanionOutcome, CompanionTab, PlinthDoor, QuestionId } from './ids';
 import type { Lang } from './lang';
 import type { SourceFocus } from './model';
 import type { FoodObservation, QiblaObservation, RakaatCount, Witness } from './observation';
@@ -16,7 +16,11 @@ import type { SourceTopic } from './state';
 
 export type Event =
   /** A roundel on S01. */
-  | { readonly type: 'openCheck'; readonly check: Check }
+  | { readonly type: 'openCheck'; readonly check: PlinthDoor }
+  /** Switching section inside the S27 daily companion hub. */
+  | { readonly type: 'companionTab'; readonly tab: CompanionTab }
+  /** Setting or clearing the ceramic door ruling stance inside S27. */
+  | { readonly type: 'companionOutcome'; readonly outcome: CompanionOutcome | null }
   /** The one button of S18. Its handler is the gesture the browser prompts need (L24). */
   | { readonly type: 'consent' }
   | { readonly type: 'back' }
@@ -117,6 +121,8 @@ export type EventOf<T extends EventType> = Extract<Event, { readonly type: T }>;
  */
 export const EVENT_SOURCE: Readonly<Record<EventType, 'tap' | 'device' | 'clock'>> = {
   openCheck: 'tap',
+  companionTab: 'tap',
+  companionOutcome: 'tap',
   consent: 'tap',
   back: 'tap',
   leave: 'tap',

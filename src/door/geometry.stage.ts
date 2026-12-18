@@ -4,7 +4,7 @@
  * unlit surfaces that are the light through the doorway.
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, ShapeUtils, Vector2 } from 'three';
-import type { Check, RakaatCount } from '../contract';
+import type { PlinthDoor, RakaatCount } from '../contract';
 import {
   BACKING,
   BEYOND,
@@ -143,7 +143,7 @@ export function buildSill(): BufferGeometry {
  * One roundel about the centre of its back, face toward the viewer: a disc with its glyph
  * cut 0.03 into the face and filled with Inlay, on a stem that runs back into the plinth.
  */
-export function buildRoundel(check: Check): BufferGeometry {
+export function buildRoundel(check: PlinthDoor): BufferGeometry {
   const disc = circleOutline(0, 0, ROUNDEL.radius, ROUNDEL.segments);
   const floor = ROUNDEL.thickness - ROUNDEL.inlay.depth;
   const base = extrude({

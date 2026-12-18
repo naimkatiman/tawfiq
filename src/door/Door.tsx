@@ -5,16 +5,16 @@
  */
 import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect } from 'react';
-import type { Check } from '../contract';
+import type { PlinthDoor } from '../contract';
 import { disposeRig, hitPartOf, type DoorRig } from './assembly';
 
 export interface DoorProps {
   /** The graph to mount, from `buildDoorRig`. The same object for the life of the canvas. */
   readonly rig: DoorRig;
   /** A pointer went down on a roundel. The canvas answers this at once by seating it. `primary`: the first finger, or the mouse. */
-  readonly onPressStart?: (check: Check, primary: boolean) => void;
+  readonly onPressStart?: (check: PlinthDoor, primary: boolean) => void;
   /** A roundel was clicked: bound to `click`, so a prompt it leads to opens inside the gesture (L24). */
-  readonly onPress?: (check: Check) => void;
+  readonly onPress?: (check: PlinthDoor) => void;
   /** The token was clicked (S06 opens the source view from it). */
   readonly onToken?: () => void;
 }

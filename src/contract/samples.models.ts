@@ -92,7 +92,7 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     screen: 'S01',
     top: bar('off', { kind: 'wordmark' }),
     door: door(STANCES.rest, {}, null),
-    labels: { food: 'Food', prayer: 'Prayer', qibla: 'Qibla' },
+    labels: { food: 'Food', prayer: 'Prayer', qibla: 'Qibla', daily: 'Daily' },
     sources: 'Draft · sources',
   },
   S02: {
@@ -387,5 +387,16 @@ export const MODELS: Readonly<Record<ScreenId, ScreenModel>> = {
     error: 'That number is not valid.',
     submit: 'Look up',
     back: 'Back',
+  },
+  S27: {
+    ...FRAME,
+    layout: 'companion',
+    screen: 'S27',
+    door: door(STANCES.rest, { view: 'source', roundel: 'daily' }, AT_REST),
+    tab: 'times',
+    outcome: null,
+    title: 'Daily companion',
+    draft: 'Draft. No scholar has reviewed this.',
+    close: 'Close',
   },
 };

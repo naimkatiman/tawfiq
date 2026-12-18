@@ -18,8 +18,8 @@ import {
 } from './screen';
 
 describe('screen ids and slugs', () => {
-  it('are S01 to S26 in order, with no gap', () => {
-    expect(SCREEN_IDS).toHaveLength(26);
+  it('are S01 to S27 in order, with no gap', () => {
+    expect(SCREEN_IDS).toHaveLength(27);
     SCREEN_IDS.forEach((id, i) => expect(id).toBe(`S${String(i + 1).padStart(2, '0')}`));
   });
 
@@ -31,7 +31,7 @@ describe('screen ids and slugs', () => {
       ['S13', 'prayer-result'], ['S14', 'qibla-find'], ['S15', 'qibla-estimate'], ['S16', 'handover'],
       ['S17', 'denied'], ['S18', 'consent'], ['S19', 'qibla-question'], ['S20', 'prayer-ask'],
       ['S21', 'qibla-best'], ['S22', 'qibla-ask'], ['S23', 'prayer-loading'], ['S24', 'food-lookup'],
-      ['S25', 'waiting'], ['S26', 'food-type'],
+      ['S25', 'waiting'], ['S26', 'food-type'], ['S27', 'daily-companion'],
     ];
     expect(Object.entries(SLUGS).sort()).toEqual([...stated].sort());
   });
@@ -56,7 +56,7 @@ describe('screen ids and slugs', () => {
 
   it('guard a screen id read from outside', () => {
     for (const id of SCREEN_IDS) expect(isScreenId(id)).toBe(true);
-    for (const junk of ['S00', 'S27', 's01', 'S1', '', null, 1, 'home']) expect(isScreenId(junk)).toBe(false);
+    for (const junk of ['S00', 'S28', 's01', 'S1', '', null, 1, 'home']) expect(isScreenId(junk)).toBe(false);
   });
 });
 

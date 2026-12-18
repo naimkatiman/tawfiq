@@ -407,7 +407,7 @@ describe('a proceed over a scanned still', () => {
 });
 
 describe('what a pointer can hit', () => {
-  it('lets rays reach the three roundels and the token, and nothing else', () => {
+  it('lets rays reach the four roundels and the token, and nothing else', () => {
     const rig = buildDoorRig('mid');
     const hits = rig.meshes.map((mesh) => hitPartOf(mesh)).filter((hit) => hit !== null);
     expect(hits).toEqual(
@@ -415,11 +415,12 @@ describe('what a pointer can hit', () => {
         { kind: 'roundel', check: 'food' },
         { kind: 'roundel', check: 'prayer' },
         { kind: 'roundel', check: 'qibla' },
+        { kind: 'roundel', check: 'daily' },
         { kind: 'token' },
       ]),
     );
-    // Two token meshes, the draft and the signed one, and three roundels.
-    expect(hits.length).toBe(5);
+    // Two token meshes, the draft and the signed one, and four roundels.
+    expect(hits.length).toBe(6);
   });
 
   it('reads a part only from a tag it wrote itself', () => {
