@@ -3,7 +3,7 @@
  * S14, S23, S24), a gate (S17, S18, S25), the number screen (S26) and the two screens of the
  * filmed build (S09, S11).
  */
-import { CHECKS, type ModelOf, type RakaatCount } from '../../contract';
+import { PLINTH_DOORS, type ModelOf, type RakaatCount } from '../../contract';
 import { CONSENT, DENIED, DOOR, HOME, LINE_WIDTH, height, width } from '../../contract/stage';
 import { at, centredAt, reach, scanShowVars, vars } from '../place';
 import { DOCK, GATE, HOME_LABEL, HOME_PILL, NUMBER, SCAN, SENSE, START, WATCH } from '../targets';
@@ -16,9 +16,9 @@ const SOURCES_ROOM = vars({ '--max': LINE_WIDTH });
 export function Home({ model, send }: { readonly model: ModelOf<'home'>; readonly send: Send }) {
   return (
     <>
-      {/* The roundels are the 3D way in. These labels are the same three doors for a keyboard and a screen reader. */}
+      {/* The roundels are the 3D way in. These labels are the same four doors for a keyboard and a screen reader. */}
       <nav className="tq-labels">
-        {CHECKS.map((check, i) => (
+        {PLINTH_DOORS.map((check, i) => (
           <button
             key={check}
             type="button"

@@ -106,6 +106,7 @@ const PHASES: Readonly<Record<At, true>> = {
   sealed: true,
   handover: true,
   source: true,
+  companion: true,
 };
 const ALL_PHASES = Object.keys(PHASES) as readonly At[];
 

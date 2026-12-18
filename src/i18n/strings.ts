@@ -34,7 +34,11 @@ export const STRINGS = {
   'home.food': both('Food', 'Makanan'),
   'home.prayer': both('Prayer', 'Solat'),
   'home.qibla': both('Qibla', 'Kiblat'),
+  'home.daily': both('Daily', 'Harian', I18N_BUILDER),
   'home.sources': both('Draft · sources', 'Draf · rujukan'),
+
+  // S27 Daily companion
+  'companion.title': both('Daily companion', 'Pendamping harian', I18N_BUILDER),
 
   // S02 Food looking
   'food.look.instruction': both('Barcode through the door', 'Kod bar melalui pintu'),

@@ -7,11 +7,12 @@ import { BUDGET, countWords, countWordsIn, withinBudget } from './budget';
 const SPEC_BUDGET: Readonly<Record<ScreenId, number>> = {
   S01: 6, S02: 12, S03: 24, S04: 30, S05: 30, S06: 30, S07: 32, S08: 90, S09: 6, S10: 12, S11: 4, S12: 24, S13: 30,
   S14: 12, S15: 30, S16: 52, S17: 13, S18: 12, S19: 24, S20: 30, S21: 30, S22: 30, S23: 3, S24: 4, S25: 6, S26: 12,
+  S27: 90,
 };
 
 /** The "Total n" under each English screen in section 5, which includes the draft line. */
 const SPEC_TOTAL: Readonly<Partial<Record<ScreenId, number>>> = {
-  S01: 5, S02: 12, S03: 16, S04: 21, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
+  S01: 6, S02: 12, S03: 16, S04: 21, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
   S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
 };
 

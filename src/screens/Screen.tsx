@@ -18,6 +18,7 @@ import { followVars, stagedWait, stagingOf, swapKey, waitKept, type DoorWait } f
 import { Question, Sealed, Verdict } from './parts/Answer';
 import { Backdrop } from './parts/Backdrop';
 import { Digits } from './parts/Digits';
+import { Companion } from './parts/Companion';
 import { Gate, Home, Sense, Start, TypeNumber, Watch } from './parts/Plain';
 import { Handover, Source } from './parts/Slab';
 import { TopBar } from './parts/TopBar';
@@ -80,6 +81,8 @@ function Body({ model, send }: { readonly model: ScreenModel; readonly send: Sen
       return <Gate model={model} send={send} />;
     case 'type':
       return <TypeNumber model={model} send={send} />;
+    case 'companion':
+      return <Companion model={model} send={send} />;
     default:
       return assertNever(model);
   }

@@ -7,6 +7,8 @@
  * the ruleset is described and checked without an edit here.
  */
 import {
+  COMPANION_OUTCOMES,
+  COMPANION_TABS,
   ENUMERATED_ANSWERS,
   PRAYER_OBSERVATIONS,
   QIBLA_OBSERVATIONS,
@@ -230,6 +232,9 @@ export function fixedPhases(): readonly Phase[] {
     ...RAKAAT_COUNTS.flatMap((intended) => FLAGS.map((fresh): Phase => ({ at: 'prayerWatch', intended, fresh }))),
     ...[null, 0, 40, -170].flatMap((deltaDeg) =>
       FLAGS.flatMap((trusted) => FLAGS.flatMap((windowed) => FLAGS.map((fresh): Phase => ({ at: 'qiblaFind', deltaDeg, trusted, windowed, fresh })))),
+    ),
+    ...COMPANION_TABS.flatMap((tab) =>
+      ([null, ...COMPANION_OUTCOMES] as const).map((outcome): Phase => ({ at: 'companion', tab, outcome })),
     ),
   ];
 }

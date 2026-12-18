@@ -94,7 +94,7 @@ describe('G07: word budgets', () => {
   it('reproduces the totals section 5 prints for the English screens of today', () => {
     // "Total n" as printed under each screen, typed from the spec. S07 is its "at most 24 today".
     const stated: Readonly<Partial<Record<ScreenId, number>>> = {
-      S01: 5, S02: 12, S03: 16, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
+      S01: 6, S02: 12, S03: 16, S05: 20, S06: 24, S07: 24, S09: 5, S10: 11, S11: 3, S12: 16, S13: 16,
       S14: 11, S15: 22, S16: 49, S17: 13, S18: 12, S19: 16, S20: 25, S21: 16, S22: 21, S23: 2, S24: 3, S25: 5, S26: 12,
     };
     const users = USERS.filter((item) => item.lang === 'en' && !item.review);

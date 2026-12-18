@@ -67,6 +67,7 @@ export function exitEffects(phase: Phase): readonly Effect[] {
     case 'sealed':
     case 'handover':
     case 'source':
+    case 'companion':
       return NONE;
   }
 }

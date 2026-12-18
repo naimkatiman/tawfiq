@@ -81,7 +81,7 @@ const SPEC: readonly Row[] = [
 
 /** Strings the spec gives in English only, or gives no words for. */
 const ENGLISH_ONLY_EXPECTED: readonly StringKey[] = ['source.seenListed', 'source.seenQibla', 'source.witness'];
-const NOT_IN_SECTION_5: readonly StringKey[] = ['aria.speak', 'aria.sound'];
+const NOT_IN_SECTION_5: readonly StringKey[] = ['home.daily', 'companion.title', 'aria.speak', 'aria.sound'];
 
 describe('strings: copied from the spec', () => {
   it.each(SPEC)('%s is character for character what section 5 prints, in both languages', (key, en, ms) => {

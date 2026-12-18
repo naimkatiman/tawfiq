@@ -393,6 +393,13 @@
   height: calc(var(--source-h) * var(--u));
 }
 
+.tq-root[data-layout='companion'] > .tq-stage {
+  left: calc(var(--ox) + var(--source-l) * var(--u));
+  top: calc(var(--oy) + var(--source-t) * var(--u));
+  width: calc(var(--source-w) * var(--u));
+  height: calc(var(--source-h) * var(--u));
+}
+
 /* The frame lets a press through to the canvas under it. Only a control takes one. */
 .tq-frame {
   position: absolute;

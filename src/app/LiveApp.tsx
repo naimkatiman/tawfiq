@@ -9,7 +9,7 @@
  * (`stageDoor`).
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { AppEvent, AppState, Check, Ruleset } from '../contract';
+import type { AppEvent, AppState, PlinthDoor, Ruleset } from '../contract';
 import { Stage, useReducedMotion, type FrameSample, type StageProps, type StageReport } from '../door/Stage';
 import { LOOKUP_TIMEOUT_MS } from '../food/lookup';
 import { Screen } from '../screens/Screen';
@@ -187,7 +187,7 @@ export function LiveApp({ ruleset, review, auto, probe, renderStage = plainStage
     return () => clearTimeout(timer);
   }, [overCamera, page]);
 
-  const press = useCallback((check: Check): void => store.dispatch({ type: 'openCheck', check }), [store]);
+  const press = useCallback((check: PlinthDoor): void => store.dispatch({ type: 'openCheck', check }), [store]);
   const token = useCallback((): void => {
     if (tokenOpens(store.getState().phase.at, runner.beats.owed())) store.dispatch({ type: 'openSource', focus: 'routes' });
   }, [store, runner]);
