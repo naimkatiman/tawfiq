@@ -33,12 +33,16 @@ const PERMISSIONS = [
 const CSP = CSP_DIRECTIVES.map(([name, value]) => `${name} ${value}`).join('; ');
 const CSP_NAME = 'Content-Security-Policy';
 const PERMISSIONS_NAME = 'Permissions-Policy';
+const CACHE_CONTROL_NAME = 'Cache-Control';
+// Keeps Workers' default revalidation while instructing edge proxies (Cloudflare Web Analytics) not to rewrite HTML.
+const CACHE_CONTROL = 'public, max-age=0, must-revalidate, no-transform';
 const ROUTE = '/*';
 
 /** @type {Readonly<Record<string, string>>} */
 export const previewHeaders = Object.freeze({
   [CSP_NAME]: CSP,
   [PERMISSIONS_NAME]: PERMISSIONS,
+  [CACHE_CONTROL_NAME]: CACHE_CONTROL,
 });
 
 /** Cloudflare `_headers` text: one route, one indented line per header. */
@@ -105,6 +109,10 @@ export function checkHeadersText(text) {
   const permissions = headers.get(PERMISSIONS_NAME.toLowerCase());
   if (permissions === undefined) problems.push(`no ${PERMISSIONS_NAME} under ${ROUTE}`);
   else if (permissions !== PERMISSIONS) problems.push(`${PERMISSIONS_NAME} is "${permissions}", expected "${PERMISSIONS}"`);
+
+  const cacheControl = headers.get(CACHE_CONTROL_NAME.toLowerCase());
+  if (cacheControl === undefined) problems.push(`no ${CACHE_CONTROL_NAME} under ${ROUTE}`);
+  else if (cacheControl !== CACHE_CONTROL) problems.push(`${CACHE_CONTROL_NAME} is "${cacheControl}", expected "${CACHE_CONTROL}"`);
 
   return { ok: problems.length === 0, problems };
 }
